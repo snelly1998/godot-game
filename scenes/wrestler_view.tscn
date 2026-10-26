@@ -1,0 +1,119 @@
+[gd_scene load_steps=14 format=3]
+
+[ext_resource type="Script" path="res://scripts/wrestler_view.gd" id="1_view"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_shield"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0.5, 0.85, 1, 0.3)
+
+[sub_resource type="SphereMesh" id="Mesh_shield"]
+material = SubResource("Mat_shield")
+radius = 0.64
+height = 1.28
+
+[sub_resource type="Gradient" id="Gradient_shadow"]
+offsets = PackedFloat32Array(0, 1)
+colors = PackedColorArray(0, 0, 0, 0.6, 0, 0, 0, 0)
+
+[sub_resource type="GradientTexture2D" id="Tex_shadow"]
+gradient = SubResource("Gradient_shadow")
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(0.5, 0)
+
+[sub_resource type="StandardMaterial3D" id="Mat_shadow"]
+transparency = 1
+shading_mode = 0
+albedo_texture = SubResource("Tex_shadow")
+
+[sub_resource type="PlaneMesh" id="Mesh_shadow"]
+material = SubResource("Mat_shadow")
+size = Vector2(0.9, 0.5)
+
+[sub_resource type="StandardMaterial3D" id="Mat_hitbox"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(1, 0.2, 0.2, 0.35)
+
+[sub_resource type="BoxMesh" id="Mesh_hitbox"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_dust"]
+transparency = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_color = Color(0.85, 0.82, 0.8, 0.8)
+
+[sub_resource type="BoxMesh" id="Mesh_dust"]
+material = SubResource("Mat_dust")
+size = Vector3(0.06, 0.06, 0.06)
+
+[sub_resource type="Curve" id="Curve_dust"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[node name="WrestlerView" type="Node3D"]
+script = ExtResource("1_view")
+
+[node name="Pivot" type="Node3D" parent="."]
+position = Vector3(0, 0.5, 0)
+
+[node name="Sprite3D" type="Sprite3D" parent="Pivot"]
+position = Vector3(0, 0.1, 0)
+pixel_size = 0.025
+alpha_cut = 1
+texture_filter = 0
+
+[node name="Shield" type="MeshInstance3D" parent="Pivot"]
+visible = false
+mesh = SubResource("Mesh_shield")
+
+[node name="Tag" type="Label3D" parent="."]
+position = Vector3(0, 1.4, 0)
+pixel_size = 0.004
+billboard = 1
+no_depth_test = true
+texture_filter = 0
+text = "P1"
+font_size = 40
+outline_size = 10
+
+[node name="Stars" type="Label3D" parent="."]
+visible = false
+position = Vector3(0, 1.25, 0)
+pixel_size = 0.004
+texture_filter = 0
+modulate = Color(1, 0.9, 0.2, 1)
+text = "*   *   *"
+font_size = 48
+outline_size = 8
+
+[node name="Shadow" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh_shadow")
+cast_shadow = 0
+
+[node name="HitboxDebug" type="MeshInstance3D" parent="."]
+visible = false
+material_override = SubResource("Mat_hitbox")
+cast_shadow = 0
+mesh = SubResource("Mesh_hitbox")
+
+[node name="Dust" type="CPUParticles3D" parent="."]
+emitting = false
+amount = 20
+lifetime = 0.6
+one_shot = true
+explosiveness = 1.0
+mesh = SubResource("Mesh_dust")
+emission_shape = 3
+emission_box_extents = Vector3(0.5, 0.02, 0.3)
+direction = Vector3(0, 1, 0)
+spread = 70.0
+gravity = Vector3(0, -3, 0)
+initial_velocity_min = 0.8
+initial_velocity_max = 2.0
+damping_min = 2.0
+damping_max = 3.0
+scale_amount_min = 0.6
+scale_amount_max = 1.4
+scale_amount_curve = SubResource("Curve_dust")

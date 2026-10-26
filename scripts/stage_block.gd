@@ -1,0 +1,87 @@
+@tool
+class_name StageBlock
+extends StaticBody2D
+## A solid block of the stage: the ring, or the ringside floor. It builds
+## its own collision from `width` and `thickness`, so you can resize it in
+## the Inspector and see it update. The top edge sits at this node's y.
+##
+## "@tool" makes the _draw() below run inside the editor too.
+
+@export var width: float = 760.0:
+	set(value):
+		width = value
+		queue_redraw()
+@export var thickness: float = 150.0:
+	set(value):
+		thickness = value
+		queue_redraw()
+## Turn on for the ring: draws the posts and ropes, and wrestlers bounce off them.
+@export var has_ropes: bool = false:
+	set(value):
+		has_ropes = value
+		queue_redraw()
+@export var top_color: Color = Color(0.85, 0.85, 0.9)
+@export var side_color: Color = Color(0.55, 0.2, 0.25)
+
+const ROPE_INSET := 12.0      ## Ropes sit this far in from the ring's edge.
+const ROPE_HEIGHT := 95.0     ## Height of the top rope above the mat.
+const ROPE_HEIGHTS := [30.0, 55.0, 80.0]
+
+var rope_shake: float = 0.0  ## 1 right after a bounce, fades to 0. The 3D ropes read this too.
+
+
+func _ready() -> void:
+	if Engine.is_editor_hint():
+		return  # Only build collision when the game runs.
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(width, thickness)
+	var collision := CollisionShape2D.new()
+	collision.shape = shape
+	collision.position = Vector2(0, thickness / 2.0)
+	add_child(collision)
+
+
+func _process(delta: float) -> void:
+	if rope_shake > 0.0:
+		rope_shake = maxf(rope_shake - delta * 2.5, 0.0)
+		queue_redraw()
+
+
+# --- Rope helpers, used by wrestler.gd ---
+
+func rope_left() -> float:
+	return global_position.x - width / 2.0 + ROPE_INSET
+
+
+func rope_right() -> float:
+	return global_position.x + width / 2.0 - ROPE_INSET
+
+
+## True if a wrestler with feet at `feet_y` would run into the ropes.
+func is_below_top_rope(feet_y: float) -> bool:
+	return feet_y > global_position.y - ROPE_HEIGHT and feet_y <= global_position.y + 2.0
+
+
+func shake_ropes() -> void:
+	rope_shake = 1.0
+
+
+func _draw() -> void:
+	draw_rect(Rect2(-width / 2.0, 0, width, thickness), side_color)
+	draw_rect(Rect2(-width / 2.0, 0, width, minf(10.0, thickness)), top_color)
+	if not has_ropes:
+		return
+	var left := -width / 2.0 + ROPE_INSET
+	var right := width / 2.0 - ROPE_INSET
+	# Turnbuckle posts.
+	for x in [left, right]:
+		draw_rect(Rect2(x - 5, -ROPE_HEIGHT, 10, ROPE_HEIGHT), Color(0.3, 0.3, 0.35))
+		draw_rect(Rect2(x - 7, -ROPE_HEIGHT - 4, 14, 10), Color(0.9, 0.75, 0.2))
+	# Ropes, which wobble after someone bounces off them.
+	var wobble := sin(Time.get_ticks_msec() / 25.0) * 8.0 * rope_shake
+	for h in ROPE_HEIGHTS:
+		var points := PackedVector2Array()
+		for i in 17:
+			var u := i / 16.0
+			points.append(Vector2(lerpf(left, right, u), -h + sin(u * PI) * wobble))
+		draw_polyline(points, Color(0.9, 0.2, 0.25, 0.6), 3.0)

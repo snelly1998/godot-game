@@ -1,0 +1,15 @@
+# Godot 4: the editor rebuilds this folder (import cache, shaders), so don't commit it.
+.godot/
+# Export settings can hold passwords and signing keys.
+export_presets.cfg
+export_credentials.cfg
+# Builds and Android templates.
+/build/
+/android/
+# Editor and OS clutter.
+*.tmp
+.DS_Store
+Thumbs.db
+__pycache__/
+# Godot movie maker output (tests/demo_match.gd etc.).
+*.avi

@@ -1,0 +1,175 @@
+# Wrestling Platform Fighter HD-2D (Godot 4 starter)
+
+A Smash Bros-style platform fighter with pro wrestling moves, for two players
+on one keyboard (or two gamepads). Pixel-art wrestlers fight in a 3D arena
+with lighting, a crowd and a TV-style camera (the "HD-2D" look), while the
+fighting itself stays on one flat plane like Smash.
+
+## Open it
+1. Install Godot 4.3 or newer (the standard version, not .NET): https://godotengine.org/download
+2. Open Godot, click **Import**, and pick the `project.godot` file in this folder.
+2. Press **F5** (or the ▶ Play button) to run.
+
+It uses the **Forward+** renderer, which needs a graphics card that supports
+Vulkan (almost any PC from the last ~8 years). That's what gives you the soft
+depth-of-field blur on the crowd and the foreground ropes. If Godot complains,
+switch to **Compatibility** in the top-right corner of the editor: everything
+still works, just without the blur.
+
+## How you win
+- Hits raise your **damage %**. The higher it is, the further you fly.
+- Fly off the edge of the screen (or fall past the end of the ringside floor)
+  and you lose a **stock**. Everyone starts with 3.
+- Last wrestler with stocks left wins. Press **R** (or Enter / Start) to play again.
+
+## Controls
+| Action | Player 1 | Player 2 | Gamepad |
+|---|---|---|---|
+| Move | A / D | ← / → | Left stick or d-pad |
+| Up / down (aim moves and throws) | W / S | ↑ / ↓ | Left stick or d-pad |
+| Jump (press again in the air to double jump) | Space | Numpad 0 or M | A / Cross |
+| Strike | F | Numpad 1 or , | X / Square |
+| Heavy | G | Numpad 2 or . | Y / Triangle |
+| Grab | H | Numpad 3 or / | B / Circle or LB |
+| Shield (hold) | Left Shift | Numpad Enter or Right Shift | RB |
+
+The first gamepad plugged in is Player 1 and the second is Player 2.
+Change any key in **Project > Project Settings > Input Map**.
+
+Also: tap **down** in the air to fast fall, and press **F1** to swap to a
+flat 2D debug view that shows the real hitboxes.
+
+## The ring and the ropes
+- The ring sits on a **ringside floor**, so you can fight outside the ring too.
+  Jump back up onto the apron to get back in.
+- **Run into the ropes** and you bounce off at full speed. While running you
+  can do a **Running Lariat** (heavy), a **Spear** (strike), a running grab, or
+  a flying leap (jump). Tap back to stop. Hit the other ropes and you keep going.
+- **Get knocked into the ropes** by a light hit and you spring back into the ring.
+  A big enough hit sends you sailing over the top rope instead.
+- **Leave the ring** by jumping over the ropes, or hold **down** while walking
+  into them to roll under.
+
+## Move list
+| Input | Move | What it does |
+|---|---|---|
+| Strike (ground) | Jab | Fast, weak poke. |
+| Heavy (ground) | Lariat | Charges forward with a clothesline. Your best finisher. |
+| Up + Heavy (ground) | Uppercut | Launches straight up. |
+| Strike (air) | Flying Elbow | Quick air hit. |
+| Down + Strike (air) | Elbow Drop | Dives down and spikes anyone underneath. |
+| Heavy (air) | Dropkick | Strong flying kick. |
+| Up + Heavy (air) | Rising Knee | Big upward boost, once per jump. Use it to get back to the ring. |
+| Grab | Grab | Short reach, but goes straight through a shield. |
+| Heavy (while running) | Running Lariat | The hardest hit in the game. |
+| Strike (while running) | Spear | Fast low tackle. |
+
+Once you're holding someone, pick a throw with a direction:
+
+| Input while holding | Throw |
+|---|---|
+| Forward | Irish Whip: sends them running into the ropes, and they rebound back at you, helpless. Meet them with a lariat or grab them again. |
+| Any attack button | Hip Toss: the one throw that launches, so it can win a ring-out at high %. |
+| Back | German Suplex: over your head, they land on their back behind you. |
+| Up | Gorilla Press: lift them overhead, then drop them face first. |
+| Down | DDT: spikes them head first. Biggest damage and the longest time down. |
+
+The wrestler being held can **mash any button** to break free before the
+throw starts. The higher their %, the longer it takes.
+
+### How throws are animated
+A throw is two wrestlers moving together. The thrower plays a few poses in
+order (for the suplex: clinch, lift, bridge), picked by how far through the
+throw they are (`THROW_POSES` in `wrestler_view.gd`). The opponent is carried
+along a path and spun (`_carry_offset()` in `wrestler.gd`) so they stay in the
+thrower's hands. To change a throw's timing, edit its `duration` and
+`recovery` in the `THROWS` table.
+
+## Knockdowns
+Slams (suplex, press, DDT) bounce the other wrestler off the canvas, and they
+stay down **face up or face down**. So does anyone launched hard enough who
+lands without jumping or attacking first.
+
+- **The higher your %, the longer you stay down** (about 0.5s at 0%, up to 2.5s).
+- **Mash any button** to get up sooner.
+- While someone is down, only **low attacks** reach them: the **elbow drop**
+  (down + strike in the air), dropkick or spear. Jabs and lariats go right over them.
+- Getting up gives a moment of safety, but at **100% or more** you get up
+  **groggy** (dizzy) for almost a second.
+
+All the numbers are the `DOWN_TIME...`, `SLAM_BOUNCE...` and `DIZZY...`
+constants near the top of `wrestler.gd`.
+
+**Shields** block strikes but slowly shrink while held and when hit. If one
+breaks, that wrestler is dizzy for 2 seconds. So the rock-paper-scissors is:
+strikes beat grabs (they're faster), shields beat strikes, grabs beat shields.
+
+## How it's put together
+
+**The big idea:** the game runs in 2D and is shown in 3D.
+
+- The `Gameplay` node in `main.tscn` is a normal flat 2D game: the wrestlers,
+  ring and floor, with all the physics, moves and hitboxes. It's hidden while
+  you play (F1 shows it).
+- The `Arena` node (`scenes/arena.tscn`) is what you see. It builds a 3D ring
+  that matches the 2D one, shows each wrestler as a pixel-art sprite that copies
+  its 2D twin every frame, and runs the camera. 100 pixels in 2D = 1 meter in 3D.
+
+So **to change how the game plays, edit the 2D side**, and **to change how it
+looks, edit the 3D side**. Fighting games are often built like this because
+the fight only ever happens on one plane, and 2D physics is simpler and more predictable.
+
+| File | What it does |
+|---|---|
+| `scenes/main.tscn` + `scripts/main.gd` | The match: ring and floor layout, HUD, countdown, KOs and the winner screen. |
+| `scenes/wrestler.tscn` + `scripts/wrestler.gd` | One wrestler: movement, every move, grabs, throws, rope bounces, knockback, stocks and respawning. Both players use this scene. |
+| `scripts/stage_block.gd` | The 2D ring (with ropes) and ringside floor. Resize them in the Inspector and the 3D ring follows. |
+| `scenes/arena.tscn` + `scripts/arena.gd` | The 3D arena: builds the ring, ropes, floor and crowd. Lights, fog and blur are nodes in the scene you can tweak. |
+| `scenes/wrestler_view.tscn` + `scripts/wrestler_view.gd` | One wrestler's pixel sprite, shadow, shield bubble and name tag. Picks the sprite frame from what the wrestler is doing. |
+| `scripts/ring_camera.gd` | Follows both wrestlers, zooms out when they're apart, shakes on big hits. |
+| `art/` | Placeholder sprite sheets and crowd. See `art/README.txt` to swap in your own pixel art. |
+| `tools/gen_sprites.py` | The Python script that drew the placeholder art (optional). |
+| `tests/sim_test.gd` | An automated test that plays a few moves and checks the results (see below). |
+| `tests/throw_showcase.gd` | Every throw once, in slow motion. Record it the same way as the demo match. |
+| `tests/demo_match.gd` | A scripted demo match. Record a video of it with `godot --write-movie demo.avi --fixed-fps 60 -s tests/demo_match.gd`. |
+
+### The ideas worth knowing
+- **States.** A wrestler is always in exactly one state (normal, attacking,
+  shielding, holding, being grabbed, and so on). Each has its own
+  `_state_...()` function in `wrestler.gd`, so you can read one at a time.
+- **Moves are data.** Every attack and throw is an entry in the `MOVES` and
+  `THROWS` tables at the top of `wrestler.gd`. Change startup, damage,
+  knockback or launch angle there to rebalance, or copy an entry to make a new move.
+- **Hitboxes and hurtboxes.** Each wrestler has a `Hurtbox` (where they can be
+  hit, green outline) and a `Hitbox` (where their attack lands, red outline, or
+  purple for grabs). The hitbox moves to the current move's spot, and a hit
+  happens when it overlaps the other wrestler's hurtbox. Turn the outlines off
+  with **Show Hitboxes** on each wrestler in `main.tscn`.
+- **Knockback.** `launch speed = (base_knockback + percent × knockback_growth) ÷ weight`.
+  That one line is what makes the game Smash-like.
+- **Ropes** aren't physics objects. `_check_ropes()` in `wrestler.gd` checks
+  whether you just crossed a rope line while your feet were below the top rope,
+  and if so pushes you back and decides what happens (bounce, run, or stop).
+  Tune them with the `ROPE_...` constants.
+- **Physics layers:** 1 stage, 3 fighters, 4 hitboxes, 5 hurtboxes.
+
+## Running the test
+From this folder, with Godot on your PATH:
+
+```
+godot --headless -s tests/sim_test.gd
+```
+
+It plays through walking, double jumps, a jab, a blocked lariat, a grab
+through a shield, a suplex, a gorilla press, mashing out, a KO, respawning,
+rope bounces, an Irish whip into a lariat, knockdowns (face up and face down,
+time down at low and high %, mashing, elbow drops on a downed wrestler), rolling out to ringside and back,
+getting knocked over the top rope, and the winner screen, and prints PASS or FAIL for each.
+
+## Good next steps
+1. **Real pixel art:** draw your wrestlers over the placeholder sheets (same frame order), then add more frames for walk cycles and each throw.
+2. **More wrestlers:** give each one different `weight`, speed and a different `MOVES` table.
+3. **Top-rope moves:** let wrestlers climb the turnbuckles and dive off with a splash or a flying elbow.
+4. **Camera moves on finishers:** have `ring_camera.gd` swing in close during a suplex or powerbomb.
+5. **Signature moves** like a powerbomb, a Stunner or a spinebuster to catch someone coming off the ropes.
+6. **Sound and hit sparks:** play a sound and spawn a particle burst in `receive_hit()`.

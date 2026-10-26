@@ -1,0 +1,236 @@
+extends SceneTree
+# Run from this folder with:  godot --headless -s tests/sim_test.gd
+# Headless gameplay test: presses actions frame by frame and checks results.
+
+var main
+var p1: Wrestler
+var p2: Wrestler
+var fails := 0
+
+func wait(frames: int) -> void:
+	for i in frames:
+		await physics_frame
+
+func tap(action: String, frames := 1) -> void:
+	Input.action_press(action)
+	await wait(frames)
+	Input.action_release(action)
+	await wait(1)
+
+func settle_p1() -> void:
+	for i in 60:
+		if p1.state == Wrestler.State.NORMAL: return
+		await physics_frame
+
+## Slam P2 with a DDT at a given percent and time how long until they're up.
+func time_down(start_percent: float, mash: bool) -> float:
+	await place(Vector2(600, 470), Vector2(650, 470))
+	p2.percent = start_percent
+	await tap("p1_grab"); await wait(8)
+	await tap("p1_down")
+	var n := 0
+	while p2.state != Wrestler.State.KNOCKDOWN and n < 60:
+		await wait(1); n += 1
+	var frames := 0
+	while p2.state == Wrestler.State.KNOCKDOWN and frames < 400:
+		if mash and frames % 6 == 0: await tap("p2_attack"); frames += 2
+		else: await wait(1); frames += 1
+	return frames / 60.0
+
+func check(cond: bool, what: String) -> void:
+	print(("PASS " if cond else "FAIL ") + what)
+	if not cond: fails += 1
+
+func place(a: Vector2, b: Vector2) -> void:
+	p1.global_position = a; p2.global_position = b
+	p1.velocity = Vector2.ZERO; p2.velocity = Vector2.ZERO
+	p1.state = Wrestler.State.NORMAL; p2.state = Wrestler.State.NORMAL
+	for w in [p1, p2]:
+		w._set_lying(false); w._tumbling = false; w._invincible_left = 0.0
+	p1.facing = 1; p2.facing = -1
+	await wait(20)
+
+func _initialize() -> void:
+	main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	p1 = main.get_node("Gameplay/Player1"); p2 = main.get_node("Gameplay/Player2")
+	_run()
+
+func _run() -> void:
+	await wait(10)
+	check(not p1.can_act, "players frozen during countdown")
+	await wait(130)
+	check(p1.can_act, "players free after GO")
+	check(p1.is_on_floor(), "P1 standing on ring")
+
+	# Walk
+	var x0 := p1.global_position.x
+	Input.action_press("p1_right"); await wait(20); Input.action_release("p1_right")
+	check(p1.global_position.x > x0 + 50, "P1 walks right (%.0f -> %.0f)" % [x0, p1.global_position.x])
+
+	# Jump + double jump
+	await place(Vector2(460, 470), Vector2(820, 470))
+	await tap("p1_jump"); await wait(10)
+	var y1 := p1.global_position.y
+	await tap("p1_jump"); await wait(8)
+	check(p1.global_position.y < y1 - 30, "double jump goes higher (%.0f -> %.0f)" % [y1, p1.global_position.y])
+	await tap("p1_jump"); 
+	check(p1._jumps_left == 0, "no third jump")
+	await wait(90)
+	check(p1.is_on_floor(), "landed")
+
+	# Jab
+	await place(Vector2(600, 470), Vector2(650, 470))
+	await tap("p1_attack"); await wait(15)
+	check(p2.percent == 3.0, "jab adds 3%% (got %s)" % p2.percent)
+
+	# Shield blocks lariat
+	await place(Vector2(600, 470), Vector2(660, 470))
+	p2.percent = 0.0
+	Input.action_press("p2_shield"); await wait(3)
+	check(p2.state == Wrestler.State.SHIELD, "P2 shielding")
+	await tap("p1_heavy"); await wait(25)
+	check(p2.percent == 0.0, "shield blocks lariat (got %s%%)" % p2.percent)
+	# Grab beats shield
+	await place(Vector2(600, 470), Vector2(650, 470))
+	await wait(2)
+	await tap("p1_grab"); await wait(8)
+	check(p1.state == Wrestler.State.HOLDING and p2.state == Wrestler.State.GRABBED, "grab beats shield (p1=%s p2=%s)" % [p1.state, p2.state])
+	Input.action_release("p2_shield")
+	# Suplex (back = left while facing right)
+	await tap("p1_left"); await wait(5)
+	check(p1.state == Wrestler.State.THROWING, "suplex started")
+	var peak := 1000.0
+	for i in 30:
+		peak = min(peak, p2.global_position.y); await wait(1)
+	check(peak < 410, "opponent carried overhead (peak y %.0f)" % peak)
+	check(p2.percent == 11.0, "suplex adds 11%% (got %s)" % p2.percent)
+	check(p2.global_position.x < p1.global_position.x, "suplexed behind P1")
+
+	# Suplex leaves them lying face up
+	await wait(5)
+	check(p2.state == Wrestler.State.KNOCKDOWN and p2.down_face_up, "suplex knocks P2 down face up (state %s)" % p2.state)
+	check(p2.is_lying(), "downed wrestler has a low hurtbox")
+
+	# Gorilla press slam: bounce off the canvas, face down
+	await place(Vector2(600, 470), Vector2(650, 470))
+	p2.percent = 0.0
+	await tap("p1_grab"); await wait(8)
+	await tap("p1_up")
+	peak = 1000.0
+	var bounced := false
+	for i in 70:
+		peak = min(peak, p2.global_position.y)
+		if p2.is_bouncing() and p2.velocity.y < 0: bounced = true
+		await wait(1)
+	check(peak < 400, "press lifts P2 overhead (peak y %.0f)" % peak)
+	check(bounced, "P2 bounces off the canvas")
+	check(p2.state == Wrestler.State.KNOCKDOWN and not p2.down_face_up, "press slam leaves P2 face down (state %s)" % p2.state)
+
+	# Jab whiffs over a downed wrestler, elbow drop hits
+	p1.facing = 1 if p2.global_position.x > p1.global_position.x else -1
+	p1.global_position.x = p2.global_position.x - 45 * p1.facing
+	await wait(2)
+	var before := p2.percent
+	await tap("p1_attack"); await wait(12)
+	check(p2.percent == before, "jab goes over a downed wrestler")
+	await settle_p1()
+	p1.global_position = Vector2(p2.global_position.x - 10, 380); p1.velocity = Vector2.ZERO
+	await wait(2)
+	Input.action_press("p1_down"); await tap("p1_attack"); Input.action_release("p1_down")
+	await wait(30)
+	check(p2.percent > before, "elbow drop hits a downed wrestler (%s%% -> %s%%)" % [before, p2.percent])
+
+	# Time down grows with percent; mashing gets you up sooner
+	var t_low := await time_down(0.0, false)
+	var t_high := await time_down(120.0, false)
+	var t_mash := await time_down(120.0, true)
+	check(t_high > t_low + 0.8, "longer knockdown at 120%% (%.2fs vs %.2fs)" % [t_high, t_low])
+	check(t_mash < t_high - 0.3, "mashing gets you up faster (%.2fs vs %.2fs)" % [t_mash, t_high])
+	await wait(70)
+	check(p2.state == Wrestler.State.DIZZY or p2.percent < 100.0, "groggy after getting up at high %% (state %s)" % p2.state)
+
+	# Big launch, no recovery: land in a knockdown
+	await place(Vector2(500, 470), Vector2(550, 470))
+	p2.percent = 70.0
+	Input.action_press("p1_up"); await tap("p1_heavy"); Input.action_release("p1_up")
+	var downed := false
+	for i in 120:
+		if p2.state == Wrestler.State.KNOCKDOWN: downed = true
+		await wait(1)
+	check(downed, "uppercut at 70% lands P2 in a knockdown")
+
+	# Mash out
+	await place(Vector2(600, 470), Vector2(650, 470))
+	p2.percent = 0.0
+	await tap("p1_grab"); await wait(3)
+	for i in 8: await tap("p2_attack")
+	await wait(10)
+	check(p2.state != Wrestler.State.GRABBED, "P2 mashed out (state %s)" % p2.state)
+
+	# KO at high percent
+	await place(Vector2(900, 470), Vector2(950, 470))
+	p2.percent = 180.0
+	var stocks := p2.stocks
+	await tap("p1_heavy")
+	await wait(150)
+	check(p2.stocks == stocks - 1, "lariat at 180%% takes a stock (%d -> %d)" % [stocks, p2.stocks])
+	await wait(60)
+	check(p2.is_in_play() and p2.percent == 0.0, "P2 respawned at 0%")
+
+	# Run into the ropes and bounce off
+	await place(Vector2(900, 470), Vector2(300, 470))
+	Input.action_press("p1_right"); await wait(30); Input.action_release("p1_right")
+	check(p1.state == Wrestler.State.RUNNING and p1.velocity.x < 0, "P1 bounces off the right ropes (state %s, vx %.0f)" % [p1.state, p1.velocity.x])
+	check(p1.global_position.x < 1010, "ropes keep P1 in the ring (x %.0f)" % p1.global_position.x)
+	await tap("p1_heavy"); await wait(2)
+	check(p1._move == Wrestler.MOVES["running_lariat"], "heavy while running = running lariat")
+	await wait(40)
+
+	# Irish whip: P2 hits the ropes and comes back
+	await place(Vector2(600, 470), Vector2(650, 470))
+	p2.percent = 0.0
+	await tap("p1_grab"); await wait(8)
+	await tap("p1_right"); await wait(14)
+	check(p2.state == Wrestler.State.RUNNING and p2.velocity.x > 0, "Irish whip sends P2 running at the ropes")
+	await wait(40)
+	check(p2.state == Wrestler.State.RUNNING and p2.velocity.x < 0, "P2 rebounds off the ropes (vx %.0f)" % p2.velocity.x)
+	var hit := false
+	for i in 40:
+		if absf(p2.global_position.x - p1.global_position.x) < 110 and not hit:
+			hit = true
+			await tap("p1_heavy")
+		await wait(1)
+	await wait(20)
+	check(p2.percent > 2.0, "lariat catches P2 off the rebound (%s%%)" % p2.percent)
+
+	# Knocked into the ropes at low percent: bounce back in
+	await place(Vector2(940, 470), Vector2(990, 470))
+	p2.percent = 0.0
+	await tap("p1_attack"); await wait(30)
+	check(p2.global_position.x < 1010, "jab into the ropes keeps P2 in (x %.0f)" % p2.global_position.x)
+
+	# Roll under the ropes to ringside, then jump back in
+	await wait(30)
+	await place(Vector2(950, 470), Vector2(300, 470))
+	Input.action_press("p1_down"); Input.action_press("p1_right"); await wait(40)
+	Input.action_release("p1_down"); Input.action_release("p1_right"); await wait(40)
+	check(p1.global_position.x > 1020 and absf(p1.global_position.y - 620) < 3, "rolled out to the ringside floor (%.0f, %.0f)" % [p1.global_position.x, p1.global_position.y])
+	Input.action_press("p1_left"); await tap("p1_jump"); await wait(12); await tap("p1_jump"); await wait(50); Input.action_release("p1_left")
+	await wait(20)
+	check(p1.global_position.x < 1000 and absf(p1.global_position.y - 470) < 3, "jumped back into the ring (%.0f, %.0f)" % [p1.global_position.x, p1.global_position.y])
+
+	# Thrown out of the ring over the ropes
+	await place(Vector2(900, 470), Vector2(950, 470))
+	p2.percent = 60.0
+	await tap("p1_heavy"); await wait(60)
+	check(p2.global_position.x > 1010, "lariat at 60%% sends P2 over the ropes (x %.0f, y %.0f)" % [p2.global_position.x, p2.global_position.y])
+
+	# Elimination
+	p2.stocks = 1
+	p2.global_position = Vector2(640, 1200)
+	await wait(5)
+	check(main._game_over, "game over when last stock lost")
+	print("Message: ", main.get_node("HUD/Message").text.replace("\n", " | "))
+	print("DONE, %d failures" % fails)
+	quit(fails)

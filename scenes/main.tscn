@@ -1,0 +1,142 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/stage_block.gd" id="2_stage"]
+[ext_resource type="PackedScene" path="res://scenes/wrestler.tscn" id="3_wrestler"]
+[ext_resource type="PackedScene" path="res://scenes/arena.tscn" id="4_arena"]
+[ext_resource type="Texture2D" path="res://art/wrestler_p1.png" id="5_p1"]
+[ext_resource type="Texture2D" path="res://art/wrestler_p2.png" id="6_p2"]
+
+[node name="Main" type="Node2D"]
+script = ExtResource("1_main")
+
+[node name="Arena" parent="." instance=ExtResource("4_arena")]
+
+[node name="Gameplay" type="Node2D" parent="."]
+
+[node name="Floor" type="StaticBody2D" parent="Gameplay"]
+position = Vector2(640, 620)
+collision_mask = 0
+script = ExtResource("2_stage")
+width = 1160.0
+thickness = 100.0
+top_color = Color(0.32, 0.3, 0.36, 1)
+side_color = Color(0.18, 0.17, 0.21, 1)
+
+[node name="Ring" type="StaticBody2D" parent="Gameplay"]
+position = Vector2(640, 470)
+collision_mask = 0
+script = ExtResource("2_stage")
+has_ropes = true
+
+[node name="Player1" parent="Gameplay" instance=ExtResource("3_wrestler")]
+position = Vector2(460, 470)
+player_prefix = "p1_"
+tag = "P1"
+body_color = Color(0.3, 0.6, 1, 1)
+sprite_sheet = ExtResource("5_p1")
+
+[node name="Player2" parent="Gameplay" instance=ExtResource("3_wrestler")]
+position = Vector2(820, 470)
+player_prefix = "p2_"
+tag = "P2"
+body_color = Color(1, 0.35, 0.3, 1)
+sprite_sheet = ExtResource("6_p2")
+start_facing = -1
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="P1Name" type="Label" parent="HUD"]
+offset_left = 200.0
+offset_top = 40.0
+offset_right = 440.0
+offset_bottom = 70.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 22
+text = "P1"
+horizontal_alignment = 1
+
+[node name="P1Percent" type="Label" parent="HUD"]
+offset_left = 200.0
+offset_top = 64.0
+offset_right = 440.0
+offset_bottom = 124.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 48
+text = "0%"
+horizontal_alignment = 1
+
+[node name="P1Stocks" type="Label" parent="HUD"]
+offset_left = 200.0
+offset_top = 122.0
+offset_right = 440.0
+offset_bottom = 150.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 20
+text = "● ● ●"
+horizontal_alignment = 1
+modulate = Color(0.45, 0.7, 1, 1)
+
+[node name="P2Name" type="Label" parent="HUD"]
+offset_left = 840.0
+offset_top = 40.0
+offset_right = 1080.0
+offset_bottom = 70.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 22
+text = "P2"
+horizontal_alignment = 1
+
+[node name="P2Percent" type="Label" parent="HUD"]
+offset_left = 840.0
+offset_top = 64.0
+offset_right = 1080.0
+offset_bottom = 124.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 48
+text = "0%"
+horizontal_alignment = 1
+
+[node name="P2Stocks" type="Label" parent="HUD"]
+offset_left = 840.0
+offset_top = 122.0
+offset_right = 1080.0
+offset_bottom = 150.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 20
+text = "● ● ●"
+horizontal_alignment = 1
+modulate = Color(1, 0.5, 0.45, 1)
+
+[node name="Controls" type="Label" parent="HUD"]
+offset_left = 12.0
+offset_top = 676.0
+offset_right = 1268.0
+offset_bottom = 716.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 13
+text = "P1: WASD move, Space jump, F strike, G heavy, H grab, Left Shift shield        P2: arrows move, Num0 jump, Num1 strike, Num2 heavy, Num3 grab, Num Enter shield     F1: flat debug view"
+horizontal_alignment = 0
+modulate = Color(1, 1, 1, 0.6)
+autowrap_mode = 2
+
+[node name="Message" type="Label" parent="HUD"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_bottom = -200.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 14
+theme_override_font_sizes/font_size = 72
+text = "3"
+horizontal_alignment = 1
+vertical_alignment = 1

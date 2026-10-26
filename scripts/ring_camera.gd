@@ -1,0 +1,52 @@
+class_name RingCamera
+extends Camera3D
+## Follows both wrestlers like a TV camera: keeps them in frame, pulls back
+## when they're far apart, and shakes on big hits.
+
+@export var min_distance: float = 5.5
+@export var max_distance: float = 10.0
+@export var height: float = 1.1           ## How far above the action the camera sits.
+@export var follow_speed: float = 3.0     ## Higher = snappier.
+
+var wrestlers: Array = []                 ## Set by arena.gd.
+var _focus := Vector3(0, 0.6, 0)
+var _distance: float = 8.0
+var _trauma: float = 0.0                  ## 0 to 1. Shake strength, fades out.
+
+
+func add_shake(amount: float) -> void:
+	_trauma = minf(_trauma + amount, 1.0)
+
+
+func _process(delta: float) -> void:
+	var points: Array[Vector3] = []
+	for w in wrestlers:
+		if w.is_in_play():
+			points.append(Arena.to_3d(w.global_position) + Vector3(0, 0.6, 0))
+	if points.is_empty():
+		points.append(Vector3(0, 0.6, 0))
+
+	var low := points[0]
+	var high := points[0]
+	for p in points:
+		low = low.min(p)
+		high = high.max(p)
+	var center := (low + high) / 2.0
+	center.x = clampf(center.x, -4.5, 4.5)   # Don't chase people off into the void.
+	center.y = clampf(center.y, -1.0, 2.5)
+	var spread := maxf(high.x - low.x, (high.y - low.y) * 1.6)
+	var target_distance := clampf(min_distance + spread * 0.5, min_distance, max_distance)
+
+	# Ease toward the target instead of snapping (frame-rate independent).
+	var t := 1.0 - exp(-follow_speed * delta)
+	_focus = _focus.lerp(center, t)
+	_distance = lerpf(_distance, target_distance, t)
+
+	position = _focus + Vector3(0, height + _distance * 0.12, _distance)
+	look_at(_focus + Vector3(0, 0.1, 0))
+
+	# Screen shake. Squaring the trauma makes small hits subtle, big ones wild.
+	_trauma = maxf(_trauma - delta * 1.5, 0.0)
+	var shake := _trauma * _trauma * 0.25
+	h_offset = randf_range(-shake, shake)
+	v_offset = randf_range(-shake, shake)

@@ -1,0 +1,1020 @@
+class_name Wrestler
+extends CharacterBody2D
+## One wrestler. Both players use this same scene; `player_prefix` picks
+## which controls it reads ("p1_" or "p2_", see Project Settings > Input Map).
+##
+## How a Smash-style fighter works:
+##  - Getting hit raises your damage PERCENT instead of lowering a health bar.
+##  - The higher your percent, the further every hit launches you.
+##  - Fly past the edge of the screen (the "blast zone") and you lose a STOCK.
+##  - Lose all your stocks and you lose the match.
+##
+## On top of strikes, wrestlers can GRAB. Grabs go straight through a shield,
+## and once you're holding someone you throw them with a direction:
+## forward = Irish Whip (into the ropes), back = German Suplex,
+## up = Gorilla Press, down = DDT, or a button for a Hip Toss.
+##
+## The ROPES keep you in the ring: run into them to bounce off at full
+## speed, or get knocked or whipped into them and come flying back.
+## Jump over them, or hold down while walking into them to roll under,
+## to get out to the ringside floor.
+
+# Signals let main.gd update the HUD without the wrestler knowing about it.
+signal percent_changed(percent: float)
+signal stocks_changed(stocks: int)
+signal stock_lost
+signal eliminated  ## Emitted when the last stock is gone.
+signal got_hit(damage: float)  ## The 3D camera shakes on this.
+signal slammed(strength: float)  ## Hit the canvas: dust, rope rattle, camera shake.
+
+## Everything a wrestler can be doing. Only one at a time, which keeps the
+## logic easy to follow: each state has its own _state_*() function below.
+enum State {
+	NORMAL,      ## Walking, jumping, falling. Can start moves.
+	ATTACK,      ## Doing a strike or a grab attempt.
+	SHIELD,      ## Holding shield on the ground. Blocks strikes, not grabs.
+	RUNNING,     ## Running off the ropes, or helplessly after an Irish whip.
+	HITSTUN,     ## Just got hit and is flying. Can't act until it wears off.
+	DIZZY,       ## Shield broke (or got up groggy at high %). Wide open.
+	KNOCKDOWN,   ## Bounced off the canvas and lying there. Mash to get up sooner.
+	GETUP,       ## Climbing back to their feet. Briefly can't be hit.
+	HOLDING,     ## Holding the opponent after a successful grab.
+	THROWING,    ## Doing a throw (suplex and friends).
+	GRABBED,     ## Being held or thrown by the opponent.
+	RESPAWNING,  ## Lost a stock, waiting to come back.
+	OUT,         ## No stocks left.
+}
+
+# @export variables show up in the Inspector, so you can tweak each wrestler
+# in the editor (main.tscn) without touching code.
+@export var player_prefix: String = "p1_"
+@export var tag: String = "P1"                  ## Shown above the head.
+@export var body_color: Color = Color(0.3, 0.6, 1.0)
+@export var start_facing: int = 1               ## 1 = right, -1 = left.
+@export var sprite_sheet: Texture2D             ## Pixel art shown in the 3D arena (see art/).
+
+@export_group("Movement")
+@export var run_speed: float = 340.0            ## Pixels per second.
+@export var ground_accel: float = 3000.0
+@export var air_accel: float = 1400.0           ## Lower = more momentum in the air.
+@export var jump_velocity: float = -720.0       ## Negative is up in Godot.
+@export var double_jump_velocity: float = -640.0
+@export var gravity: float = 1900.0
+@export var max_fall_speed: float = 950.0
+@export var fast_fall_speed: float = 1500.0     ## Tap down in the air.
+
+@export_group("Combat")
+@export var stocks: int = 3
+@export var weight: float = 1.0                 ## Heavier wrestlers fly less far.
+@export var max_shield: float = 50.0
+@export var show_hitboxes: bool = true          ## Debug outlines (also shown in 3D).
+
+## Every strike and the grab, as plain data. Tweak numbers here to change
+## how the game feels. Times are in seconds.
+##  startup  - wind-up before the move can hit
+##  active   - how long the hitbox is out
+##  recovery - cool-down after, where you're open to punishment
+##  damage   - percent added to the target
+##  base_knockback   - launch speed at 0%
+##  knockback_growth - extra launch speed per 1% the target has
+##  angle    - launch direction in degrees: 0 = straight forward, 90 = up,
+##             negative = down (a "spike"), over 90 = backwards
+##  hitbox_offset / hitbox_size - where the hit lands, relative to the feet,
+##             written as if facing right (it's flipped automatically)
+const MOVES := {
+	# --- On the ground ---
+	"jab": {  # Attack: quick forearm. Weak but fast.
+		"type": "strike", "startup": 0.05, "active": 0.06, "recovery": 0.12,
+		"damage": 3.0, "base_knockback": 160.0, "knockback_growth": 1.5, "angle": 30.0,
+		"hitbox_offset": Vector2(42, -64), "hitbox_size": Vector2(40, 22),
+	},
+	"lariat": {  # Heavy: charge forward with a clothesline. A finisher.
+		"type": "strike", "startup": 0.18, "active": 0.14, "recovery": 0.35,
+		"damage": 12.0, "base_knockback": 360.0, "knockback_growth": 8.0, "angle": 35.0,
+		"hitbox_offset": Vector2(46, -66), "hitbox_size": Vector2(62, 26),
+		"lunge": 460.0,
+	},
+	"uppercut": {  # Up + Heavy: launches straight up.
+		"type": "strike", "startup": 0.14, "active": 0.12, "recovery": 0.35,
+		"damage": 10.0, "base_knockback": 330.0, "knockback_growth": 7.0, "angle": 85.0,
+		"hitbox_offset": Vector2(26, -104), "hitbox_size": Vector2(40, 54),
+	},
+	"running_lariat": {  # Heavy while running off the ropes. Hits like a truck.
+		"type": "strike", "startup": 0.10, "active": 0.16, "recovery": 0.40,
+		"damage": 15.0, "base_knockback": 420.0, "knockback_growth": 9.0, "angle": 38.0,
+		"hitbox_offset": Vector2(46, -66), "hitbox_size": Vector2(66, 28),
+	},
+	"spear": {  # Strike while running: low tackle that keeps them grounded-ish.
+		"type": "strike", "startup": 0.06, "active": 0.18, "recovery": 0.35,
+		"damage": 9.0, "base_knockback": 300.0, "knockback_growth": 5.0, "angle": 20.0,
+		"hitbox_offset": Vector2(36, -36), "hitbox_size": Vector2(50, 40),
+		"lunge": 150.0,
+	},
+	"grab": {  # Grab: short reach, but beats shields.
+		"type": "grab", "startup": 0.08, "active": 0.10, "recovery": 0.35,
+		"hitbox_offset": Vector2(38, -56), "hitbox_size": Vector2(40, 40),
+	},
+	# --- In the air ---
+	"flying_elbow": {  # Attack in the air.
+		"type": "strike", "startup": 0.06, "active": 0.15, "recovery": 0.15,
+		"damage": 6.0, "base_knockback": 220.0, "knockback_growth": 3.5, "angle": 40.0,
+		"hitbox_offset": Vector2(30, -52), "hitbox_size": Vector2(44, 40),
+	},
+	"elbow_drop": {  # Down + Attack in the air: dive down, spikes people below you.
+		"type": "strike", "startup": 0.12, "active": 0.22, "recovery": 0.25,
+		"damage": 9.0, "base_knockback": 260.0, "knockback_growth": 5.0, "angle": -70.0,
+		"hitbox_offset": Vector2(10, -8), "hitbox_size": Vector2(54, 30),
+		"vertical_boost": 550.0,
+	},
+	"dropkick": {  # Heavy in the air: both feet forward.
+		"type": "strike", "startup": 0.14, "active": 0.18, "recovery": 0.30,
+		"damage": 11.0, "base_knockback": 330.0, "knockback_growth": 7.5, "angle": 30.0,
+		"hitbox_offset": Vector2(40, -40), "hitbox_size": Vector2(56, 36),
+		"lunge": 260.0,
+	},
+	"rising_knee": {  # Up + Heavy in the air: big upward boost. Your recovery move
+		# for getting back to the stage, usable once per trip into the air.
+		"type": "strike", "startup": 0.05, "active": 0.20, "recovery": 0.30,
+		"damage": 8.0, "base_knockback": 280.0, "knockback_growth": 5.0, "angle": 80.0,
+		"hitbox_offset": Vector2(18, -92), "hitbox_size": Vector2(40, 50),
+		"vertical_boost": -800.0,
+	},
+}
+
+## Throws work like strikes (damage, knockback, angle), plus:
+##  duration - how long the slam takes before the opponent is launched
+##  arc      - how the opponent is carried during it (see _carry_offset)
+##  recovery - how long the thrower needs afterwards (the DDT puts you on the mat too)
+const THROWS := {
+	"irish_whip": {  # Forward: fling them into the ropes. They bounce back
+		# toward you, helpless, so meet them with a lariat or a grab.
+		"duration": 0.15, "arc": "whip", "whip": true, "recovery": 0.2,
+		"damage": 2.0,
+	},
+	# Slams have "knockdown": the opponent bounces off the canvas and stays
+	# down (face up or face down) instead of flying away. Only the hip toss
+	# launches, so it's the throw that can win a ring-out at high %.
+	"hip_toss": {  # Any attack button
+		"duration": 0.40, "arc": "toss", "recovery": 0.2,
+		"damage": 7.0, "base_knockback": 300.0, "knockback_growth": 5.5, "angle": 40.0,
+	},
+	"german_suplex": {  # Back: over your head, they land on their back behind you.
+		"duration": 0.55, "arc": "over", "knockdown": "face_up", "recovery": 0.35,
+		"damage": 11.0,
+	},
+	"gorilla_press": {  # Up: lift overhead, then drop them face first.
+		"duration": 0.75, "arc": "press", "knockdown": "face_down", "recovery": 0.2,
+		"damage": 10.0,
+	},
+	"ddt": {  # Down: spike them head first. Big damage, longest time down.
+		"duration": 0.50, "arc": "slam", "knockdown": "face_down", "recovery": 0.45,
+		"damage": 13.0, "extra_down_time": 0.4,
+	},
+}
+
+const BODY_SIZE := Vector2(44, 100)   ## Feet are at the origin (0, 0).
+const MAX_JUMPS := 2                  ## Ground jump + double jump.
+const HITLAG := 0.06                  ## Tiny freeze on hit. Makes hits feel heavy.
+const SHIELD_DRAIN := 12.0            ## Shield points lost per second held.
+const SHIELD_REGEN := 8.0             ## Shield points regained per second.
+const HOLD_DISTANCE := 46.0           ## How far in front a held opponent is.
+const MASH_POWER := 0.08              ## Seconds each button press shaves off a hold.
+const THROW_RECOVERY := 0.15
+const RESPAWN_DELAY := 1.0
+const RESPAWN_INVINCIBILITY := 1.5
+const PUSH_WIDTH := 40.0              ## Wrestlers can't stand closer than this.
+const TUMBLE_KNOCKBACK := 600.0       ## Launched harder than this? You land in a knockdown.
+const SLAM_BOUNCE := 380.0            ## How high a slam pops you off the canvas...
+const SLAM_BOUNCE_PER_PERCENT := 1.5  ## ...plus this much per 1%.
+const DOWN_TIME := 0.5                ## Time on the mat at 0%...
+const DOWN_TIME_PER_PERCENT := 0.012  ## ...plus this much per 1%...
+const DOWN_TIME_MAX := 2.5            ## ...but never longer than this.
+const DOWN_MASH_POWER := 0.12         ## Seconds each button press takes off your time down.
+const GETUP_TIME := 0.35
+const DIZZY_PERCENT := 100.0          ## Get up at this % or more and you're groggy.
+const DIZZY_AFTER_GETUP := 0.9
+const MASH_ACTIONS := ["attack", "heavy", "grab", "jump", "shield", "left", "right", "up", "down"]
+const STAND_HURTBOX := Rect2(-22, -100, 44, 100)
+const LYING_HURTBOX := Rect2(-45, -28, 90, 28)   ## Only low hits (elbow drop!) reach you.
+const ROPE_RUN_SPEED := 640.0         ## Speed coming off the ropes.
+const ROPE_BOUNCE := 0.8              ## How much speed a knocked-back wrestler keeps.
+const ROPE_BREAK_SPEED := 750.0       ## Launched faster than this? You fly over the ropes.
+const RUN_TIME := 2.0                 ## Running gives out after this long.
+const WHIP_RECOVER_TIME := 0.7        ## Whipped wrestlers regain control this long after the rebound.
+
+var state: State = State.NORMAL
+var percent: float = 0.0
+var facing: int = 1
+var can_act: bool = false             ## main.gd turns this on after "GO!".
+var opponent: Wrestler                ## Set by main.gd.
+var blast_zone := Rect2(-250, -450, 1780, 1400)  ## Set by main.gd.
+var respawn_position := Vector2(640, 100)        ## Set by main.gd.
+var ring: StageBlock                    ## The ring with the ropes. Set by main.gd.
+
+var _jumps_left: int = MAX_JUMPS
+var _fast_falling: bool = false
+var _rising_knee_used: bool = false
+var _run_left: float = 0.0
+var _whipped: bool = false            ## Running because we got Irish whipped.
+
+var _move: Dictionary = {}            ## The move being done in ATTACK.
+var _move_time: float = 0.0
+var _move_connected: bool = false     ## Each move only hits once.
+
+var _stun_left: float = 0.0
+var _hitlag_left: float = 0.0
+var _invincible_left: float = 0.0
+var _flash_left: float = 0.0
+var _shield_hp: float
+
+var _held: Wrestler = null            ## Who we're holding (HOLDING/THROWING).
+var _holder: Wrestler = null          ## Who is holding us (GRABBED).
+var _hold_left: float = 0.0
+var _throw: Dictionary = {}
+var _throw_time: float = 0.0
+var _throw_released: bool = false
+var carry_rotation: float = 0.0       ## Spins us while being suplexed.
+var current_move: String = ""         ## Name of the move in ATTACK, for picking a sprite.
+var current_throw: String = ""        ## Name of the throw in THROWING, same reason.
+var down_face_up: bool = true         ## Which way up we're lying in KNOCKDOWN.
+
+var _down_left: float = 0.0
+var _down_on_mat: bool = false        ## False while still bouncing.
+var _bounce_time: float = 0.0
+var _getup_left: float = 0.0
+var _tumbling: bool = false           ## Launched hard: land without acting = knockdown.
+var _was_on_floor: bool = true
+var _lying: bool = false
+
+@onready var hitbox: Area2D = $Hitbox
+@onready var hitbox_shape: CollisionShape2D = $Hitbox/CollisionShape2D
+@onready var hurtbox_shape: CollisionShape2D = $Hurtbox/CollisionShape2D
+
+
+func _ready() -> void:
+	facing = start_facing
+	_shield_hp = max_shield
+	# Both wrestlers come from the same scene, so they'd share one hitbox
+	# shape resource. Make our own copy so resizing ours doesn't resize theirs.
+	hitbox_shape.shape = hitbox_shape.shape.duplicate()
+	hurtbox_shape.shape = hurtbox_shape.shape.duplicate()  # Same story: it shrinks when lying down.
+
+
+func _physics_process(delta: float) -> void:
+	if state == State.OUT or state == State.RESPAWNING:
+		return
+	_update_timers(delta)
+
+	# Hitlag: freeze for a moment when a hit lands, then carry on.
+	if _hitlag_left > 0.0:
+		_hitlag_left -= delta
+		queue_redraw()
+		return
+
+	if state != State.GRABBED:
+		_apply_gravity(delta)
+
+	var previous_x := global_position.x
+	match state:
+		State.NORMAL: _state_normal(delta)
+		State.ATTACK: _state_attack(delta)
+		State.SHIELD: _state_shield(delta)
+		State.RUNNING: _state_running(delta)
+		State.HITSTUN, State.DIZZY: _state_stunned(delta)
+		State.KNOCKDOWN: _state_knockdown(delta)
+		State.GETUP: _state_getup(delta)
+		State.HOLDING: _state_holding(delta)
+		State.THROWING: _state_throwing(delta)
+		State.GRABBED: _state_grabbed()
+
+	# The holder moves us around while we're grabbed, so skip physics then.
+	if state != State.GRABBED:
+		move_and_slide()
+		if is_on_floor():
+			_jumps_left = MAX_JUMPS
+			_fast_falling = false
+			_rising_knee_used = false
+		# Launched hard and didn't do anything before landing? Splat.
+		var landed := is_on_floor() and not _was_on_floor
+		_was_on_floor = is_on_floor()
+		if landed and _tumbling and (state == State.HITSTUN or state == State.NORMAL):
+			_land_hard()
+
+	_push_away_from_opponent()
+	_check_ropes(previous_x)
+	_check_blast_zone()
+	queue_redraw()
+
+
+# ---------------------------------------------------------------- states
+
+func _state_normal(delta: float) -> void:
+	var dir := _input_dir() if can_act else 0.0
+
+	# Walk on the ground, drift in the air.
+	var accel := ground_accel if is_on_floor() else air_accel
+	velocity.x = move_toward(velocity.x, dir * run_speed, accel * delta)
+	if is_on_floor() and dir != 0.0:
+		facing = 1 if dir > 0.0 else -1
+
+	if not can_act:
+		return
+
+	if _just_pressed("jump") and _jumps_left > 0:
+		_tumbling = false
+		velocity.y = jump_velocity if is_on_floor() else double_jump_velocity
+		_jumps_left -= 1
+		_fast_falling = false
+
+	if _just_pressed("down") and not is_on_floor() and velocity.y > -100.0:
+		_fast_falling = true
+
+	if is_on_floor() and _pressed("shield"):
+		state = State.SHIELD
+		return
+
+	# Pick a move from the button and the direction being held.
+	var holding_up := _pressed("up")
+	var holding_down := _pressed("down")
+	if _just_pressed("attack"):
+		if is_on_floor():
+			_start_move("jab")
+		elif holding_down:
+			_start_move("elbow_drop")
+		else:
+			_start_move("flying_elbow")
+	elif _just_pressed("heavy"):
+		if is_on_floor():
+			_start_move("uppercut" if holding_up else "lariat")
+		elif holding_up and not _rising_knee_used:
+			_rising_knee_used = true
+			_start_move("rising_knee")
+		else:
+			_start_move("dropkick")
+	elif _just_pressed("grab") and is_on_floor():
+		_start_move("grab")
+
+
+func _state_running(delta: float) -> void:
+	_run_left -= delta
+	if not is_on_floor() or _run_left <= 0.0:
+		_whipped = false
+		state = State.NORMAL
+		return
+	velocity.x = facing * ROPE_RUN_SPEED
+
+	# Whipped wrestlers just run. Everyone else can act out of a run.
+	if _whipped or not can_act:
+		return
+	var back := "left" if facing == 1 else "right"
+	if _just_pressed(back):
+		state = State.NORMAL  # Hit the brakes.
+	elif _just_pressed("jump"):
+		velocity.y = jump_velocity  # Keeps the running speed: a flying leap.
+		_jumps_left -= 1
+		state = State.NORMAL
+	elif _just_pressed("heavy"):
+		_start_move("running_lariat")
+	elif _just_pressed("attack"):
+		_start_move("spear")
+	elif _just_pressed("grab"):
+		_start_move("grab")
+
+
+## Start running toward `dir` (1 = right, -1 = left).
+func _start_running(dir: int, whipped: bool) -> void:
+	state = State.RUNNING
+	facing = dir
+	velocity.x = dir * ROPE_RUN_SPEED
+	_whipped = whipped
+	_run_left = RUN_TIME
+
+
+func _start_move(move_name: String) -> void:
+	_move = MOVES[move_name]
+	current_move = move_name
+	_tumbling = false
+	_move_time = 0.0
+	_move_connected = false
+
+	# Let the player turn around as they start a move (not mid-run).
+	var dir := _input_dir()
+	if dir != 0.0 and state != State.RUNNING:
+		facing = 1 if dir > 0.0 else -1
+	state = State.ATTACK
+
+	# Move the hitbox to where this attack lands (flipped to our facing).
+	var offset: Vector2 = _move["hitbox_offset"]
+	hitbox_shape.position = Vector2(offset.x * facing, offset.y)
+	(hitbox_shape.shape as RectangleShape2D).size = _move["hitbox_size"]
+
+	velocity.x += facing * float(_move.get("lunge", 0.0))
+	if _move.has("vertical_boost"):
+		velocity.y = _move["vertical_boost"]
+		_fast_falling = false
+
+
+func _state_attack(delta: float) -> void:
+	_move_time += delta
+	if is_on_floor():
+		# Slide to a stop (this is what makes the lariat's charge fade out).
+		velocity.x = move_toward(velocity.x, 0.0, ground_accel * 0.5 * delta)
+
+	var startup: float = _move["startup"]
+	var active_end: float = startup + float(_move["active"])
+	if is_hitbox_active() and not _move_connected:
+		_check_hitbox()
+	if _move_time >= active_end + float(_move["recovery"]):
+		state = State.NORMAL
+
+
+func is_hitbox_active() -> bool:
+	if state != State.ATTACK:
+		return false
+	var startup: float = _move["startup"]
+	return _move_time >= startup and _move_time < startup + float(_move["active"])
+
+
+## Look for an opponent's Hurtbox inside our Hitbox.
+func _check_hitbox() -> void:
+	for area in hitbox.get_overlapping_areas():
+		# Each Hurtbox is a child of a wrestler.
+		var target := area.get_parent() as Wrestler
+		if target == null or target == self:
+			continue
+		if _move["type"] == "grab":
+			if target.can_be_grabbed():
+				_start_holding(target)
+				_move_connected = true
+		elif target.receive_hit(_move, self):
+			_hitlag_left = HITLAG + float(_move["damage"]) * 0.004
+			_move_connected = true
+		return
+
+
+func _state_shield(delta: float) -> void:
+	velocity.x = move_toward(velocity.x, 0.0, ground_accel * delta)
+	_shield_hp -= SHIELD_DRAIN * delta
+	if _shield_hp <= 0.0:
+		_break_shield()
+	elif not can_act or not _pressed("shield") or not is_on_floor():
+		state = State.NORMAL
+
+
+func _state_stunned(delta: float) -> void:
+	# Friction on the ground, a little air drag while flying.
+	var drag := ground_accel if is_on_floor() else 250.0
+	velocity.x = move_toward(velocity.x, 0.0, drag * delta)
+	_stun_left -= delta
+	if _stun_left <= 0.0:
+		if is_on_floor():
+			_tumbling = false  # Never left the ground, so no hard landing.
+		state = State.NORMAL
+
+
+func _state_holding(delta: float) -> void:
+	velocity.x = 0.0
+	if _held == null or _held.state != State.GRABBED:
+		_held = null
+		state = State.NORMAL
+		return
+	_held.global_position = global_position + Vector2(HOLD_DISTANCE * facing, 0)
+
+	# Hold too long (or get mashed out of) and they break free.
+	_hold_left -= delta
+	if _hold_left <= 0.0:
+		_break_hold()
+		return
+	if not can_act:
+		return
+
+	# Pick a throw with a direction (or forward if you press a button).
+	var forward := "right" if facing == 1 else "left"
+	var back := "left" if facing == 1 else "right"
+	if _just_pressed("up"):
+		_start_throw("gorilla_press")
+	elif _just_pressed("down"):
+		_start_throw("ddt")
+	elif _just_pressed(back):
+		_start_throw("german_suplex")
+	elif _just_pressed(forward):
+		_start_throw("irish_whip")
+	elif _just_pressed("attack") or _just_pressed("heavy") or _just_pressed("grab"):
+		_start_throw("hip_toss")
+
+
+func _start_holding(target: Wrestler) -> void:
+	_held = target
+	state = State.HOLDING
+	velocity = Vector2.ZERO
+	# Higher percent = harder to escape, like in Smash.
+	_hold_left = 0.9 + target.percent * 0.01
+	target.become_grabbed(self)
+
+
+func _break_hold() -> void:
+	# Both wrestlers stumble apart.
+	if _held:
+		_held.get_knocked_loose(facing)
+	_held = null
+	state = State.HITSTUN
+	_stun_left = 0.25
+	velocity.x = -facing * 250.0
+
+
+func _start_throw(throw_name: String) -> void:
+	_throw = THROWS[throw_name]
+	current_throw = throw_name
+	_throw_time = 0.0
+	_throw_released = false
+	state = State.THROWING
+
+
+func _state_throwing(delta: float) -> void:
+	velocity.x = 0.0
+	_throw_time += delta
+	var duration: float = _throw["duration"]
+
+	if not _throw_released:
+		if _held:
+			var t := clampf(_throw_time / duration, 0.0, 1.0)
+			_held.global_position = global_position + _carry_offset(t)
+		if _throw_time >= duration:
+			# Slam done: launch them using the same rules as a strike.
+			_throw_released = true
+			if _held:
+				var target := _held
+				_held = null
+				if _throw.has("whip"):
+					target.get_whipped(_throw, facing)
+				elif _throw.has("knockdown"):
+					target.get_slammed(_throw, self)
+					_hitlag_left = HITLAG * 2.0
+				else:
+					target.receive_hit(_throw, self, true)
+					_hitlag_left = HITLAG * 2.0
+	elif _throw_time >= duration + float(_throw.get("recovery", THROW_RECOVERY)):
+		state = State.NORMAL
+
+
+## Where the held opponent is during a throw. t goes from 0 to 1.
+## This is the "animation" for throws; swap it for real animations later.
+func _carry_offset(t: float) -> Vector2:
+	match _throw["arc"]:
+		"over":  # Suplex: waist lock, hoist them up over our head, bridge back.
+			var a := PI * _ease(clampf((t - 0.2) / 0.8, 0.0, 1.0))
+			_held.carry_rotation = -a * facing
+			return Vector2(cos(a) * HOLD_DISTANCE * facing, -sin(a) * 85.0)
+		"press":  # Gorilla press: grab, hoist overhead, hold it, drop them in front.
+			if t < 0.2:
+				return Vector2(HOLD_DISTANCE * facing, 0)
+			if t < 0.75:
+				var u := _ease(clampf((t - 0.2) / 0.45, 0.0, 1.0))
+				_held.carry_rotation = u * PI * 0.5 * facing
+				return Vector2(lerpf(HOLD_DISTANCE, 0.0, u) * facing, -85.0 * u)
+			var v := (t - 0.75) / 0.25
+			_held.carry_rotation = PI * 0.5 * facing
+			return Vector2(lerpf(0.0, HOLD_DISTANCE * 1.4, v) * facing, lerpf(-85.0, 0.0, v * v))
+		"slam":  # DDT: bend them into a headlock, then fall back and spike them.
+			if t < 0.4:
+				_held.carry_rotation = _ease(t / 0.4) * PI * 0.35 * facing
+				return Vector2(40.0 * facing, 0)
+			var w := _ease((t - 0.4) / 0.6)
+			_held.carry_rotation = lerpf(0.35, 1.0, w) * PI * facing
+			return Vector2(lerpf(40.0, HOLD_DISTANCE, w) * facing, -sin(w * PI) * 45.0)
+		"whip":  # Irish whip: a quick spin to line them up with the ropes.
+			_held.carry_rotation = 0.0
+			return Vector2(HOLD_DISTANCE * facing * (1.0 + t * 0.4), 0)
+		_:  # "toss": load them onto our hip, then swing them over in front.
+			if t < 0.35:
+				return Vector2(HOLD_DISTANCE * facing, -10.0 * t / 0.35)
+			var k := _ease((t - 0.35) / 0.65)
+			_held.carry_rotation = k * PI * 0.5 * facing
+			return Vector2(lerpf(HOLD_DISTANCE, 75.0, k) * facing, -10.0 - sin(k * PI) * 60.0)
+
+
+## Smooth start and stop (0 to 1), so throws don't move at a constant speed.
+func _ease(x: float) -> float:
+	return x * x * (3.0 - 2.0 * x)
+
+
+## How far through the current throw we are: 0 to 1 during the throw,
+## over 1 during the recovery. The 3D view uses this to pick poses.
+func throw_progress() -> float:
+	return _throw_time / float(_throw["duration"]) if state == State.THROWING else 0.0
+
+
+func is_being_thrown() -> bool:
+	return state == State.GRABBED and _holder != null and _holder.state == State.THROWING
+
+
+func _state_grabbed() -> void:
+	velocity = Vector2.ZERO
+	if _holder == null or not (_holder.state == State.HOLDING or _holder.state == State.THROWING):
+		_holder = null
+		carry_rotation = 0.0
+		state = State.NORMAL
+		return
+	# Mash any button to escape before the throw starts.
+	if _holder.state == State.HOLDING:
+		for action in MASH_ACTIONS:
+			if _just_pressed(action):
+				_holder._hold_left -= MASH_POWER
+
+
+# ------------------------------------------- called by the other wrestler
+
+## Apply a strike or throw from `attacker`. Returns true if it connected.
+func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -> bool:
+	if state == State.RESPAWNING or state == State.OUT or _invincible_left > 0.0:
+		return false
+	if state == State.GRABBED and not is_throw:
+		return false
+
+	var damage: float = move["damage"]
+	if state == State.SHIELD and not is_throw:
+		# Blocked: no percent, the shield takes the damage instead.
+		_shield_hp -= damage * 1.5
+		velocity.x = signf(global_position.x - attacker.global_position.x) * 220.0
+		_hitlag_left = HITLAG
+		if _shield_hp <= 0.0:
+			_break_shield()
+		return true
+
+	percent += damage
+	percent_changed.emit(percent)
+	got_hit.emit(damage)
+
+	# The core Smash formula: more percent = more knockback.
+	var knockback: float = (float(move["base_knockback"])
+			+ percent * float(move["knockback_growth"])) / weight
+	var angle := deg_to_rad(float(move["angle"]))
+	velocity = Vector2(cos(angle) * attacker.facing, -sin(angle)) * knockback
+	if is_on_floor() and velocity.y > 0.0:
+		velocity.y *= -0.6  # Spiked into the floor: bounce off it.
+
+	state = State.HITSTUN
+	_set_lying(false)
+	_tumbling = knockback >= TUMBLE_KNOCKBACK
+	_stun_left = 0.1 + knockback * 0.0005  # Bigger hits stun longer.
+	_hitlag_left = HITLAG + damage * 0.004
+	_flash_left = 0.12
+	_fast_falling = false
+	_whipped = false
+	_holder = null
+	carry_rotation = 0.0
+	return true
+
+
+## A slam (suplex, DDT, press): bounce off the canvas and stay down.
+func get_slammed(throw: Dictionary, attacker: Wrestler) -> void:
+	var damage: float = throw["damage"]
+	percent += damage
+	percent_changed.emit(percent)
+	got_hit.emit(damage)
+	_holder = null
+	_flash_left = 0.12
+	_hitlag_left = HITLAG * 2.0
+	# Lie with our head toward the wrestler who slammed us.
+	var away := signf(global_position.x - attacker.global_position.x)
+	if away == 0.0:
+		away = -attacker.facing
+	facing = -int(away)
+	var pop := SLAM_BOUNCE + percent * SLAM_BOUNCE_PER_PERCENT
+	_knock_down(throw["knockdown"] == "face_up", Vector2(away * 60.0, -pop))
+	_down_left += float(throw.get("extra_down_time", 0.0))
+
+
+## Landed after a big launch without recovering: smack into the mat.
+func _land_hard() -> void:
+	facing = -1 if velocity.x > 0.0 else 1  # Head points back where we came from.
+	_knock_down(true, Vector2(velocity.x * 0.4, -260.0))
+
+
+func _knock_down(face_up: bool, bounce: Vector2) -> void:
+	state = State.KNOCKDOWN
+	down_face_up = face_up
+	velocity = bounce
+	carry_rotation = 0.0
+	_tumbling = false
+	_whipped = false
+	_down_on_mat = false
+	_bounce_time = 0.0
+	# The core rule: the more damage you've taken, the longer you stay down.
+	_down_left = minf(DOWN_TIME + percent * DOWN_TIME_PER_PERCENT, DOWN_TIME_MAX)
+	_set_lying(true)
+	slammed.emit(absf(bounce.y))
+	if ring:
+		ring.shake_ropes()
+
+
+func _state_knockdown(delta: float) -> void:
+	var drag := ground_accel if is_on_floor() else 200.0
+	velocity.x = move_toward(velocity.x, 0.0, drag * delta)
+	_bounce_time += delta
+	if not _down_on_mat:
+		# Still in the air from the bounce. Wait to come back down.
+		if _bounce_time > 0.1 and is_on_floor():
+			_down_on_mat = true
+			slammed.emit(80.0)  # Smaller second thud.
+		return
+	_down_left -= delta
+	if can_act:
+		for action in MASH_ACTIONS:
+			if _just_pressed(action):
+				_down_left -= DOWN_MASH_POWER
+	if _down_left <= 0.0:
+		state = State.GETUP
+		_getup_left = GETUP_TIME
+		_set_lying(false)
+		_invincible_left = maxf(_invincible_left, GETUP_TIME)  # No cheap shots while rising.
+
+
+func _state_getup(delta: float) -> void:
+	velocity.x = move_toward(velocity.x, 0.0, ground_accel * delta)
+	_getup_left -= delta
+	if _getup_left > 0.0:
+		return
+	if percent >= DIZZY_PERCENT:
+		state = State.DIZZY  # Groggy: a free hit for whoever is waiting.
+		_stun_left = DIZZY_AFTER_GETUP
+	else:
+		state = State.NORMAL
+
+
+## Lying down shrinks the hurtbox, so only low attacks connect.
+func _set_lying(lying: bool) -> void:
+	_lying = lying
+	var r := LYING_HURTBOX if lying else STAND_HURTBOX
+	(hurtbox_shape.shape as RectangleShape2D).size = r.size
+	hurtbox_shape.position = r.get_center()
+
+
+func is_lying() -> bool:
+	return _lying
+
+
+func is_bouncing() -> bool:
+	return state == State.KNOCKDOWN and not _down_on_mat
+
+
+## Irish whip: we run off toward the ropes, unable to stop.
+func get_whipped(throw: Dictionary, dir: int) -> void:
+	percent += float(throw["damage"])
+	percent_changed.emit(percent)
+	_holder = null
+	carry_rotation = 0.0
+	_start_running(dir, true)
+
+
+func can_be_grabbed() -> bool:
+	# RUNNING counts, so you can catch someone coming off the ropes.
+	var grabbable_state := state == State.NORMAL or state == State.ATTACK \
+			or state == State.SHIELD or state == State.DIZZY or state == State.RUNNING
+	return grabbable_state and is_on_floor() and _invincible_left <= 0.0
+
+
+func become_grabbed(holder: Wrestler) -> void:
+	state = State.GRABBED
+	_holder = holder
+	velocity = Vector2.ZERO
+
+
+func get_knocked_loose(holder_facing: int) -> void:
+	_holder = null
+	carry_rotation = 0.0
+	state = State.HITSTUN
+	_stun_left = 0.25
+	velocity.x = holder_facing * 250.0
+
+
+# ------------------------------------------------------------ helpers
+
+func _apply_gravity(delta: float) -> void:
+	if is_on_floor():
+		return
+	if _fast_falling:
+		velocity.y = fast_fall_speed
+	else:
+		velocity.y = minf(velocity.y + gravity * delta, max_fall_speed)
+
+
+func _break_shield() -> void:
+	state = State.DIZZY
+	_stun_left = 2.0
+	_shield_hp = max_shield
+	velocity.y = -400.0
+
+
+func _update_timers(delta: float) -> void:
+	_invincible_left = maxf(_invincible_left - delta, 0.0)
+	_flash_left = maxf(_flash_left - delta, 0.0)
+	if state != State.SHIELD:
+		_shield_hp = minf(_shield_hp + SHIELD_REGEN * delta, max_shield)
+
+
+## Wrestlers pass through each other, so gently push them apart instead.
+func _push_away_from_opponent() -> void:
+	if opponent == null or _is_busy() or opponent._is_busy():
+		return
+	var dx := global_position.x - opponent.global_position.x
+	var dy := absf(global_position.y - opponent.global_position.y)
+	if absf(dx) < PUSH_WIDTH and dy < BODY_SIZE.y:
+		var side := signf(dx) if dx != 0.0 else float(-facing)
+		# move_and_collide so we can't get pushed through a wall or floor.
+		move_and_collide(Vector2(side * (PUSH_WIDTH - absf(dx)) * 0.5, 0))
+
+
+## The ropes are an invisible springy wall along each side of the ring.
+## They only stop you while your feet are below the top rope and you're
+## heading OUT of the ring, so you can always climb back in.
+func _check_ropes(previous_x: float) -> void:
+	if ring == null or state == State.GRABBED:
+		return
+	if not ring.is_below_top_rope(global_position.y):
+		return  # Jumped over the ropes (or down on the floor outside).
+
+	var half := BODY_SIZE.x / 2.0
+	var side := 0  # Which rope we just hit: -1 left, 1 right.
+	if previous_x + half <= ring.rope_right() and global_position.x + half > ring.rope_right():
+		side = 1
+	elif previous_x - half >= ring.rope_left() and global_position.x - half < ring.rope_left():
+		side = -1
+	if side == 0:
+		return
+
+	# Hold down while walking into the ropes to roll under them.
+	if state == State.NORMAL and can_act and _pressed("down"):
+		return
+	# A big enough hit sends you sailing over the top rope.
+	if state == State.HITSTUN and velocity.length() > ROPE_BREAK_SPEED:
+		return
+
+	global_position.x = (ring.rope_right() - half) if side == 1 else (ring.rope_left() + half)
+	ring.shake_ropes()
+	match state:
+		State.HITSTUN, State.DIZZY:
+			# Knocked into the ropes: spring back the other way.
+			velocity.x = -velocity.x * ROPE_BOUNCE
+		State.RUNNING:
+			_start_running(-side, _whipped)
+			if _whipped:
+				_run_left = WHIP_RECOVER_TIME
+		State.NORMAL:
+			if velocity.x * side >= run_speed * 0.9 and is_on_floor():
+				_start_running(-side, false)  # Ran into them: bounce off!
+			else:
+				velocity.x = 0.0
+		_:
+			velocity.x = 0.0
+
+
+func _is_busy() -> bool:
+	return state in [State.HOLDING, State.THROWING, State.GRABBED, State.RESPAWNING, State.OUT]
+
+
+func _check_blast_zone() -> void:
+	if state != State.GRABBED and not blast_zone.has_point(global_position):
+		_lose_stock()
+
+
+func _lose_stock() -> void:
+	stocks -= 1
+	stocks_changed.emit(stocks)
+	stock_lost.emit()
+	velocity = Vector2.ZERO
+	if stocks <= 0:
+		state = State.OUT
+		eliminated.emit()
+		return
+	state = State.RESPAWNING
+	# "await" pauses this function until the timer runs out.
+	await get_tree().create_timer(RESPAWN_DELAY).timeout
+	_respawn()
+
+
+func _respawn() -> void:
+	global_position = respawn_position
+	velocity = Vector2.ZERO
+	percent = 0.0
+	percent_changed.emit(percent)
+	_shield_hp = max_shield
+	_jumps_left = MAX_JUMPS
+	_invincible_left = RESPAWN_INVINCIBILITY
+	carry_rotation = 0.0
+	_whipped = false
+	_tumbling = false
+	_set_lying(false)
+	state = State.NORMAL
+
+
+## Helpers the 3D view reads to pick sprites and effects.
+func is_in_play() -> bool:
+	return state != State.RESPAWNING and state != State.OUT
+
+
+func is_flashing() -> bool:
+	return _flash_left > 0.0
+
+
+func is_blinking() -> bool:
+	return _invincible_left > 0.0 and int(_invincible_left * 15) % 2 == 0
+
+
+func shield_ratio() -> float:
+	return _shield_hp / max_shield
+
+
+func is_hitlagged() -> bool:
+	return _hitlag_left > 0.0
+
+
+func _input_dir() -> float:
+	return Input.get_axis(player_prefix + "left", player_prefix + "right")
+
+
+func _pressed(action: String) -> bool:
+	return Input.is_action_pressed(player_prefix + action)
+
+
+func _just_pressed(action: String) -> bool:
+	return Input.is_action_just_pressed(player_prefix + action)
+
+
+# -------------------------------------------------------------- drawing
+# This is the flat debug view (press F1 in game). What players normally see
+# is the 3D arena in arena.tscn, which reads this wrestler's state.
+
+func _draw() -> void:
+	if not is_in_play():
+		return
+	var center := Vector2(0, -BODY_SIZE.y / 2.0)
+	var shake := Vector2.ZERO
+	if _hitlag_left > 0.0 and state == State.HITSTUN:
+		shake = Vector2(randf_range(-3, 3), randf_range(-3, 3))
+	# Rotate around the middle of the body (used while being thrown).
+	draw_set_transform_matrix(Transform2D(carry_rotation, center + shake) * Transform2D(0.0, -center))
+
+	var color := body_color
+	if _flash_left > 0.0:
+		color = Color.WHITE
+	elif _invincible_left > 0.0 and int(_invincible_left * 15) % 2 == 0:
+		color.a = 0.35
+	elif state == State.DIZZY:
+		color = color.lerp(Color.YELLOW, 0.35)
+
+	if _lying:
+		draw_rect(LYING_HURTBOX, color)                                   # Flat on the mat.
+		draw_circle(Vector2(38 * facing, -14), 13, color.lightened(0.35))
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+		_draw_overlays()
+		return
+	draw_rect(_flip(Rect2(-22, -40, 44, 40)), color.darkened(0.5))   # Trunks and legs.
+	draw_rect(_flip(Rect2(-22, -84, 44, 46)), color)                 # Torso.
+	draw_circle(Vector2(0, -96), 14, color.lightened(0.35))          # Head.
+	draw_rect(_flip(Rect2(2, -101, 12, 5)), Color.BLACK)             # Eye: shows facing.
+
+	# Arm: reaches out over the hitbox while a move is active.
+	if is_hitbox_active():
+		var r := hitbox_rect()
+		draw_rect(r, color.lightened(0.15))
+	elif state == State.HOLDING or state == State.THROWING:
+		draw_rect(_flip(Rect2(10, -72, 32, 12)), color.lightened(0.15))
+	else:
+		draw_rect(_flip(Rect2(-6, -80, 12, 34)), color.darkened(0.2))
+
+	if state == State.SHIELD:
+		var size := 0.5 + 0.5 * (_shield_hp / max_shield)
+		draw_circle(center, 64.0 * size, Color(0.5, 0.85, 1.0, 0.35))
+
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+	_draw_overlays()
+
+
+func _draw_overlays() -> void:
+	if state == State.DIZZY:  # Spinning stars.
+		var t := Time.get_ticks_msec() / 200.0
+		for i in 3:
+			var a := t + i * TAU / 3.0
+			draw_circle(Vector2(cos(a) * 22, -120 + sin(a) * 6), 4, Color.YELLOW)
+
+	draw_string(ThemeDB.fallback_font, Vector2(-30, -122), tag,
+			HORIZONTAL_ALIGNMENT_CENTER, 60, 16, body_color.lightened(0.3))
+
+	if show_hitboxes:
+		draw_rect(LYING_HURTBOX if _lying else STAND_HURTBOX, Color(0.2, 1, 0.3, 0.6), false, 1.0)
+		if is_hitbox_active():
+			var hit_color := Color(0.8, 0.3, 1.0) if _move["type"] == "grab" else Color(1, 0.2, 0.2)
+			draw_rect(hitbox_rect(), hit_color, false, 2.0)
+
+
+## Mirror a rectangle drawn "facing right" when we face left.
+func _flip(r: Rect2) -> Rect2:
+	if facing < 0:
+		return Rect2(-r.position.x - r.size.x, r.position.y, r.size.x, r.size.y)
+	return r
+
+
+func hitbox_rect() -> Rect2:
+	var size: Vector2 = _move["hitbox_size"]
+	return Rect2(hitbox_shape.position - size / 2.0, size)
