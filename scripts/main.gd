@@ -1,14 +1,21 @@
 extends Node2D
-## The match: connects the wrestlers to the HUD, runs the "3, 2, 1, GO!"
-## countdown, shows KOs, and declares a winner.
+## The match: sets up the mode picked in the menu (Vs or Training),
+## connects the wrestlers to the HUD, runs the "3, 2, 1, GO!" countdown,
+## shows KOs, and declares a winner.
 
 ## Anyone past this rectangle loses a stock. It's a bit bigger than the
 ## 1280x720 screen, so you see people fly off before they're gone.
 @export var blast_zone := Rect2(-250, -450, 1780, 1350)
 @export var respawn_position := Vector2(640, 100)
+@export var bag_sprite_sheet: Texture2D   ## What the training punching bag looks like.
+@export_file("*.tscn") var menu_scene: String = "res://scenes/menu.tscn"
 
 var _game_over: bool = false
 var _message_id: int = 0  # Lets an old message timer know it's been replaced.
+var _training: bool = false
+var _combo: int = 0
+var _best_combo: int = 0
+var _combo_damage: float = 0.0
 
 @onready var p1: Wrestler = $Gameplay/Player1
 @onready var p2: Wrestler = $Gameplay/Player2
@@ -16,6 +23,7 @@ var _message_id: int = 0  # Lets an old message timer know it's been replaced.
 @onready var ring: StageBlock = $Gameplay/Ring
 @onready var arena: Arena = $Arena
 @onready var gameplay: Node2D = $Gameplay
+@onready var training_info: Label = $HUD/TrainingInfo
 
 
 func _ready() -> void:
@@ -25,6 +33,7 @@ func _ready() -> void:
 		w.ring = ring
 	p1.opponent = p2
 	p2.opponent = p1
+	_apply_settings()
 
 	# The 2D gameplay is hidden; players see the 3D arena built from it.
 	arena.setup(ring, $Gameplay/Floor, [p1, p2])
@@ -43,6 +52,62 @@ func _ready() -> void:
 	_countdown()
 
 
+## Read the menu's choices (GameSettings autoload). If the scene is run on
+## its own (F6), there are no settings and you get a 2-player Vs match.
+func _apply_settings() -> void:
+	var settings := get_node_or_null("/root/GameSettings")
+	if settings == null:
+		return
+	settings.apply_pad_mapping()
+	# Rumble a human player's controller when they get hit or slammed.
+	for i in 2:
+		var w: Wrestler = [p1, p2][i]
+		w.got_hit.connect(func(damage: float):
+			if w.brain == null: settings.rumble(i, 0.4, minf(damage / 15.0, 1.0), 0.15))
+		w.slammed.connect(func(strength: float):
+			if w.brain == null: settings.rumble(i, 0.2, minf(strength / 500.0, 1.0), 0.25))
+	_training = settings.mode == settings.Mode.TRAINING
+	if _training:
+		# Player 2 becomes a punching bag: never moves, never runs out of stocks.
+		p2.brain = CpuBrain.new("bag")
+		p2.infinite_stocks = true
+		p2.tag = "BAG"
+		if bag_sprite_sheet:
+			p2.sprite_sheet = bag_sprite_sheet
+		$HUD/P2Stocks.hide()
+		$HUD/P1Stocks.hide()
+		p1.infinite_stocks = true
+		p2.got_hit.connect(_on_bag_hit)
+		training_info.show()
+		_update_training_info()
+		return
+	for i in 2:
+		var w: Wrestler = [p1, p2][i]
+		w.stocks = settings.stocks
+		var level: String = settings.cpu_difficulty(i)
+		if level != "":
+			w.brain = CpuBrain.new(level)
+			w.tag = "CPU%d" % (i + 1)
+	$HUD/P1Name.text = p1.tag
+	$HUD/P2Name.text = p2.tag
+
+
+func _on_bag_hit(damage: float) -> void:
+	if p2.last_hit_was_combo and _combo > 0:
+		_combo += 1
+		_combo_damage += damage
+	else:
+		_combo = 1
+		_combo_damage = damage
+	_best_combo = maxi(_best_combo, _combo)
+	_update_training_info()
+
+
+func _update_training_info() -> void:
+	training_info.text = "TRAINING     Combo: %d hits, %d%%     Best: %d     R: reset bag     Esc: menu" \
+			% [_combo, int(_combo_damage), _best_combo]
+
+
 func _connect_hud(w: Wrestler, percent_label: Label, stocks_label: Label) -> void:
 	w.percent_changed.connect(_on_percent_changed.bind(percent_label))
 	w.stocks_changed.connect(_on_stocks_changed.bind(stocks_label))
@@ -58,15 +123,32 @@ func _countdown() -> void:
 	p1.can_act = true
 	p2.can_act = true
 	_show_message("GO!", 0.6)
+	if _training:
+		$HUD/P2Name.text = "BAG"
 
 
 func _process(_delta: float) -> void:
-	if _game_over and Input.is_action_just_pressed("restart"):
+	if Input.is_action_just_pressed("menu"):
+		get_tree().change_scene_to_file(menu_scene)
+		return
+	if _training and Input.is_action_just_pressed("restart"):
+		_reset_bag()
+	elif _game_over and Input.is_action_just_pressed("restart"):
 		get_tree().reload_current_scene()
 	# F1 swaps to the flat 2D view, handy for checking hitboxes.
 	if Input.is_action_just_pressed("toggle_view"):
 		gameplay.visible = not gameplay.visible
 		arena.visible = not gameplay.visible
+
+
+func _reset_bag() -> void:
+	p2.percent = 0.0
+	p2.percent_changed.emit(0.0)
+	p2.global_position = Vector2(820, 470)
+	p2.velocity = Vector2.ZERO
+	_combo = 0
+	_combo_damage = 0.0
+	_update_training_info()
 
 
 func _on_percent_changed(percent: float, label: Label) -> void:
@@ -90,7 +172,7 @@ func _on_eliminated(winner: Wrestler) -> void:
 	if _game_over:
 		return
 	_game_over = true
-	_show_message("%s WINS!\nPress R to play again" % winner.tag)
+	_show_message("%s WINS!\nR: play again     Esc: menu" % winner.tag)
 
 
 ## Show text in the middle of the screen. With a duration, it hides itself.

@@ -1,0 +1,197 @@
+class_name CpuBrain
+extends RefCounted
+## A computer player. Each frame it looks at the match and decides which
+## "buttons" to hold, and the wrestler reads those instead of the keyboard.
+## So the CPU plays by exactly the same rules as a person.
+##
+## Difficulty changes how often it thinks, how well it defends, and how
+## smart its choices are. "bag" never presses anything (training dummy).
+
+const SETTINGS := {
+	#            think every N frames, shield chance, mash per frame, mistakes, smart throws, recovers with knee
+	"easy":   {"think": 24, "shield": 0.0,  "mash": 0.04, "mistakes": 0.45, "smart": false, "knee": false},
+	"normal": {"think": 12, "shield": 0.25, "mash": 0.12, "mistakes": 0.2,  "smart": false, "knee": true},
+	"hard":   {"think": 5,  "shield": 0.55, "mash": 0.3,  "mistakes": 0.05, "smart": true,  "knee": true},
+	"bag":    {"think": 9999, "shield": 0.0, "mash": 0.0, "mistakes": 1.0,  "smart": false, "knee": false},
+}
+const ATTACK_RANGE := 70.0
+
+var difficulty: String
+var _cfg: Dictionary
+var _held := {}            ## action -> frames left to hold it.
+var _was_held := {}        ## What was held last frame, for "just pressed".
+var _queue: Array = []     ## Planned presses: [frames_from_now, action, hold_frames].
+var _cooldown: int = 0     ## Frames until the next decision.
+var _saw_attack: bool = false  ## Already decided how to react to their current attack.
+
+
+func _init(level: String = "normal") -> void:
+	difficulty = level
+	_cfg = SETTINGS.get(level, SETTINGS["normal"])
+
+
+# --- What the wrestler asks ---
+
+func is_pressed(action: String) -> bool:
+	return _held.has(action)
+
+
+func is_just_pressed(action: String) -> bool:
+	return _held.has(action) and not _was_held.has(action)
+
+
+func axis() -> float:
+	return (1.0 if is_pressed("right") else 0.0) - (1.0 if is_pressed("left") else 0.0)
+
+
+# --- Thinking ---
+
+func think(me: Wrestler, _delta: float) -> void:
+	_advance_buttons()
+	if difficulty == "bag" or not me.can_act or me.opponent == null:
+		return
+	var foe := me.opponent
+	_cooldown -= 1
+
+	match me.state:
+		Wrestler.State.GRABBED, Wrestler.State.KNOCKDOWN:
+			if randf() < float(_cfg["mash"]):  # Mash to escape / get up.
+				_tap(["attack", "jump", "grab"].pick_random())
+		Wrestler.State.HOLDING:
+			if _cooldown <= 0:
+				_tap(_pick_throw(me, foe))
+				_cooldown = _cfg["think"]
+		Wrestler.State.NORMAL, Wrestler.State.RUNNING:
+			_neutral(me, foe)
+
+
+func _neutral(me: Wrestler, foe: Wrestler) -> void:
+	var dx := foe.global_position.x - me.global_position.x
+	var toward := "right" if dx > 0.0 else "left"
+	var away := "left" if dx > 0.0 else "right"
+	var ring := me.ring
+
+	# 1. Falling toward the pit: get back.
+	if not me.is_on_floor() and (me.global_position.x < 120.0 or me.global_position.x > 1160.0
+			or me.global_position.y > 600.0):
+		_recover(me)
+		return
+
+	# 2. Down on the ringside floor while they're in the ring: climb back in.
+	var in_ring_x := absf(me.global_position.x - ring.global_position.x) < ring.width / 2.0
+	var foe_in_ring_x := absf(foe.global_position.x - ring.global_position.x) < ring.width / 2.0
+	if me.global_position.y > ring.global_position.y + 20.0 and foe_in_ring_x and me.is_on_floor():
+		var to_ring := "right" if ring.global_position.x > me.global_position.x else "left"
+		_hold(to_ring, 3)
+		if absf(me.global_position.x - ring.global_position.x) < ring.width / 2.0 + 70.0:
+			_tap("jump")
+			_plan(14, "jump", 2)
+		return
+	# They went outside the ring: roll under the ropes after them.
+	if in_ring_x and not foe_in_ring_x and me.is_on_floor():
+		_hold(toward, 3)
+		_hold("down", 3)
+		return
+
+	if me.state == Wrestler.State.RUNNING:
+		# Off the ropes: running lariat if they're in front, otherwise stop.
+		if signf(dx) == me.facing and absf(dx) < 150.0:
+			_tap("heavy")
+		elif signf(dx) != me.facing:
+			_tap(away if me.facing == 1 else toward)  # Tap back to brake.
+		return
+
+	# 3. Defend: shield when they wind up a strike at us. (Decided once per
+	# attack, so a higher shield chance really means "reads you more often".)
+	var foe_striking := foe.state == Wrestler.State.ATTACK and foe.current_move != "grab"
+	if foe_striking and not _saw_attack and absf(dx) < 140.0 and me.is_on_floor():
+		_saw_attack = true
+		if randf() < float(_cfg["shield"]):
+			_hold("shield", 18)
+			_cooldown = 18
+			return
+	if not foe_striking:
+		_saw_attack = false
+
+	# 4. Get in range.
+	if absf(dx) > ATTACK_RANGE:
+		_hold(toward, 2)
+		# They're coming off the ropes at us: lariat them on the way in.
+		if foe.state == Wrestler.State.RUNNING and signf(foe.velocity.x) == -signf(dx) and absf(dx) < 170.0:
+			_tap("heavy")
+		return
+
+	if _cooldown > 0:
+		return
+	_cooldown = _cfg["think"]
+	if randf() < float(_cfg["mistakes"]):
+		_hold(away, 8)  # Hesitate. Easy CPUs do this a lot.
+		return
+
+	# 5. Pick an attack.
+	_hold(toward, 2)  # Face them.
+	if foe.is_lying():
+		_tap("jump")
+		_hold("down", 18)
+		_plan(14, "attack", 2)  # Elbow drop!
+	elif foe.global_position.y < me.global_position.y - 60.0:
+		_hold("up", 3)
+		_tap("heavy")  # Uppercut someone above us.
+	else:
+		var r := randf()
+		if r < 0.35 and foe.is_on_floor():
+			_tap("grab")
+		elif r < 0.6:
+			_tap("attack")
+		elif r < 0.85:
+			_tap("heavy")
+		else:
+			_hold("up", 3)
+			_tap("heavy")
+
+
+func _pick_throw(me: Wrestler, foe: Wrestler) -> String:
+	var forward := "right" if me.facing == 1 else "left"
+	var back := "left" if me.facing == 1 else "right"
+	if _cfg["smart"] and foe.percent >= 110.0:
+		return "attack"  # Hip toss: the throw that can win a ring-out.
+	return [forward, back, "up", "down", "attack"].pick_random()
+
+
+func _recover(me: Wrestler) -> void:
+	var to_center := "right" if me.global_position.x < 640.0 else "left"
+	_hold(to_center, 3)
+	if me.velocity.y > 0.0 and me._jumps_left > 0:
+		_tap("jump")
+	elif me.velocity.y > 0.0 and _cfg["knee"] and not me._rising_knee_used:
+		_hold("up", 3)
+		_tap("heavy")  # Rising knee for extra height.
+
+
+# --- Button helpers ---
+
+func _hold(action: String, frames: int) -> void:
+	_held[action] = maxi(int(_held.get(action, 0)), frames)
+
+
+## A tap must be released first, or it won't count as a new press.
+func _tap(action: String) -> void:
+	if not _was_held.has(action):
+		_hold(action, 2)
+
+
+func _plan(delay: int, action: String, frames: int) -> void:
+	_queue.append([delay, action, frames])
+
+
+func _advance_buttons() -> void:
+	_was_held = _held.duplicate()
+	for action in _held.keys():
+		_held[action] -= 1
+		if _held[action] <= 0:
+			_held.erase(action)
+	for step in _queue.duplicate():
+		step[0] -= 1
+		if step[0] <= 0:
+			_hold(step[1], step[2])
+			_queue.erase(step)
