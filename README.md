@@ -284,20 +284,33 @@ Each player has a **meter** under their stocks. It fills as you deal damage
 3. **Finisher button** (Y on a pad, R / Numpad 5 for the keyboards) next to
    them, or while holding them: the finisher. It can't be blocked or escaped,
    works on someone shielding, dizzy or lying down, and plays as its own
-   close-up scene with letterbox bars and a split second of slow motion when
-   it lands.
+   show: a freeze-frame and flash as it starts, the house lights go down
+   with one spotlight on the ring, cameras flash in the crowd, the camera
+   swings round to a low angle, slow motion at the top of every leap, and a
+   white flash, shockwave and freeze when it lands.
 
 | Wrestler | Finisher |
 |---|---|
-| Hurricane Hank | **Hurricane Leg Drop**: boot to the face, cup an ear to the crowd, leap and drop the leg (26%) |
-| Dazzlin' Duke | **Diamond Elbow from the Sky**: uppercut, point to the sky, leap off-screen and come down elbow first (25%) |
-| El Rayo | **Lightning Springboard**: two jabs, run at the ropes, springboard, flip and dropkick (22%) |
-| The Boulder | **The Boulder Slam**: scoop them up, hold them overhead, slam them down (24%) |
+| Hurricane Hank | **Hurricane Leg Drop**: shrugs off three punches while powering up, wags a finger, three big right hands, Irish whip, big boot on the rebound, cups an ear to both sides of the crowd, runs the ropes and drops the leg (26%) |
+| Dazzlin' Duke | **Diamond Elbow from the Sky**: uppercut lays them out, struts to the corner, climbs to the top rope, points to the sky, and comes down elbow first from way up high (25%) |
+| El Rayo | **Relampago Swing**: whips them into the ropes, kicks them in the gut so they double over by the ropes, throws up the hand signs ("UNO... DOS..."), slides out to the apron, swings all the way round the top rope to kick them in the face, then springboards back in with a flipping splash (22%) |
+| The Boulder | **The Boulder Slam**: ducks their lariat, raises the eyebrow, two jabs, scoops them up across his chest, hoists them high and drives them down, then flexes for the people (24%) |
 
 Each finisher is a timeline of poses and positions in `scripts/finishers.gd`,
-so they're easy to tweak or add to. Signals for sound and the crowd (on each
-Wrestler): `meter_changed`, `signature_landed`, `finisher_ready_changed`,
-`finisher_started` and `finisher_impact`.
+with "beats" (smaller hits, rope rattles, bumps on the canvas), on-screen
+"calls", slow-motion windows and a "rope" setting for ones that use the
+ropes. They're easy to tweak or add to. Signals for sound and the crowd (on
+each Wrestler): `meter_changed`, `signature_landed`, `finisher_ready_changed`,
+`finisher_started`, `finisher_beat`, `finisher_call` and `finisher_impact`.
+
+## Hit effects
+Every strike flashes where it connects (`scripts/impact_fx.gd`): a pixel
+starburst and shockwave ring, sparks, and a pop of light, all bigger for
+heavier hits, with a blue spark on a block. Slams send a shockwave across
+the canvas. Hitstop grows with damage (a lariat freezes about 0.15s), the
+camera kicks in on big hits, the one getting hit snaps back, big launches
+spin, and spears, dives and launches leave afterimages. The `struck` signal
+on Wrestler says where a hit landed.
 
 ## Items: chairs, tables and ladders
 Every 7 to 12 seconds an item drops into the ring (or out on the floor).
@@ -489,8 +502,9 @@ From this folder, with Godot on your PATH:
 godot --headless -s tests/sim_test.gd
 godot --headless -s tests/mode_test.gd
 godot --headless -s tests/items_test.gd
-godot --headless -s tests/depth_test.gd
 godot --headless -s tests/audio_test.gd
+godot --headless -s tests/depth_test.gd
+godot --headless -s tests/finisher_test.gd
 godot --headless --fixed-fps 60 -s tests/match_types_test.gd
 godot --headless --fixed-fps 60 -s tests/arena_test.gd
 ```

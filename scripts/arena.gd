@@ -28,11 +28,18 @@ var _cheer: float = 0.0
 var _briefcase: Node2D
 var _briefcase_view: Node3D
 var _cable: MeshInstance3D
+var _flash_left: float = 0.0          ## Finisher: crowd camera flashes keep going off this long.
+var _next_flash: float = 0.0
+var _spotlight_energy: float = 3.0
+var _dim: float = 0.0                 ## 0 = normal lights, 1 = dark arena with one spotlight (finishers).
+var _fill_energy: Dictionary = {}
 var _walls := Rect2()                 ## The barricades, in 2D: x, and depth as y.
 var _prop_views := {}                 ## StageBlock -> [whole Node3D, broken Node3D].
 var backstage: bool = false           ## Backstage Brawl: a corridor, no ring or crowd. Set by main.gd.
 
 @onready var camera: RingCamera = $Camera3D
+@onready var fx: ImpactFx = ImpactFx.new()
+@onready var spotlight: SpotLight3D = $RingSpotlight
 
 
 ## Turn a 2D gameplay position (plus a depth in pixels, + toward the camera,
@@ -43,6 +50,10 @@ static func to_3d(p: Vector2, depth: float = 0.0) -> Vector3:
 
 ## Called by main.gd once the 2D gameplay nodes exist.
 func setup(ring: StageBlock, ringside_floor: StageBlock, wrestlers: Array, walls: Rect2) -> void:
+	add_child(fx)
+	_spotlight_energy = spotlight.light_energy
+	for light in [$WarmFill, $CoolFill, $CrowdLight]:
+		_fill_energy[light] = light.light_energy
 	_ring = ring
 	_walls = walls
 	if backstage:
@@ -248,6 +259,20 @@ func cheer() -> void:
 	_cheer = 1.0
 
 
+## Finisher: drop the house lights, put one hot spotlight on `where` and set
+## off the crowd's cameras for `seconds`. Call lights_up() when it's over.
+func spotlight_on(where: Vector3, seconds: float) -> void:
+	_flash_left = seconds
+	var tween := create_tween()
+	tween.tween_property(self, "_dim", 1.0, 0.25)
+	spotlight.position = Vector3(where.x, 7, where.z + 1.5)
+
+
+func lights_up() -> void:
+	_flash_left = 0.0
+	create_tween().tween_property(self, "_dim", 0.0, 0.5)
+
+
 func _process(delta: float) -> void:
 	# Side ropes wobble after someone bounces off them.
 	if _ring and not _side_ropes.is_empty():
@@ -256,6 +281,20 @@ func _process(delta: float) -> void:
 		_side_ropes[1].position.x = wobble
 		_depth_ropes[0].position.z = -wobble
 		_depth_ropes[1].position.z = wobble
+	# Finishers: dim the house lights and pop camera flashes in the stands.
+	for light in _fill_energy:
+		light.light_energy = _fill_energy[light] * (1.0 - 0.75 * _dim)
+	spotlight.light_energy = _spotlight_energy * (1.0 + 0.6 * _dim)
+	spotlight.spot_angle = lerpf(40.0, 24.0, _dim)
+	if _dim < 0.01:
+		spotlight.position = spotlight.position.lerp(Vector3(0, 7, 1.5), 1.0 - exp(-4.0 * delta))
+	if _flash_left > 0.0 and not _crowd.is_empty():
+		_flash_left -= delta
+		_next_flash -= delta
+		while _next_flash <= 0.0:
+			_next_flash += randf_range(0.03, 0.12)
+			var fans: Sprite3D = _crowd[randi() % _crowd.size()]
+			fx.camera_flash(fans.global_position + Vector3(randf_range(-0.6, 0.6), randf_range(-0.1, 0.3), 0.1))
 	# Crowd bobs a little all the time, and jumps when someone gets KO'd.
 	_cheer = maxf(_cheer - delta * 0.6, 0.0)
 	var t := Time.get_ticks_msec() / 1000.0

@@ -34,6 +34,9 @@ signal stock_lost
 signal eliminated  ## Emitted when the last stock is gone.
 signal got_hit(damage: float)  ## The 3D camera shakes on this.
 signal slammed(strength: float)  ## Hit the canvas: dust, rope rattle, camera shake.
+## A strike connected with us at `contact` (2D, global): the hit flash goes
+## there. `power` is about the damage; `dir` is which way it was going.
+signal struck(contact: Vector2, power: float, dir: int, blocked: bool)
 signal high_flying(bonus: float)  ## Landed a dive from way up high (main.gd cheers).
 signal table_broken  ## Went through a table.
 signal prop_broken(block: StageBlock)  ## Went through an announce table (or a crate backstage).
@@ -52,6 +55,8 @@ signal signature_landed(move_name: String)  ## Our finisher is now ready for a f
 signal finisher_ready_changed(ready: bool)
 signal finisher_started(move_name: String)
 signal finisher_impact(move_name: String)   ## The moment it lands.
+signal finisher_beat(power: float)           ## A smaller hit along the way (finishers.gd "beats").
+signal finisher_call(text: String)           ## Something to shout on screen ("UNO!").
 # Pins and submissions. The attacker emits these:
 signal pin_started
 signal pin_count(count: int)                ## The referee's 1, 2 (and 3).
@@ -289,6 +294,7 @@ const THROWS := {
 
 const BODY_SIZE := Vector2(44, 100)   ## Feet are at the origin (0, 0).
 const HITLAG := 0.06                  ## Tiny freeze on hit. Makes hits feel heavy.
+const HITLAG_PER_DAMAGE := 0.006      ## ...plus this much per 1% it does: a lariat freezes ~0.15s.
 const SHIELD_DRAIN := 12.0            ## Shield points lost per second held.
 const SHIELD_REGEN := 8.0             ## Shield points regained per second.
 const HOLD_DISTANCE := 46.0           ## How far in front a held opponent is.
@@ -478,6 +484,9 @@ var _cinematic_anchor := Vector2.ZERO
 var _cinematic_facing: int = 1
 var _cinematic_partner: Wrestler = null
 var _cinematic_hit: bool = false
+var _cinematic_from: Array = [Vector2.ZERO, Vector2.ZERO]  ## Where we both were when it started.
+var _cinematic_from_depth: Array = [0.0, 0.0]
+var _cinematic_depth: float = 0.0     ## The line the finisher plays out on.
 var _hold_target: Wrestler = null      ## Who we're pinning or submitting.
 var last_victim: Wrestler = null       ## Who we just pinned (or made tap), for main.gd.
 var _hold_timer: float = 0.0
@@ -1472,7 +1481,7 @@ func _check_hitbox() -> void:
 				move = move.duplicate()  # (_scaled hands back the table entry itself when nothing changes.)
 				move["base_knockback"] = float(_move["base_knockback"]) * (1.0 + bonus * 0.3)
 			if target.receive_hit(move, self):
-				_hitlag_left = HITLAG + float(move["damage"]) * 0.004
+				_hitlag_left = HITLAG + float(move["damage"]) * HITLAG_PER_DAMAGE
 				_move_connected = true
 				if SIGNATURES.has(current_move) and target.state != State.SHIELD:
 					_finisher_ready_left = FINISHER_WINDOW
@@ -1595,11 +1604,23 @@ func _start_finisher(target: Wrestler) -> void:
 	_cinematic_hit = false
 	_cinematic_partner = target
 	facing = 1 if target.global_position.x >= global_position.x else -1
+	var in_ring := ring != null and absf(global_position.y - ring.global_position.y) < 5.0 \
+			and ring.inside_ropes(global_position.x, depth)
+	var rope_at := float(_cinematic.get("rope", 0.0))
+	if in_ring and rope_at != 0.0:
+		# This one uses the ropes: work toward whichever side is nearer, so a
+		# rope ends up `rope_at` in front of us (or behind, if it's negative).
+		var nearer := -1 if global_position.x - ring.rope_left() < ring.rope_right() - global_position.x else 1
+		facing = nearer if rope_at > 0.0 else -nearer
 	_cinematic_facing = facing
+	_cinematic_from = [global_position, target.global_position]
 	# Keep the whole show inside the ring: leave room in front (and behind,
 	# for run-ups off the ropes).
 	_cinematic_anchor = global_position
-	if ring and absf(global_position.y - ring.global_position.y) < 5.0:
+	if in_ring and rope_at != 0.0:
+		var rope_x := ring.rope_right() if facing * signf(rope_at) > 0.0 else ring.rope_left()
+		_cinematic_anchor.x = rope_x - rope_at * facing
+	elif ring and absf(global_position.y - ring.global_position.y) < 5.0:
 		var front := 0.0
 		var back := 0.0
 		for track in [_cinematic["attacker"], _cinematic["victim"]]:
@@ -1611,6 +1632,10 @@ func _start_finisher(target: Wrestler) -> void:
 		_cinematic_anchor.x = clampf(_cinematic_anchor.x, lo, hi)
 	if ring and ring.inside_ropes(global_position.x, depth):
 		depth = clampf(depth, ring.rope_back() + 40.0, ring.rope_front() - 40.0)
+		if _cinematic.get("corner", false):
+			depth = ring.rope_back() + 30.0  # Up by the back turnbuckle, where everyone can see.
+	_cinematic_from_depth = [depth, target.depth]
+	_cinematic_depth = depth
 	target.depth = depth  # The whole show happens on our line.
 	for w in [self, target]:
 		w.velocity = Vector2.ZERO
@@ -1631,8 +1656,15 @@ func _state_finisher(delta: float) -> void:
 	if target == null or not is_instance_valid(target):
 		_end_finisher()
 		return
+	var before := _cinematic_time
 	_cinematic_time += delta
 	_place_cinematic()
+	for beat in _cinematic.get("beats", []):
+		if before < float(beat[0]) and _cinematic_time >= float(beat[0]):
+			_finisher_beat(target, float(beat[1]), beat[2] if beat.size() > 2 else "victim")
+	for call in _cinematic.get("calls", []):
+		if before < float(call[0]) and _cinematic_time >= float(call[0]):
+			finisher_call.emit(call[1])
 	if not _cinematic_hit and _cinematic_time >= float(_cinematic["impact"]):
 		_cinematic_hit = true
 		var damage := float(_cinematic["damage"]) * power
@@ -1649,14 +1681,46 @@ func _state_finisher(delta: float) -> void:
 		_end_finisher()
 
 
-## Put both of us where the timeline says.
+## Something happens along the way (finishers.gd "beats"): all show, no damage.
+func _finisher_beat(target: Wrestler, power: float, kind: String) -> void:
+	match kind:
+		"victim", "attacker":
+			# A strike: a flash on whoever got hit, at head height on the hitter's side.
+			var hit := target if kind == "victim" else self
+			var dir := _cinematic_facing if kind == "victim" else -_cinematic_facing
+			hit._flash_left = 0.1
+			hit.struck.emit(hit._contact_point(hit) + Vector2(-dir * 14.0, -18.0), power, dir, false)
+		"slam":
+			target.slammed.emit(power * 40.0)  # Hit the canvas.
+		"ropes":
+			if ring:
+				ring.shake_ropes()
+	finisher_beat.emit(power if kind != "ropes" else power * 0.3)
+
+
+## How far into our finisher we are (seconds), or -1 when not doing one.
+func finisher_time() -> float:
+	return _cinematic_time if state == State.FINISHER else -1.0
+
+
+## Who's on the receiving end of our finisher.
+func finisher_target() -> Wrestler:
+	return _cinematic_partner if state == State.FINISHER else null
+
+
+## Put both of us where the timeline says. For the first moment we slide
+## over from wherever we really were, so nobody pops into place.
 func _place_cinematic() -> void:
 	var t := _cinematic_time
-	for pair in [[self, "attacker"], [_cinematic_partner, "victim"]]:
+	var blend := smoothstep(0.0, float(_cinematic.get("blend", 0.3)), t)
+	for i in 2:
+		var pair: Array = [[self, "attacker"], [_cinematic_partner, "victim"]][i]
 		var w: Wrestler = pair[0]
 		var k := Finishers.sample(_cinematic[pair[1]], t)
-		var offset: Vector2 = k[0]
-		w.global_position = _cinematic_anchor + Vector2(offset.x * _cinematic_facing, offset.y)
+		var offset: Vector2 = k[0] + Finishers.tremble(_cinematic, pair[1], t)
+		var spot := _cinematic_anchor + Vector2(offset.x * _cinematic_facing, offset.y)
+		w.global_position = _cinematic_from[i].lerp(spot, blend)
+		w.depth = lerpf(_cinematic_from_depth[i], _cinematic_depth + float(k[4]), blend)
 		w.pose_override = k[1]
 		w.carry_rotation = float(k[2]) * TAU * _cinematic_facing
 		var faces := _cinematic_facing if pair[1] == "attacker" else -_cinematic_facing
@@ -2103,6 +2167,7 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 		_shield_hp -= damage * 1.5
 		velocity.x = signf(global_position.x - attacker.global_position.x) * 220.0
 		_hitlag_left = HITLAG
+		struck.emit(_contact_point(attacker), damage, attacker.facing, true)
 		if _shield_hp <= 0.0:
 			_break_shield()
 		return true
@@ -2110,6 +2175,7 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 	percent += damage
 	percent_changed.emit(percent)
 	got_hit.emit(damage)
+	struck.emit(_contact_point(attacker), damage, attacker.facing if attacker != self else facing, false)
 	set_meter(meter + damage * METER_PER_DAMAGE_TAKEN)
 	if attacker != self:
 		attacker.set_meter(attacker.meter + damage * METER_PER_DAMAGE_DEALT)
@@ -2153,13 +2219,30 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 	_set_lying(false)
 	_tumbling = knockback >= TUMBLE_KNOCKBACK
 	_stun_left = 0.1 + knockback * 0.0005  # Bigger hits stun longer.
-	_hitlag_left = HITLAG + damage * 0.004
+	_hitlag_left = HITLAG + damage * HITLAG_PER_DAMAGE
 	_flash_left = 0.12
 	_fast_falling = false
 	_whipped = false
 	_holder = null
 	carry_rotation = 0.0
 	return true
+
+
+## Where `attacker`'s hitbox meets our body: the middle of the overlap (or
+## the closest point on us, for throws and anything without a live hitbox).
+func _contact_point(attacker: Wrestler) -> Vector2:
+	var body := Rect2(hurtbox_shape.position - (hurtbox_shape.shape as RectangleShape2D).size / 2.0,
+			(hurtbox_shape.shape as RectangleShape2D).size)
+	body.position += global_position
+	if attacker != self and attacker.state == State.ATTACK and not attacker._move.is_empty():
+		var hit := attacker.hitbox_rect()
+		hit.position += attacker.global_position
+		var overlap := body.intersection(hit)
+		if overlap.has_area():
+			return overlap.get_center()
+		return Vector2(clampf(hit.get_center().x, body.position.x, body.end.x),
+				clampf(hit.get_center().y, body.position.y, body.end.y))
+	return body.get_center()
 
 
 ## A slam (suplex, DDT, press): bounce off the canvas and stay down.
@@ -2284,6 +2367,11 @@ func _set_lying(lying: bool) -> void:
 
 func is_lying() -> bool:
 	return _lying
+
+
+## Launched hard and flying (lands in a knockdown unless we act first).
+func is_tumbling() -> bool:
+	return _tumbling and state == State.HITSTUN
 
 
 func is_bouncing() -> bool:

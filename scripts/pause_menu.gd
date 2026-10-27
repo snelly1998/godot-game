@@ -120,6 +120,7 @@ func open() -> void:
 		return
 	visible = true
 	get_tree().paused = true
+	Engine.time_scale = 1.0  # Out of any slow motion (main.gd puts it back when we unpause).
 	main.get_node("HUD").hide()
 	_hitbox_button.text = "Hitboxes: " + ("On" if _settings().show_hitboxes else "Off")
 	_status.text = ""

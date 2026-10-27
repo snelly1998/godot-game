@@ -85,7 +85,7 @@ func _run() -> void:
 	check(p2.state == Wrestler.State.FINISHED, "can't escape it")
 	var before := p2.percent
 	var frames := 0
-	while p1.state == Wrestler.State.FINISHER and frames < 400: await wait(1); frames += 1
+	while p1.state == Wrestler.State.FINISHER and frames < 1200: await wait(1); frames += 1
 	print("   finisher took %d frames (%.2fs)" % [frames, frames / 60.0])
 	await wait(2)
 	check(impact[0] and p2.percent >= before + 26.0, "it lands for big damage (%.0f%%)" % p2.percent)
@@ -106,12 +106,17 @@ func _run() -> void:
 			var lo := 2000.0
 			var hi := -2000.0
 			var n := 0
-			while p1.state == Wrestler.State.FINISHER and n < 400:
+			while p1.state == Wrestler.State.FINISHER and n < 1200:
 				await wait(1); n += 1
 				for w in [p1, p2]:
 					lo = minf(lo, w.global_position.x); hi = maxf(hi, w.global_position.x)
-			check(ok and p2.state == Wrestler.State.KNOCKDOWN and lo > p1.ring.rope_left() - 5.0 and hi < p1.ring.rope_right() + 5.0,
-					"%s from x %d plays through inside the ropes (%.0f to %.0f)" % [id, side[0], lo, hi])
+			# Rope finishers can go out to the apron (and swing out over the floor).
+			var slack := 5.0 if not Finishers.TIMELINES[id].has("rope") else 70.0
+			check(ok and p2.state == Wrestler.State.KNOCKDOWN and lo > p1.ring.rope_left() - slack and hi < p1.ring.rope_right() + slack,
+					"%s from x %d plays through inside the ring (%.0f to %.0f)" % [id, side[0], lo, hi])
+			check(p1.global_position.x > p1.ring.rope_left() and p1.global_position.x < p1.ring.rope_right()
+					and p2.global_position.x > p1.ring.rope_left() and p2.global_position.x < p1.ring.rope_right(),
+					"%s ends with both back inside the ropes" % id)
 			await wait(220)
 
 	# The window runs out.

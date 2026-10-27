@@ -14,7 +14,8 @@ enum Frame { IDLE, WALK_A, WALK_B, RUN, AIR, JAB, LARIAT, UPPERCUT, KICK,
 		RUN_0, RUN_1, RUN_2, RUN_3, RUN_4, RUN_5, BREATHE,
 		CROUCH, RISE, APEX, FALL, TUCK,
 		JAB_WIND, LARIAT_WIND, UPPERCUT_WIND, BOOT_WIND, HEADBUTT_WIND, SWEEP_WIND,
-		SPEAR_WIND, STOMP_WIND, GRAB_WIND, ELBOW_WIND, KICK_WIND, LEGDROP_WIND }
+		SPEAR_WIND, STOMP_WIND, GRAB_WIND, ELBOW_WIND, KICK_WIND, LEGDROP_WIND,
+		SWING, SWING_KICK, DOUBLED, SPLASH, SIGN, FLEX, POINT, POINT_UP, PERCH, HULK, CRADLE, SLAM_KNEEL }
 
 const WALK_CYCLE := [Frame.WALK_0, Frame.WALK_1, Frame.WALK_2, Frame.WALK_3,
 		Frame.WALK_4, Frame.WALK_5, Frame.WALK_6, Frame.WALK_7]
@@ -60,6 +61,12 @@ const BREATHE_TIME := 0.7              ## Idle breathing: in, then out.
 const LAND_TIME := 0.09                ## Crouch this long after landing.
 const FLIP_TIME := 0.38                ## A double jump is a front flip this long.
 const APEX_SPEED := 220.0              ## Slower than this up or down = top of the jump.
+const GHOST_SPEED := 5.5               ## Moving faster than this (m/s) in a big move leaves afterimages.
+const GHOST_EVERY := 0.035             ## Seconds between afterimages.
+const GHOST_LIFE := 0.22
+## Moves fast enough to leave afterimages behind.
+const BLUR_MOVES := ["running_lariat", "spear", "running_spear", "dropkick", "flying_elbow",
+		"signature_spear", "signature_rocket", "signature_elbow", "rising_knee", "leg_drop", "elbow_drop"]
 
 var wrestler: Wrestler                ## Set by arena.gd.
 var _cycle: float = 0.0               ## 0..1 through the walk or run cycle.
@@ -70,6 +77,14 @@ var _was_on_floor: bool = true
 var _last_vy: float = 0.0
 var _last_facing: int = 1
 var _sprite_y: float = 0.0            ## Sprite height that keeps the feet on the mat.
+var _recoil: float = 0.0              ## Head snapped back by a hit (radians), springs back.
+var _shake: float = 0.0               ## How hard to rattle during hitlag (bigger hits, bigger rattle).
+var _lunge: float = 0.0               ## Thrown forward into a strike (meters), eases back.
+var _spin: float = 0.0                ## Tumbling through the air after a big launch.
+var _was_active: bool = false         ## Our move's hitbox was out last frame.
+var _last_state: int = -1
+var _last_pos := Vector3.ZERO
+var _ghost_left: float = 0.0
 
 @onready var pivot: Node3D = $Pivot
 @onready var sprite: Sprite3D = $Pivot/Sprite3D
@@ -93,13 +108,38 @@ func _ready() -> void:
 	# Each view needs its own debug material so the colors don't clash.
 	hitbox_debug.material_override = hitbox_debug.material_override.duplicate()
 	wrestler.slammed.connect(_on_slammed)
+	wrestler.struck.connect(_on_struck)
 
 
-## Puff of dust off the canvas. Bigger slams kick up more.
+func _fx() -> ImpactFx:
+	var arena := get_parent() as Arena
+	return arena.fx if arena and arena.fx.is_inside_tree() else null
+
+
+## Puff of dust off the canvas, plus a shockwave and a flash for real slams.
+## Bigger slams kick up more.
 func _on_slammed(strength: float) -> void:
 	dust.amount = clampi(int(strength / 12.0), 6, 40)
-	dust.global_position = Vector3(position.x, shadow.global_position.y, position.z)
+	var mat := Vector3(position.x, shadow.global_position.y if shadow.visible else position.y, position.z)
+	dust.global_position = mat
 	dust.restart()
+	# Flattened against the canvas for a moment.
+	var k := clampf(strength / 700.0, 0.15, 1.0)
+	sprite.scale = Vector3(1.0 + 0.3 * k, 1.0 - 0.35 * k, 1.0)
+	if _fx():
+		_fx().slam(mat, strength)
+
+
+## A strike connected: flash at the contact point, snap our head back.
+func _on_struck(contact: Vector2, power: float, dir: int, blocked: bool) -> void:
+	if _fx():
+		_fx().hit(Arena.to_3d(contact, wrestler.depth), power, dir, blocked)
+	if blocked:
+		return
+	var k := clampf(power / 14.0, 0.25, 1.2)
+	_recoil = -dir * 0.45 * k           # Top of the sprite snaps the way the hit went.
+	_shake = 0.03 + 0.05 * k
+	sprite.scale = Vector3(1.0 - 0.18 * k, 1.0 + 0.12 * k, 1.0)
 
 func _process(delta: float) -> void:
 	visible = wrestler.is_in_play() or wrestler.state == Wrestler.State.APRON
@@ -110,7 +150,7 @@ func _process(delta: float) -> void:
 
 	# 2D's y axis points down and 3D's points up, so rotations flip sign.
 	_update_motion(delta)
-	pivot.rotation.z = -wrestler.carry_rotation
+	pivot.rotation.z = -wrestler.carry_rotation + _body_lean(delta)
 	if _flip_left > 0.0:
 		pivot.rotation.z -= wrestler.facing * TAU * (1.0 - _flip_left / FLIP_TIME)
 	sprite.flip_h = wrestler.facing < 0
@@ -128,9 +168,11 @@ func _process(delta: float) -> void:
 		color.a = 0.3
 	sprite.modulate = color * wrestler.tint
 
-	# Shake in place during hitlag.
+	# Shake in place during hitlag, and lunge into strikes.
 	var shaking := wrestler.is_hitlagged() and wrestler.state == Wrestler.State.HITSTUN
-	sprite.position.x = randf_range(-0.04, 0.04) if shaking else 0.0
+	_lunge = lerpf(_lunge, 0.0, 1.0 - exp(-14.0 * delta))
+	sprite.position.x = (randf_range(-_shake, _shake) if shaking else 0.0) + _lunge * wrestler.facing
+	_update_ghosts(delta)
 
 	shield.visible = wrestler.state == Wrestler.State.SHIELD
 	shield.scale = Vector3.ONE * (0.5 + 0.5 * wrestler.shield_ratio())
@@ -230,9 +272,81 @@ func _update_motion(delta: float) -> void:
 		_flip_left = 0.0
 	if wrestler.facing != _last_facing and free and on_floor:
 		sprite.scale.x = 0.6  # Pivot on the spot instead of snapping round.
+	# The hitbox just came out: throw the whole body into it.
+	var active := wrestler.state == Wrestler.State.ATTACK and wrestler.is_hitbox_active()
+	if active and not _was_active and wrestler.current_move != "grab":
+		var big := float(wrestler._move.get("damage", 5.0)) >= 9.0
+		sprite.scale = Vector3(1.22 if big else 1.12, 0.9 if big else 0.95, 1.0)
+		_lunge = 0.16 if big else 0.08
+	_was_active = active
+	if wrestler.state != _last_state:
+		match wrestler.state:
+			Wrestler.State.GETUP:
+				sprite.scale = Vector3(0.88, 1.14, 1.0)  # Spring up off the mat.
+			Wrestler.State.THROWING:
+				sprite.scale = Vector3(1.1, 0.9, 1.0)    # Brace for the lift.
+	_last_state = wrestler.state
 	_last_facing = wrestler.facing
 	_was_on_floor = on_floor
 	_last_vy = vy
+
+
+## Tilt the whole body: snapped back by hits, spinning when launched,
+## leaning into a run, swaying when dizzy.
+func _body_lean(delta: float) -> float:
+	_recoil = lerpf(_recoil, 0.0, 1.0 - exp(-9.0 * delta))
+	if wrestler.is_tumbling() and wrestler.pose_override == "":
+		# Spin with the launch, faster the harder we're flying.
+		var speed := wrestler.velocity.length()
+		_spin -= signf(wrestler.velocity.x) * clampf(speed / 90.0, 4.0, 16.0) * delta
+	else:
+		# Come out of the spin by the shortest way round.
+		_spin = lerp_angle(_spin, 0.0, 1.0 - exp(-12.0 * delta))
+	var lean := _recoil + _spin
+	match wrestler.state:
+		Wrestler.State.RUNNING:
+			if wrestler.is_on_floor():
+				lean -= wrestler.facing * 0.12
+		Wrestler.State.DIZZY:
+			lean += sin(Time.get_ticks_msec() / 160.0) * 0.12
+	return lean
+
+
+## Afterimages behind anything fast and big: spears, dives, people flying
+## off a lariat, finishers.
+func _update_ghosts(delta: float) -> void:
+	var pos := position
+	var speed := (pos - _last_pos).length() / maxf(delta, 0.0001)
+	_last_pos = pos
+	_ghost_left -= delta
+	if speed < GHOST_SPEED or speed > 60.0 or _ghost_left > 0.0:
+		return  # (A huge jump is a respawn or a teleport, not a move.)
+	var fast := false
+	match wrestler.state:
+		Wrestler.State.ATTACK:
+			fast = BLUR_MOVES.has(wrestler.current_move)
+		Wrestler.State.HITSTUN:
+			fast = wrestler.is_tumbling()
+		Wrestler.State.FINISHER, Wrestler.State.FINISHED, Wrestler.State.GRABBED, Wrestler.State.THROWING:
+			fast = true
+	if not fast:
+		return
+	_ghost_left = GHOST_EVERY
+	var ghost := Sprite3D.new()
+	ghost.texture = sprite.texture
+	ghost.hframes = sprite.hframes
+	ghost.frame = sprite.frame
+	ghost.flip_h = sprite.flip_h
+	ghost.pixel_size = sprite.pixel_size
+	ghost.texture_filter = sprite.texture_filter
+	ghost.shaded = false
+	ghost.modulate = Color(wrestler.body_color.lightened(0.4), 0.55)
+	get_parent().add_child(ghost)
+	ghost.global_transform = sprite.global_transform
+	ghost.position.z -= 0.02  # Just behind us.
+	var tween := ghost.create_tween()
+	tween.tween_property(ghost, "modulate:a", 0.0, GHOST_LIFE)
+	tween.tween_callback(ghost.queue_free)
 
 
 ## A soft dark blob on whatever is under the wrestler (ring, floor or a table).
