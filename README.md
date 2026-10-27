@@ -106,7 +106,8 @@ Like Smash, the direction you hold when you press a button picks the move.
 | Heavy | Running Lariat | The hardest hit in the game. |
 | Strike | Running Spear | Fast low tackle. |
 
-Once you're holding someone, pick a throw with a direction:
+Once you're holding someone, pick a throw with a direction. Tap it, or just
+keep holding the direction you walked in with and the throw comes out a moment later:
 
 | Input while holding | Throw |
 |---|---|
