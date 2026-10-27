@@ -31,6 +31,7 @@ var _cable: MeshInstance3D
 var _walls := Rect2()                 ## The barricades, in 2D: x, and depth as y.
 var _prop_views := {}                 ## StageBlock -> [whole Node3D, broken Node3D].
 var backstage: bool = false           ## Backstage Brawl: a corridor, no ring or crowd. Set by main.gd.
+var street: bool = false              ## Story mode: a back street at night (see street_set.gd). Set by main.gd.
 
 @onready var camera: RingCamera = $Camera3D
 
@@ -45,7 +46,9 @@ static func to_3d(p: Vector2, depth: float = 0.0) -> Vector3:
 func setup(ring: StageBlock, ringside_floor: StageBlock, wrestlers: Array, walls: Rect2) -> void:
 	_ring = ring
 	_walls = walls
-	if backstage:
+	if street:
+		_build_street(ringside_floor)
+	elif backstage:
 		_build_backstage(ringside_floor)
 	else:
 		_build_ring(ring)
@@ -345,7 +348,8 @@ func _build_prop(block: StageBlock) -> void:
 							Color(0.6, 0.62, 0.66), whole)
 				_box(Vector3(0.2, 0.05, 0.02), Vector3(top.x, y, top.z + size.z / 2.0 + 0.01), Color(0.6, 0.62, 0.66), whole)
 		_:
-			_box(size, top + Vector3(0, -size.y / 2.0, 0), block.side_color, whole)
+			if not StreetSet.build_prop(block.kind, top, size, whole):
+				_box(size, top + Vector3(0, -size.y / 2.0, 0), block.side_color, whole)
 
 
 ## Backstage: a concrete corridor with brick walls, hanging strip lights,
@@ -400,6 +404,28 @@ func _build_backstage(ringside_floor: StageBlock) -> void:
 		var l := get_node_or_null(n) as Light3D
 		if l:
 			l.light_energy *= 0.4
+
+
+## Story mode: the back street, lit by streetlamps and moonlight.
+func _build_street(ringside_floor: StageBlock) -> void:
+	var street_set := StreetSet.new()
+	street_set.name = "Street"
+	add_child(street_set)
+	var inner := Rect2(_walls.position / PIXELS_PER_METER, _walls.size / PIXELS_PER_METER)
+	street_set.build(to_3d(ringside_floor.global_position).y, inner, ORIGIN_2D.x / PIXELS_PER_METER)
+	var spot := get_node_or_null("RingSpotlight") as SpotLight3D
+	if spot:  # Moonlight instead of the ring lights.
+		spot.light_color = Color(0.55, 0.65, 1.0)
+		spot.light_energy = 0.6
+	for n in ["WarmFill", "CoolFill", "CrowdLight"]:
+		var l := get_node_or_null(n) as Light3D
+		if l:
+			l.light_energy *= 0.3
+	var env := ($WorldEnvironment as WorldEnvironment).environment.duplicate() as Environment
+	env.background_color = Color(0.02, 0.03, 0.07)
+	env.ambient_light_color = Color(0.3, 0.35, 0.6)
+	env.fog_light_color = Color(0.06, 0.07, 0.14)
+	$WorldEnvironment.environment = env
 
 
 ## A puff of white from a fire extinguisher, in front of `w`.

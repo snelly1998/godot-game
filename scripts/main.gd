@@ -67,6 +67,7 @@ var props: Array[StageBlock] = []      ## Announce tables (backstage: crates, ro
 @onready var gameplay: Node2D = $Gameplay
 @onready var training_info: Label = $HUD/TrainingInfo
 var pause_menu: PauseMenu  ## Esc / Start: move list, hitboxes, training weapons.
+var story: StoryMode = null  ## Story mode: the cut-scenes and the street fight (scripts/story.gd).
 
 
 func _ready() -> void:
@@ -77,9 +78,15 @@ func _ready() -> void:
 		items_enabled = items_enabled and settings.items
 		if not _training:
 			match_type = settings.match_type
+		if settings.mode == settings.Mode.STORY:
+			match_type = "street"
+			story = StoryMode.new()
+			items_enabled = false  # The story puts its own weapons out.
 
-	if match_type == "backstage":
+	if _no_ring():
 		_clear_out_ring()
+	if story:
+		walls = StoryMode.STREET_WALLS
 
 	# Who's in the match: one entry per wrestler (Over the Top: per entrant).
 	var lineup := _lineup(settings)
@@ -93,16 +100,19 @@ func _ready() -> void:
 	_layout_hud(count)
 	for i in range(wrestlers.size(), count):
 		_placeholder_panel(i, _rumble_queue[i - wrestlers.size()])
+	if story:
+		story.setup(self)  # Before the 3D views exist: it dresses the cast.
 
 	_build_venue()
 	arena.backstage = match_type == "backstage"
+	arena.street = match_type == "street"
 	# The 2D gameplay is hidden; players see the 3D arena built from it.
 	arena.setup(ring, $Gameplay/Floor, wrestlers, walls)
 	gameplay.visible = false
 	_build_cinematic_overlay()
 	_build_struggle_bar()
 	# The ring's four corners: climb the turnbuckle and dive off the top.
-	for x in ([] if match_type == "backstage" else [ring.rope_left() + 10.0, ring.rope_right() - 10.0]):
+	for x in ([] if _no_ring() else [ring.rope_left() + 10.0, ring.rope_right() - 10.0]):
 		for z in [ring.rope_back() + 10.0, ring.rope_front() - 10.0]:
 			var t := Item.new()
 			t.kind = Item.Kind.TURNBUCKLE
@@ -127,13 +137,18 @@ func _ready() -> void:
 	pause_menu = PauseMenu.new()
 	pause_menu.setup(self)
 	add_child(pause_menu)
-	_countdown()
+	if story:
+		add_child(story)  # Plays the opening cut-scene, then starts the fight.
+	else:
+		_countdown()
 
 
 ## One entry per wrestler: {slot, level ("" for a human), character, team}.
 ## Without settings (scene run on its own with F6) it's a 2-player Vs match.
 func _lineup(settings: Node) -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
+	if story:
+		return story.lineup()
 	if settings == null or _training:
 		for i in 2:
 			list.append({"slot": i, "level": "", "character": "", "team": i})
@@ -169,7 +184,7 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 	w.ring = ring
 	w.ringside = $Gameplay/Floor
 	w.walls = walls
-	if match_type == "backstage":
+	if _no_ring():
 		w.global_position.y = _start_y()
 		w.respawn_position = Vector2(640.0, _start_y())
 		w.wall_name = "WALL"
@@ -262,6 +277,9 @@ const FIRST_PROP_LAYER := 6  ## Physics layers 1-5 are taken (see Wrestler); eac
 ## tables at ringside: one in front of the ring, one on the left.
 func _build_venue() -> void:
 	var floor_y: float = $Gameplay/Floor.global_position.y
+	if story:
+		story.build_street(floor_y)
+		return
 	if match_type == "backstage":
 		_build_backstage(floor_y)
 		return
@@ -271,7 +289,12 @@ func _build_venue() -> void:
 
 ## Where wrestlers start: on the mat (backstage, on the floor).
 func _start_y() -> float:
-	return $Gameplay/Floor.global_position.y if match_type == "backstage" else ring.global_position.y
+	return $Gameplay/Floor.global_position.y if _no_ring() else ring.global_position.y
+
+
+## Backstage and the story's street have no ring.
+func _no_ring() -> bool:
+	return match_type == "backstage" or match_type == "street"
 
 
 # --- Backstage Brawl ---
@@ -605,6 +628,9 @@ func _update_controls_label() -> void:
 		pad_names.append("%s %s" % [gs.CONTROLS[c], gs.pad_names(0, c)])
 	parts.append("Pad: " + ", ".join(pad_names))
 	label.text = "     ".join(parts) + "     Up/Down: walk around the ring     Esc: pause, move list"
+	if story:
+		label.text = story.controls_hint(parts[0])
+		return
 	if match_type == "cage" or match_type == "backstage":
 		label.offset_top = 640.0  # Room for one more line.
 	if match_type == "cage":
@@ -860,8 +886,8 @@ func _on_stock_lost(w: Wrestler) -> void:
 ## Someone's out of stocks (or thrown out of Over the Top). If only one team
 ## is left, they win.
 func _check_winner() -> void:
-	if _game_over or not _rumble_queue.is_empty():
-		return
+	if _game_over or not _rumble_queue.is_empty() or story:
+		return  # (The story decides for itself when the fight's over.)
 	var teams := {}
 	var last: Wrestler = null
 	for w in wrestlers:

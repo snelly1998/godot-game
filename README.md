@@ -20,6 +20,7 @@ still works, just without the blur.
 The game opens on a menu. Use the mouse, the arrow keys and Enter, or a
 controller (stick/d-pad to move, **A** to pick, **B** to go back).
 
+- **Story:** see "Story mode" below.
 - **Training:** you against a punching bag. It never fights back, never runs
   out of stocks and comes back after every KO. The screen shows your
   current combo (hits in a row before the bag recovers), the damage it did and
@@ -41,6 +42,28 @@ Press **Esc** or **P** (or **Start** / **Back** on a controller) during a match 
 - **Restart Match** and **Quit to Menu**.
 - In **Training**: drop a steel chair, table or ladder in front of you, clear
   them away, turn the random drops off, or reset the bag.
+
+## Story mode
+Wrestling is real in here: the story never winks at the camera.
+
+**Chapter 1: Ambushed.** Cole, a babyface on the rise, leaves the arena after a
+big main-event win, and the Wrecking Crew (six heels from the locker room, led
+by Razor) jump him in a back street. Razor cuts a promo and throws a cheap shot,
+and then it's you against all six. Only two of them come at you at a time; the
+rest circle and wait for their turn. Knock one down when he's taken a beating
+(or put him into a wall) and he stays down. Beat all six and... Razor gets back up.
+
+- The cut-scenes are played in the engine with the same sprites, camera and
+  letterbox bars as the finishers. **Enter / A / Strike** moves the dialogue on
+  (it moves on by itself too), and **Esc / Start** skips the whole scene.
+- Lose all three stocks and you can try the fight again, without the intro.
+- The street is its own arena: no ring, a brick wall closing off one end and a
+  chain-link fence at the other, a dumpster to dive off and crates to slam
+  people through, trash cans and a pipe lying about.
+- To write more chapters, copy `_run_intro()` / `_run_outro()` in
+  `scripts/story.gd`: `_say()` for a line, `_walk()` to move someone,
+  `_shot()` for the camera, `_wait()` for a pause. Every one of them already
+  handles being skipped.
 
 ## Match types
 On the Vs screen, **Match** picks the kind of match. Players 3 and 4 are
@@ -403,6 +426,10 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `scripts/stage_block.gd` | The 2D ring (with ropes) and ringside floor, plus the solid props you can stand on (announce tables; backstage, crates and road cases). `main.gd` places the props (`_build_venue()`), and breakable ones give way when someone's slammed on them. Each prop gets its own physics layer, so standing on one doesn't bump you into another behind it. |
 | `scenes/arena.tscn` + `scripts/arena.gd` | The 3D arena: builds the ring, ropes, floor and crowd. Lights, fog and blur are nodes in the scene you can tweak. |
 | `scenes/wrestler_view.tscn` + `scripts/wrestler_view.gd` | One wrestler's pixel sprite, shadow, shield bubble and name tag. Picks the sprite frame from what the wrestler is doing. |
+| `scripts/story.gd` | Story mode: the chapter 1 cut-scenes (dialogue box, camera shots, skipping), the gang's "two at a time" fighting, and who's beaten. |
+| `scripts/street_set.gd` | The story's night street: shop fronts, a parked car, streetlamps, the wall and the fence. |
+| `tools/gen_story.py` + `tools/audio/story_sfx.py` | Draw the street-clothes sprites (Cole and the Wrecking Crew) and the pistol, and make the gunshot sound. |
+| `tests/story_test.gd` / `tests/story_showcase.gd` | Tests the whole chapter (playing and skipping both scenes, the fight, losing and trying again), and records a clip of it. |
 | `scripts/ring_camera.gd` | Follows both wrestlers, zooms out when they're apart, shakes on big hits. |
 | `art/` | Placeholder sprite sheets and crowd. See `art/README.txt` to swap in your own pixel art. |
 | `tools/gen_sprites.py` | The Python script that drew the placeholder art (optional). |
@@ -473,6 +500,7 @@ godot --headless -s tests/depth_test.gd
 godot --headless -s tests/audio_test.gd
 godot --headless --fixed-fps 60 -s tests/match_types_test.gd
 godot --headless --fixed-fps 60 -s tests/arena_test.gd
+godot --headless --fixed-fps 60 -s tests/story_test.gd
 ```
 
 It plays through walking, double jumps, a jab, a blocked lariat, a grab

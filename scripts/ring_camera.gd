@@ -13,6 +13,13 @@ extends Camera3D
 var wrestlers: Array = []                 ## Set by arena.gd.
 var cinematic: bool = false               ## Move in close for a finisher (main.gd).
 var extra_points: Array = []              ## More things to keep in shot (the Cash Grab briefcase).
+## A cut-scene shot (story.gd): {"focus": Vector3, "distance": float}, plus
+## optional "tilt", "side" (sideways offset, for an angle), "speed" and
+## "cut" (true: jump straight there).
+## Empty = follow the action as usual.
+var shot: Dictionary = {}
+var _side: float = 0.0
+var _tilt: float = -1.0
 var _focus := Vector3(0, 0.6, 0)
 var _distance: float = 8.0
 var _trauma: float = 0.0                  ## 0 to 1. Shake strength, fades out.
@@ -46,12 +53,29 @@ func _process(delta: float) -> void:
 	if cinematic:
 		target_distance = min_distance * 0.62 + spread * 0.55
 
+	var speed := follow_speed * (2.0 if cinematic else 1.0)
+	var target_side := 0.0
+	var target_tilt := tilt
+	if not shot.is_empty():
+		center = shot["focus"]
+		target_distance = shot["distance"]
+		target_side = shot.get("side", 0.0)
+		target_tilt = shot.get("tilt", tilt)
+		speed = shot.get("speed", follow_speed)
+
 	# Ease toward the target instead of snapping (frame-rate independent).
-	var t := 1.0 - exp(-follow_speed * (2.0 if cinematic else 1.0) * delta)
+	var t := 1.0 - exp(-speed * delta)
+	if shot.get("cut", false):  # Jump straight there (a new scene).
+		t = 1.0
+		shot.erase("cut")
+	if _tilt < 0.0:
+		_tilt = tilt
 	_focus = _focus.lerp(center, t)
 	_distance = lerpf(_distance, target_distance, t)
+	_side = lerpf(_side, target_side, t)
+	_tilt = lerpf(_tilt, target_tilt, t)
 
-	position = _focus + Vector3(0, height + _distance * tilt, _distance)
+	position = _focus + Vector3(_side, height + _distance * _tilt, _distance)
 	look_at(_focus + Vector3(0, 0.1, 0))
 
 	# Screen shake. Squaring the trauma makes small hits subtle, big ones wild.

@@ -1,5 +1,5 @@
 extends Control
-## Title menu: pick Training or Vs, set up the Vs slots, then on to
+## Title menu: pick Story, Training or Vs, set up the Vs slots, then on to
 ## character select.
 ## Works with mouse, keyboard (arrows + Enter) and gamepad (d-pad + A),
 ## because Godot buttons handle focus for us.
@@ -7,6 +7,8 @@ extends Control
 ## Training and Vs both go to character select, which then starts the match.
 @export_file("*.tscn") var select_scene: String = "res://scenes/character_select.tscn"
 @export_file("*.tscn") var controls_scene: String = "res://scenes/controls_menu.tscn"
+## Story mode skips character select: you play the story's hero.
+@export_file("*.tscn") var match_scene: String = "res://scenes/main.tscn"
 @export var p1_sheet: Texture2D
 @export var p2_sheet: Texture2D
 
@@ -38,6 +40,7 @@ func _ready() -> void:
 	_add_portrait(p2_sheet, Vector2(870, 260), true)
 
 	_main_page = _page()
+	_button(_main_page, "Story", _on_story)
 	_button(_main_page, "Training", _on_training)
 	_button(_main_page, "Vs", _show_vs)
 	_button(_main_page, "Controls", func(): get_tree().change_scene_to_file(controls_scene))
@@ -97,6 +100,13 @@ func _show_vs() -> void:
 		p.hide()  # The two columns of buttons need the room.
 	_vs_page.show()
 	_slot_buttons[0].grab_focus()
+
+
+func _on_story() -> void:
+	GameSettings.mode = GameSettings.Mode.STORY
+	GameSettings.story_chapter = 1
+	GameSettings.story_retry = false
+	get_tree().change_scene_to_file(match_scene)
 
 
 func _on_training() -> void:
