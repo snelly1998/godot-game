@@ -152,7 +152,7 @@ always CPUs (there are two sets of controls), and can be switched **Off**.
   fight, pin and submit like anywhere else, but: knock someone **off the
   roof** and they fall to the floor outside for **22%** (walk off on purpose
   and it's only 6%, plus the commentators laughing at you). **Slam** someone
-  on the roof once they're at **70%** or more and they go **through it**,
+  on the roof once they're at **105%** or more and they go **through it**,
   down into the ring, leaving a hole anyone can drop through. Before the bell
   you get a "previously on..." from the commentary team, Gord and Dennis,
   explaining (badly) why these two hate each other, and they keep talking
@@ -195,13 +195,16 @@ All original parody characters, loosely inspired by wrestling legends.
 Their "best at" moves do extra damage. The stats live in `scripts/roster.gd`.
 
 ## How you win
-- Hits raise your **damage %**. The higher it is, the further you fly.
+- Hits raise your **damage %**. The higher it is, the further you fly, the
+  longer you stay down and the harder it is to kick out. Wrestlers are tough:
+  150% hits like 100% does in Smash (`Wrestler.TOUGHNESS`).
 - Nobody gets thrown out of the arena: there are **barricades** all the way
   round the ringside floor, and the roof stops you going up. A big launch
   slams you into the barricade (or the wall backstage) and hurts, then you
   bounce off. Nothing knocks you out.
 - The only way to lose a **stock** is a **pinfall** (a 3-count) or a
-  **submission** (they tap). Everyone starts with 3 stocks.
+  **submission** (they tap). Matches are one stock by default (one fall, like a
+  real match); the Vs screen can set up to 5.
 - Last wrestler with stocks left wins. Press **R** (or Enter / Start) to play again.
 
 ## Controls
@@ -443,7 +446,7 @@ lands without jumping or attacking first.
 - **Mash any button** to get up sooner.
 - While someone is down, only **low attacks** reach them: the **stomp**,
   **elbow drop**, **leg drop**, dropkick or spear. Jabs and lariats go right over them.
-- Getting up gives a moment of safety, but at **100% or more** you get up
+- Getting up gives a moment of safety, but at **150% or more** you get up
   **groggy** (dizzy) for almost a second.
 
 All the numbers are the `DOWN_TIME...`, `SLAM_BOUNCE...` and `DIZZY...`

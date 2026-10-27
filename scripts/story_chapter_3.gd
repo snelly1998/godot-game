@@ -15,7 +15,7 @@ const RING_SHEET := "res://art/story_hero_ring.png"
 const HUSTLE := {"tag": "HUSTLE", "name": "Big Jon Hustle", "sheet": "res://art/story_hustle.png", "power": 0.95,
 		"weight": 1.1, "scale": 1.04}
 const DIGGER_SHEET := "res://art/story_digger.png"
-const FALLS := 2               ## Pins or submissions to win (or lose).
+const FALLS := 1               ## Pins or submissions to win (or lose).
 
 var hustle: Wrestler
 var coffin: Node3D
