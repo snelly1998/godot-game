@@ -1,8 +1,9 @@
 class_name ItemView
 extends Sprite3D
 ## Shows one Item (chair, table, ladder) as a pixel sprite in the 3D arena.
-## Frames: 0 is the item in one piece. Chairs then have 1 folded flat (carried
-## or thrown) and 2 folded and dented; tables and ladders have 1 broken.
+## Frames: tables and ladders have 0 whole and 1 broken. Chairs have 0 folded
+## and lying flat, 1 folded upright (carried or thrown), then 2 and 3 are the
+## same once it's dented.
 
 const TEXTURES := {
 	Item.Kind.CHAIR: preload("res://art/item_chair.png"),
@@ -15,7 +16,7 @@ var item: Item
 
 func _ready() -> void:
 	texture = TEXTURES[item.kind]
-	hframes = 3 if item.kind == Item.Kind.CHAIR else 2
+	hframes = 4 if item.kind == Item.Kind.CHAIR else 2
 	pixel_size = 0.025  # Same scale as the wrestlers' pixels.
 	texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
@@ -34,14 +35,15 @@ func _process(_delta: float) -> void:
 	position.z = 0.05 if item.kind == Item.Kind.CHAIR else -0.05
 	var broken := item.mode == Item.Mode.BROKEN
 	if item.kind == Item.Kind.CHAIR:
-		var folded := item.mode == Item.Mode.CARRIED or item.mode == Item.Mode.THROWN
-		frame = 2 if broken or (folded and item.hits_left <= 1) else (1 if folded else 0)
+		var upright := item.mode == Item.Mode.CARRIED or item.mode == Item.Mode.THROWN or broken
+		var dented := broken or item.hits_left <= 1
+		frame = (2 if dented else 1) if upright else (3 if dented else 0)
 	else:
 		frame = 1 if broken else 0
 	rotation.z = -item.spin
 	var carried := item.mode == Item.Mode.CARRIED
 	if carried:
 		flip_h = item.holder.facing < 0
-		rotation.z = (-0.5 if item.holder.state == Wrestler.State.ATTACK else 0.3) * item.holder.facing
+		rotation.z = -item.hold_angle * item.holder.facing  # 2D angles flip sign in 3D.
 	if item.mode == Item.Mode.BROKEN:
 		modulate.a = 1.0 - item._broken_time / 0.8

@@ -141,10 +141,12 @@ const MOVES := {
 		"hitbox_offset": Vector2(36, -36), "hitbox_size": Vector2(50, 40),
 		"lunge": 150.0,
 	},
-	"chair_shot": {  # Strike while carrying a steel chair. Ouch.
-		"type": "strike", "startup": 0.14, "active": 0.10, "recovery": 0.30,
+	"chair_shot": {  # Strike while carrying a steel chair. Ouch. Wind up behind
+		# the head, then whip it over and down: the hitbox rides on the chair
+		# (see chair_hold()), so it hits wherever the chair actually is.
+		"type": "strike", "startup": 0.17, "active": 0.07, "recovery": 0.30,
 		"damage": 13.0, "base_knockback": 330.0, "knockback_growth": 7.0, "angle": 35.0,
-		"hitbox_offset": Vector2(44, -70), "hitbox_size": Vector2(56, 44),
+		"hitbox_offset": Vector2(40, -90), "hitbox_size": Vector2(50, 50),
 	},
 	"grab": {  # Grab: short reach, but beats shields.
 		"type": "grab", "startup": 0.08, "active": 0.10, "recovery": 0.35,
@@ -263,8 +265,11 @@ const ROPE_BREAK_SPEED := 750.0       ## Launched faster than this? You fly over
 const RUN_TIME := 2.0                 ## Running gives out after this long.
 const WHIP_RECOVER_TIME := 0.7        ## Whipped wrestlers regain control this long after the rebound.
 const PICKUP_RANGE := 48.0            ## How close you need to be to pick up a chair.
-const LADDER_RANGE := 30.0            ## How close to a ladder you need to be to climb it.
+const LADDER_RANGE := 80.0            ## How close to a ladder's middle you need to be to climb it.
 const CLIMB_SPEED := 170.0
+const CHAIR_ARM := 27.0               ## Shoulder to hands, when swinging a chair.
+const CHAIR_LENGTH := 55.0            ## A folded chair, end to end.
+const CHAIR_REST_ANGLE := 0.35        ## Carried chair: up over the shoulder.
 ## Dives from high up hit harder. Falling further than HIGH_DROP_START before
 ## your air attack lands adds damage, up to HIGH_DROP_MAX_BONUS times more.
 ## (A normal double jump never gets that high, so this is for ladder dives.)
@@ -287,6 +292,7 @@ var brain: CpuBrain = null
 var last_hit_was_combo: bool = false    ## Were we already reeling when hit? (training combo counter)
 var item: Item = null                   ## The chair we're carrying, if any.
 var ladder: Item = null                 ## The ladder we're on (CLIMBING).
+var _ladder_side: int = -1              ## Which of its legs: -1 left, 1 right.
 var _air_peak_y: float = 0.0          ## Highest point of this trip into the air (smallest y).
 var _ladder_dive: bool = false        ## Jumped off a ladder and haven't landed yet.
 
@@ -502,7 +508,10 @@ func _start_climbing(l: Item) -> void:
 	ladder = l
 	state = State.CLIMBING
 	velocity = Vector2.ZERO
-	global_position.x = l.global_position.x
+	# Climb the leg on our side, facing the ladder.
+	_ladder_side = 1 if global_position.x > l.global_position.x else -1
+	facing = -_ladder_side
+	global_position.x = l.climb_x(_ladder_side, global_position.y)
 
 
 ## On a ladder: climb with up/down, jump (or attack) to leap off the top.
@@ -518,7 +527,8 @@ func _state_climbing() -> void:
 		facing = 1 if dir > 0.0 else -1
 	var climb := (1.0 if _pressed("down") else 0.0) - (1.0 if _pressed("up") else 0.0)
 	var y := global_position.y + climb * CLIMB_SPEED * get_physics_process_delta_time()
-	global_position = Vector2(ladder.global_position.x, clampf(y, ladder.top_y(), ladder.global_position.y))
+	y = clampf(y, ladder.top_y(), ladder.global_position.y)
+	global_position = Vector2(ladder.climb_x(_ladder_side, y), y)
 	if _just_pressed("jump") or _just_pressed("attack") or _just_pressed("heavy"):
 		_leave_ladder(jump_velocity)  # Dive! Then pick an air attack.
 	elif climb > 0.0 and global_position.y >= ladder.global_position.y - 1.0:
@@ -611,10 +621,17 @@ func _state_attack(delta: float) -> void:
 
 	var startup: float = _move["startup"]
 	var active_end: float = startup + float(_move["active"])
+	if current_move == "chair_shot":
+		hitbox_shape.position = chair_center()  # The chair is the hitbox.
 	if is_hitbox_active() and not _move_connected:
 		_check_hitbox()
 	if _move_time >= active_end + float(_move["recovery"]):
 		state = State.NORMAL
+
+
+## How far into the current move we are, in seconds.
+func move_time() -> float:
+	return _move_time
 
 
 func is_hitbox_active() -> bool:
@@ -622,6 +639,36 @@ func is_hitbox_active() -> bool:
 		return false
 	var startup: float = _move["startup"]
 	return _move_time >= startup and _move_time < startup + float(_move["active"])
+
+
+## Where a carried chair is: [grip, angle]. The grip (the chair's legs end)
+## is relative to our feet; the angle is 0 pointing straight up and grows
+## toward where we're facing. A chair shot swings it around the shoulder.
+func chair_hold() -> Array:
+	if state != State.ATTACK or current_move != "chair_shot":
+		return [Vector2(17.0 * facing, -62.0), CHAIR_REST_ANGLE]
+	var a := _chair_swing_angle(_move_time)
+	var shoulder := Vector2(5.0 * facing, -65.0)
+	return [shoulder + Vector2(sin(a) * facing, -cos(a)) * CHAIR_ARM, a]
+
+
+## The middle of a carried chair, relative to our feet.
+func chair_center() -> Vector2:
+	var hold := chair_hold()
+	var a: float = hold[1]
+	return hold[0] + Vector2(sin(a) * facing, -cos(a)) * CHAIR_LENGTH / 2.0
+
+
+## Wind up behind the head, whip it over and down through them, hold the
+## follow-through, then bring it back up. Lines up with chair_shot's timing.
+static func _chair_swing_angle(t: float) -> float:
+	if t < 0.12:
+		return lerpf(CHAIR_REST_ANGLE, -1.1, ease(t / 0.12, 0.5))
+	if t < 0.24:
+		return lerpf(-1.1, 1.9, (t - 0.12) / 0.12)
+	if t < 0.38:
+		return 1.9
+	return lerpf(1.9, CHAIR_REST_ANGLE, clampf((t - 0.38) / 0.16, 0.0, 1.0))
 
 
 ## Look for an opponent's Hurtbox inside our Hitbox.

@@ -53,6 +53,19 @@ func _run() -> void:
 	check(chair.mode == Item.Mode.RESTING and absf(chair.global_position.y - 470.0) < 1.0, "a chair drops in and lands on the mat (y %.0f)" % chair.global_position.y)
 	await tap("p1_grab"); await wait(3)
 	check(p1.item == chair and chair.mode == Item.Mode.CARRIED, "grab next to a chair picks it up")
+	# Swing at the air first and watch where the chair (and its hitbox) goes.
+	var arc: Array[Vector2] = []
+	Input.action_press("p1_attack")
+	for f in 45:
+		await wait(1)
+		if p1.state == Wrestler.State.ATTACK:
+			arc.append(p1.chair_center())
+	Input.action_release("p1_attack")
+	var top := arc[0]
+	for c in arc: top = c if c.y < top.y else top
+	check(arc.size() > 20 and top.x < 10.0 and top.y < -110.0 and arc[16].x > 45.0 and arc[16].y > -70.0,
+			"chair shot: wound up over the head (%s), then swung down in front (%s)" % [top.round(), arc[16].round()])
+	await wait(30)
 	p2.global_position = Vector2(p1.global_position.x + 55, 470)
 	await wait(2)
 	await tap("p1_attack"); await wait(30)
@@ -102,6 +115,13 @@ func _run() -> void:
 	check(p1.state == Wrestler.State.NORMAL and p1.velocity.y < 0.0, "jump off the top of the ladder")
 	await wait(80)
 	check(p1.is_on_floor(), "lands back on the mat")
+	await place(Vector2(ladder.global_position.x + 50, 470), Vector2(900, 470))
+	await tap("p1_up")
+	check(p1.state == Wrestler.State.CLIMBING and p1.global_position.x > ladder.global_position.x and p1.facing == -1,
+			"climb the other side too, facing the ladder")
+	Input.action_press("p1_up"); await wait(90); Input.action_release("p1_up")
+	check(absf(p1.global_position.x - ladder.global_position.x) < 3.0, "both legs meet at the top")
+	await tap("p1_jump"); await wait(80)
 
 	# Elbow drop from low vs from the top of the ladder
 	await place(Vector2(600, 470), Vector2(640, 470))

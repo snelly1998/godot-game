@@ -44,14 +44,17 @@ func _initialize() -> void:
 func _run() -> void:
 	while not p1.can_act: await wait(1)
 	# Steel chair
-	await reset(520, 640)
+	await reset(520, 585)
 	caption.text = "Items drop in from above"
 	main.spawn_item(Item.Kind.CHAIR, Vector2(555, -60))
 	await wait(70)
 	caption.text = "Grab next to a chair: pick it up"
 	await tap("p1_grab"); await wait(30)
-	caption.text = "Strike: CHAIR SHOT!"
+	caption.text = "Strike: CHAIR SHOT! (slow motion)"
+	Engine.time_scale = 0.3
 	await tap("p1_attack"); await wait(70)
+	Engine.time_scale = 1.0
+	await wait(30)
 	await reset(380, 820)
 	main.spawn_item(Item.Kind.CHAIR, Vector2(400, 400))
 	await wait(25)
@@ -70,21 +73,26 @@ func _run() -> void:
 	await wait(130)
 	Engine.time_scale = 1.0
 	await wait(40)
-	# Ladder dive
-	await reset(470, 790)
-	caption.text = "Ladders: press Up to climb"
+	# Ladder: climb either side, dive off the top
+	await reset(540, 900)
+	caption.text = "Ladders: press Up next to either side to climb"
 	var ladder: Item = main.spawn_item(Item.Kind.LADDER, Vector2(625, -150))
 	await wait(70)
-	p1.global_position.x = 625
-	await wait(5)
+	await tap("p1_up")
+	Input.action_press("p1_up"); await wait(40); Input.action_release("p1_up")
+	Input.action_press("p1_down"); await wait(45); Input.action_release("p1_down")
+	await wait(15)
+	p1.global_position.x = 700
+	p2.global_position.x = 470; p2.facing = 1
+	await wait(10)
 	await tap("p1_up")
 	Input.action_press("p1_up"); await wait(80); Input.action_release("p1_up")
 	await wait(15)
 	caption.text = "Jump off and elbow drop: HIGH FLYER!"
 	Engine.time_scale = 0.6
-	Input.action_press("p1_right")
+	Input.action_press("p1_left")
 	await tap("p1_jump"); await wait(14)
-	Input.action_release("p1_right")
+	Input.action_release("p1_left")
 	Input.action_press("p1_down"); await tap("p1_attack"); Input.action_release("p1_down")
 	await wait(90)
 	Engine.time_scale = 1.0

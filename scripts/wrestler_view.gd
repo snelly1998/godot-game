@@ -8,7 +8,8 @@ extends Node3D
 enum Frame { IDLE, WALK_A, WALK_B, RUN, AIR, JAB, LARIAT, UPPERCUT, KICK,
 		ELBOW_DROP, GRAB, HURT, BLOCK, DIZZY, KNEE, BOUNCE, LIE_UP, LIE_DOWN, GETUP,
 		CLINCH, SUPLEX_LIFT, BRIDGE, PRESS_UP, PRESS_THROW, HEADLOCK, DDT_FALL, TOSS, WHIP, CARRIED,
-		BIG_BOOT, HEADBUTT, LEG_SWEEP, STOMP, LEG_DROP, CHAIR_SWING, CLIMB }
+		BIG_BOOT, HEADBUTT, LEG_SWEEP, STOMP, LEG_DROP, CHAIR_SWING, CLIMB,
+		CHAIR_WINDUP, CHAIR_FOLLOW }
 
 ## The thrower's poses for each throw, as [pose, until this far through].
 ## Past 1.0 is the recovery after the throw lands, which keeps the last pose.
@@ -101,6 +102,10 @@ func _process(delta: float) -> void:
 func _pick_frame(delta: float) -> int:
 	match wrestler.state:
 		Wrestler.State.ATTACK:
+			if wrestler.current_move == "chair_shot":
+				# Wind up, swing, follow through (matches the chair's arc).
+				var t := wrestler.move_time()
+				return Frame.CHAIR_WINDUP if t < 0.12 else (Frame.CHAIR_SWING if t < 0.24 else Frame.CHAIR_FOLLOW)
 			return MOVE_FRAMES.get(wrestler.current_move, Frame.JAB)
 		Wrestler.State.SHIELD:
 			return Frame.BLOCK

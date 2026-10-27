@@ -4,19 +4,22 @@ extends Node2D
 ## Like the wrestlers, it lives on the flat 2D plane, and the 3D arena shows
 ## it as a pixel sprite (see Arena.add_item_view()).
 ##
-##  Chair  - walk up and press grab to pick it up. Strike swings it, heavy
+##  Chair  - lies folded flat on the mat. Walk up and press grab to pick it
+##           up. Strike swings it (the chair itself is the hitbox), heavy
 ##           throws it, grab drops it. It bends out of shape after a few shots.
 ##  Table  - stands where it lands. Slam someone (or knock them flat) on top
 ##           of it and they go straight through it, which hurts a lot.
-##  Ladder - stands where it lands. Press up next to it to climb, then jump
-##           off the top. The higher you dive from, the harder you hit.
+##  Ladder - an A-frame that stands where it lands. Press up next to either
+##           side to climb that leg, then jump off the top. The higher you
+##           dive from, the harder you hit.
 
 enum Kind { CHAIR, TABLE, LADDER }
 enum Mode { FALLING, RESTING, CARRIED, THROWN, BROKEN }
 
 ## Size on the 2D plane (feet at the bottom middle, like a wrestler).
 ## A folding chair, a full-size wrestling table, and an A-frame ladder well over a wrestler's height.
-const SIZES := {Kind.CHAIR: Vector2(40, 55), Kind.TABLE: Vector2(150, 58), Kind.LADDER: Vector2(90, 240)}
+const SIZES := {Kind.CHAIR: Vector2(55, 55), Kind.TABLE: Vector2(150, 58), Kind.LADDER: Vector2(130, 240)}
+const LADDER_FOOT := 65.0              ## Where a climber starts, out from the middle, on either side.
 const GRAVITY := 1900.0
 const CHAIR_HITS := 4                  ## Chair shots before the chair is wrecked.
 const THROWN_CHAIR := {                ## A thrown chair hits like this.
@@ -32,6 +35,7 @@ var holder: Wrestler = null            ## Who's carrying it (chairs only).
 var thrower: Wrestler = null           ## Who threw it, so it can't hit them.
 var hits_left: int = CHAIR_HITS
 var spin: float = 0.0                  ## Rotation while flying, for the 3D view.
+var hold_angle: float = 0.0            ## Carried: 0 points straight up, more tips it toward where the holder faces.
 var stages: Array = []                 ## The ring and the floor, to land on. Set by main.gd.
 var _broken_time: float = 0.0
 
@@ -47,6 +51,13 @@ func size() -> Vector2:
 ## The top of the ladder, where a climber's feet end up.
 func top_y() -> float:
 	return global_position.y - size().y
+
+
+## Where someone climbing the ladder's leg on `side` (-1 left, 1 right)
+## stands at height `y`. The legs lean in and meet at the top.
+func climb_x(side: int, y: float) -> float:
+	var up := clampf((global_position.y - y) / size().y, 0.0, 1.0)
+	return global_position.x + side * LADDER_FOOT * (1.0 - up)
 
 
 func can_pick_up() -> bool:
@@ -76,7 +87,10 @@ func _physics_process(delta: float) -> void:
 			if holder == null or not is_instance_valid(holder):
 				drop()
 				return
-			global_position = holder.global_position + Vector2(22.0 * holder.facing, -36.0)
+			# In the holder's hands. The grip is the chair's bottom end (the legs).
+			var hold: Array = holder.chair_hold()
+			global_position = holder.global_position + hold[0]
+			hold_angle = hold[1]
 		Mode.BROKEN:
 			_broken_time += delta
 			if _broken_time > 0.8:
