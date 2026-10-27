@@ -156,6 +156,8 @@ func _run_intro() -> void:
 			Vector2(1110, 210), Vector2(990, 280)]
 	for i in crew.size():
 		_place(crew[i], hangouts[i], -1)
+	for w in _main.wrestlers:
+		w.can_act = true  # (Their ScriptBrains do the walking.)
 	_follow_hero_shot(4.4)
 	await _title_card("CHAPTER 1", "AMBUSHED")
 	await _fade_to(0.0, 1.2)
@@ -848,7 +850,7 @@ class ScriptBrain extends CpuBrain:
 			_hold("down" if dz > 0.0 else "up", 2)
 
 	func press(action: String) -> void:
-		_hold(action, 3)
+		_plan(1, action, 3)  # Next frame, so it counts as a fresh press.
 
 
 ## A member of the Crew in the street fight. When it isn't his turn to
