@@ -1,18 +1,34 @@
 extends SceneTree
-# Record it with:  godot --write-movie /full/path/story.avi --fixed-fps 30 -s tests/story_showcase.gd
-# Story mode chapter 1 from the start: the ambush, a stretch of the street
-# fight (a CPU plays Cole), and the gun at the end.
+# Record it with:
+#   godot --write-movie /full/path/story.avi --fixed-fps 30 -s tests/story_showcase.gd -- 2
+# Story mode from the start of a chapter (1, 2 or 3; 1 if left out), with
+# a CPU playing Cole in the fight, through to the end card.
+# Add "shots=/full/path/folder" after the chapter to also save a screenshot
+# every 3 seconds (for checking the scenes without watching the video).
 var settings
 var main
 var story: StoryMode
+var shots_dir := ""
+var frame := 0
 
 func wait(n: int) -> void:
-	for i in n: await physics_frame
+	for i in n:
+		await physics_frame
+		frame += 1
+		if shots_dir != "" and frame % 90 == 0:
+			root.get_texture().get_image().save_png("%s/shot_%04d.png" % [shots_dir, frame / 90])
 
 func _init() -> void:
+	var chapter := 1
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("shots="):
+			shots_dir = a.trim_prefix("shots=")
+		elif a.is_valid_int():
+			chapter = a.to_int()
 	await process_frame
 	settings = root.get_node("GameSettings")
 	settings.mode = settings.Mode.STORY
+	settings.story_chapter = chapter
 	settings.story_retry = false
 	settings.show_hitboxes = false
 	main = load("res://scenes/main.tscn").instantiate()
@@ -20,15 +36,33 @@ func _init() -> void:
 	story = main.story
 	while story.phase != StoryMode.Phase.FIGHT:
 		await wait(1)
-	story.hero.brain = CpuBrain.new("hard")
-	story.hero.brain.match_type = "street"
-	# Softened up already, so the clip doesn't run all night.
-	for w in story.crew:
-		w.percent = 70.0
+	match chapter:
+		1:
+			story.hero.brain = CpuBrain.new("hard")
+			story.hero.brain.match_type = "street"
+			# Softened up already, so the clip doesn't run all night.
+			for w in story.crew:
+				w.percent = 70.0
+			while story.phase == StoryMode.Phase.FIGHT:
+				await wait(30)
+				for w in story.crew:
+					w.percent = maxf(w.percent, 70.0)
+		2:
+			# Cole goes for the gun; Hank just brawls, so Cole gets there.
+			var b := StoryChapter2.GunBrain.new("hard")
+			b.gun = story.gun
+			b.match_type = "standard"
+			story.hero.brain = b
+			story.hank.brain = CpuBrain.new("easy")
+			story.hank.brain.match_type = "standard"
+		3:
+			story.hero.brain = CpuBrain.new("hard")
+			story.hero.brain.match_type = "standard"
+			while story.phase == StoryMode.Phase.FIGHT:
+				await wait(30)
+				story.hustle.percent = maxf(story.hustle.percent, 90.0)
 	while story.phase == StoryMode.Phase.FIGHT:
-		await wait(30)
-		for w in story.crew:
-			w.percent = maxf(w.percent, 70.0)
+		await wait(1)
 	while story.phase != StoryMode.Phase.DONE:
 		await wait(1)
 	await wait(150)

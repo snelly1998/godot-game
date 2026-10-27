@@ -68,7 +68,7 @@ var props: Array[StageBlock] = []      ## Announce tables (backstage: crates, ro
 @onready var gameplay: Node2D = $Gameplay
 @onready var training_info: Label = $HUD/TrainingInfo
 var pause_menu: PauseMenu  ## Esc / Start: move list, hitboxes, training weapons.
-var story: StoryMode = null  ## Story mode: the cut-scenes and the street fight (scripts/story.gd).
+var story: StoryMode = null  ## Story mode: the chapter being played (scripts/story.gd).
 
 
 func _ready() -> void:
@@ -80,14 +80,14 @@ func _ready() -> void:
 		if not _training:
 			match_type = settings.match_type
 		if settings.mode == settings.Mode.STORY:
-			match_type = "street"
-			story = StoryMode.new()
-			items_enabled = false  # The story puts its own weapons out.
+			story = StoryMode.create(settings.story_chapter)
+			match_type = story.match_type()
+			items_enabled = items_enabled and story.items_drop()
 
 	if _no_ring():
 		_clear_out_ring()
-	if story:
-		walls = StoryMode.STREET_WALLS
+	if story and story.walls() != null:
+		walls = story.walls()
 
 	# Who's in the match: one entry per wrestler (Over the Top: per entrant).
 	var lineup := _lineup(settings)
@@ -279,8 +279,7 @@ const FIRST_PROP_LAYER := 6  ## Physics layers 1-5 are taken (see Wrestler); eac
 ## tables at ringside: one in front of the ring, one on the left.
 func _build_venue() -> void:
 	var floor_y: float = $Gameplay/Floor.global_position.y
-	if story:
-		story.build_street(floor_y)
+	if story and story.build_venue(floor_y):
 		return
 	if match_type == "backstage":
 		_build_backstage(floor_y)

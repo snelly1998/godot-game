@@ -64,6 +64,9 @@ signal tagged_out(partner: Wrestler)        ## Tag team: we tagged our partner i
 signal went_over_top                        ## Thrown over the top rope and hit the floor (Rumble elimination).
 signal reaching_for_briefcase               ## Cash Grab: started pulling the briefcase down.
 signal grabbed_briefcase                    ## ...and got it. Match over.
+signal gun_loading                          ## Hardcore Gun Match: started loading the pistol...
+signal gun_loaded                           ## ...it's loaded...
+signal gun_fired                            ## ...and we pulled the trigger (story mode works out who's hit).
 
 ## Everything a wrestler can be doing. Only one at a time, which keeps the
 ## logic easy to follow: each state has its own _state_*() function below.
@@ -410,6 +413,8 @@ var ring: StageBlock                    ## The ring with the ropes. Set by main.
 var brain: CpuBrain = null
 var last_hit_was_combo: bool = false    ## Were we already reeling when hit? (training combo counter)
 var item: Item = null                   ## The chair we're carrying, if any.
+var loading_gun: bool = false           ## Holding grab to load the pistol right now.
+var _fire_left: float = 0.0             ## Arm out after a gunshot (the 3D view shows it).
 var character: String = ""              ## Roster id ("hank", ...), empty for the default look.
 var ladder: Item = null                 ## The ladder we're on (CLIMBING).
 var _ladder_side: int = -1              ## Which of its legs: -1 left, 1 right.
@@ -659,6 +664,10 @@ func _state_normal(delta: float) -> void:
 
 	# Carrying a chair: strike swings it, heavy throws it, grab drops it.
 	# (A fire extinguisher sprays instead of being thrown.)
+	loading_gun = false
+	if item and item.kind == Item.Kind.GUN:
+		_handle_gun(delta)
+		return
 	if item:
 		if _just_pressed("attack"):
 			_start_move("chair_shot")
@@ -714,6 +723,52 @@ func _state_normal(delta: float) -> void:
 			item = chair  # Grab next to a chair picks it up.
 		else:
 			_start_move("grab")
+
+
+## The pistol: hold grab, standing still, to load it; strike fires it once
+## it's loaded (a pistol-whip before that); heavy throws it. Grab doesn't
+## drop it, so you can pick it up and keep holding to load.
+func _handle_gun(delta: float) -> void:
+	var gun := item
+	if _just_pressed("attack"):
+		if gun.loaded:
+			gun.loaded = false
+			gun.load_time = 0.0
+			_fire_left = 0.45
+			_face_opponent_now()
+			gun_fired.emit()
+		else:
+			_start_move("chair_shot")
+		return
+	if _just_pressed("heavy"):
+		gun.throw_from(self)
+		item = null
+		return
+	if gun.loaded or not is_on_floor() or not _pressed("grab"):
+		return
+	velocity.x = 0.0
+	depth_velocity = 0.0
+	if gun.load_time == 0.0:
+		gun_loading.emit()
+	loading_gun = true
+	gun.load_time += delta
+	if gun.load_time >= Item.GUN_LOAD_TIME:
+		gun.loaded = true
+		loading_gun = false
+		gun_loaded.emit()
+
+
+## Turn to whoever we're up against (the gun's aimed at them, if they're
+## on our side of the screen at all).
+func _face_opponent_now() -> void:
+	var foe := opponent
+	if foe and absf(foe.global_position.x - global_position.x) > 5.0:
+		facing = 1 if foe.global_position.x > global_position.x else -1
+
+
+## Just fired the pistol (arm out).
+func is_firing() -> bool:
+	return _fire_left > 0.0
 
 
 ## The closest standing item of a kind within `reach` of our feet, or null.
@@ -1161,6 +1216,8 @@ func is_hitbox_active() -> bool:
 ## is relative to our feet; the angle is 0 pointing straight up and grows
 ## toward where we're facing. A chair shot swings it around the shoulder.
 func chair_hold() -> Array:
+	if item and item.kind == Item.Kind.GUN and (state != State.ATTACK or current_move != "chair_shot"):
+		return [Vector2(20.0 * facing, -50.0), 0.0]  # In the fist, pointing ahead.
 	if state != State.ATTACK or current_move != "chair_shot":
 		return [Vector2(17.0 * facing, -62.0), CHAIR_REST_ANGLE]
 	return chair_swing_hold(_move_time, facing)
@@ -2078,6 +2135,7 @@ func _break_shield() -> void:
 
 func _update_timers(delta: float) -> void:
 	_tap_left = maxf(_tap_left - delta, 0.0)
+	_fire_left = maxf(_fire_left - delta, 0.0)
 	if _finisher_ready_left > 0.0:
 		_finisher_ready_left -= delta
 		if _finisher_ready_left <= 0.0:

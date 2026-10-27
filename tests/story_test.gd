@@ -7,7 +7,7 @@ extends SceneTree
 var fails := 0
 var settings
 var main
-var story: StoryMode
+var story  # The chapter playing (a StoryMode).
 
 func wait(frames: int) -> void:
 	for i in frames:
@@ -23,6 +23,7 @@ func start_story(retry := false) -> void:
 	await wait(2)
 	settings.mode = settings.Mode.STORY
 	settings.story_retry = retry
+	settings.story_chapter = 1
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	story = main.story
@@ -49,7 +50,7 @@ func _init() -> void:
 	check(story != null and main.match_type == "street", "Story mode runs the street match")
 	check(main.wrestlers.size() == 7, "Cole and six thugs (%d)" % main.wrestlers.size())
 	check(story.crew.all(func(w): return w.team == 1) and story.hero.team == 0, "The Crew are all on one team")
-	check(main.p1.tag == "COLE" and story.crew[0].tag == "RAZOR", "The cast is dressed and named")
+	check(main.p1.tag == "COLE" and story.crew[0].tag == "HANK", "The cast is dressed and named")
 	check(main.props.size() == 3, "Dumpster and two crates on the street")
 	check(not main.get_node("HUD").visible, "HUD hidden during the cut-scene")
 	check(story._in_cutscene and story.phase == StoryMode.Phase.INTRO, "Intro cut-scene playing")
@@ -57,9 +58,9 @@ func _init() -> void:
 	check(story.hero.global_position.x > 400.0, "Cole walked down the street (x %d)" % story.hero.global_position.x)
 	await until(func(): return story._line.text.begins_with("That title"), 60.0)
 	await until(func(): return story._line.text.begins_with("...Alright"), 60.0)
-	var around := story.crew.filter(func(w): return story._dist(w, story.hero) < 420.0).size()
+	var around: int = story.crew.filter(func(w): return story._dist(w, story.hero) < 420.0).size()
 	check(around == 6, "The Crew surround him (%d close)" % around)
-	check(story.hero.percent > 0.0, "Razor's cheap shot lands (%d%%)" % story.hero.percent)
+	check(story.hero.percent > 0.0, "Hank's cheap shot lands (%d%%)" % story.hero.percent)
 	var took := await until(func(): return story.phase == StoryMode.Phase.FIGHT, 120.0)
 	check(story.phase == StoryMode.Phase.FIGHT, "Intro plays through to the fight (%.1fs)" % took)
 	check(main.get_node("HUD").visible and main.arena.camera.shot.is_empty(), "HUD back, camera back to following the action")
@@ -78,9 +79,9 @@ func _init() -> void:
 
 	# --- The gang: only two come at you.
 	await wait(120)
-	var attacking := story.crew.filter(func(w): return (w.brain as StoryMode.ThugBrain).attacking).size()
-	check(attacking == StoryMode.MAX_ATTACKERS, "Two thugs attack at a time (%d)" % attacking)
-	var near := story.crew.filter(func(w): return story._dist(w, story.hero) < 130.0).size()
+	var attacking: int = story.crew.filter(func(w): return (w.brain as StoryChapter1.ThugBrain).attacking).size()
+	check(attacking == StoryChapter1.MAX_ATTACKERS, "Two thugs attack at a time (%d)" % attacking)
+	var near: int = story.crew.filter(func(w): return story._dist(w, story.hero) < 130.0).size()
 	check(near <= 3, "The rest hang back (%d close)" % near)
 	# A low-damage knockdown doesn't count; a high-damage one does.
 	var spider: Wrestler = story.crew[2]
@@ -106,8 +107,8 @@ func _init() -> void:
 	took = await until(func(): return story.phase == StoryMode.Phase.OUTRO, 5.0)
 	check(story.phase == StoryMode.Phase.OUTRO, "All six down: the last scene starts")
 	took = await until(func(): return story._gun != null and story._gun.visible, 60.0)
-	check(story._gun != null and story._gun.visible, "Razor gets up and pulls the gun (%.1fs)" % took)
-	check(story.crew[0].is_in_play() and not story._bodies.has(story.crew[0]), "Razor is back on his feet")
+	check(story._gun != null and story._gun.visible, "Hank gets up and pulls the gun (%.1fs)" % took)
+	check(story.crew[0].is_in_play() and not story._bodies.has(story.crew[0]), "Hank is back on his feet")
 	took = await until(func(): return story.hero.state == Wrestler.State.KNOCKDOWN, 30.0)
 	check(story.hero.state == Wrestler.State.KNOCKDOWN, "Bang: Cole goes down")
 	await wait(240)

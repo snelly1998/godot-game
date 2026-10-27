@@ -1,64 +1,44 @@
 class_name StoryMode
 extends Node
-## Story mode. Chapter 1, "Ambushed": Cole, a babyface on the rise, leaves
-## the arena after a big win and the Wrecking Crew (six heels from the
-## locker room) jump him in the street. You fight all six. Then their leader,
-## Razor, gets back up with a gun.
-##
-## main.gd sets up the match as usual (match type "street", seven wrestlers)
-## and hands it to this node, which:
-##  - dresses the cast (street-clothes sprites from tools/gen_story.py),
-##  - plays the cut-scenes in the engine: the same sprites walking about
-##    (driven by a ScriptBrain, so they animate like in a match), camera
-##    shots, letterbox bars and dialogue boxes. Esc / Start skips a scene,
-##    Enter / A / Strike moves the dialogue on,
-##  - runs the gang during the fight: only two thugs come at you at once,
-##    the rest circle and wait their turn (ThugBrain),
-##  - counts a thug as beaten when he's knocked down at high damage (or
-##    knocked out into a wall), and leaves him lying in the street.
+## Story mode. Each chapter is its own script that extends this one
+## (story_chapter_1.gd, story_chapter_2.gd); this file holds what they share.
 ## Everything stays in character: wrestling is real in here.
+##
+## main.gd sets up the match as usual, with the match type, lineup and
+## props the chapter asks for, and hands it to the chapter, which:
+##  - dresses the cast (sprites from tools/gen_story.py),
+##  - plays the cut-scenes in the engine: the wrestlers walking about
+##    (driven by a ScriptBrain, so they animate like in a match), puppets
+##    for everyone else (StoryPuppet), camera shots, letterbox bars and
+##    dialogue boxes. Esc / Start skips a scene, Enter / A / Strike moves the
+##    dialogue on,
+##  - decides when the fight is won or lost.
 
-## The street: x from the brick wall to the fence, y is depth from the curb
-## (the parked car) to the front.
-const STREET_WALLS := Rect2(40.0, -300.0, 1200.0, 640.0)
-const HERO := {"tag": "COLE", "sheet": "res://art/story_hero.png", "power": 1.1, "stocks": 3}
-## The Wrecking Crew. `beaten`: % at which a knockdown keeps them down.
-const CREW := [
-	{"tag": "RAZOR", "sheet": "res://art/thug_razor.png", "level": "normal", "power": 0.7, "weight": 1.0, "beaten": 55.0},
-	{"tag": "TANK", "sheet": "res://art/thug_tank.png", "level": "normal", "power": 0.75, "weight": 1.3, "beaten": 65.0, "scale": 1.08},
-	{"tag": "SPIDER", "sheet": "res://art/thug_spider.png", "level": "easy", "power": 0.55, "weight": 0.9, "beaten": 40.0},
-	{"tag": "MOUSE", "sheet": "res://art/thug_mouse.png", "level": "easy", "power": 0.5, "weight": 0.8, "beaten": 35.0, "scale": 0.94},
-	{"tag": "DEUCE", "sheet": "res://art/thug_deuce.png", "level": "easy", "power": 0.55, "weight": 0.95, "beaten": 40.0},
-	{"tag": "KNUCKLES", "sheet": "res://art/thug_knuckles.png", "level": "normal", "power": 0.6, "weight": 1.0, "beaten": 45.0},
-]
-## Where everyone stands when the fight starts: Cole, then the Crew around him.
-const FIGHT_SPOTS := [Vector2(600, 30), Vector2(800, -60), Vector2(820, 160), Vector2(400, -120),
-		Vector2(380, 150), Vector2(720, 280), Vector2(470, 300)]
-const MAX_ATTACKERS := 2       ## Thugs allowed to go at you at once.
-const PICK_TIME := 2.5         ## Seconds between swapping who's attacking.
+const HERO := {"tag": "COLE", "name": "Cole Carter", "sheet": "res://art/story_hero.png", "power": 1.1, "stocks": 3}
+const CHAPTERS := ["res://scripts/story_chapter_1.gd", "res://scripts/story_chapter_2.gd", "res://scripts/story_chapter_3.gd"]
+const CHAPTER_NAMES := ["Ambushed", "Hardcore Gun Match", "The Vacant Title"]
+const BOSS_SHEET := "res://art/story_boss.png"     ## Mr. McMann, who runs the place.
+const REF_SHEET := "res://art/story_ref.png"
 const TYPE_SPEED := 45.0       ## Letters per second in the dialogue box.
 const PISTOL_PIXEL := 0.018
-## No referee, so no pins: Cole loses a stock when he's knocked down at this
-## much damage (he gets back up fresh, like after a KO). Out of stocks: the
-## Crew got him.
-const HERO_BEATEN := 150.0
 
 enum Phase { INTRO, FIGHT, OUTRO, LOST, DONE }
 
 var phase: Phase = Phase.INTRO
+var chapter: int = 1
 var hero: Wrestler
-var crew: Array[Wrestler] = []
-var beaten: Array[Wrestler] = []
 var _main: Node
 var _floor_y: float = 620.0
 var _in_cutscene: bool = false
 var _skipping: bool = false
 var _advance: bool = false
-var _pick_left: float = 0.0
-var _bodies := {}              ## Beaten thug -> the Sprite3D of him lying there.
 var _follow: Wrestler = null   ## The camera keeps this one in the middle of the shot.
 var _follow_shot: Dictionary = {}
-var _gun: Sprite3D
+var _gun: Sprite3D             ## A pistol held in a cut-scene.
+var _belt: Sprite3D            ## The championship, held up high.
+var _puppets: Array[StoryPuppet] = []
+var _tv: Control               ## The "watching it on TV" overlay.
+var _tv_lower: Label
 
 # The overlay: letterbox bars, the dialogue box, title cards, fades.
 var _ui: CanvasLayer
@@ -74,15 +54,34 @@ var _subtitle: Label
 var _counter: Label
 
 
-# ------------------------------------------------------------ set up (main.gd)
+## The chapter to play (1, 2...).
+static func create(number: int) -> StoryMode:
+	var index := clampi(number, 1, CHAPTERS.size()) - 1
+	var story: StoryMode = load(CHAPTERS[index]).new()
+	story.chapter = index + 1
+	return story
 
-## One entry per wrestler, like main.gd's own lineup: Cole on Player 1's
-## controls, then the six heels.
+
+# ------------------------------------------------------------ what a chapter fills in
+
+## main.gd's match type for this chapter ("street", "standard"...).
+func match_type() -> String:
+	return "standard"
+
+
+## One entry per wrestler, like main.gd's own lineup.
 func lineup() -> Array[Dictionary]:
-	var list: Array[Dictionary] = [{"slot": 0, "level": "", "character": "", "team": 0}]
-	for i in CREW.size():
-		list.append({"slot": i + 1, "level": CREW[i]["level"], "character": "", "team": 1})
-	return list
+	return []
+
+
+## Chairs, tables and ladders dropping in during the fight?
+func items_drop() -> bool:
+	return false
+
+
+## Where the walls are, if not main.gd's usual barricades.
+func walls() -> Variant:
+	return null
 
 
 ## Called once main.gd has made the wrestlers, before their 3D views exist.
@@ -93,26 +92,31 @@ func setup(main: Node) -> void:
 	_dress(hero, HERO)
 	hero.stocks = HERO["stocks"]
 	hero.body_color = Color(1.0, 0.45, 0.4)
-	for i in CREW.size():
-		var w: Wrestler = main.wrestlers[i + 1]
-		_dress(w, CREW[i])
-		w.stocks = 1
-		w.weight = CREW[i]["weight"]
-		w.sprite_scale = CREW[i].get("scale", 1.0)
-		w.body_color = Color(0.75, 0.75, 0.8)
-		w.set_meta("crew", CREW[i])
-		crew.append(w)
-	for w in main.wrestlers:
-		w.pins_allowed = false  # No referee out here.
-		w.wall_name = "WALL"
-		w.brain = ScriptBrain.new()
 	hero.eliminated.connect(_on_hero_beaten)
-	# Only Cole's damage and meter on the HUD; the Crew get a head count.
-	for i in range(1, main._panels.size()):
-		for key in ["name", "percent", "stocks"]:
-			(main._panels[i][key] as Label).hide()
-		main._meters[i].hide()
+	for w in main.wrestlers:
+		w.pins_allowed = false
+		w.brain = ScriptBrain.new()
 	(main._panels[0]["name"] as Label).text = HERO["tag"]
+
+
+## Put out the chapter's props instead of main.gd's announce tables. Return
+## false to keep main.gd's.
+func build_venue(_floor_y_px: float) -> bool:
+	return false
+
+
+func controls_hint(p1_keys: String) -> String:
+	return p1_keys + "     Esc: pause, move list"
+
+
+## Starts the chapter: the opening scene, or straight to the fight on a retry.
+func _begin() -> void:
+	pass
+
+
+## Cole ran out of stocks.
+func _on_hero_beaten() -> void:
+	pass
 
 
 func _dress(w: Wrestler, look: Dictionary) -> void:
@@ -121,178 +125,14 @@ func _dress(w: Wrestler, look: Dictionary) -> void:
 	w.power = look["power"]
 
 
-## The street's solid things (main.gd asks for these instead of the
-## announce tables): a dumpster to dive off, two crates to slam people
-## through, and trash cans and a pipe lying about.
-func build_street(floor_y: float) -> void:
-	_main._add_prop("dumpster", Vector2(250.0, floor_y - 110.0), Vector2(150.0, 110.0), -235.0, 90.0, false)
-	_main._add_prop("crate", Vector2(1000.0, floor_y - 80.0), Vector2(80.0, 80.0), -255.0, 80.0, true)
-	_main._add_prop("crate", Vector2(1085.0, floor_y - 80.0), Vector2(80.0, 80.0), -250.0, 80.0, true)
-	var items := [[Item.Kind.TRASH_CAN, 430.0, -230.0], [Item.Kind.TRASH_CAN, 160.0, 200.0], [Item.Kind.PIPE, 900.0, 120.0]]
-	for it in items:
-		_main.spawn_item(it[0], Vector2(it[1], floor_y - 5.0), it[2])
-
-
-func controls_hint(p1_keys: String) -> String:
-	return p1_keys + "     Esc: pause, move list     Take out all six. Knock them down hard and they stay down."
-
-
 func _ready() -> void:
 	_build_ui()
-	var audio := get_node_or_null("/root/Audio")
-	if audio:
-		audio.crowd_stop()  # No crowd out here.
-	_main.arena.camera.min_distance = 5.0
-	var gs := get_node_or_null("/root/GameSettings")
-	if gs and gs.story_retry:
-		_start_fight()
-	else:
-		_run_intro()
+	_begin()
 
 
-# ------------------------------------------------------------ chapter 1
+# ------------------------------------------------------------ end of a chapter
 
-func _run_intro() -> void:
-	_begin_cutscene()
-	_fade.color.a = 1.0
-	_place(hero, Vector2(90, 40), 1)
-	var hangouts := [Vector2(900, -260), Vector2(1010, -200), Vector2(1130, -130), Vector2(1190, 60),
-			Vector2(1110, 210), Vector2(990, 280)]
-	for i in crew.size():
-		_place(crew[i], hangouts[i], -1)
-	for w in _main.wrestlers:
-		w.can_act = true  # (Their ScriptBrains do the walking.)
-	_follow_hero_shot(4.4)
-	await _title_card("CHAPTER 1", "AMBUSHED")
-	await _fade_to(0.0, 1.2)
-
-	_walk(hero, Vector2(470, 40))
-	await _wait(0.8)
-	await _say("COLE", "Main event's done. Title shot next week...")
-	await _say("COLE", "Just gotta make it to the car.")
-	await _until_arrived(hero, 4.0)
-	await _say("???", "Hey! Mister Main Event!")
-
-	var razor := crew[0]
-	_follow = null
-	_shot(_at(razor) + Vector3(-0.6, 0.5, 0), 4.6, {"side": -0.8})
-	await _wait(0.6)
-	_walk(razor, Vector2(730, -60))
-	await _say("RAZOR", "Big win tonight, Cole. The fans love you.")
-	await _say("RAZOR", "Shame there's no cameras back here.")
-	# The rest of the Crew come out of the shadows and surround him.
-	_shot(Vector3(0.0, 0.2, 0.0) + Arena.to_3d(Vector2(640, _floor_y)) * Vector3(1, 1, 0), 7.6)
-	for i in range(1, crew.size()):
-		_walk_path(crew[i], _surround_path(i))
-	await _say("COLE", "Razor. The Wrecking Crew. Six on one?")
-	await _say("COLE", "Figures. It's the only way you guys ever win.")
-	await _say("TANK", "No referee out here, pretty boy.")
-	_shot(_between(hero, razor), 4.0, {"side": 0.4})
-	_walk(razor, Vector2(hero.global_position.x + 75.0, hero.depth))
-	await _say("RAZOR", "That title shot belongs to me. Your wallet, too.")
-	await _until_arrived(razor, 2.0)
-	await _press(razor, "attack")  # A cheap shot to the jaw.
-	await _wait(0.9)
-	_shot(_at(hero) + Vector3(0, 0.3, 0), 3.4, {"side": -0.5})
-	await _say("COLE", "...Alright. No ref. No rules.")
-	await _say("COLE", "Who's first?")
-	_end_cutscene()
-	_start_fight()
-
-
-func _start_fight() -> void:
-	phase = Phase.FIGHT
-	var cast: Array[Wrestler] = [hero]
-	cast.append_array(crew)
-	for i in cast.size():
-		var w := cast[i]
-		_place(w, FIGHT_SPOTS[i], 1 if FIGHT_SPOTS[i].x < FIGHT_SPOTS[0].x or i == 0 else -1)
-		w.percent = 0.0
-		w.percent_changed.emit(0.0)
-		w.can_act = true
-	hero.brain = null  # Your controls now.
-	for w in crew:
-		var b := ThugBrain.new(w.get_meta("crew")["level"])
-		b.match_type = "street"
-		w.brain = b
-	_pick_left = 0.0
-	_main._started = true
-	_main._show_message("FIGHT!", 0.8)
-	_counter.show()
-	_update_counter()
-	var audio := get_node_or_null("/root/Audio")
-	if audio:
-		audio.play("bell_start")
-		audio.play_music("theme_boulder")
-
-
-func _run_outro() -> void:
-	phase = Phase.OUTRO
-	_counter.hide()
-	await _wait(1.2)
-	# Let Cole finish whatever he's doing before the scene takes over.
-	var t := 0.0
-	while t < 3.0 and not (hero.state == Wrestler.State.NORMAL and hero.is_on_floor()):
-		await get_tree().physics_frame
-		t += get_physics_process_delta_time()
-	_begin_cutscene()
-	var audio := get_node_or_null("/root/Audio")
-	if audio:
-		audio.stop_music()
-	hero.brain = ScriptBrain.new()
-	_shot(_at(hero) + Vector3(0, 0.3, 0), 3.8, {"side": 0.5})
-	await _wait(0.8)
-	await _say("COLE", "That's the Wrecking Crew? Tell your boss to book me somebody tougher.")
-	await _wait(0.5)
-
-	var razor := crew[0]
-	_shot(_at(razor) + Vector3(0, 0.2, 0), 3.6, {"side": -0.6})
-	await _wait(0.9)
-	_stand_up(razor)
-	await _wait(0.9)
-	await _say("RAZOR", "You still don't get it, Cole.")
-	await _say("RAZOR", "This ain't the ring.")
-	# He squares up a few steps away from Cole, on the roomier side.
-	var side := 1.0 if hero.global_position.x < 640.0 else -1.0
-	var mark := Vector2(hero.global_position.x + side * 280.0, hero.depth)
-	if Vector2(razor.global_position.x, razor.depth).distance_to(mark) > 30.0:
-		_walk(razor, mark)
-		_shot(_between(hero, razor), 5.5)
-		await _until_arrived(razor, 4.0)
-		_place(razor, mark, -int(side))
-	_face_each_other(hero, razor)
-	await _wait(0.3)
-	# He reaches into his jacket...
-	razor.pose_override = "jab"
-	_show_gun(razor)
-	_shot(_gun_point(), 2.2, {"side": 0.7 * razor.facing, "tilt": 0.18, "speed": 5.0})
-	await _wait(0.7)
-	await _say("RAZOR", "Out here, there's no three count.")
-	hero.pose_override = "block"  # Hands up.
-	_shot(_at(hero) + Vector3(0, 0.35, 0), 3.0, {"side": -0.6 * razor.facing, "speed": 5.0})
-	await _say("COLE", "Whoa. Whoa. Razor... put it down. This isn't you.")
-	_hide_box()
-	_shot(_between(hero, razor) + Vector3(0, 0.2, 0), 5.0, {"tilt": 0.2})
-	await _wait(1.4)
-	_gunshot(razor)
-	await _wait(1.2)
-	_fade.color = Color(0.35, 0.0, 0.02, 0.0)  # Everything goes dark red.
-	_fade_to(0.45, 2.5)
-	_shot(_at(hero), 3.0, {"tilt": 0.9, "speed": 0.8})
-	await _wait(1.6)
-	await _say("RAZOR", "Title shot's mine now.")
-	_hide_box()
-	if _gun:
-		_gun.hide()
-	razor.pose_override = ""
-	_walk(razor, Vector2(1230, razor.depth))
-	await _wait(2.0)
-	_fade.color = Color(0, 0, 0, _fade.color.a)
-	await _fade_to(1.0, 2.0)
-	_show_end_card()  # (Stays dark: no going back to the fight's HUD.)
-
-
-func _show_end_card() -> void:
+func _show_end_card(title: String, subtitle: String) -> void:
 	phase = Phase.DONE
 	_in_cutscene = false
 	_skipping = false
@@ -302,8 +142,10 @@ func _show_end_card() -> void:
 		bar.size.y = 0.0
 	_fade.color = Color(0, 0, 0, 1)
 	_hint.hide()
-	_title.text = "TO BE CONTINUED..."
-	_subtitle.text = "Chapter 1 complete\n\nEnter / A: back to the menu"
+	_title.text = title
+	var next := chapter < CHAPTERS.size()
+	_subtitle.text = subtitle + ("\n\nEnter / A: on to chapter %d        Esc / Start: menu" % (chapter + 1) if next
+			else "\n\nEnter / A: back to the menu")
 	_title.modulate.a = 0.0
 	_subtitle.modulate.a = 0.0
 	_title.show()
@@ -314,115 +156,24 @@ func _show_end_card() -> void:
 	var gs := get_node_or_null("/root/GameSettings")
 	if gs:
 		gs.story_retry = false
-		gs.story_chapter = 2  # (Nothing there yet.)
+		gs.story_chapter = mini(chapter + 1, CHAPTERS.size())
 
 
-## Cole ran out of stocks: the Crew got him. Try the fight again.
-func _on_hero_beaten() -> void:
-	if phase != Phase.FIGHT:
-		return
+## Lost the fight: try again (without the opening scene), or quit.
+func _show_lost(title: String) -> void:
 	phase = Phase.LOST
 	_main.pause_menu.set_process_input(false)
 	_counter.hide()
-	for w in crew:
+	for w in _main.wrestlers:
 		w.can_act = false
 	_fade.color = Color(0, 0, 0, 0)
 	await _fade_to(0.75, 1.0)
-	_title.text = "THE CREW GOT YOU"
+	_title.text = title
 	_subtitle.text = "Enter / A: try again        Esc / Start: back to the menu"
 	_title.modulate.a = 1.0
 	_subtitle.modulate.a = 1.0
 	_title.show()
 	_subtitle.show()
-
-
-# ------------------------------------------------------------ the fight
-
-func _physics_process(delta: float) -> void:
-	if phase != Phase.FIGHT:
-		return
-	for w in crew:
-		if w in beaten:
-			continue
-		var limit: float = w.get_meta("crew")["beaten"]
-		var down := w.state == Wrestler.State.KNOCKDOWN and w._down_on_mat and w.percent >= limit
-		if down or w.state == Wrestler.State.OUT:
-			_beat(w)
-	if beaten.size() == crew.size():
-		_run_outro()
-		return
-	if hero.state == Wrestler.State.KNOCKDOWN and hero._down_on_mat and hero.percent >= HERO_BEATEN:
-		hero._lose_stock()
-	_pick_left -= delta
-	var attackers := crew.filter(func(w: Wrestler): return not beaten.has(w) and (w.brain as ThugBrain).attacking)
-	if _pick_left <= 0.0 or attackers.size() < mini(MAX_ATTACKERS, crew.size() - beaten.size()):
-		_pick_attackers()
-
-
-## The closest two come at Cole; the rest hang back. Swapped around every
-## few seconds so everyone gets a turn.
-func _pick_attackers() -> void:
-	_pick_left = PICK_TIME
-	var standing := crew.filter(func(w: Wrestler): return not beaten.has(w))
-	var score := {}  # Closest first, with a bit of luck.
-	for w in standing:
-		score[w] = _dist(w, hero) + randf() * 120.0
-	standing.sort_custom(func(a: Wrestler, b: Wrestler): return score[a] < score[b])
-	for i in standing.size():
-		var b := standing[i].brain as ThugBrain
-		b.attacking = i < MAX_ATTACKERS
-		b.wait_spot = Vector2(randf_range(230.0, 300.0), randf_range(-170.0, 170.0))
-
-
-## Down and out: he stays lying where he fell.
-func _beat(w: Wrestler) -> void:
-	beaten.append(w)
-	w.lose_item()
-	var knocked_down := w.state == Wrestler.State.KNOCKDOWN
-	var face_up := w.down_face_up if knocked_down else true
-	w.state = Wrestler.State.OUT
-	w.velocity = Vector2.ZERO
-	w.depth_velocity = 0.0
-	# Knocked out against a wall (maybe in mid-air): he slides down it to the street.
-	if not knocked_down or w.global_position.y > _floor_y:
-		w.global_position.y = _floor_y
-	var walls := STREET_WALLS.grow(-30.0)
-	w.global_position.x = clampf(w.global_position.x, walls.position.x, walls.end.x)
-	w.depth = clampf(w.depth, walls.position.y, walls.end.y)
-	var body := Sprite3D.new()
-	body.texture = w.sprite_sheet
-	body.hframes = WrestlerView.Frame.size()
-	body.frame = WrestlerView.Frame.LIE_UP if face_up else WrestlerView.Frame.LIE_DOWN
-	body.pixel_size = 0.025 * w.sprite_scale
-	body.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	body.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	body.flip_h = w.facing < 0
-	body.modulate = Color(0.85, 0.85, 0.85)
-	body.position = Arena.to_3d(w.global_position, w.depth) + Vector3(0, 24.0 * body.pixel_size, 0)
-	_main.arena.add_child(body)
-	_bodies[w] = body
-	_main._show_message("%s IS DOWN!" % w.tag, 0.8)
-	_main.arena.camera.add_shake(0.3)
-	_update_counter()
-
-
-func _update_counter() -> void:
-	var left := crew.size() - beaten.size()
-	_counter.text = "WRECKING CREW LEFT: %d" % left
-
-
-## Razor, out cold a moment ago, gets back up for the last scene.
-func _stand_up(w: Wrestler) -> void:
-	if _bodies.has(w):
-		(_bodies[w] as Node).queue_free()
-		_bodies.erase(w)
-	w.percent = minf(w.percent, 60.0)  # Not dizzy: he means it.
-	w.velocity = Vector2.ZERO
-	w._set_lying(false)
-	w.state = Wrestler.State.GETUP
-	w._getup_left = 0.6
-	w.brain = ScriptBrain.new()
-	w.can_act = true
 
 
 # ------------------------------------------------------------ the gun
@@ -449,7 +200,15 @@ func _gun_point() -> Vector3:
 	return _gun.global_position if _gun else Vector3.ZERO
 
 
-func _gunshot(w: Wrestler) -> void:
+## The end of the barrel: the cut-scene pistol, or the Gun Match's one.
+func _muzzle(w: Wrestler) -> Vector3:
+	if _gun and _gun.visible:
+		return _gun_point() + Vector3(w.facing * 9.0 * PISTOL_PIXEL, 0.03, 0.0)
+	return _at(w) + Vector3(w.facing * 0.62, 0.58, 0.06)
+
+
+## BANG. `target` goes down (and stays down).
+func _gunshot(w: Wrestler, target: Wrestler) -> void:
 	if _skipping:
 		return
 	var audio := get_node_or_null("/root/Audio")
@@ -472,12 +231,13 @@ func _gunshot(w: Wrestler) -> void:
 	muzzle.mesh = ball
 	_main.arena.add_child(flash)
 	_main.arena.add_child(muzzle)
-	var tip := _gun_point() + Vector3(w.facing * 9.0 * PISTOL_PIXEL, 0.03, 0.0)
+	var tip := _muzzle(w)
 	flash.global_position = tip
 	muzzle.global_position = tip
 	get_tree().create_timer(0.07).timeout.connect(func():
-		flash.queue_free()
-		muzzle.queue_free())
+		if is_instance_valid(flash):
+			flash.queue_free()
+			muzzle.queue_free())
 	# ...and the whole screen goes white for a frame or two.
 	var white := ColorRect.new()
 	white.color = Color(1, 1, 1, 0.85)
@@ -485,12 +245,14 @@ func _gunshot(w: Wrestler) -> void:
 	white.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.add_child(white)
 	create_tween().tween_property(white, "color:a", 0.0, 0.25).finished.connect(white.queue_free)
-	# Cole goes down and doesn't get up.
-	hero.pose_override = ""
-	hero.can_act = false
-	hero.facing = -w.facing
-	hero._knock_down(true, Vector2(w.facing * 90.0, -200.0))
-	hero._down_left = 9999.0
+	if target == null:
+		return
+	target.pose_override = ""
+	target.can_act = false
+	target.lose_item()
+	target.facing = -w.facing
+	target._knock_down(true, Vector2(w.facing * 90.0, -200.0))
+	target._down_left = 9999.0
 
 
 # ------------------------------------------------------------ cut-scene tools
@@ -531,11 +293,13 @@ func _input(event: InputEvent) -> void:
 	if phase == Phase.DONE or phase == Phase.LOST:
 		if event.is_action_pressed("ui_accept") or event.is_action_pressed("p1_attack"):
 			get_viewport().set_input_as_handled()
-			if phase == Phase.DONE:
-				_back_to_menu()
-			else:
+			if phase == Phase.LOST:
 				_retry()
-		elif phase == Phase.LOST and (event.is_action_pressed("menu") or event.is_action_pressed("ui_cancel")):
+			elif chapter < CHAPTERS.size():
+				_next_chapter()
+			else:
+				_back_to_menu()
+		elif event.is_action_pressed("menu") or event.is_action_pressed("ui_cancel"):
 			get_viewport().set_input_as_handled()
 			_back_to_menu()
 		return
@@ -559,6 +323,14 @@ func _retry() -> void:
 	var gs := get_node_or_null("/root/GameSettings")
 	if gs:
 		gs.story_retry = true
+	get_tree().reload_current_scene()
+
+
+func _next_chapter() -> void:
+	var gs := get_node_or_null("/root/GameSettings")
+	if gs:
+		gs.story_chapter = chapter + 1
+		gs.story_retry = false
 	get_tree().reload_current_scene()
 
 
@@ -651,6 +423,7 @@ func _follow_hero_shot(distance: float) -> void:
 
 
 func _process(_delta: float) -> void:
+	_update_belt()
 	if _follow and _in_cutscene:
 		_follow_shot["focus"] = _at(_follow) + Vector3(0, 0.3, 0)
 		_main.arena.camera.shot = _follow_shot
@@ -692,17 +465,8 @@ func _press(w: Wrestler, action: String) -> void:
 
 ## Two thugs go round the back of Cole, two round the front, so he ends up
 ## surrounded (they'd walk straight through him otherwise).
-func _surround_path(i: int) -> Array:
-	var spot: Vector2 = FIGHT_SPOTS[i]
-	var hx := hero.global_position.x
-	if spot.x < hx:
-		var lane := -280.0 if spot.y < 0.0 else 320.0
-		return [Vector2(hx + 60.0, lane), Vector2(spot.x, lane), spot]
-	return [spot]
-
-
-func _place(w: Wrestler, at: Vector2, facing: int) -> void:
-	w.global_position = Vector2(at.x, _floor_y)
+func _place(w: Wrestler, at: Vector2, facing: int, ground := -1.0) -> void:
+	w.global_position = Vector2(at.x, _floor_y if ground < 0.0 else ground)
 	w.depth = at.y
 	w.velocity = Vector2.ZERO
 	w.depth_velocity = 0.0
@@ -713,6 +477,22 @@ func _place(w: Wrestler, at: Vector2, facing: int) -> void:
 		w._set_lying(false)
 	if w.brain is ScriptBrain:
 		(w.brain as ScriptBrain).goal = null
+
+
+## Take a wrestler out of the scene (hidden, and nothing touches them)...
+func _bench(w: Wrestler) -> void:
+	w.lose_item()
+	w.pose_override = ""
+	w.state = Wrestler.State.OUT
+	w.velocity = Vector2.ZERO
+	w.global_position = Vector2(-2000.0, 0.0)
+
+
+## ...and bring them back in, standing at `at`.
+func _unbench(w: Wrestler, at: Vector2, facing: int, ground := -1.0) -> void:
+	w.state = Wrestler.State.NORMAL
+	w._set_lying(false)
+	_place(w, at, facing, ground)
 
 
 func _face_each_other(a: Wrestler, b: Wrestler) -> void:
@@ -743,6 +523,110 @@ func _set_tags_visible(on: bool) -> void:
 	for c in _main.arena.get_children():
 		if c is WrestlerView:
 			(c as WrestlerView).tag.visible = on
+
+
+# ------------------------------------------------------------ puppets and props
+
+## Someone who's only in the cut-scenes, standing at `at` (3D, their feet).
+func _puppet(sheet: String, at: Vector3, facing := 1, pose := "idle", size := 1.0) -> StoryPuppet:
+	var p := StoryPuppet.new(load(sheet), size)
+	p.position = at
+	p.facing = facing
+	p.pose(pose)
+	_main.arena.add_child(p)
+	_puppets.append(p)
+	return p
+
+
+## Walk a puppet to `to`. Doesn't wait unless you await it.
+func _walk_puppet(p: StoryPuppet, to: Vector3, speed := 1.6) -> void:
+	while p.position.distance_to(to) > 0.01 and not _skipping and is_inside_tree():
+		await get_tree().process_frame
+		p.step_toward(to, speed, get_process_delta_time())
+	p.position = to
+	p.stop()
+
+
+## Hold the title belt up over your head (a wrestler, or a puppet).
+func _hold_up_belt(who: Node) -> void:
+	if _belt == null:
+		_belt = Sprite3D.new()
+		_belt.texture = load("res://art/story_belt.png")
+		_belt.pixel_size = 0.03
+		_belt.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		_belt.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		_main.arena.add_child(_belt)
+	_belt.show()
+	_belt.set_meta("holder", who)
+
+
+func _drop_belt() -> void:
+	if _belt:
+		_belt.hide()
+		_belt.remove_meta("holder")
+
+
+func _update_belt() -> void:
+	if _belt == null or not _belt.visible or not _belt.has_meta("holder"):
+		return
+	var who: Node = _belt.get_meta("holder")
+	var feet := Vector3.ZERO
+	if who is Wrestler:
+		feet = _at(who) + Vector3(0, 0.1 * ((who as Wrestler).sprite_scale - 1.0), 0)
+		(who as Wrestler).pose_override = "press_up"
+	elif who is Node3D:
+		feet = (who as Node3D).global_position
+	_belt.global_position = feet + Vector3(0, 2.0, 0.05)
+
+
+## Cut to the TV: scanlines, a LIVE bug and a caption along the bottom.
+func _tv_on(caption: String) -> void:
+	if _tv == null:
+		_tv = Control.new()
+		_tv.size = Vector2(1280, 720)
+		_tv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var lines := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+		for y in 4:
+			for x in 4:
+				lines.set_pixel(x, y, Color(0, 0, 0, 0.32 if y < 2 else 0.0))
+		var scan := TextureRect.new()
+		scan.texture = ImageTexture.create_from_image(lines)
+		scan.stretch_mode = TextureRect.STRETCH_TILE
+		scan.size = Vector2(1280, 720)
+		scan.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_tv.add_child(scan)
+		var tint := ColorRect.new()
+		tint.color = Color(0.3, 0.45, 1.0, 0.08)
+		tint.size = Vector2(1280, 720)
+		tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_tv.add_child(tint)
+		var live := _label("● LIVE", 26, HORIZONTAL_ALIGNMENT_LEFT)
+		live.position = Vector2(60, 100)
+		live.add_theme_color_override("font_color", Color(1.0, 0.25, 0.25))
+		_tv.add_child(live)
+		var logo := _label("SUNDAY NIGHT\nSLAMFEST", 22, HORIZONTAL_ALIGNMENT_RIGHT)
+		logo.position = Vector2(960, 96)
+		logo.size = Vector2(260, 60)
+		logo.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+		_tv.add_child(logo)
+		var bar := ColorRect.new()
+		bar.color = Color(0.6, 0.05, 0.08, 0.9)
+		bar.position = Vector2(0, 470)
+		bar.size = Vector2(1280, 54)
+		_tv.add_child(bar)
+		_tv_lower = _label("", 30, HORIZONTAL_ALIGNMENT_CENTER)
+		_tv_lower.position = Vector2(0, 476)
+		_tv_lower.size = Vector2(1280, 44)
+		_tv.add_child(_tv_lower)
+		_ui.add_child(_tv)
+		_ui.move_child(_tv, 0)
+	_tv_lower.text = caption
+	_tv.show()
+
+
+func _tv_off() -> void:
+	if _tv:
+		_tv.hide()
 
 
 # ------------------------------------------------------------ the overlay
@@ -859,30 +743,3 @@ class ScriptBrain extends CpuBrain:
 	func press(action: String) -> void:
 		_plan(1, action, 3)  # Next frame, so it counts as a fresh press.
 
-
-## A member of the Crew in the street fight. When it isn't his turn to
-## attack, he circles a few steps off and waits.
-class ThugBrain extends CpuBrain:
-	var attacking: bool = false
-	var wait_spot := Vector2(260.0, 0.0)  ## How far from Cole to hang about (x, depth).
-
-	func think(me: Wrestler, delta: float) -> void:
-		if attacking or me.opponent == null or me.state != Wrestler.State.NORMAL or not me.is_on_floor():
-			super.think(me, delta)
-			return
-		_advance_buttons()
-		if not me.can_act:
-			return
-		var foe := me.opponent
-		var side := signf(me.global_position.x - foe.global_position.x)
-		if side == 0.0:
-			side = 1.0
-		var to := Vector2(foe.global_position.x + side * wait_spot.x, clampf(foe.depth + wait_spot.y, me.walls.position.y + 40.0, me.walls.end.y - 40.0))
-		to.x = clampf(to.x, me.walls.position.x + 40.0, me.walls.end.x - 40.0)
-		var dx := to.x - me.global_position.x
-		var dz := to.y - me.depth
-		# Walk there, but don't turn your back on him: step backwards.
-		if absf(dx) > 30.0:
-			_hold("right" if dx > 0.0 else "left", 2)
-		if absf(dz) > 30.0:
-			_hold("down" if dz > 0.0 else "up", 2)

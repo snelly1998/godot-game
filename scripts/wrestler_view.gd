@@ -144,6 +144,10 @@ func _process(delta: float) -> void:
 func _pick_frame(delta: float) -> int:
 	if wrestler.pose_override != "":
 		return Frame.get(wrestler.pose_override.to_upper(), Frame.IDLE)  # A finisher's choreography.
+	if wrestler.state == Wrestler.State.NORMAL and wrestler.is_firing():
+		return Frame.JAB  # Arm out, pistol pointed.
+	if wrestler.state == Wrestler.State.NORMAL and wrestler.loading_gun:
+		return Frame.BLOCK  # Fumbling a bullet in.
 	match wrestler.state:
 		Wrestler.State.ATTACK:
 			if wrestler.current_move == "chair_shot":
