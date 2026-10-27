@@ -763,14 +763,23 @@ func is_hitbox_active() -> bool:
 func chair_hold() -> Array:
 	if state != State.ATTACK or current_move != "chair_shot":
 		return [Vector2(17.0 * facing, -62.0), CHAIR_REST_ANGLE]
-	var a := _chair_swing_angle(_move_time)
+	return chair_swing_hold(_move_time, facing)
+
+
+## chair_hold() at `t` seconds into a chair shot (also used by the move list).
+static func chair_swing_hold(t: float, facing: int) -> Array:
+	var a := _chair_swing_angle(t)
 	var shoulder := Vector2(5.0 * facing, -65.0)
 	return [shoulder + Vector2(sin(a) * facing, -cos(a)) * CHAIR_ARM, a]
 
 
 ## The middle of a carried chair, relative to our feet.
 func chair_center() -> Vector2:
-	var hold := chair_hold()
+	return chair_middle(chair_hold(), facing)
+
+
+## The middle of a chair held at `hold` ([grip, angle]).
+static func chair_middle(hold: Array, facing: int) -> Vector2:
 	var a: float = hold[1]
 	return hold[0] + Vector2(sin(a) * facing, -cos(a)) * CHAIR_LENGTH / 2.0
 
@@ -1315,48 +1324,57 @@ func _state_throwing(delta: float) -> void:
 ## Where the held opponent is during a throw. t goes from 0 to 1.
 ## This is the "animation" for throws; swap it for real animations later.
 func _carry_offset(t: float) -> Vector2:
-	match _throw["arc"]:
+	var pose := carry_pose(_throw["arc"], t, facing)
+	_held.carry_rotation = pose[1]
+	return pose[0]
+
+
+## The held opponent's [offset, rotation] at `t` through a throw with this
+## arc. Static so the pause menu's move list can play throws on its own.
+static func carry_pose(arc: String, t: float, facing: int) -> Array:
+	var rot := 0.0
+	match arc:
 		"over":  # Suplex: waist lock, hoist them up over our head, bridge back.
 			var a := PI * _ease(clampf((t - 0.2) / 0.8, 0.0, 1.0))
-			_held.carry_rotation = -a * facing
-			return Vector2(cos(a) * HOLD_DISTANCE * facing, -sin(a) * 85.0)
+			rot = -a * facing
+			return [Vector2(cos(a) * HOLD_DISTANCE * facing, -sin(a) * 85.0), rot]
 		"press":  # Gorilla press: grab, hoist overhead, hold it, drop them in front.
 			if t < 0.2:
-				return Vector2(HOLD_DISTANCE * facing, 0)
+				return [Vector2(HOLD_DISTANCE * facing, 0), rot]
 			if t < 0.75:
 				var u := _ease(clampf((t - 0.2) / 0.45, 0.0, 1.0))
-				_held.carry_rotation = u * PI * 0.5 * facing
-				return Vector2(lerpf(HOLD_DISTANCE, 0.0, u) * facing, -85.0 * u)
+				rot = u * PI * 0.5 * facing
+				return [Vector2(lerpf(HOLD_DISTANCE, 0.0, u) * facing, -85.0 * u), rot]
 			var v := (t - 0.75) / 0.25
-			_held.carry_rotation = PI * 0.5 * facing
-			return Vector2(lerpf(0.0, HOLD_DISTANCE * 1.4, v) * facing, lerpf(-85.0, 0.0, v * v))
+			rot = PI * 0.5 * facing
+			return [Vector2(lerpf(0.0, HOLD_DISTANCE * 1.4, v) * facing, lerpf(-85.0, 0.0, v * v)), rot]
 		"slam":  # DDT: bend them into a headlock, then fall back and spike them.
 			if t < 0.4:
-				_held.carry_rotation = _ease(t / 0.4) * PI * 0.35 * facing
-				return Vector2(40.0 * facing, 0)
+				rot = _ease(t / 0.4) * PI * 0.35 * facing
+				return [Vector2(40.0 * facing, 0), rot]
 			var w := _ease((t - 0.4) / 0.6)
-			_held.carry_rotation = lerpf(0.35, 1.0, w) * PI * facing
-			return Vector2(lerpf(40.0, HOLD_DISTANCE, w) * facing, -sin(w * PI) * 45.0)
+			rot = lerpf(0.35, 1.0, w) * PI * facing
+			return [Vector2(lerpf(40.0, HOLD_DISTANCE, w) * facing, -sin(w * PI) * 45.0), rot]
 		"powerbomb":  # Lift them onto our shoulders, upside down, for the drop.
 			var p := _ease(t)
-			_held.carry_rotation = lerpf(0.0, 0.8, p) * PI * facing
-			return Vector2(lerpf(HOLD_DISTANCE, 12.0, p) * facing, lerpf(-8.0, -80.0, p))
+			rot = lerpf(0.0, 0.8, p) * PI * facing
+			return [Vector2(lerpf(HOLD_DISTANCE, 12.0, p) * facing, lerpf(-8.0, -80.0, p)), rot]
 		"up":  # Sky toss: raise them overhead and shove them skyward.
 			var q := _ease(t)
-			return Vector2(lerpf(HOLD_DISTANCE, 10.0, q) * facing, lerpf(-8.0, -95.0, q))
+			return [Vector2(lerpf(HOLD_DISTANCE, 10.0, q) * facing, lerpf(-8.0, -95.0, q)), rot]
 		"whip":  # Irish whip: a quick spin to line them up with the ropes.
-			_held.carry_rotation = 0.0
-			return Vector2(HOLD_DISTANCE * facing * (1.0 + t * 0.4), 0)
+			rot = 0.0
+			return [Vector2(HOLD_DISTANCE * facing * (1.0 + t * 0.4), 0), rot]
 		_:  # "toss": load them onto our hip, then swing them over in front.
 			if t < 0.35:
-				return Vector2(HOLD_DISTANCE * facing, -10.0 * t / 0.35)
+				return [Vector2(HOLD_DISTANCE * facing, -10.0 * t / 0.35), rot]
 			var k := _ease((t - 0.35) / 0.65)
-			_held.carry_rotation = k * PI * 0.5 * facing
-			return Vector2(lerpf(HOLD_DISTANCE, 75.0, k) * facing, -10.0 - sin(k * PI) * 60.0)
+			rot = k * PI * 0.5 * facing
+			return [Vector2(lerpf(HOLD_DISTANCE, 75.0, k) * facing, -10.0 - sin(k * PI) * 60.0), rot]
 
 
 ## Smooth start and stop (0 to 1), so throws don't move at a constant speed.
-func _ease(x: float) -> float:
+static func _ease(x: float) -> float:
 	return x * x * (3.0 - 2.0 * x)
 
 

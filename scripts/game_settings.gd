@@ -17,6 +17,7 @@ var characters: Array[String] = ["hank", "duke"]
 ## Which controller each player uses: pads[0] is Player 1's. 0 means the
 ## first controller Godot sees, 1 the second, in the order they connected.
 var pads: Array[int] = [0, 1]
+var show_hitboxes: bool = true  ## Hitbox outlines in the match (pause menu toggle).
 
 
 ## Everything a player can rebind on the Controls screen, with the names shown.

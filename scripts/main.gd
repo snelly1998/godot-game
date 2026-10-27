@@ -29,6 +29,7 @@ var _item_timer: float = 5.0
 @onready var arena: Arena = $Arena
 @onready var gameplay: Node2D = $Gameplay
 @onready var training_info: Label = $HUD/TrainingInfo
+var pause_menu: PauseMenu  ## Esc / Start: move list, hitboxes, training weapons.
 
 
 func _ready() -> void:
@@ -75,6 +76,10 @@ func _ready() -> void:
 	p2.eliminated.connect(_on_eliminated.bind(p1))
 
 	_update_controls_label()
+	apply_hitbox_setting()
+	pause_menu = PauseMenu.new()
+	pause_menu.setup(self)
+	add_child(pause_menu)
 	_countdown()
 
 
@@ -176,7 +181,7 @@ func _update_controls_label() -> void:
 	for c in ["jump", "attack", "heavy", "grab", "shield", "finisher"]:
 		pad_names.append("%s %s" % [gs.CONTROLS[c], gs.pad_names(0, c)])
 	parts.append("Pad: " + ", ".join(pad_names))
-	label.text = "     ".join(parts) + "     Up also jumps     Esc: menu"
+	label.text = "     ".join(parts) + "     Up also jumps     Esc: pause, move list"
 
 
 # --- Meter, signatures and finishers ---
@@ -242,7 +247,7 @@ func _connect_finisher(w: Wrestler) -> void:
 		arena.cheer()
 		# A split second of slow motion on the impact.
 		Engine.time_scale = 0.3
-		await get_tree().create_timer(0.3, true, false, true).timeout
+		await get_tree().create_timer(0.3, false, false, true).timeout
 		Engine.time_scale = 1.0)
 
 
@@ -278,7 +283,7 @@ func _play_cinematic(move_name: String, duration: float) -> void:
 	tween.tween_property(_bars_bottom, "position:y", 630.0, 0.25).from(720.0)
 	for node in [$HUD/P1Percent, $HUD/P2Percent, $HUD/Controls]:
 		node.modulate.a = 0.3
-	await get_tree().create_timer(duration).timeout
+	await get_tree().create_timer(duration, false).timeout
 	arena.camera.cinematic = false
 	_banner.hide()
 	tween = create_tween().set_parallel()
@@ -290,7 +295,7 @@ func _play_cinematic(move_name: String, duration: float) -> void:
 
 
 func _update_training_info() -> void:
-	training_info.text = "TRAINING     Combo: %d hits, %d%%     Best: %d     R: reset bag     Esc: menu" \
+	training_info.text = "TRAINING     Combo: %d hits, %d%%     Best: %d     R: reset bag     Esc: pause, move list, weapons" \
 			% [_combo, int(_combo_damage), _best_combo]
 
 
@@ -305,7 +310,7 @@ func _connect_hud(w: Wrestler, percent_label: Label, stocks_label: Label) -> voi
 func _countdown() -> void:
 	for text in ["3", "2", "1"]:
 		_show_message(text)
-		await get_tree().create_timer(0.6).timeout
+		await get_tree().create_timer(0.6, false).timeout
 	p1.can_act = true
 	p2.can_act = true
 	_show_message("GO!", 0.6)
@@ -317,9 +322,6 @@ func _process(delta: float) -> void:
 	_update_item_spawns(delta)
 	if _struggle:
 		_update_struggle_bar()
-	if Input.is_action_just_pressed("menu"):
-		get_tree().change_scene_to_file(menu_scene)
-		return
 	if _training and Input.is_action_just_pressed("restart"):
 		_reset_bag()
 	elif _game_over and Input.is_action_just_pressed("restart"):
@@ -404,7 +406,7 @@ func _end_match(winner: Wrestler, how: String) -> void:
 		return
 	_game_over = true
 	var wins := "WINS" if how == "" else "WINS BY " + how
-	_show_message("%s %s!\nR: play again     Esc: menu" % [_display_name(winner), wins])
+	_show_message("%s %s!\nR: play again     Esc: pause" % [_display_name(winner), wins])
 
 
 # --- Pins and submissions ---
@@ -436,12 +438,12 @@ func _on_hold_won(w: Wrestler, how: String) -> void:
 	arena.cheer()
 	if _training:
 		_show_message("3! PINFALL!" if how == "PINFALL" else "TAP OUT!", 1.2)
-		await get_tree().create_timer(1.2).timeout
+		await get_tree().create_timer(1.2, false).timeout
 		_reset_bag()
 		return
 	if how == "SUBMISSION":
 		_show_message("TAP OUT!", 0.8)
-		await get_tree().create_timer(0.8).timeout
+		await get_tree().create_timer(0.8, false).timeout
 	_end_match(w, how)
 
 
@@ -490,6 +492,14 @@ func _update_struggle_bar() -> void:
 	_struggle.hide()
 
 
+## Hitbox outlines on or off (the pause menu's toggle).
+func apply_hitbox_setting() -> void:
+	var gs := get_node_or_null("/root/GameSettings")
+	if gs:
+		for w in [p1, p2]:
+			w.show_hitboxes = gs.show_hitboxes
+
+
 ## Show text in the middle of the screen. With a duration, it hides itself.
 func _show_message(text: String, duration: float = 0.0) -> void:
 	_message_id += 1
@@ -497,6 +507,6 @@ func _show_message(text: String, duration: float = 0.0) -> void:
 	message.text = text
 	message.show()
 	if duration > 0.0:
-		await get_tree().create_timer(duration).timeout
+		await get_tree().create_timer(duration, false).timeout
 		if my_id == _message_id:
 			message.hide()
