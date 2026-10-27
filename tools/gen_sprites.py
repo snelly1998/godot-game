@@ -306,6 +306,17 @@ POSES += [
     ("knee_up",   P(head=(24, 15), neck=(24, 22), hip=(24, 34), fsh=(26, 24), bsh=(22, 24), fel=(31, 23), fha=(33, 18),
                     bel=(19, 24), bha=(17, 19), fhip=(25, 35), fkn=(33, 35), fft=(33, 45), bhip=(23, 35),
                     bkn=(21, 44), bft=(13, 45))),
+    # Playing a guitar slung across the hips.
+    ("strum",     P(fel=(30, 25), fha=(31, 31), bel=(28, 22), bha=(34, 21), prop="guitar",
+                    bkn=(19, 38), bft=(16, 45), fkn=(29, 38), fft=(32, 45))),
+    # A guitar wound up behind the head...
+    ("guitar_up", P(head=(22, 11), neck=(23, 18), hip=(24, 31), fsh=(24, 19), fel=(21, 11), fha=(17, 12),
+                    bsh=(22, 19), bel=(20, 12), bha=(17, 14), bkn=(21, 38), bft=(19, 45), fkn=(28, 38), fft=(30, 45),
+                    prop="guitar_back")),
+    # ...and smashed to bits.
+    ("guitar_smash", P(head=(29, 14), neck=(27, 20), hip=(23, 31), fsh=(27, 21), fel=(31, 23), fha=(36, 25),
+                    bsh=(25, 21), bel=(29, 25), bha=(35, 26), bkn=(17, 38), bft=(13, 45), fkn=(31, 38), fft=(35, 45),
+                    prop="guitar_broken")),
 ]
 
 def draw(pose, trunks, boots, mask, look=None):
@@ -365,7 +376,9 @@ def draw(pose, trunks, boots, mask, look=None):
             if pose_hair == "top":
                 top = [(dx, dy) for dx in range(-4, 3) for dy in (-4, -3)]
                 back = [(dx, dy) for dx in (-5, -4, -3) for dy in range(-1, 5)]  # "sides": bald on top, long at the back
-                cells = top if style == "top" else back if style == "sides" else top + back + [(-5, 5), (-4, 6)]
+                pomp = top + [(dx, -5) for dx in range(-3, 4)] + [(3, -4), (4, -4), (-4, -1), (-4, 0), (-4, 1), (0, 0), (0, 1), (0, 2)]
+                cells = top if style == "top" else back if style == "sides" else pomp if style == "pompadour" \
+                    else top + back + [(-5, 5), (-4, 6)]
             elif pose_hair == "right":
                 top = [(dx, dy) for dx in (3, 4) for dy in range(-3, 4)]
                 back = [(dx, dy) for dx in range(-1, 6) for dy in (3, 4, 5)]
@@ -373,7 +386,7 @@ def draw(pose, trunks, boots, mask, look=None):
             else:
                 cells = []
             for dx, dy in cells:
-                px(dx, dy, hair_col, style != "sides")
+                px(dx, dy, hair_col, style not in ("sides", "pompadour") or dy > -5)
         if eye:
             px(eye[0], eye[1], OUTLINE)
         if upright and eye:
@@ -425,6 +438,18 @@ def draw(pose, trunks, boots, mask, look=None):
         disc(img, tip[0], tip[1], 2.0, look["snake"])
         if 0 <= tip[0] + 1 < S and 0 <= tip[1] - 1 < S:
             img.putpixel((int(tip[0] + 1), int(tip[1] - 1)), OUTLINE)
+    if prop and prop.startswith("guitar") and look.get("guitar"):
+        body, wood = look["guitar"], (70, 45, 30, 255)
+        if prop == "guitar":       # Body at the hip, neck up and forward.
+            seg(img, (30, 29), (42, 19), 2, wood)
+            disc(img, 27, 31, 4.2, body); disc(img, 27, 31, 1.2, OUTLINE)
+        elif prop == "guitar_back":  # Raised behind the head.
+            seg(img, (17, 13), (25, 21), 2, wood)
+            disc(img, 11, 8, 4.5, body); disc(img, 11, 8, 1.2, OUTLINE)
+        else:                      # Smashed: a broken neck and flying splinters.
+            seg(img, p["fha"], (42, 20), 2, wood)
+            for x, y in ((43, 15), (45, 18), (41, 13), (46, 22), (44, 25), (40, 17), (47, 16)):
+                img.putpixel((x, y), body)
     if prop == "sock" and look.get("sock"):  # A grubby sock puppet on the hand.
         h = p["fha"]
         disc(img, h[0] + 1, h[1], 2.8, look["sock"])
@@ -527,6 +552,11 @@ BRENT = {"skin": (232, 172, 130, 255), "skin_d": (186, 128, 92, 255), "hair": "l
          "glasses": (240, 110, 180, 255), "torso": 10}
 sheet("brent_a", (240, 110, 180, 255), (30, 30, 36, 255), look=BRENT)
 sheet("brent_b", (30, 30, 36, 255), (240, 110, 180, 255), look=dict(BRENT, glasses=(25, 20, 35, 255)))
+# ...and one more, by request.
+JOHNNY = {"skin": (234, 180, 140, 255), "skin_d": (190, 134, 98, 255), "hair": "pompadour", "hair_color": (20, 16, 22, 255),
+          "jacket": (240, 238, 230, 255), "tie": (240, 190, 50, 255), "pants": True, "guitar": (200, 50, 40, 255)}
+sheet("johnny_a", (240, 238, 230, 255), (30, 30, 36, 255), look=JOHNNY)
+sheet("johnny_b", (40, 40, 48, 255), (240, 238, 230, 255), look=dict(JOHNNY, jacket=(40, 40, 48, 255), guitar=(240, 200, 60, 255)))
 print("poses:", ", ".join(f"{i}={n}" for i, (n, _) in enumerate(POSES)))
 
 # Crowd: a strip of little pixel fans (heads and shoulders).

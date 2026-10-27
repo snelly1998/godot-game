@@ -1118,6 +1118,11 @@ const SIGNATURES := {
 		"damage": 13.0, "base_knockback": 390.0, "knockback_growth": 6.0, "angle": 60.0,
 		"hitbox_offset": Vector2(36, -30), "hitbox_size": Vector2(62, 44), "lunge": 260.0,
 	},
+	"signature_hip_attack": {  # A shimmy, then the hips, right into them.
+		"type": "strike", "startup": 0.14, "active": 0.18, "recovery": 0.36,
+		"damage": 13.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 35.0,
+		"hitbox_offset": Vector2(36, -46), "hitbox_size": Vector2(54, 44), "lunge": 420.0,
+	},
 }
 const METER_MAX := 100.0
 const METER_PER_DAMAGE_DEALT := 1.0

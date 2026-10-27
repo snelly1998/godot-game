@@ -99,6 +99,7 @@ If both players pick the same wrestler, Player 2 wears the other colors.
 | Ronan the Ruler | Strong and fast | Spear, Jab |
 | Mr. McMann | The boss: weak, slow, fights in a suit | Jab (the slap), Chair Shot |
 | Shay McMann | Light, jumps high | Dropkick, Elbow Drop |
+| Jukebox Johnny | All-rounder, guitar in hand | Chair Shot, Jab, DDT |
 
 All original parody characters, loosely inspired by wrestling legends.
 Their "best at" moves do extra damage. The stats live in `scripts/roster.gd`.
@@ -281,6 +282,7 @@ Each player has a **meter** under their stocks. It fills as you deal damage
 | Ronan the Ruler | **The Ruler's Spear**: Superman punch, pounds the mat, roars, spear (26%) |
 | Mr. McMann | **The Pink Slip**: the power walk, a slap that spins them round, "YOU'RE FIRED!", and a cheap elbow (22%) |
 | Shay McMann | **Coast to Coast**: shuffle punches, whips them into the corner, climbs the far corner and dropkicks them from across the ring (24%) |
+| Jukebox Johnny | **Shimmy, Rattle and Roll**: shakes his hips, serenades the crowd on his guitar, smashes it over their head, then a swinging neckbreaker (23%) |
 
 Each finisher is a timeline of poses and positions in `scripts/finishers.gd`,
 with "beats" (smaller hits, rope rattles, bumps on the canvas), on-screen

@@ -1092,6 +1092,64 @@ const TIMELINES := {
 			[6.2, Vector2(60, 0), "lie_down", 0.0, true],
 		],
 	},
+	# Jukebox Johnny: shakes his hips for the crowd, grabs his guitar from
+	# ringside and serenades them, smashes it over the head of whoever comes
+	# at him, then a side headlock, a swing round, and a neckbreaker.
+	"shimmy_rattle_roll": {
+		"name": "SHIMMY, RATTLE AND ROLL", "duration": 6.6, "impact": 4.35, "damage": 23.0,
+		"beats": [[2.6, 12.0]],
+		"calls": [[0.2, "HE SAYS HE'S THE GREATEST!"], [1.3, "HE'S GOT HIS GUITAR!"], [2.62, "OVER THE HEAD!"],
+				[4.4, "SHIMMY, RATTLE AND ROLL!"], [5.4, "THANK YOU VERY MUCH!"]],
+		"tremble": [[3.55, 3.85, "victim"]],
+		"slow": [[2.55, 2.7, 0.3], [4.2, 4.4, 0.35]],
+		"attacker": [
+			[0.0, Vector2(0, 0), "clinch"],
+			[0.15, Vector2(-4, 0), "strut", 0.0, true],  # Shake those hips...
+			[0.35, Vector2(-4, -4), "jig", 0.0, true],
+			[0.55, Vector2(-4, 0), "strut", 0.0, true],
+			[0.75, Vector2(-4, -4), "jig"],
+			[1.0, Vector2(-6, 0), "crouch", 0.0, true],  # ...grab the guitar from ringside...
+			[1.2, Vector2(-6, 0), "strum", 0.0, true],   # ...a little number for the fans...
+			[1.45, Vector2(-6, -3), "strum", 0.0, true],
+			[1.7, Vector2(-6, 0), "strum", 0.0, true],
+			[1.95, Vector2(-6, -3), "strum", 0.0, true],
+			[2.2, Vector2(-6, 0), "strum"],              # ...here they come...
+			[2.4, Vector2(-2, 0), "guitar_up"],
+			[2.6, Vector2(10, 0), "guitar_smash"],       # ...CRASH.
+			[3.0, Vector2(10, 0), "idle"],
+			[3.4, Vector2(28, 0), "grab"],
+			[3.55, Vector2(30, 0), "headlock"],          # Side headlock...
+			[3.85, Vector2(30, 0), "headlock"],
+			[4.05, Vector2(36, -10), "headlock", 0.0, true],  # ...swing round...
+			[4.2, Vector2(40, -6), "headlock"],
+			[4.35, Vector2(40, 0), "sit_drop"],          # ...and drop. Neckbreaker.
+			[4.8, Vector2(40, 0), "sit_drop"],
+			[4.95, Vector2(36, 0), "getup"],
+			[5.15, Vector2(32, 0), "strut", 0.0, true],
+			[5.4, Vector2(32, -4), "jig", 0.0, true],
+			[5.65, Vector2(32, 0), "strut"],
+			[5.9, Vector2(32, -4), "jig"],
+			[6.2, Vector2(32, 0), "point_up"],
+		],
+		"victim": [
+			[0.0, Vector2(60, 0), "hurt"],
+			[0.3, Vector2(66, 0), "idle"],
+			[0.9, Vector2(66, 0), "point"],              # "Are you kidding me?"
+			[1.6, Vector2(66, 0), "idle"],
+			[1.95, Vector2(62, 0), "run"],               # Charging in...
+			[2.35, Vector2(36, 0), "lariat_wind"],
+			[2.6, Vector2(34, 0), "hurt"],               # ...and a guitar to the head.
+			[2.72, Vector2(44, 0), "dizzy"],
+			[3.4, Vector2(52, 0), "dizzy"],
+			[3.55, Vector2(52, 0), "doubled"],           # Head under his arm...
+			[3.85, Vector2(52, 0), "doubled"],
+			[4.05, Vector2(60, -12), "hurt", -0.1],      # ...swung round...
+			[4.2, Vector2(64, -24), "carried", -0.22],
+			[4.35, Vector2(64, 0), "lie_up"],            # ...flat on their back.
+			[4.4, Vector2(64, -18), "bounce"],
+			[4.55, Vector2(64, 0), "lie_up"],
+		],
+	},
 }
 
 

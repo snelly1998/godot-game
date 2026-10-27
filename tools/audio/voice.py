@@ -48,6 +48,7 @@ LINES = {
     "name_mcmann": ("Mister... McMann!", 0.75),
     "name_shay": ("Shay... McMann!", 0.75),
     "name_brent": ("Brent... Hartley!", 0.75),
+    "name_johnny": ("Jukebox... Johnny!", 0.75),
     "versus": ("Versus!", 0.8),
     "ko_1": ("Knockout!", 0.85),
     "ko_2": ("Outta here!", 0.85),

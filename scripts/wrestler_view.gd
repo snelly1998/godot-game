@@ -17,7 +17,7 @@ enum Frame { IDLE, WALK_A, WALK_B, RUN, AIR, JAB, LARIAT, UPPERCUT, KICK,
 		SPEAR_WIND, STOMP_WIND, GRAB_WIND, ELBOW_WIND, KICK_WIND, LEGDROP_WIND,
 		SWING, SWING_KICK, DOUBLED, SPLASH, SIGN, FLEX, POINT, POINT_UP, PERCH, HULK, CRADLE, SLAM_KNEEL,
 		CHOKE_LIFT, SHUSH, SIT_DROP, STUNNER_GRAB, TOAST, SIT_UP, THROAT_SLASH, KNEEL_BOTH, KNEEL_OVER, PRESENT, JIG,
-		LEG_LOCK, WAVE, SHARPSHOOT, CLAW, STRUT, KNEE_UP }
+		LEG_LOCK, WAVE, SHARPSHOOT, CLAW, STRUT, KNEE_UP, STRUM, GUITAR_UP, GUITAR_SMASH }
 
 const WALK_CYCLE := [Frame.WALK_0, Frame.WALK_1, Frame.WALK_2, Frame.WALK_3,
 		Frame.WALK_4, Frame.WALK_5, Frame.WALK_6, Frame.WALK_7]
@@ -51,7 +51,7 @@ const MOVE_FRAMES := {
 	"signature_chop": Frame.LARIAT, "signature_giant_headbutt": Frame.HEADBUTT, "signature_running_knee": Frame.KNEE,
 	"signature_backhand": Frame.LARIAT, "signature_shoulder": Frame.RUN, "signature_superman": Frame.JAB,
 	"signature_superkick": Frame.BIG_BOOT, "signature_slap": Frame.JAB, "signature_shuffle": Frame.JAB,
-	"signature_legsweep": Frame.LEG_SWEEP,
+	"signature_legsweep": Frame.LEG_SWEEP, "signature_hip_attack": Frame.STRUT,
 }
 ## The pose held during each move's startup, before it can hit.
 const WINDUP_FRAMES := {
@@ -68,6 +68,7 @@ const WINDUP_FRAMES := {
 	"signature_backhand": Frame.LARIAT_WIND, "signature_shoulder": Frame.SPEAR_WIND,
 	"signature_superman": Frame.CROUCH, "signature_superkick": Frame.BOOT_WIND, "signature_slap": Frame.JAB_WIND,
 	"signature_shuffle": Frame.JAB_WIND, "signature_legsweep": Frame.SWEEP_WIND,
+	"signature_hip_attack": Frame.JIG,
 }
 const WALK_CYCLE_TIME := 0.64          ## One full walk cycle (both steps) at top speed.
 const RUN_CYCLE_TIME := 0.42           ## One full stride running off the ropes.

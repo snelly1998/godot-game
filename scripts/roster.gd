@@ -2,7 +2,7 @@ class_name Roster
 extends RefCounted
 ## The wrestlers you can pick on the character select screen. Each one is
 ## plain data: the sprite sheets, a few stats, and the moves they're best at.
-## To add a wrestler, draw a sheet (same 100-frame layout as art/wrestler_p1.png)
+## To add a wrestler, draw a sheet (same 103-frame layout as art/wrestler_p1.png)
 ## and add an entry here.
 ##
 ##  sheets      - main look, then an alternate color used in mirror matches
@@ -192,9 +192,18 @@ const WRESTLERS := {
 		"best": "Leg Sweep, Elbow Drop, every throw", "scale": 1.0,
 		"signature": "signature_legsweep", "signature_name": "RUSSIAN LEGSWEEP", "finisher": "brent_sharpshooter",
 	},
+	"johnny": {
+		"name": "Jukebox Johnny", "tag": "JOHNNY",
+		"bio": "Sideburns, a white jumpsuit, a guitar, and a hip shake. Says he's the greatest ever.",
+		"sheets": ["res://art/johnny_a.png", "res://art/johnny_b.png"],
+		"weight": 1.02, "speed": 1.0, "jump": 0.98, "jumps": 2, "power": 0.98,
+		"favorites": {"chair_shot": 1.4, "jab": 1.2, "ddt": 1.2},
+		"best": "Chair Shot, Jab, DDT", "scale": 1.0,
+		"signature": "signature_hip_attack", "signature_name": "HIP SHAKE ATTACK", "finisher": "shimmy_rattle_roll",
+	},
 }
 const ORDER := ["hank", "duke", "rayo", "boulder", "colossus", "jacques", "clover", "silas", "clint", "digger",
-		"rex", "mangler", "santos", "hayden", "brent", "hustle", "ronan", "mcmann", "shay"]
+		"rex", "mangler", "santos", "hayden", "brent", "hustle", "ronan", "mcmann", "shay", "johnny"]
 
 
 ## Make `w` into wrestler `id`. `alt` picks the alternate colors.

@@ -25,6 +25,7 @@ distorted power-chord guitar, bass, drums, brass, trumpet, nylon guitar,
   theme_mcmann.ogg   Mr. McMann: a rich, self-important stomp with organ and brass
   theme_shay.ogg     Shay McMann: punchy hip-hop beat with synth stabs
   theme_brent.ogg    Brent Hartley: crisp, heroic 80s rock
+  theme_johnny.ogg   Jukebox Johnny: a hip-shaking 50s rockabilly shuffle
   theme_menu.ogg     Main menu: upbeat driving rock
 """
 
@@ -869,6 +870,30 @@ def theme_brent():
     return s.render(0.6)
 
 
+def theme_johnny():
+    """A hip-shaking 50s rockabilly shuffle in E: slap bass, twangy guitar."""
+    seed(21)
+    s = Song(168, 12, swing=0.4)
+    prog = ["E2", "E2", "E2", "E2", "A2", "A2", "E2", "E2", "B2", "A2", "E2", "B2"]  # Twelve-bar blues.
+    for bar in range(12):
+        m = midi(prog[bar])
+        for b, off in [(0, 0), (1, 4), (2, 7), (3, 9)]:  # Walking boogie bass.
+            s.put("bass", bass(hz(m - 12 + off), s.beats(0.9), 1.4), bar, b, 0.85)
+            s.put("slap", snare(260, 1.4, 0.04), bar, b + 0.5, 0.25, send=0.1)
+        for b in (0, 1, 2, 3):
+            s.put("gtr", guitar([hz(m + 12), hz(m + 19 if b % 2 == 0 else m + 21)], s.beats(0.45), mute=False,
+                  gain_drive=3.0), bar, b, 0.4, pan=-0.4, send=0.25)
+            s.put("gtr", guitar([hz(m + 12), hz(m + 19 if b % 2 == 0 else m + 21)], s.beats(0.35), mute=False,
+                  gain_drive=3.0), bar, b + 0.5, 0.3, pan=-0.4, send=0.25)
+    drum_beat(s, 12, [0, 2], [1, 3], hats=0.5, hat_gain=0.18, crash_on=(0,))
+    lick = [(0, 0, 0.5, "G4"), (0, 0.5, 0.5, "G#4"), (0, 1, 1, "B4"), (0, 2, 0.5, "E5"), (0, 2.5, 1.5, "D5"),
+            (1, 0, 0.5, "B4"), (1, 0.5, 0.5, "G4"), (1, 1, 2, "E4")]
+    for start in (4, 8):
+        for bo, b, ln, note in lick:
+            s.put("lead", lead(hz(note), s.beats(ln), 0.004, drive_=2.0), start + bo, b, 0.4, pan=0.3, send=0.35)
+    return s.render(0.5)
+
+
 def main():
     import sys
     songs = {"theme_hank": theme_hank, "theme_duke": theme_duke, "theme_rayo": theme_rayo,
@@ -877,7 +902,7 @@ def main():
              "theme_rex": theme_rex, "theme_jacques": theme_jacques, "theme_mangler": theme_mangler,
              "theme_santos": theme_santos, "theme_hustle": theme_hustle, "theme_ronan": theme_ronan,
              "theme_hayden": theme_hayden, "theme_mcmann": theme_mcmann, "theme_shay": theme_shay,
-             "theme_brent": theme_brent,
+             "theme_brent": theme_brent, "theme_johnny": theme_johnny,
              "theme_menu": theme_menu}
     only = sys.argv[1:]
     for name, fn in songs.items():
