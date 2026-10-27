@@ -25,11 +25,13 @@ collision_mask = 0
 script = ExtResource("2_stage")
 width = 1160.0
 thickness = 100.0
+depth = 1400.0
 top_color = Color(0.32, 0.3, 0.36, 1)
 side_color = Color(0.18, 0.17, 0.21, 1)
 
 [node name="Ring" type="StaticBody2D" parent="Gameplay"]
 position = Vector2(640, 470)
+collision_layer = 2
 collision_mask = 0
 script = ExtResource("2_stage")
 has_ropes = true

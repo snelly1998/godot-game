@@ -44,6 +44,7 @@ func check(cond: bool, what: String) -> void:
 func place(a: Vector2, b: Vector2) -> void:
 	p1.global_position = a; p2.global_position = b
 	p1.velocity = Vector2.ZERO; p2.velocity = Vector2.ZERO
+	p1.depth = 0.0; p2.depth = 0.0; p1.depth_velocity = 0.0; p2.depth_velocity = 0.0
 	p1.state = Wrestler.State.NORMAL; p2.state = Wrestler.State.NORMAL
 	for w in [p1, p2]:
 		w._set_lying(false); w._tumbling = false; w._invincible_left = 0.0
@@ -180,9 +181,13 @@ func _run() -> void:
 	await wait(60)
 	check(p2.is_in_play() and p2.percent == 0.0, "P2 respawned at 0%")
 
-	# Run into the ropes and bounce off
+	# Walking into the ropes just stops you
 	await place(Vector2(900, 470), Vector2(300, 470))
-	Input.action_press("p1_right"); await wait(30); Input.action_release("p1_right")
+	Input.action_press("p1_right"); await wait(15); Input.action_release("p1_right"); await wait(3)
+	check(p1.state == Wrestler.State.NORMAL and p1.global_position.x < 1000, "walking into the ropes stops you there (state %s)" % p1.state)
+	# Double-tap to run into the ropes and bounce off
+	await place(Vector2(800, 470), Vector2(300, 470))
+	await tap("p1_right", 2); await tap("p1_right", 2); await wait(26)
 	check(p1.state == Wrestler.State.RUNNING and p1.velocity.x < 0, "P1 bounces off the right ropes (state %s, vx %.0f)" % [p1.state, p1.velocity.x])
 	check(p1.global_position.x < 1010, "ropes keep P1 in the ring (x %.0f)" % p1.global_position.x)
 	await tap("p1_heavy"); await wait(2)
@@ -215,8 +220,8 @@ func _run() -> void:
 	# Roll under the ropes to ringside, then jump back in
 	await wait(30)
 	await place(Vector2(950, 470), Vector2(300, 470))
-	Input.action_press("p1_down"); Input.action_press("p1_right"); await wait(40)
-	Input.action_release("p1_down"); Input.action_release("p1_right"); await wait(40)
+	Input.action_press("p1_right"); await wait(40)
+	Input.action_release("p1_right"); await wait(40)
 	check(p1.global_position.x > 1020 and absf(p1.global_position.y - 620) < 3, "rolled out to the ringside floor (%.0f, %.0f)" % [p1.global_position.x, p1.global_position.y])
 	Input.action_press("p1_left"); await tap("p1_jump"); await wait(12); await tap("p1_jump"); await wait(50); Input.action_release("p1_left")
 	await wait(20)
@@ -265,11 +270,13 @@ func _run() -> void:
 	check(p1.current_throw == "hip_toss", "shield while holding = hip toss (%s)" % p1.current_throw)
 	await wait(150)
 
-	# Tap-jump: pushing up jumps, up + strike is still an up attack
+	# Up and down walk around the ring in depth (no tap-jump); up + strike is still an up attack
 	await place(Vector2(400, 470), Vector2(800, 470))
-	await tap("p1_up"); await wait(6)
-	check(p1.velocity.y < -100.0 and not p1.is_on_floor(), "push up to jump (vy %.0f)" % p1.velocity.y)
-	await wait(60)
+	Input.action_press("p1_up"); await wait(20); Input.action_release("p1_up")
+	check(p1.depth < -40.0 and p1.is_on_floor(), "up walks away from the camera, without jumping (depth %.0f)" % p1.depth)
+	Input.action_press("p1_down"); await wait(40); Input.action_release("p1_down")
+	check(p1.depth > 40.0, "down walks toward the camera (depth %.0f)" % p1.depth)
+	await place(Vector2(400, 470), Vector2(800, 470))
 	Input.action_press("p1_up"); await tap("p1_attack"); await wait(4); Input.action_release("p1_up")
 	check(p1.current_move == "headbutt" and p1.is_on_floor(), "up + strike is still the headbutt, no jump (%s)" % p1.current_move)
 	await wait(40)

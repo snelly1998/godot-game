@@ -76,6 +76,7 @@ func _run() -> void:
 	# Hitting your partner does nothing.
 	check(not p1.is_foe(p3) and p1.is_foe(main.wrestlers[1]), "partners aren't foes")
 	p1.global_position = Vector2(p1.apron_spot().x + 40.0, 470)
+	p1.depth = Wrestler.APRON_DEPTH + 10.0  # The back corner, where the partner holds the tag rope.
 	await wait(5)
 	check(p1.can_tag(), "next to our corner: can tag")
 	var tags := [0]
@@ -102,6 +103,7 @@ func _run() -> void:
 	foe.brain = null
 	foe.global_position = Vector2(600, 470)
 	p1.global_position = Vector2(560, 470)
+	foe.depth = 0.0; p1.depth = 0.0
 	await wait(5)
 	foe._knock_down(true, Vector2.ZERO)
 	foe._down_left = 5.0
@@ -140,12 +142,13 @@ func _run() -> void:
 		w.can_act = false
 		w.global_position = Vector2(760, 470)
 	p1.global_position = Vector2(p1.ring.rope_left() + 30.0, 470)
+	p1.state = Wrestler.State.NORMAL  # (In case the CPU just knocked us down.)
+	p1._set_lying(false)
+	p1.velocity = Vector2.ZERO
 	await wait(5)
-	Input.action_press("p1_down")
 	Input.action_press("p1_left")
 	await wait(50)
 	Input.action_release("p1_left")
-	Input.action_release("p1_down")
 	await wait(60)
 	check(p1.global_position.y > 600.0 and p1.state != Wrestler.State.OUT, "rolling under the ropes to the floor doesn't eliminate you")
 	# Back in, then get launched over the top rope.
@@ -194,7 +197,7 @@ func _run() -> void:
 	p1 = main.wrestlers[0]
 	p1.global_position = Vector2(ladder.global_position.x - 60.0, 470)
 	await wait(10)
-	await tap("p1_up")
+	await tap("p1_jump")
 	check(p1.state == Wrestler.State.CLIMBING, "climb the ladder")
 	Input.action_press("p1_up")
 	await wait(120)
@@ -225,8 +228,9 @@ func _run() -> void:
 	rival.can_act = false
 	p1.global_position = Vector2(ladder.global_position.x - 60.0, 470)
 	p1.velocity = Vector2.ZERO
+	p1.depth = 0.0
 	await wait(30)
-	await tap("p1_up")
+	await tap("p1_jump")
 	Input.action_press("p1_up")
 	await wait(120)
 	Input.action_release("p1_up")

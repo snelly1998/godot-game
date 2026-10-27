@@ -25,6 +25,7 @@ func place(a: Vector2, b: Vector2) -> void:
 	for w in [p1, p2]:
 		w.lose_item()
 		w.velocity = Vector2.ZERO; w.state = Wrestler.State.NORMAL; w.ladder = null
+		w.depth = 0.0; w.depth_velocity = 0.0
 		w._set_lying(false); w._tumbling = false; w._invincible_left = 0.0
 		w.percent = 0.0
 	p1.global_position = a; p2.global_position = b
@@ -107,8 +108,8 @@ func _run() -> void:
 	await place(Vector2(500, 470), Vector2(800, 470))
 	var ladder: Item = main.spawn_item(Item.Kind.LADDER, Vector2(510, 200))
 	await wait(40)
-	await tap("p1_up")
-	check(p1.state == Wrestler.State.CLIMBING, "press up next to a ladder to climb it (state %s)" % p1.state)
+	await tap("p1_jump")
+	check(p1.state == Wrestler.State.CLIMBING, "jump next to a ladder to climb it (state %s)" % p1.state)
 	Input.action_press("p1_up"); await wait(90); Input.action_release("p1_up")
 	check(p1.global_position.y <= ladder.top_y() + 2.0, "climb to the top (y %.0f, top %.0f)" % [p1.global_position.y, ladder.top_y()])
 	await tap("p1_jump"); await wait(4)
@@ -116,7 +117,7 @@ func _run() -> void:
 	await wait(80)
 	check(p1.is_on_floor(), "lands back on the mat")
 	await place(Vector2(ladder.global_position.x + 50, 470), Vector2(900, 470))
-	await tap("p1_up")
+	await tap("p1_jump")
 	check(p1.state == Wrestler.State.CLIMBING and p1.global_position.x > ladder.global_position.x and p1.facing == -1,
 			"climb the other side too, facing the ladder")
 	Input.action_press("p1_up"); await wait(90); Input.action_release("p1_up")
@@ -136,7 +137,7 @@ func _run() -> void:
 	await wait(2)
 	p1.global_position = Vector2(625, 470)
 	await wait(2)
-	await tap("p1_up")
+	await tap("p1_jump")
 	Input.action_press("p1_up"); await wait(90); Input.action_release("p1_up")
 	Input.action_press("p1_right")  # Leap toward them.
 	await tap("p1_jump"); await wait(14)
@@ -170,7 +171,7 @@ func _run() -> void:
 	await wait(40)
 	p2.global_position.x = 700; p2.facing = -1
 	await wait(2)
-	await tap("p2_up")
+	await tap("p2_jump")
 	Input.action_press("p2_up"); await wait(70); Input.action_release("p2_up")
 	check(p2.state == Wrestler.State.CLIMBING and p2.global_position.y < 300, "P2 is up the ladder (y %.0f)" % p2.global_position.y)
 	p1.global_position.x = 530
