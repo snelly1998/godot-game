@@ -21,7 +21,7 @@ The game opens on a menu. Use the mouse, the arrow keys and Enter, or a
 controller (stick/d-pad to move, **A** to pick, **B** to go back).
 
 - **Training:** you against a punching bag. It never fights back, never runs
-  out of stocks and comes back after every KO. The screen shows your
+  out of stocks and gets back up after every pin or submission. The screen shows your
   current combo (hits in a row before the bag recovers), the damage it did and
   your best combo. Press **R** / **Start** to reset the bag to 0%.
 - **Vs:** set each player slot to **Human**, **CPU Easy**, **CPU Normal** or
@@ -47,15 +47,15 @@ On the Vs screen, **Match** picks the kind of match. Players 3 and 4 are
 always CPUs (there are two sets of controls), and can be switched **Off**.
 
 - **Standard:** 2 to 4 wrestlers, every one for themselves. Last one with
-  stocks left wins, or win on the spot with a pin or a submission.
+  stocks left wins. A pin or a submission takes a stock.
 - **Tag Team:** 2 on 2 (**Teams** picks P1 & P3 vs P2 & P4, or P1 & P2 vs
   P3 & P4). One wrestler from each team fights in the ring while their partner
   waits on the apron in the team's corner (red on the left, blue on the right),
   healing a little. Walk to your corner and press **grab** next to the ropes
   to **tag** them in: you step out and they come over the top rope. Lose a
   stock and your partner comes in straight away (you come back on the apron).
-  You can't hurt your own partner. Pin or submit the wrestler in the ring and
-  your team wins; otherwise the last team with stocks left wins.
+  You can't hurt your own partner. Pin or submit the wrestler in the ring to
+  take one of their team's stocks; the last team with stocks left wins.
 - **Over the Top:** a battle royal with timed entrants. Two start in the ring,
   and a new one comes out every 12 seconds until everyone's in (**Entrants**:
   4, 6 or 8; **Other entrants** sets how good the extra CPUs are). There are no
@@ -110,12 +110,12 @@ Their "best at" moves do extra damage. The stats live in `scripts/roster.gd`.
 
 ## How you win
 - Hits raise your **damage %**. The higher it is, the further you fly.
-- Nobody falls out of the arena: there are **barricades** all the way round
-  the ringside floor. Get launched into one hard enough (about where you'd
-  have flown off the screen before) and you're **knocked out**: you lose a
-  **stock**. A smaller crash just hurts a little. Get launched up into the
-  rafters and that's a KO too. Everyone starts with 3 stocks.
-- Or win on the spot with a **pinfall** (a 3-count) or a **submission** (they tap).
+- Nobody gets thrown out of the arena: there are **barricades** all the way
+  round the ringside floor, and the roof stops you going up. A big launch
+  slams you into the barricade (or the wall backstage) and hurts, then you
+  bounce off. Nothing knocks you out.
+- The only way to lose a **stock** is a **pinfall** (a 3-count) or a
+  **submission** (they tap). Everyone starts with 3 stocks.
 - Last wrestler with stocks left wins. Press **R** (or Enter / Start) to play again.
 
 ## Controls
@@ -162,7 +162,7 @@ and right.
 - **Hits only land when you're lined up** with someone. A move slides you over
   a little as it winds up, so you don't miss by a hair. Grabs pull them onto
   your line.
-- **Knock them out any side.** Hits launch away from you, leaning the way
+- **Launch them any side.** Hits launch away from you, leaning the way
   they were standing off your line. **Hold up or down as a big hit lands** to
   send them that way, over the back or front ropes.
 - The **ring apron** is a wall from the floor: jump up onto it. The
@@ -311,12 +311,12 @@ Both work on an opponent who is down on the mat after a knockdown.
 - **Down + grab** goes for the **pin**. The ref counts 1, 2, 3. The wrestler
   being pinned mashes any button to kick out; the more damage they've taken,
   the more presses it needs. Kick out and the pinner gets shoved back. At 3,
-  the pinner wins the match (in Training the bag just resets).
+  the pinned wrestler loses a **stock** (in Training the bag just resets).
 - **Grab** puts them in a **submission**. It keeps adding damage while they
   mash to escape. Escape and it's a **reversal**: the attacker gets knocked
-  down. Hold on long enough and they **tap out**, and the attacker wins.
+  down. Hold on long enough and they **tap out** and lose a stock.
 - A bar under the wrestlers shows how close the escape is.
-- The CPU goes for pins and submissions, and mashes out of them.
+- The CPU walks over to pin or submit anyone who's down, and mashes out of them.
 - Tune it with the `PIN_...` and `SUB_...` constants in `wrestler.gd`.
 
 ## Knockdowns
@@ -476,7 +476,7 @@ godot --headless --fixed-fps 60 -s tests/arena_test.gd
 ```
 
 It plays through walking, double jumps, a jab, a blocked lariat, a grab
-through a shield, a suplex, a gorilla press, mashing out, a KO, respawning,
+through a shield, a suplex, a gorilla press, mashing out, a barricade crash, a pinfall taking a stock,
 rope bounces, an Irish whip into a lariat, knockdowns (face up and face down,
 time down at low and high %, mashing, elbow drops on a downed wrestler), rolling out to ringside and back,
 getting knocked over the top rope, and the winner screen, and prints PASS or FAIL for each.

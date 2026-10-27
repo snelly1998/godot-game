@@ -66,14 +66,14 @@ func _run() -> void:
 	var shields := 0
 	var frames := 0
 	var throwing_last := false
-	while not main._game_over and frames < 60 * 90:
+	while not main._game_over and frames < 60 * 150:
 		await wait(1); frames += 1
 		var t := p1.state == Wrestler.State.THROWING or p2.state == Wrestler.State.THROWING
 		if t and not throwing_last: throws += 1
 		throwing_last = t
 		if p1.state == Wrestler.State.SHIELD or p2.state == Wrestler.State.SHIELD: shields += 1
 	print("   CPU vs CPU: %.1fs, P1 %d%% (%d stocks), P2 %d%% (%d stocks), %d throws, %d shield frames" % [frames / 60.0, p1.percent, p1.stocks, p2.percent, p2.stocks, throws, shields])
-	check(p1.stocks < 2 or p2.stocks < 2, "CPUs take stocks off each other")
+	check(p1.stocks < 2 or p2.stocks < 2, "CPUs pin or submit each other for stocks")
 	check(throws >= 2, "CPUs use throws (%d)" % throws)
 	check(shields > 0, "Hard CPUs shield")
 

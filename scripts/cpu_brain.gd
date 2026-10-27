@@ -11,8 +11,8 @@ const SETTINGS := {
 	#  think every N frames, shield chance, mash per frame, mistakes, smart throws,
 	#  recovers with knee, chance to jump with a grabbed opponent for an air throw
 	"easy":   {"think": 24, "shield": 0.0,  "mash": 0.04, "mistakes": 0.45, "smart": false, "knee": false, "air_throw": 0.1},
-	"normal": {"think": 12, "shield": 0.25, "mash": 0.12, "mistakes": 0.2,  "smart": false, "knee": true,  "air_throw": 0.25},
-	"hard":   {"think": 5,  "shield": 0.55, "mash": 0.3,  "mistakes": 0.05, "smart": true,  "knee": true,  "air_throw": 0.4},
+	"normal": {"think": 12, "shield": 0.25, "mash": 0.08, "mistakes": 0.2,  "smart": false, "knee": true,  "air_throw": 0.25},
+	"hard":   {"think": 5,  "shield": 0.55, "mash": 0.15, "mistakes": 0.05, "smart": true,  "knee": true,  "air_throw": 0.4},
 	"bag":    {"think": 9999, "shield": 0.0, "mash": 0.0, "mistakes": 1.0,  "smart": false, "knee": false, "air_throw": 0.0},
 }
 const ATTACK_RANGE := 70.0
@@ -26,6 +26,8 @@ var _held := {}            ## action -> frames left to hold it.
 var _was_held := {}        ## What was held last frame, for "just pressed".
 var _queue: Array = []     ## Planned presses: [frames_from_now, action, hold_frames].
 var _cooldown: int = 0     ## Frames until the next decision.
+var _still_frames: int = 0       ## How long we've stood on the same spot (to notice being stuck).
+var _last_spot := Vector2.ZERO
 var _saw_attack: bool = false  ## Already decided how to react to their current attack.
 var _escape_wall := Vector2.ZERO  ## Steel Cage: the wall we're making for ((1, 0) right...).
 var _use_door: bool = false       ## ...or the door.
@@ -92,6 +94,19 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	var away := "left" if dx > 0.0 else "right"
 	var ring := me.ring
 
+	# 0. Stood on one spot for two seconds (walking into a wall, after
+	# something we can't reach): give up on the plan and go after them.
+	var spot := Vector2(me.global_position.x, me.depth)
+	_still_frames = _still_frames + 1 if spot.distance_to(_last_spot) < 1.0 else 0
+	_last_spot = spot
+	if _still_frames > 120:
+		_still_frames = 0
+		_wants_tag = false
+		_hold(toward, 30)
+		_hold("down" if dz > 0.0 else "up", 30)
+		_tap("jump")
+		return
+
 	# 1. Falling toward the pit: get back.
 	if not me.is_on_floor() and (me.global_position.x < 120.0 or me.global_position.x > 1160.0
 			or me.global_position.y > 600.0 or me.depth > 620.0):
@@ -101,7 +116,7 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	# 2. Down on the ringside floor while they're in the ring: climb back in.
 	var me_in := _on_ring(me)
 	var foe_in := _on_ring(foe)
-	if not me_in and foe_in and me.is_on_floor():
+	if not me_in and (foe_in or _wants_tag) and me.is_on_floor():
 		var out_x := absf(me.global_position.x - ring.global_position.x) - ring.width / 2.0
 		var out_z := absf(me.depth) - ring.depth / 2.0
 		if out_x > -20.0:
@@ -130,10 +145,18 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	# They're down and we're next to them: go for the pin or a submission.
 	if me.pins_allowed and foe.state == Wrestler.State.KNOCKDOWN and foe._down_on_mat and absf(dx) < Wrestler.PIN_RANGE - 10.0 \
 			and absf(dz) < Wrestler.HIT_DEPTH and me.is_on_floor() and _cooldown <= 0 and randf() < 0.5:
-		if foe.percent > 80.0 and randf() < 0.6:
+		if foe.percent > 60.0 and randf() < 0.75:
 			_hold("down", 3)  # Pin: more likely to stick at high %.
 		_tap("grab")
 		_cooldown = _cfg["think"]
+		return
+	# They're down further away: walk over for the cover (pins and submissions
+	# are the only way to take a stock).
+	if me.pins_allowed and foe.state == Wrestler.State.KNOCKDOWN and foe._down_on_mat and me.is_on_floor() \
+			and absf(dx) < 400.0 and randf() < 0.8:
+		if absf(dx) > Wrestler.PIN_RANGE - 30.0:
+			_hold(toward, 3)
+		_line_up(dz)
 		return
 
 	# Finisher ready and they're close: do it.
@@ -298,8 +321,8 @@ func _tag_plan(me: Wrestler) -> bool:
 		if not tired or randf() > 0.03:
 			return false
 		_wants_tag = true
-	if not me.is_on_floor():
-		return false
+	if not me.is_on_floor() or not _on_ring(me):
+		return false  # Tags happen from inside the ring.
 	if me._foe_within(Wrestler.PICKUP_RANGE + 20.0):
 		return false  # They're on us: fight them off first.
 	if me.can_tag():

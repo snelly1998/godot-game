@@ -97,7 +97,7 @@ func _run() -> void:
 	await wait(80)
 	check(p3.state == Wrestler.State.APRON and p3.stocks == 1, "...and the KO'd one respawns on the apron (stocks %d)" % p3.stocks)
 
-	# Pinning the legal man wins it for the team.
+	# Pinning the legal man takes a stock off their team.
 	var foe: Wrestler = main.wrestlers[1]
 	foe.can_act = true
 	foe.brain = null
@@ -113,15 +113,17 @@ func _run() -> void:
 	Input.action_release("p1_down")
 	check(p1.state == Wrestler.State.PINNING, "pin the legal man")
 	foe.can_act = false  # No kicking out.
-	await wait(200)
-	check(main._game_over and "WIN BY PINFALL" in main.message.text, "pinfall wins it for the team: \"%s\"" % main.message.text.split("\n")[0])
+	var foe_stocks := foe.stocks
+	await wait(260)
+	check(foe.stocks == foe_stocks - 1, "a pinfall takes a stock off the legal man (%d -> %d)" % [foe_stocks, foe.stocks])
 
 	# --- CPU tag team to a finish ---
+	settings.stocks = 1
 	main = await start_match("tag", ["CPU Hard", "CPU Hard", "CPU Normal", "CPU Normal"], true)
 	await wait_for_go(main)
 	var tag_count := [0]
 	main.tag_made.connect(func(_a, _b): tag_count[0] += 1)
-	var t := await play_out(main, 240.0)
+	var t := await play_out(main, 360.0)
 	check(main._game_over, "CPU tag match finishes (%.0fs, %d tags): %s" % [t, tag_count[0], main.message.text.split("\n")[0]])
 
 	# --- Over the Top rules ---
