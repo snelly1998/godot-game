@@ -310,6 +310,7 @@ const WALL_CRASH_SPEED := 380.0       ## Knocked into a barricade or wall faster
 const WALL_CRASH_DAMAGE := 4.0
 const WALL_KO_SPEED := 900.0          ## ...and faster than this knocks you out (lose a stock).
 const WALL_BOUNCE := 0.35             ## How much speed you keep, bouncing off it.
+const WHIP_WALL_DAMAGE := 10.0        ## Irish whipped into a wall (backstage) or the barricade.
 const DEPTH_BLAST := 950.0            ## Further than this in depth and you lose a stock (only past the walls).
 const PROP_DAMAGE := 12.0             ## Extra damage for going through an announce table or crate...
 const PROP_DOWN_TIME := 0.8           ## ...and extra time lying in the wreckage.
@@ -2217,13 +2218,32 @@ func _move_in_depth(delta: float) -> void:
 
 ## The barricades (or walls) left and right. Called right after moving.
 func _check_side_walls(before_slide: Vector2) -> void:
+	if state == State.RUNNING and _whipped and is_on_wall():
+		_whipped_into_wall()  # Into a crate or a road case.
+		return
 	var half := BODY_SIZE.x / 2.0
 	var x := global_position.x
 	if x - half >= walls.position.x and x + half <= walls.end.x:
 		return
 	global_position.x = clampf(x, walls.position.x + half, walls.end.x - half)
+	if state == State.RUNNING and _whipped:
+		_whipped_into_wall()
+		return
 	var speed := Vector3(before_slide.x, before_slide.y, depth_velocity).length()
 	velocity.x = -before_slide.x * WALL_BOUNCE if _crash_into_wall(speed) else 0.0
+
+
+## Irish whipped into a wall (or the barricade, or a crate) instead of the ropes: there's
+## no give, so we slam into it and crumple to the floor.
+func _whipped_into_wall() -> void:
+	var into := facing
+	_whipped = false
+	percent += WHIP_WALL_DAMAGE
+	percent_changed.emit(percent)
+	got_hit.emit(WHIP_WALL_DAMAGE)
+	wall_crash.emit(false)
+	facing = -into  # Head toward the wall we bounced off... lying face down.
+	_knock_down(false, Vector2(-into * 120.0, -200.0))
 
 
 ## Hit a wall at `speed`. Flying in from a big hit hurts (and a really big one

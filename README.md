@@ -87,7 +87,9 @@ always CPUs (there are two sets of controls), and can be switched **Off**.
   extinguisher** (**heavy** sprays a cloud that leaves whoever's in front of
   you dazed, three sprays) and a steel chair. Slam someone onto a **wooden
   crate** (or the catering table) and they go through it. The **road cases**
-  are solid: climb the tall stack and dive off it. Pins, submissions and KOs
+  are solid: climb the tall stack and dive off it. There are no ropes back
+  here, so an **Irish whip** sends them crashing into the wall (or a crate):
+  10% and they go down. The same goes for the barricades at ringside. Pins, submissions and KOs
   (getting launched into a wall) all count.
 
 ## Character select

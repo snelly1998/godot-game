@@ -245,6 +245,14 @@ func _backstage() -> void:
 	await tap("p1_heavy"); await wait(90)  # DDT, right where we stand.
 	check(crate.broken and absf(p2.global_position.y - floor_y) < 3.0, "DDT on top of a crate: through it (broken %s, x %.0f, y %.0f)" % [crate.broken, p2.global_position.x, p2.global_position.y])
 
+	# Irish whip them into the wall: it hurts, and they go down.
+	await place(Vector2(1000, floor_y), 0.0, Vector2(1045, floor_y), 0.0)
+	await tap("p1_grab"); await wait(8)
+	await tap("p1_grab"); await wait(60)  # (Grab while holding: Irish whip, toward the right-hand wall.)
+	check(p2.percent >= Wrestler.WHIP_WALL_DAMAGE and p2.state == Wrestler.State.KNOCKDOWN,
+			"Irish whip into the wall: it hurts and knocks them down (%.0f%%, state %d)" % [p2.percent, p2.state])
+	await wait(120)
+
 	await start_match("backstage", ["CPU Normal", "CPU Normal", "Off", "Off"])
 	check(main.match_type == "backstage" and p1.pins_allowed, "Backstage Brawl: pins count")
 	var secs := await play_out(240.0)
