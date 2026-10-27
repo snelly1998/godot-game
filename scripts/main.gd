@@ -25,6 +25,10 @@ signal match_ended(winner: Wrestler, how: String)    ## how: "", "PINFALL", "SUB
 @export var rumble_interval: float = 12.0      ## Over the Top: seconds between entrants.
 @export var rumble_rope_break: float = 560.0   ## Over the Top: hits this hard send you over the ropes.
 
+## Every message shown in the middle of the screen ("3", "GO!", "K.O.!"...).
+## MatchAudio listens to this for the announcer.
+signal message_shown(text: String)
+
 const WRESTLER_SCENE := preload("res://scenes/wrestler.tscn")
 const TEAM_COLORS := [Color(1.0, 0.35, 0.3), Color(0.3, 0.6, 1.0)]
 const PLAYER_COLORS := [Color(0.3, 0.6, 1.0), Color(1.0, 0.35, 0.3), Color(0.35, 0.9, 0.4), Color(1.0, 0.85, 0.25),
@@ -102,6 +106,11 @@ func _ready() -> void:
 		"tag": _setup_tag()
 		"rumble": _setup_rumble()
 		"cash": _setup_cash()
+
+	# Sound: hits, the crowd and the announcer (see scripts/match_audio.gd).
+	var match_audio := MatchAudio.new()
+	match_audio.setup(wrestlers, ring, _training)  # The same array, so Over the Top entrants are heard too.
+	add_child(match_audio)
 
 	_update_controls_label()
 	apply_hitbox_setting()
@@ -295,7 +304,7 @@ func _bring_out_entrant() -> void:
 	w.can_act = true
 	w._invincible_left = 1.5
 	arena.cheer()
-	_show_message("#%d  %s!" % [i + 1, _display_name(w)], 1.0)
+	_show_message("%s!" % _display_name(w), 1.0)  # The name starts with their number.
 	entrant_entered.emit(w, i + 1)
 
 
@@ -857,6 +866,7 @@ func _show_message(text: String, duration: float = 0.0) -> void:
 	_message_id += 1
 	var my_id := _message_id
 	message.text = text
+	message_shown.emit(text)
 	message.show()
 	if duration > 0.0:
 		await get_tree().create_timer(duration, false).timeout
