@@ -171,15 +171,16 @@ func _run() -> void:
 	await wait(10)
 	check(p2.state != Wrestler.State.GRABBED, "P2 mashed out (state %s)" % p2.state)
 
-	# KO at high percent
+	# A huge hit at high percent: into the barricade, but no stock lost
+	# (only pins and submissions take stocks)
 	await place(Vector2(900, 470), Vector2(950, 470))
 	p2.percent = 180.0
 	var stocks := p2.stocks
 	await tap("p1_heavy")
 	await wait(150)
-	check(p2.stocks == stocks - 1, "lariat at 180%% takes a stock (%d -> %d)" % [stocks, p2.stocks])
+	check(p2.stocks == stocks and p2.percent > 180.0, "lariat at 180%% crashes them into the barricade, no stock lost (%d -> %d)" % [stocks, p2.stocks])
 	await wait(60)
-	check(p2.is_in_play() and p2.percent == 0.0, "P2 respawned at 0%")
+	check(p2.is_in_play() and p2.global_position.x < 1240.0, "P2 is still in the arena")
 
 	# Walking into the ropes just stops you
 	await place(Vector2(900, 470), Vector2(300, 470))
@@ -335,11 +336,12 @@ func _run() -> void:
 			"strike in the air = air suplex, spikes them down behind (state %s)" % p2.state)
 	await wait(150)
 
-	# Elimination
+	# Elimination: pinned on the last stock
 	p2.stocks = 1
-	p2.global_position = Vector2(640, 1200)
-	await wait(5)
-	check(main._game_over, "game over when last stock lost")
+	p1.last_victim = p2
+	p1.pin_won.emit()
+	await wait(90)
+	check(p2.stocks == 0 and main._game_over, "game over when the last stock goes to a pin")
 	print("Message: ", main.get_node("HUD/Message").text.replace("\n", " | "))
 	print("DONE, %d failures" % fails)
 	quit(fails)

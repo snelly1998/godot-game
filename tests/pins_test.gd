@@ -57,6 +57,8 @@ func _run() -> void:
 
 	# Pin: down + grab next to them, the referee counts to three.
 	await floor_p2(50.0)
+	p2.stocks = 3
+	var stocks := p2.stocks
 	var counts: Array[int] = []
 	var won := [false]
 	p1.pin_count.connect(func(c): counts.append(c))
@@ -65,7 +67,9 @@ func _run() -> void:
 	check(p1.state == Wrestler.State.PINNING and p2.state == Wrestler.State.PINNED, "down + grab on a downed opponent = pin")
 	await wait(170)
 	check(counts.size() == 3 and counts[2] == 3 and won[0], "1, 2, 3 (%s)" % [counts])
-	check(main._game_over and main.message.text.contains("PINFALL"), "a 3-count wins the match (%s)" % main.message.text.replace("\n", " "))
+	check(main.message.text.contains("PINFALL"), "3! PINFALL! (%s)" % main.message.text.replace("\n", " "))
+	await wait(80)
+	check(p2.stocks == stocks - 1 and not main._game_over, "a 3-count takes a stock (%d -> %d)" % [stocks, p2.stocks])
 	await wait(200)
 
 	# Kick out by mashing.
@@ -85,9 +89,11 @@ func _run() -> void:
 	await tap("p1_grab")
 	check(p1.state == Wrestler.State.SUBMITTING and p2.state == Wrestler.State.SUBMITTED, "grab a downed opponent = submission")
 	var pct := p2.percent
+	stocks = p2.stocks
 	await wait(int(Wrestler.SUB_TIME * 60.0) + 70)
 	check(tapped[0] and p2.percent > pct + 5.0, "no escape: they tap out, and it hurt (%.0f%%)" % p2.percent)
-	check(main._game_over and main.message.text.contains("SUBMISSION"), "a tap out wins the match")
+	await wait(80)
+	check(p2.stocks == stocks - 1, "a tap out takes a stock (%d -> %d)" % [stocks, p2.stocks])
 	await wait(200)
 
 	# Mash out of a submission: a reversal puts the attacker on the mat.

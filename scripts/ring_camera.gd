@@ -13,6 +13,8 @@ extends Camera3D
 var wrestlers: Array = []                 ## Set by arena.gd.
 var cinematic: bool = false               ## Move in close for a finisher (main.gd).
 var extra_points: Array = []              ## More things to keep in shot (the Cash Grab briefcase).
+var max_height: float = 3.0               ## Highest the camera follows anyone up (more on top of Satan's Shed)...
+var max_z: float = 3.0                    ## ...and how far toward it.
 var _focus := Vector3(0, 0.6, 0)
 var _distance: float = 8.0
 var _trauma: float = 0.0                  ## 0 to 1. Shake strength, fades out.
@@ -51,8 +53,8 @@ func _process(delta: float) -> void:
 		high = high.max(p)
 	var center := (low + high) / 2.0
 	center.x = clampf(center.x, -4.5, 4.5)   # Don't chase people off into the void.
-	center.y = clampf(center.y, -1.0, 3.0)
-	center.z = clampf(center.z, -2.5, 3.0)
+	center.y = clampf(center.y, -1.0, max_height)
+	center.z = clampf(center.z, -2.5, max_z)
 	var spread := maxf(maxf(high.x - low.x, (high.y - low.y) * 1.6), (high.z - low.z) * 1.4)
 	var target_distance := clampf(min_distance + spread * 0.5, min_distance, max_distance)
 	if cinematic:

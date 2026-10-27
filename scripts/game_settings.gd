@@ -11,13 +11,23 @@ const SLOT_TYPES := ["Human", "CPU Easy", "CPU Normal", "CPU Hard"]
 const EXTRA_SLOT_TYPES := ["Off", "CPU Easy", "CPU Normal", "CPU Hard"]
 
 ## The kinds of Vs match (see main.gd):
-##  standard - last one with stocks left (or a pin/submission) wins. 2-4 players.
+##  standard - last one with stocks left wins. 2-4 players. The only way to
+##             lose a stock is to get pinned or tap out.
 ##  tag      - 2 on 2. One from each team in the ring, partners tag in from the apron.
 ##  rumble   - "Over the Top": entrants come in on a timer, over the top rope
 ##             and onto the floor eliminates you. Last one in the ring wins.
 ##  cash     - "Cash Grab": climb a ladder and pull down the briefcase over the ring.
-const MATCH_TYPES := ["standard", "tag", "rumble", "cash"]
-const MATCH_NAMES := {"standard": "Standard", "tag": "Tag Team", "rumble": "Over the Top", "cash": "Cash Grab"}
+##  cage     - "Steel Cage": the ring is caged in. Climb over the top, or crawl
+##             out the door, and get both feet on the floor to win.
+##  backstage - "Backstage Brawl": no ring. Fight around the back with pipes,
+##             kendo sticks and fire extinguishers, and slam people through
+##             crates and tables. Pins and submissions count anywhere.
+##  shed     - "Satan's Shed": a roofed steel shed over the ring and ringside.
+##             Out the door, up the outside, and fight on the roof: get thrown
+##             off it or through it. Pins and submissions count anywhere.
+const MATCH_TYPES := ["standard", "tag", "rumble", "cash", "cage", "backstage", "shed"]
+const MATCH_NAMES := {"standard": "Standard", "tag": "Tag Team", "rumble": "Over the Top", "cash": "Cash Grab",
+		"cage": "Steel Cage", "backstage": "Backstage Brawl", "shed": "Satan's Shed"}
 
 var mode: Mode = Mode.VS
 var match_type: String = "standard"

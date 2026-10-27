@@ -11,8 +11,8 @@ const SETTINGS := {
 	#  think every N frames, shield chance, mash per frame, mistakes, smart throws,
 	#  recovers with knee, chance to jump with a grabbed opponent for an air throw
 	"easy":   {"think": 24, "shield": 0.0,  "mash": 0.04, "mistakes": 0.45, "smart": false, "knee": false, "air_throw": 0.1},
-	"normal": {"think": 12, "shield": 0.25, "mash": 0.12, "mistakes": 0.2,  "smart": false, "knee": true,  "air_throw": 0.25},
-	"hard":   {"think": 5,  "shield": 0.55, "mash": 0.3,  "mistakes": 0.05, "smart": true,  "knee": true,  "air_throw": 0.4},
+	"normal": {"think": 12, "shield": 0.25, "mash": 0.08, "mistakes": 0.2,  "smart": false, "knee": true,  "air_throw": 0.25},
+	"hard":   {"think": 5,  "shield": 0.55, "mash": 0.15, "mistakes": 0.05, "smart": true,  "knee": true,  "air_throw": 0.4},
 	"bag":    {"think": 9999, "shield": 0.0, "mash": 0.0, "mistakes": 1.0,  "smart": false, "knee": false, "air_throw": 0.0},
 }
 const ATTACK_RANGE := 70.0
@@ -26,7 +26,13 @@ var _held := {}            ## action -> frames left to hold it.
 var _was_held := {}        ## What was held last frame, for "just pressed".
 var _queue: Array = []     ## Planned presses: [frames_from_now, action, hold_frames].
 var _cooldown: int = 0     ## Frames until the next decision.
+var _still_frames: int = 0       ## How long we've stood on the same spot (to notice being stuck).
+var _last_spot := Vector2.ZERO
 var _saw_attack: bool = false  ## Already decided how to react to their current attack.
+var _escape_wall := Vector2.ZERO  ## Steel Cage: the wall we're making for ((1, 0) right...).
+var _use_door: bool = false       ## ...or the door.
+var _go_up: bool = false          ## Satan's Shed: taking it up to the roof...
+var _roof_wait: int = 0           ## ...and frames spent up there waiting for them to follow.
 
 
 func _init(level: String = "normal") -> void:
@@ -90,16 +96,32 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	var away := "left" if dx > 0.0 else "right"
 	var ring := me.ring
 
+	# 0. Stood on one spot for two seconds (walking into a wall, after
+	# something we can't reach): give up on the plan and go after them.
+	var spot := Vector2(me.global_position.x, me.depth)
+	_still_frames = _still_frames + 1 if spot.distance_to(_last_spot) < 1.0 else 0
+	_last_spot = spot
+	if _still_frames > 120 and not me.on_shed_roof():  # (Up there, standing still is waiting for them.)
+		_still_frames = 0
+		_wants_tag = false
+		_hold(toward, 30)
+		_hold("down" if dz > 0.0 else "up", 30)
+		_tap("jump")
+		return
+
 	# 1. Falling toward the pit: get back.
-	if not me.is_on_floor() and (me.global_position.x < 120.0 or me.global_position.x > 1160.0
+	if not me.in_shed() and not me.is_on_floor() and (me.global_position.x < 120.0 or me.global_position.x > 1160.0
 			or me.global_position.y > 600.0 or me.depth > 620.0):
 		_recover(me)
+		return
+
+	if match_type == "shed" and _shed_plan(me, foe):
 		return
 
 	# 2. Down on the ringside floor while they're in the ring: climb back in.
 	var me_in := _on_ring(me)
 	var foe_in := _on_ring(foe)
-	if not me_in and foe_in and me.is_on_floor():
+	if not me_in and (foe_in or _wants_tag) and me.is_on_floor():
 		var out_x := absf(me.global_position.x - ring.global_position.x) - ring.width / 2.0
 		var out_z := absf(me.depth) - ring.depth / 2.0
 		if out_x > -20.0:
@@ -122,14 +144,24 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 		return
 	if match_type == "cash" and _cash_plan(me, foe, dx):
 		return
+	if match_type == "cage" and _cage_plan(me, foe):
+		return
 
 	# They're down and we're next to them: go for the pin or a submission.
 	if me.pins_allowed and foe.state == Wrestler.State.KNOCKDOWN and foe._down_on_mat and absf(dx) < Wrestler.PIN_RANGE - 10.0 \
 			and absf(dz) < Wrestler.HIT_DEPTH and me.is_on_floor() and _cooldown <= 0 and randf() < 0.5:
-		if foe.percent > 80.0 and randf() < 0.6:
+		if foe.percent > 60.0 and randf() < 0.75:
 			_hold("down", 3)  # Pin: more likely to stick at high %.
 		_tap("grab")
 		_cooldown = _cfg["think"]
+		return
+	# They're down further away: walk over for the cover (pins and submissions
+	# are the only way to take a stock).
+	if me.pins_allowed and foe.state == Wrestler.State.KNOCKDOWN and foe._down_on_mat and me.is_on_floor() \
+			and absf(dx) < 400.0 and randf() < 0.8:
+		if absf(dx) > Wrestler.PIN_RANGE - 30.0:
+			_hold(toward, 3)
+		_line_up(dz)
 		return
 
 	# Finisher ready and they're close: do it.
@@ -164,7 +196,7 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 
 	# Grab a chair lying nearby while they're far away.
 	if me.item == null and absf(dx) > 110.0 and me.is_on_floor():
-		var chair := me._nearest_item(Item.Kind.CHAIR, minf(absf(dx), 220.0))
+		var chair := me.nearest_weapon(minf(absf(dx), 220.0))
 		if chair:
 			var cdx := chair.global_position.x - me.global_position.x
 			if absf(cdx) < Wrestler.PICKUP_RANGE - 10.0:
@@ -172,8 +204,13 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 			else:
 				_hold("right" if cdx > 0.0 else "left", 2)
 			return
+	# A fire extinguisher: spray them when they're close in front.
+	if me.item and me.item.kind == Item.Kind.EXTINGUISHER and absf(dx) > 50.0 and absf(dx) < Item.SPRAY_RANGE - 30.0 \
+			and absf(dz) < Wrestler.HIT_DEPTH and signf(dx) == me.facing and foe.can_be_dazed() and randf() < 0.08:
+		_tap("heavy")
+		return
 	# Carrying a chair and they're far off: throw it at them sometimes.
-	if me.item and absf(dx) > 220.0 and absf(dx) < 480.0 and absf(foe.global_position.y - me.global_position.y) < 30.0 \
+	if me.item and me.item.kind != Item.Kind.EXTINGUISHER and absf(dx) > 220.0 and absf(dx) < 480.0 and absf(foe.global_position.y - me.global_position.y) < 30.0 \
 			and signf(dx) == me.facing and randf() < 0.03:
 		_tap("heavy")
 		return
@@ -289,8 +326,8 @@ func _tag_plan(me: Wrestler) -> bool:
 		if not tired or randf() > 0.03:
 			return false
 		_wants_tag = true
-	if not me.is_on_floor():
-		return false
+	if not me.is_on_floor() or not _on_ring(me):
+		return false  # Tags happen from inside the ring.
 	if me._foe_within(Wrestler.PICKUP_RANGE + 20.0):
 		return false  # They're on us: fight them off first.
 	if me.can_tag():
@@ -343,9 +380,116 @@ func _cash_plan(me: Wrestler, foe: Wrestler, dx: float) -> bool:
 	return true
 
 
-## On a ladder (or a turnbuckle). In the Cash Grab: climb, punch anyone on
-## the other side, and pull the briefcase down. Otherwise hop off.
+## Steel Cage: drag down (or punch) anyone escaping, and make a break for it
+## ourselves when they're down. Returns true while busy with that.
+func _cage_plan(me: Wrestler, foe: Wrestler) -> bool:
+	if not me.is_on_floor() or me.item:
+		return false
+	# Someone's getting out: stop them.
+	for w in me.foes():
+		if w.state == Wrestler.State.CLIMBING and w.cage_wall != Vector2.ZERO:
+			_escape_wall = Vector2.ZERO
+			var cx := w.global_position.x - me.global_position.x
+			var cz := w.depth - me.depth
+			var high := w.global_position.y < me.global_position.y - Wrestler.CAGE_PULL_HEIGHT + 10.0
+			if absf(cx) < Wrestler.CAGE_PULL_RANGE - 15.0 and absf(cz) < Wrestler.CAGE_PULL_RANGE - 15.0:
+				if _cooldown <= 0:
+					_cooldown = _cfg["think"]
+					if randf() < float(_cfg["mistakes"]):
+						pass  # Too slow.
+					elif not high:
+						_tap("grab")  # By the leg, and down they come.
+					elif randf() < 0.5:
+						_tap("jump")  # Leap up and dropkick them off it.
+						_plan(10, "heavy", 2)
+						_cooldown = 40
+					else:
+						# Climb up after them (beside them) and punch them off.
+						_hold("right" if w.cage_wall.x > 0.0 else ("left" if w.cage_wall.x < 0.0 else ("down" if w.cage_wall.y > 0.0 else "up")), 3)
+						_plan(2, "jump", 2)
+						_cooldown = 30
+			else:
+				if absf(cx) > 12.0:
+					_hold("right" if cx > 0.0 else "left", 2)
+				_line_up(cz)
+			return true
+	# Our turn to escape? When they're down or dazed, and sometimes when
+	# they're far away. Stick with the plan once started.
+	var foe_down := foe.is_lying() or foe.state in [Wrestler.State.GETUP, Wrestler.State.DIZZY, Wrestler.State.RESPAWNING]
+	var far := absf(foe.global_position.x - me.global_position.x) + absf(foe.depth - me.depth) > 380.0
+	if _escape_wall == Vector2.ZERO and not _use_door and _cooldown <= 0 and (foe_down or (far and randf() < 0.05)):
+		_pick_exit(me, foe)
+	if _escape_wall == Vector2.ZERO and not _use_door:
+		return false
+	if not foe_down and me._foe_within(Wrestler.PICKUP_RANGE + 30.0):
+		_escape_wall = Vector2.ZERO  # They're on us: fight first.
+		_use_door = false
+		return false
+	var ring := me.ring
+	if _use_door:
+		var tz := -me.depth
+		if absf(tz) > 10.0:
+			_line_up(tz)
+		_hold("right", 3)
+		if ring.rope_right() - me.global_position.x < Wrestler.SPRINGBOARD_RANGE and absf(me.depth) < Wrestler.DOOR_WIDTH / 2.0:
+			_hold("grab", 3)
+		return true
+	# Walk to the wall and jump at it.
+	var w := _escape_wall
+	var dir := "right" if w.x > 0.0 else ("left" if w.x < 0.0 else ("down" if w.y > 0.0 else "up"))
+	_hold(dir, 3)
+	var gap := (ring.rope_right() - me.global_position.x) if w.x > 0.0 else \
+			((me.global_position.x - ring.rope_left()) if w.x < 0.0 else \
+			((ring.rope_front() - me.depth) if w.y > 0.0 else (me.depth - ring.rope_back())))
+	if gap < Wrestler.SPRINGBOARD_RANGE - 5.0:
+		_tap("jump")
+	return true
+
+
+## The closest wall, away from the foe (or the door, if it's close).
+func _pick_exit(me: Wrestler, foe: Wrestler) -> void:
+	var ring := me.ring
+	var options := {
+		Vector2(1, 0): ring.rope_right() - me.global_position.x,
+		Vector2(-1, 0): me.global_position.x - ring.rope_left(),
+		Vector2(0, 1): ring.rope_front() - me.depth,
+		Vector2(0, -1): me.depth - ring.rope_back(),
+	}
+	var best := Vector2.ZERO
+	var best_d := INF
+	for w in options:
+		var d: float = options[w]
+		# Don't climb out right over them.
+		var foe_gap: float = (foe.global_position.x - me.global_position.x) * w.x + (foe.depth - me.depth) * w.y
+		if foe_gap > 0.0 and foe_gap < d:
+			d += 300.0
+		if d < best_d:
+			best = w
+			best_d = d
+	_use_door = best == Vector2(1, 0) and absf(me.depth) < 120.0 and foe.is_lying() and randf() < 0.5
+	_escape_wall = Vector2.ZERO if _use_door else best
+
+
+## On a ladder (or a turnbuckle, or the cage). In the Cash Grab: climb, punch
+## anyone on the other side, and pull the briefcase down. In the Steel Cage:
+## climb over. Otherwise hop off.
 func _climb(me: Wrestler) -> void:
+	if me.shed_wall != Vector2.ZERO:
+		if me._rival_on_shed() and _cooldown <= 0:
+			_cooldown = _cfg["think"]
+			_tap("attack")
+		elif randf() > float(_cfg["mistakes"]) * 0.05:
+			_hold(_dir_name(me.shed_wall), 3)  # Into the wall climbs (and gets us onto the roof).
+		return
+	if me.cage_wall != Vector2.ZERO:
+		_escape_wall = Vector2.ZERO
+		if me._rival_on_cage() and _cooldown <= 0:
+			_cooldown = _cfg["think"]
+			_tap("attack")
+		elif randf() > float(_cfg["mistakes"]) * 0.05:
+			# Up (into the front wall: down) climbs, and swings over at the top.
+			_hold("down" if me.cage_wall.y > 0.0 else "up", 3)
+		return
 	var ladder := me.ladder
 	if me.briefcase == null or ladder == null or ladder.kind != Item.Kind.LADDER:
 		_tap("jump")  # CPUs don't do ladder dives (yet): hop off.
@@ -360,6 +504,124 @@ func _climb(me: Wrestler) -> void:
 		_hold("up", 3)
 	else:
 		_tap("jump")  # Up here but it's out of reach: get down.
+
+
+## Satan's Shed: where we are. "in" (under the roof), "out" (round the
+## outside), "roof", or "climbing" the outside wall.
+static func _shed_level(w: Wrestler) -> String:
+	if w.state == Wrestler.State.CLIMBING and w.shed_wall != Vector2.ZERO:
+		return "climbing"
+	if w.on_shed_roof():
+		return "roof"
+	return "in" if w.inside_shed() else "out"
+
+
+static func _dir_name(v: Vector2) -> String:
+	if v.x != 0.0:
+		return "right" if v.x > 0.0 else "left"
+	return "down" if v.y > 0.0 else "up"
+
+
+## Satan's Shed: go wherever they are (through the door, up the outside wall,
+## off the roof or down a hole in it), and now and then take it up top.
+## Returns true while on the way.
+func _shed_plan(me: Wrestler, foe: Wrestler) -> bool:
+	if not me.is_on_floor() or me.item:
+		return false
+	var mine := _shed_level(me)
+	var theirs := _shed_level(foe)
+	if theirs == "climbing":
+		# Pull them back down by the leg if we're under them.
+		if mine == "out" and me._cage_climber_in_reach() == foe:
+			if _cooldown <= 0:
+				_cooldown = _cfg["think"]
+				if randf() > float(_cfg["mistakes"]):
+					_tap("grab")
+			return true
+		if mine == "roof":
+			return true  # Let them come up (don't walk off the edge toward them).
+		theirs = "roof"
+	var target := theirs
+	_roof_wait = _roof_wait + 1 if mine == "roof" and mine != theirs else 0
+	if mine == "roof":
+		_go_up = false
+		if _roof_wait > 0 and _roof_wait < 300:
+			return true  # Stand up here and wait for them to come and get us.
+	elif not _go_up and mine == theirs and _cooldown <= 0 and not foe.is_lying() and randf() < 0.005:
+		_go_up = true
+	if _go_up:
+		if mine == theirs and me._foe_within(Wrestler.PICKUP_RANGE + 30.0) and randf() < 0.01:
+			_go_up = false  # Changed our mind: hit them instead.
+			return false
+		target = "roof"
+	elif mine == theirs:
+		if mine == "roof":
+			# Fighting up top: don't wander off the edge by accident.
+			var inward := Vector2.ZERO
+			if me.global_position.x - me.shed.position.x < 45.0: inward.x = 1.0
+			elif me.shed.end.x - me.global_position.x < 45.0: inward.x = -1.0
+			if me.depth - me.shed.position.y < 45.0: inward.y = 1.0
+			elif me.shed.end.y - me.depth < 45.0: inward.y = -1.0
+			if inward != Vector2.ZERO and randf() < 0.5:
+				if inward.x != 0.0: _hold("right" if inward.x > 0.0 else "left", 4)
+				if inward.y != 0.0: _hold("down" if inward.y > 0.0 else "up", 4)
+				return true
+		return false
+	var shed := me.shed
+	var x := me.global_position.x
+	var z := me.depth
+	match mine:
+		"in":
+			_walk_to(me, Vector2(me.shed_door_x, shed.end.y - 20.0))
+			if absf(x - me.shed_door_x) < Wrestler.SHED_DOOR_WIDTH / 2.0 - 8.0 and shed.end.y - z < 40.0:
+				_hold("down", 3)
+				_hold("grab", 3)
+		"out":
+			if target == "in":
+				_walk_to(me, Vector2(me.shed_door_x, shed.end.y + 24.0))
+				if absf(x - me.shed_door_x) < Wrestler.SHED_DOOR_WIDTH / 2.0 - 8.0 and z - shed.end.y < 40.0:
+					_hold("up", 3)
+					_hold("grab", 3)
+				return true
+			# Climb the nearest wall.
+			var wall := Vector2.ZERO
+			if z >= shed.end.y:
+				wall = Vector2(0, -1)
+			elif z <= shed.position.y:
+				wall = Vector2(0, 1)
+			else:
+				wall = Vector2(1, 0) if x < shed.position.x else Vector2(-1, 0)
+			if wall.y != 0.0 and (x < shed.position.x + 40.0 or x > shed.end.x - 40.0):
+				_hold("right" if x < shed.position.x + 40.0 else "left", 3)  # Round the corner first.
+			if wall.x != 0.0 and (z < shed.position.y + 40.0 or z > shed.end.y - 40.0):
+				_hold("down" if z < shed.position.y + 40.0 else "up", 3)
+			_hold(_dir_name(wall), 3)
+			if me.velocity.length() < 5.0 or randf() < 0.1:
+				_tap("jump")
+		"roof":
+			# Down a hole if there is one and they're inside, otherwise off the
+			# front edge (toward them if they're round the outside).
+			var hole: StageBlock = null
+			if target == "in":
+				for block in me._props():
+					if block.kind == "roof" and block.broken:
+						hole = block
+			if hole:
+				_walk_to(me, Vector2(hole.global_position.x, hole.depth_center))
+			elif target == "out":
+				_walk_to(me, Vector2(foe.global_position.x, foe.depth))
+				if absf(foe.global_position.x - x) < 30.0 and absf(foe.depth - z) < 30.0:
+					_hold("down", 3)
+			else:
+				_hold("down", 3)
+	return true
+
+
+func _walk_to(me: Wrestler, where: Vector2) -> void:
+	var dx := where.x - me.global_position.x
+	if absf(dx) > 10.0:
+		_hold("right" if dx > 0.0 else "left", 3)
+	_line_up(where.y - me.depth)
 
 
 ## The standing ladder the briefcase can be reached from, if there is one.

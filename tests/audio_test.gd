@@ -160,8 +160,10 @@ func _run() -> void:
 	check(audio._voice.playing and audio._voice.stream == load("res://audio/voice/two.ogg"), "the pin count is called out")
 	main.p2.kicked_out.emit()
 	check(audio._voice.stream == load("res://audio/voice/kick_out.ogg"), "a kick out cuts in")
+	main.p2.stocks = 1  # Pin them on their last stock to end the match.
+	main.p1.last_victim = main.p2
 	main.p1.pin_won.emit()
-	await seconds(1.2)
+	await seconds(2.4)
 	check(ma._game_over and audio._voice.stream in [load("res://audio/voice/game.ogg"), load("res://audio/voice/winner.ogg")],
 			"a 3-count gets the winner announcement")
 	main.queue_free()

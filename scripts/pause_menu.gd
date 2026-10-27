@@ -199,6 +199,7 @@ func _build_main_page() -> void:
 		_button(col2, "Drop a Steel Chair", _drop.bind(Item.Kind.CHAIR))
 		_button(col2, "Drop a Table", _drop.bind(Item.Kind.TABLE))
 		_button(col2, "Drop a Ladder", _drop.bind(Item.Kind.LADDER))
+		_button(col2, "Drop a Backstage Weapon", _drop_backstage_weapon)
 		_button(col2, "Clear Weapons", _clear_items)
 		_drops_button = _button(col2, "", _toggle_drops)
 		_button(col2, "Reset Bag", func():
@@ -257,7 +258,18 @@ func _drop(kind: Item.Kind) -> void:
 	else:
 		x = clampf(x, 100.0, 1180.0)
 	_dropped.append(main.spawn_item(kind, Vector2(x, -80.0), p1.depth))
-	_status.text = "%s dropped in. Resume to use it." % ["A steel chair", "A table", "A ladder"][kind]
+	var names := {Item.Kind.TABLE: "A table", Item.Kind.LADDER: "A ladder"}
+	var what: String = names[kind] if names.has(kind) else "A " + String(Item.WEAPONS[kind]["name"]).to_lower()
+	_status.text = "%s dropped in. Resume to use it." % what
+
+
+var _next_backstage := 0
+
+## The lead pipe, kendo stick, trash can and fire extinguisher, in turn.
+func _drop_backstage_weapon() -> void:
+	var kinds := [Item.Kind.PIPE, Item.Kind.KENDO, Item.Kind.TRASH_CAN, Item.Kind.EXTINGUISHER]
+	_drop(kinds[_next_backstage % kinds.size()])
+	_next_backstage += 1
 
 
 func _clear_items() -> void:

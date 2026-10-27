@@ -21,7 +21,7 @@ The game opens on a menu. Use the mouse, the arrow keys and Enter, or a
 controller (stick/d-pad to move, **A** to pick, **B** to go back).
 
 - **Training:** you against a punching bag. It never fights back, never runs
-  out of stocks and comes back after every ring-out. The screen shows your
+  out of stocks and gets back up after every pin or submission. The screen shows your
   current combo (hits in a row before the bag recovers), the damage it did and
   your best combo. Press **R** / **Start** to reset the bag to 0%.
 - **Vs:** set each player slot to **Human**, **CPU Easy**, **CPU Normal** or
@@ -47,15 +47,15 @@ On the Vs screen, **Match** picks the kind of match. Players 3 and 4 are
 always CPUs (there are two sets of controls), and can be switched **Off**.
 
 - **Standard:** 2 to 4 wrestlers, every one for themselves. Last one with
-  stocks left wins, or win on the spot with a pin or a submission.
+  stocks left wins. A pin or a submission takes a stock.
 - **Tag Team:** 2 on 2 (**Teams** picks P1 & P3 vs P2 & P4, or P1 & P2 vs
   P3 & P4). One wrestler from each team fights in the ring while their partner
   waits on the apron in the team's corner (red on the left, blue on the right),
   healing a little. Walk to your corner and press **grab** next to the ropes
   to **tag** them in: you step out and they come over the top rope. Lose a
   stock and your partner comes in straight away (you come back on the apron).
-  You can't hurt your own partner. Pin or submit the wrestler in the ring and
-  your team wins; otherwise the last team with stocks left wins.
+  You can't hurt your own partner. Pin or submit the wrestler in the ring to
+  take one of their team's stocks; the last team with stocks left wins.
 - **Over the Top:** a battle royal with timed entrants. Two start in the ring,
   and a new one comes out every 12 seconds until everyone's in (**Entrants**:
   4, 6 or 8; **Other entrants** sets how good the extra CPUs are). There are no
@@ -69,6 +69,45 @@ always CPUs (there are two sets of controls), and can be switched **Off**.
   having the ladder knocked over, drops you and resets the pull. Someone on the
   other side of the ladder can **strike** to punch you off it. KOs just send
   you back in, and there are no pins.
+- **Steel Cage:** the ring is caged in, and the only way to win is to
+  **escape**. You can't roll under the ropes or get knocked over them: big hits
+  smash you into the steel instead (extra damage). **Jump at a wall** to climb
+  it, keep pushing into it (or hold **up**) to climb, and at the top keep
+  pushing to swing a leg over. Drop to the floor outside and you win. Or walk
+  to the **door** in the middle of the right-hand wall and **hold right +
+  grab** to crawl out (about 2.5 seconds). Any hit knocks you off the wall or
+  away from the door. Standing under someone who's only just started climbing,
+  **grab** their leg to drag them down; once they're higher, jump and dropkick
+  them off, or climb up beside them and **strike** to punch them off. Jump
+  off the top of the cage back into the ring for a huge dive. No pins, and
+  no stocks.
+- **Backstage Brawl:** no ring. You fight in the corridor behind the arena,
+  with weapons lying about and more getting tossed in: a **lead pipe** (hits
+  the hardest, never breaks), a **kendo stick**, a **trash can**, a **fire
+  extinguisher** (**heavy** sprays a cloud that leaves whoever's in front of
+  you dazed, three sprays) and a steel chair. Slam someone onto a **wooden
+  crate** (or the catering table) and they go through it. The **road cases**
+  are solid: climb the tall stack and dive off it. There are no ropes back
+  here, so an **Irish whip** sends them crashing into the wall (or a crate):
+  10% and they go down. The same goes for the barricades at ringside. Pins
+  and submissions count anywhere.
+- **Satan's Shed:** our own (very unlicensed) take on a cell match. A steel
+  shed with a **roof** goes over the ring and the ringside floor, with a
+  walkway round the outside. Inside, its walls are the walls. To get out,
+  walk to the **door** (front wall, on the right), push into it and **hold
+  grab** for a second. Outside, **jump at the wall** and keep pushing into it
+  to climb; at the top keep pushing and you haul yourself onto the roof.
+  Grab someone's leg from below to pull them off the wall. Up top you can
+  fight, pin and submit like anywhere else, but: knock someone **off the
+  roof** and they fall to the floor outside for **22%** (walk off on purpose
+  and it's only 6%, plus the commentators laughing at you). **Slam** someone
+  on the roof once they're at **70%** or more and they go **through it**,
+  down into the ring, leaving a hole anyone can drop through. Before the bell
+  you get a "previously on..." from the commentary team, Gord and Dennis,
+  explaining (badly) why these two hate each other, and they keep talking
+  through the match. They swear. Any button skips the story. Stocks, pins
+  and submissions work like a standard match, and CPUs will follow you
+  anywhere: out the door, up the wall, onto the roof.
 
 ## Character select
 After Training or **FIGHT!** comes the character select screen. Each human
@@ -88,9 +127,12 @@ Their "best at" moves do extra damage. The stats live in `scripts/roster.gd`.
 
 ## How you win
 - Hits raise your **damage %**. The higher it is, the further you fly.
-- Fly off the edge of the screen (or fall past the end of the ringside floor)
-  and you lose a **stock**. Everyone starts with 3.
-- Or win on the spot with a **pinfall** (a 3-count) or a **submission** (they tap).
+- Nobody gets thrown out of the arena: there are **barricades** all the way
+  round the ringside floor, and the roof stops you going up. A big launch
+  slams you into the barricade (or the wall backstage) and hurts, then you
+  bounce off. Nothing knocks you out.
+- The only way to lose a **stock** is a **pinfall** (a 3-count) or a
+  **submission** (they tap). Everyone starts with 3 stocks.
 - Last wrestler with stocks left wins. Press **R** (or Enter / Start) to play again.
 
 ## Controls
@@ -137,17 +179,21 @@ and right.
 - **Hits only land when you're lined up** with someone. A move slides you over
   a little as it winds up, so you don't miss by a hair. Grabs pull them onto
   your line.
-- **Knock them out any side.** Hits launch away from you, leaning the way
+- **Launch them any side.** Hits launch away from you, leaning the way
   they were standing off your line. **Hold up or down as a big hit lands** to
   send them that way, over the back or front ropes.
-- The **ring apron** is a wall from the floor: jump up onto it. Walk off the
-  **front of the ringside floor** and you fall (and lose a stock). The **crowd
-  barricade** behind the ring stops you, unless you're launched over it.
+- The **ring apron** is a wall from the floor: jump up onto it. The
+  **barricades** round the ringside floor stop everyone, even when they're
+  launched (see How you win).
 - Tag partners wait in their corner by the **back** post, so walk into that
   corner to tag.
 
 ## The ring and the ropes
 - The ring sits on a **ringside floor**, so you can fight outside the ring too.
+- Two **announce tables** sit at ringside: a long one in front of the ring and
+  one on the left. Jump up and stand on them. Slam someone onto one (or knock
+  them flat on it) and they go **through the announce table**: big damage and
+  a long time in the wreckage, and the table's gone for the rest of the match.
   Jump back up onto the apron to get back in.
 - **Double-tap left or right to run.** Run into the ropes and you bounce off at
   full speed. While running you can do a **Running Lariat** (heavy), a **Spear**
@@ -295,12 +341,12 @@ Both work on an opponent who is down on the mat after a knockdown.
 - **Down + grab** goes for the **pin**. The ref counts 1, 2, 3. The wrestler
   being pinned mashes any button to kick out; the more damage they've taken,
   the more presses it needs. Kick out and the pinner gets shoved back. At 3,
-  the pinner wins the match (in Training the bag just resets).
+  the pinned wrestler loses a **stock** (in Training the bag just resets).
 - **Grab** puts them in a **submission**. It keeps adding damage while they
   mash to escape. Escape and it's a **reversal**: the attacker gets knocked
-  down. Hold on long enough and they **tap out**, and the attacker wins.
+  down. Hold on long enough and they **tap out** and lose a stock.
 - A bar under the wrestlers shows how close the escape is.
-- The CPU goes for pins and submissions, and mashes out of them.
+- The CPU walks over to pin or submit anyone who's down, and mashes out of them.
 - Tune it with the `PIN_...` and `SUB_...` constants in `wrestler.gd`.
 
 ## Knockdowns
@@ -381,15 +427,17 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `scripts/game_settings.gd` | Remembers the menu choices (mode, Human/CPU slots, stocks, which controller is which) between scenes. It's an autoload called `GameSettings`. |
 | `scenes/main.tscn` + `scripts/main.gd` | The match: ring and floor layout, HUD, countdown, KOs, the winner screen, and the Training mode bag and combo counter. |
 | `scripts/pause_menu.gd` | The pause menu: move list with animated hitbox previews (drawn straight from the move data in `wrestler.gd`), the hitbox toggle, and Training's weapon drops. |
-| `scripts/item.gd` + `scripts/item_view.gd` | Chairs, tables and ladders: how they fall, get carried and thrown, and break, plus their 3D sprite. `main.gd` drops them in. |
+| `scripts/item.gd` + `scripts/item_view.gd` | Chairs, tables, ladders and the backstage weapons (`WEAPONS` holds each one's damage and how many shots it lasts): how they fall, get carried and thrown, and break, plus their 3D sprite. `main.gd` drops them in. |
+| `scripts/shed_story.gd` | Satan's Shed's "previously on..." stories and the commentary lines (one picked at random per event). Add your own. |
 | `scripts/cpu_brain.gd` | The computer player. It "presses buttons" for a wrestler, so CPUs use exactly the same moves as people. The `SETTINGS` table at the top holds each difficulty's reaction time, shield and mash chance and mistake rate. It also knows the match types: tagging out when tired, throwing people toward the nearest ropes in Over the Top, and going for the ladder in the Cash Grab. |
 | `scenes/wrestler.tscn` + `scripts/wrestler.gd` | One wrestler: movement, every move, grabs, throws, rope bounces, knockback, stocks and respawning. Both players use this scene. |
-| `scripts/stage_block.gd` | The 2D ring (with ropes) and ringside floor. Resize them in the Inspector and the 3D ring follows. |
+| `scripts/stage_block.gd` | The 2D ring (with ropes) and ringside floor, plus the solid props you can stand on (announce tables; backstage, crates and road cases). `main.gd` places the props (`_build_venue()`), and breakable ones give way when someone's slammed on them. Each prop gets its own physics layer, so standing on one doesn't bump you into another behind it. |
 | `scenes/arena.tscn` + `scripts/arena.gd` | The 3D arena: builds the ring, ropes, floor and crowd. Lights, fog and blur are nodes in the scene you can tweak. |
 | `scenes/wrestler_view.tscn` + `scripts/wrestler_view.gd` | One wrestler's pixel sprite, shadow, shield bubble and name tag. Picks the sprite frame from what the wrestler is doing. |
 | `scripts/ring_camera.gd` | Follows both wrestlers, zooms out when they're apart, shakes on big hits. |
 | `art/` | Placeholder sprite sheets and crowd. See `art/README.txt` to swap in your own pixel art. |
 | `tools/gen_sprites.py` | The Python script that drew the placeholder art (optional). |
+| `tools/gen_weapons.py` | Draws the backstage weapon sprites (pipe, kendo stick, trash can, extinguisher). |
 | `scripts/audio.gd` | All the sound: effects, crowd, announcer, music and volume buses. It's an autoload called `Audio`. Menu buttons click on their own. |
 | `scripts/match_audio.gd` | Listens to a match (wrestler signals, plus watching their states) and decides what to play and how excited the crowd is. `main.gd` adds one. |
 | `audio/` + `tools/audio/` | The sound files, and the Python scripts that generated them. |
@@ -401,8 +449,12 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `tests/moves_showcase.gd` | Every directional move and air throw, with its input on screen. |
 | `tests/pause_test.gd` | Tests the pause menu: pausing, every move list preview, the hitbox toggle and dropping weapons in Training. |
 | `tests/pause_showcase.gd` | Screenshots (or a clip) of the pause menu and move list. |
-| `tests/depth_test.gd` | Tests moving around the ring: walking in depth, the front and back ropes, rolling out the back, the apron and barricade, falling off the front, lining up hits, knocking someone over the front ropes, and the four turnbuckles. |
+| `tests/depth_test.gd` | Tests moving around the ring: walking in depth, the front and back ropes, rolling out the back, the apron and barricades, lining up hits, knocking someone over the front ropes, and the four turnbuckles. |
 | `tests/depth_showcase.gd` | Records a clip of moving around the ring, then a CPU match. |
+| `tests/arena_test.gd` | Tests the barricades and wall crashes, the announce tables, the Steel Cage (climbing, being knocked off and dragged down, climbing over, the door) and the Backstage Brawl (weapons, the extinguisher, crates, road cases), and has CPUs finish a cage match and a backstage brawl. Run it with `--fixed-fps 60`. |
+| `tests/arena_showcase.gd` | Records a clip of the arena, the Steel Cage and the Backstage Brawl. |
+| `tests/shed_test.gd` | Tests Satan's Shed: the walls, the door, climbing onto the roof, getting thrown off it and slammed through it (and the roof holding at low %), jumping off on purpose, a pin on the roof, the story, and a CPU match to a finish. Run it with `--fixed-fps 60`. |
+| `tests/shed_showcase.gd` | Records a clip of Satan's Shed. |
 | `tests/match_types_test.gd` | Tests Tag Team, Over the Top, Cash Grab and 4-way matches, and has CPUs play each to a finish. Run it with `--fixed-fps 60` so the CPU matches go fast. |
 | `tests/match_types_showcase.gd` | Records a clip of the three match types. |
 | `tests/demo_match.gd` | A scripted demo match. Record a video of it with `godot --write-movie demo.avi --fixed-fps 60 -s tests/demo_match.gd`. |
@@ -454,10 +506,11 @@ godot --headless -s tests/audio_test.gd
 godot --headless -s tests/depth_test.gd
 godot --headless -s tests/finisher_test.gd
 godot --headless --fixed-fps 60 -s tests/match_types_test.gd
+godot --headless --fixed-fps 60 -s tests/arena_test.gd
 ```
 
 It plays through walking, double jumps, a jab, a blocked lariat, a grab
-through a shield, a suplex, a gorilla press, mashing out, a KO, respawning,
+through a shield, a suplex, a gorilla press, mashing out, a barricade crash, a pinfall taking a stock,
 rope bounces, an Irish whip into a lariat, knockdowns (face up and face down,
 time down at low and high %, mashing, elbow drops on a downed wrestler), rolling out to ringside and back,
 getting knocked over the top rope, and the winner screen, and prints PASS or FAIL for each.
