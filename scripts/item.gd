@@ -15,7 +15,8 @@ enum Kind { CHAIR, TABLE, LADDER }
 enum Mode { FALLING, RESTING, CARRIED, THROWN, BROKEN }
 
 ## Size on the 2D plane (feet at the bottom middle, like a wrestler).
-const SIZES := {Kind.CHAIR: Vector2(36, 44), Kind.TABLE: Vector2(100, 40), Kind.LADDER: Vector2(44, 200)}
+## A folding chair, a full-size wrestling table, and an A-frame ladder well over a wrestler's height.
+const SIZES := {Kind.CHAIR: Vector2(40, 55), Kind.TABLE: Vector2(150, 58), Kind.LADDER: Vector2(90, 240)}
 const GRAVITY := 1900.0
 const CHAIR_HITS := 4                  ## Chair shots before the chair is wrecked.
 const THROWN_CHAIR := {                ## A thrown chair hits like this.
@@ -75,7 +76,7 @@ func _physics_process(delta: float) -> void:
 			if holder == null or not is_instance_valid(holder):
 				drop()
 				return
-			global_position = holder.global_position + Vector2(20.0 * holder.facing, -48.0)
+			global_position = holder.global_position + Vector2(22.0 * holder.facing, -36.0)
 		Mode.BROKEN:
 			_broken_time += delta
 			if _broken_time > 0.8:
