@@ -12,6 +12,8 @@ signal briefcase_reach_started(w: Wrestler)          ## Cash Grab: someone's pul
 signal briefcase_won(w: Wrestler)                    ## Cash Grab: they got it.
 signal match_ended(winner: Wrestler, how: String)    ## how: "", "PINFALL", "SUBMISSION", "OVER THE TOP", "BRIEFCASE", "ESCAPE".
 signal cage_escaped(w: Wrestler)                     ## Steel Cage: they got out.
+signal commentary(text: String)                      ## Satan's Shed: what the commentators just said.
+signal story_shown(lines: Array)                     ## Satan's Shed: the "previously on..." before the bell.
 
 ## The arena's bounds: its top is the roof (launch someone into it and they
 ## bump off and fall). The barricades keep everyone in at the sides.
@@ -58,7 +60,12 @@ var _case_holder: Wrestler = null
 var _last_fall: String = "PINFALL"      ## How the last stock was lost ("PINFALL" or "SUBMISSION"), for the winner screen.
 ## The barricades around ringside: x left to right, y is depth back to front.
 var walls := Rect2(640.0 - Wrestler.BARRICADE_X, Wrestler.BARRICADE_DEPTH, Wrestler.BARRICADE_X * 2.0, -Wrestler.BARRICADE_DEPTH * 2.0)
-var props: Array[StageBlock] = []      ## Announce tables (backstage: crates, road cases).
+var props: Array[StageBlock] = []      ## Announce tables (backstage: crates, road cases; the shed's roof panels).
+## Satan's Shed: its walls (x, and depth as y), the roof's y and the door's x.
+var shed := Rect2()
+const SHED_TOP := 90.0
+const SHED_DOOR_X := 1000.0
+@export var show_story: bool = true    ## Satan's Shed: the "previously on..." before the bell (tests turn it off).
 
 @onready var p1: Wrestler = $Gameplay/Player1
 @onready var p2: Wrestler = $Gameplay/Player2
@@ -81,6 +88,8 @@ func _ready() -> void:
 
 	if match_type == "backstage":
 		_clear_out_ring()
+	elif match_type == "shed":
+		_prepare_shed()
 
 	# Who's in the match: one entry per wrestler (Over the Top: per entrant).
 	var lineup := _lineup(settings)
@@ -99,6 +108,8 @@ func _ready() -> void:
 	arena.backstage = match_type == "backstage"
 	# The 2D gameplay is hidden; players see the 3D arena built from it.
 	arena.setup(ring, $Gameplay/Floor, wrestlers, walls)
+	if match_type == "shed":
+		arena.add_shed(shed, SHED_TOP, SHED_DOOR_X, $Gameplay/Floor.global_position.y)
 	gameplay.visible = false
 	_build_cinematic_overlay()
 	_build_struggle_bar()
@@ -117,6 +128,7 @@ func _ready() -> void:
 		"rumble": _setup_rumble()
 		"cash": _setup_cash()
 		"cage": _setup_cage()
+		"shed": _setup_shed()
 
 	# Sound: hits, the crowd and the announcer (see scripts/match_audio.gd).
 	var match_audio := MatchAudio.new()
@@ -177,7 +189,13 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 	w.team = info["team"]
 	w.set_meta("entry", i + 1)
 	w.body_color = TEAM_COLORS[w.team] if match_type == "tag" else PLAYER_COLORS[i % PLAYER_COLORS.size()]
-	w.pins_allowed = match_type in ["standard", "tag", "backstage"]
+	w.pins_allowed = match_type in ["standard", "tag", "backstage", "shed"]
+	if match_type == "shed":
+		w.shed = shed
+		w.shed_top = SHED_TOP
+		w.shed_door_x = SHED_DOOR_X
+		w.respawn_position = Vector2(640.0, 300.0)  # Under the roof.
+		w.wall_name = "STEEL"
 	w.cage = match_type == "cage"
 	if match_type == "rumble":
 		w.rope_break_speed = rumble_rope_break
@@ -267,6 +285,8 @@ func _build_venue() -> void:
 	if match_type == "backstage":
 		_build_backstage(floor_y)
 		return
+	if match_type == "shed":
+		_build_shed_roof()
 	_add_prop("announce_table", Vector2(640.0, floor_y - 80.0), Vector2(300.0, 80.0), 445.0, 80.0, true)
 	_add_prop("announce_table", Vector2(140.0, floor_y - 80.0), Vector2(90.0, 80.0), -150.0, 220.0, true)
 
@@ -479,6 +499,168 @@ func _on_escaped(w: Wrestler) -> void:
 	_end_match(w, "ESCAPE")
 
 
+# --- Satan's Shed (a roofed cell over the ring and ringside) ---
+
+const COMMENTARY_GAP := 2.5  ## Seconds between commentary lines (unless it's something big).
+var _commentary: Label
+var _commentary_id: int = 0
+var _last_commentary: float = -100.0
+
+
+## The shed's walls go where the barricades usually are, and the barricades
+## move further out to make room for a walkway round the outside.
+func _prepare_shed() -> void:
+	shed = Rect2(80.0, -540.0, 1120.0, 1080.0)
+	walls = Rect2(20.0, -640.0, 1240.0, 1280.0)
+	max_items = 3
+
+
+## The roof: a 4 x 3 grid of panels you can stand on, and break.
+func _build_shed_roof() -> void:
+	var cols := 4
+	var rows := 3
+	var w := shed.size.x / cols
+	var d := shed.size.y / rows
+	for c in cols:
+		for r in rows:
+			var panel := _add_prop("roof", Vector2(shed.position.x + w * (c + 0.5), SHED_TOP), Vector2(w, 16.0),
+					shed.position.y + d * (r + 0.5), d, true)
+			panel.top_color = Color(0.5, 0.5, 0.55)
+
+
+func _setup_shed() -> void:
+	_commentary = Label.new()
+	_commentary.add_theme_font_size_override("font_size", 22)
+	_commentary.add_theme_color_override("font_color", Color(1.0, 0.92, 0.75))
+	_commentary.add_theme_color_override("font_outline_color", Color.BLACK)
+	_commentary.add_theme_constant_override("outline_size", 8)
+	_commentary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_commentary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_commentary.position = Vector2(140.0, 540.0)
+	_commentary.size = Vector2(1000.0, 80.0)
+	_commentary.hide()
+	$HUD.add_child(_commentary)
+	for w in wrestlers:
+		w.shed_climb_started.connect(func():
+			_show_message("%s IS CLIMBING THE SHED!" % _display_name(w), 0.8)
+			_commentate(ShedStory.line("climb", _display_name(w))))
+		w.reached_shed_roof.connect(func():
+			arena.cheer()
+			_show_message("ON TOP OF THE SHED!", 0.9)
+			_commentate(ShedStory.line("roof", _display_name(w)), true))
+		w.through_shed_door.connect(func():
+			_commentate(ShedStory.line("door", _display_name(w))))
+		w.fell_from_shed.connect(func(thrown: bool, through_roof: bool):
+			arena.camera.add_shake(1.0 if thrown else 0.5)
+			if not thrown:
+				_commentate(ShedStory.line("jumped", _display_name(w)), true)
+				return
+			arena.cheer()
+			if through_roof:
+				_commentate(ShedStory.line("through", _display_name(w)), true)
+			else:
+				_show_message("OFF THE TOP OF THE SHED!", 1.2)
+				_commentate(ShedStory.line("thrown_off", _display_name(w)), true))
+		w.prop_broken.connect(func(block: StageBlock):
+			if block.kind == "roof":
+				_show_message("THROUGH THE ROOF!", 1.2))
+		w.dragged_off_cage.connect(func():
+			arena.cheer()
+			_show_message("DRAGGED DOWN!", 0.8)
+			_commentate(ShedStory.line("dragged", _display_name(w))))
+		w.wall_crash.connect(func(hard: bool):
+			if hard:
+				_commentate(ShedStory.line("steel", _display_name(w))))
+		w.stock_lost.connect(func():
+			if w.stocks > 0:
+				_commentate(ShedStory.line("stock", _display_name(w)), true))
+	match_ended.connect(func(winner: Wrestler, _how: String):
+		_commentate(ShedStory.line("winner", _display_name(winner)), true))
+	# Something to hit people with: inside by the ring, and up on the roof
+	# (where somebody has helpfully left a table).
+	var floor_y: float = $Gameplay/Floor.global_position.y
+	spawn_item(Item.Kind.CHAIR, Vector2(180.0, floor_y - 5.0), 360.0)
+	spawn_item(Item.Kind.TABLE, Vector2(1110.0, floor_y - 5.0), -380.0)
+	spawn_item(Item.Kind.TABLE, Vector2(440.0, SHED_TOP - 30.0), -120.0)
+	spawn_item(Item.Kind.CHAIR, Vector2(860.0, SHED_TOP - 30.0), 160.0)
+
+
+## A line from the commentary team along the bottom of the screen. Small
+## stuff waits its turn; `big` moments always get said.
+func _commentate(text: String, big: bool = false) -> void:
+	if _commentary == null or text == "":
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	if not big and now - _last_commentary < COMMENTARY_GAP:
+		return
+	_last_commentary = now
+	_commentary_id += 1
+	var my_id := _commentary_id
+	_commentary.text = text
+	_commentary.show()
+	commentary.emit(text)
+	await get_tree().create_timer(4.0, false).timeout
+	if my_id == _commentary_id:
+		_commentary.hide()
+
+
+## "Previously on...": why these idiots are about to fight in a shed. Any
+## button skips it.
+func _tell_story() -> void:
+	var a := _display_name(wrestlers[0])
+	var b := _display_name(wrestlers[1]) if wrestlers.size() > 1 else "SOMEBODY"
+	var lines := ShedStory.story(a, b)
+	message.hide()
+	var panel := ColorRect.new()
+	panel.color = Color(0, 0, 0, 0.78)
+	panel.position = Vector2(140, 110)
+	panel.size = Vector2(1000, 420)
+	$HUD.add_child(panel)
+	var title := Label.new()
+	title.text = "PREVIOUSLY, ON THE ROAD TO SATAN'S SHED..."
+	title.add_theme_font_size_override("font_size", 30)
+	title.add_theme_color_override("font_color", Color(1.0, 0.3, 0.15))
+	title.position = Vector2(30, 18)
+	panel.add_child(title)
+	var body := Label.new()
+	body.add_theme_font_size_override("font_size", 22)
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.position = Vector2(30, 70)
+	body.size = Vector2(940, 300)
+	panel.add_child(body)
+	var hint := Label.new()
+	hint.text = "any button: skip"
+	hint.add_theme_font_size_override("font_size", 16)
+	hint.modulate = Color(1, 1, 1, 0.6)
+	hint.position = Vector2(830, 385)
+	panel.add_child(hint)
+	story_shown.emit(lines)
+	var skip := false
+	for line in lines:
+		body.text += ("\n" if body.text != "" else "") + line
+		var t := 0.0
+		var wait := 1.2 + line.length() * 0.035
+		while t < wait and not skip:
+			await get_tree().process_frame
+			t += get_process_delta_time()
+			skip = _skip_pressed()
+		if skip:
+			break
+	if not skip:
+		var t := 0.0
+		while t < 1.5 and not _skip_pressed():
+			await get_tree().process_frame
+			t += get_process_delta_time()
+	panel.queue_free()
+
+
+func _skip_pressed() -> bool:
+	for action in ["ui_accept", "p1_jump", "p1_attack", "p2_jump", "p2_attack", "restart"]:
+		if InputMap.has_action(action) and Input.is_action_just_pressed(action):
+			return true
+	return false
+
+
 # --- HUD ---
 
 ## Spread the HUD panels across the top: two like before, up to eight for
@@ -609,6 +791,10 @@ func _update_controls_label() -> void:
 	label.text = "     ".join(parts) + "     Up/Down: walk around the ring     Esc: pause, move list"
 	if match_type == "cage" or match_type == "backstage":
 		label.offset_top = 640.0  # Room for one more line.
+	if match_type == "shed":
+		label.offset_top = 640.0
+		label.text += "\nSATAN'S SHED: hold Down + Grab at the door (front right) to get out. Outside, jump at the wall to climb it, " + \
+				"keep pushing to get on the roof. Beat them up enough and slam them through it."
 	if match_type == "cage":
 		label.text += "\nSTEEL CAGE: jump at a wall to climb it, keep pushing (or Up) to go over the top, " + \
 				"or hold Right + Grab at the door. Grab someone climbing above you to drag them down."
@@ -741,6 +927,8 @@ func _connect_hud(w: Wrestler, percent_label: Label, stocks_label: Label) -> voi
 
 
 func _countdown() -> void:
+	if match_type == "shed" and show_story:
+		await _tell_story()
 	for text in ["3", "2", "1"]:
 		_show_message(text)
 		await get_tree().create_timer(0.6, false).timeout
@@ -798,6 +986,11 @@ func _update_item_spawns(delta: float) -> void:
 		# Somebody on the crew tosses one in.
 		spawn_item(kinds.pick_random(), Vector2(randf_range(walls.position.x + 80.0, walls.end.x - 80.0), 300.0),
 				randf_range(walls.position.y + 60.0, walls.end.y - 60.0))
+		return
+	if match_type == "shed":
+		# Thrown in through a gap under the roof, onto the ring.
+		spawn_item(kinds.pick_random(), Vector2(randf_range(ring.rope_left() + 60.0, ring.rope_right() - 60.0), SHED_TOP + 60.0),
+				randf_range(ring.rope_back() + 50.0, ring.rope_front() - 50.0))
 		return
 	var x := randf_range(ring.global_position.x - ring.width / 2.0 + 60.0, ring.global_position.x + ring.width / 2.0 - 60.0)
 	var z := randf_range(ring.rope_back() + 50.0, ring.rope_front() - 50.0)
@@ -978,6 +1171,12 @@ func _build_struggle_bar() -> void:
 
 func _update_struggle_bar() -> void:
 	for top in wrestlers:
+		if top.in_shed() and (top.shed_over > 0.0 or top.door_time > 0.0) and not _game_over:
+			_struggle.show()
+			_struggle_label.text = "%s IS %s!" % [_display_name(top), "GETTING ON THE ROOF" if top.shed_over > 0.0 else "GOING THROUGH THE DOOR"]
+			_struggle_escape.size.x = 0.0
+			_struggle_hold.size.x = 316.0 * top.shed_progress()
+			return
 		if top.is_escaping_cage() and not _game_over:
 			_struggle.show()
 			var how := "CLIMBING OVER" if top.cage_wall != Vector2.ZERO else "CRAWLING OUT THE DOOR"

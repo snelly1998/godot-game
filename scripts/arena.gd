@@ -137,6 +137,92 @@ func add_cage(ring: StageBlock) -> void:
 	_box(Vector3(0.08, 0.08, door * 2.0 + 0.08), mat_top + Vector3(half_w + 0.02, door_h, 0), Color(0.6, 0.15, 0.15), cage)
 
 
+## Satan's Shed: chain-link walls round the ring and ringside, up to the
+## roof (the roof itself is panels, see _build_prop()), red girders, a door
+## in the front wall and a sign. `shed` is x and depth, `top_y` the roof (2D).
+func add_shed(shed: Rect2, top_y: float, door_x: float, floor_y: float) -> void:
+	var node := Node3D.new()
+	node.name = "Shed"
+	add_child(node)
+	var bottom := to_3d(Vector2(0, floor_y)).y
+	var roof := to_3d(Vector2(0, top_y)).y
+	var h := roof - bottom
+	var x0 := (shed.position.x - ORIGIN_2D.x) / PIXELS_PER_METER
+	var x1 := (shed.end.x - ORIGIN_2D.x) / PIXELS_PER_METER
+	var z0 := shed.position.y / PIXELS_PER_METER
+	var z1 := shed.end.y / PIXELS_PER_METER
+	var mid := Vector3((x0 + x1) / 2.0, bottom + h / 2.0, (z0 + z1) / 2.0)
+	_mesh_panel(Vector2(x1 - x0, h), Vector3(mid.x, mid.y, z0), Vector3.ZERO, 0.95, node)          # Back.
+	_mesh_panel(Vector2(x1 - x0, h), Vector3(mid.x, mid.y, z1), Vector3.ZERO, 0.22, node)          # Front (see-through).
+	_mesh_panel(Vector2(z1 - z0, h), Vector3(x0, mid.y, mid.z), Vector3(0, PI / 2.0, 0), 0.8, node)  # Left.
+	_mesh_panel(Vector2(z1 - z0, h), Vector3(x1, mid.y, mid.z), Vector3(0, PI / 2.0, 0), 0.8, node)  # Right.
+	var red := Color(0.45, 0.08, 0.07)
+	for x in [x0, x1]:
+		for z in [z0, z1]:
+			var post := _box(Vector3(0.14, h, 0.14), Vector3(x, mid.y, z), red, node)
+			if z == z1:
+				_see_through(post, 0.6)
+	for z in [z0, z1]:
+		var beam := _box(Vector3(x1 - x0, 0.16, 0.16), Vector3(mid.x, roof, z), red, node)
+		if z == z1:
+			_see_through(beam, 0.25)
+	for x in [x0, x1]:
+		_box(Vector3(0.16, 0.16, z1 - z0), Vector3(x, roof, mid.z), red, node)
+	# The door: a frame in the front wall.
+	var dx := (door_x - ORIGIN_2D.x) / PIXELS_PER_METER
+	var half_door := Wrestler.SHED_DOOR_WIDTH / 2.0 / PIXELS_PER_METER
+	var door_h := 2.0
+	for x in [dx - half_door, dx + half_door]:
+		_box(Vector3(0.08, door_h, 0.08), Vector3(x, bottom + door_h / 2.0, z1 + 0.02), Color(0.9, 0.75, 0.2), node)
+	_box(Vector3(half_door * 2.0 + 0.08, 0.08, 0.08), Vector3(dx, bottom + door_h, z1 + 0.02), Color(0.9, 0.75, 0.2), node)
+	var door_sign := Label3D.new()
+	door_sign.text = "STAFF ONLY\n(SATAN)"
+	door_sign.font_size = 36
+	door_sign.pixel_size = 0.005
+	door_sign.modulate = Color(1.0, 0.85, 0.3)
+	door_sign.position = Vector3(dx, bottom + door_h + 0.22, z1 + 0.05)
+	node.add_child(door_sign)
+	# A sign on the back wall, up by the roof.
+	var shed_sign := Label3D.new()
+	shed_sign.text = "SATAN'S SHED"
+	shed_sign.font_size = 80
+	shed_sign.pixel_size = 0.01
+	shed_sign.outline_size = 24
+	shed_sign.modulate = Color(1.0, 0.25, 0.1)
+	shed_sign.position = Vector3(mid.x, 2.0, z0 + 0.05)
+	node.add_child(shed_sign)
+	var small := Label3D.new()
+	small.text = "no refunds. no exits. no idea why we built this."
+	small.font_size = 32
+	small.pixel_size = 0.01
+	small.modulate = Color(1.0, 0.8, 0.6)
+	small.position = Vector3(mid.x, 1.35, z0 + 0.05)
+	node.add_child(small)
+	camera.max_height = roof + 0.8
+	camera.max_z = z1 + 0.6  # Round the front of the shed too.
+
+
+## A sheet of chain link (see _chain_link_texture()), `size` in meters.
+func _mesh_panel(size: Vector2, pos: Vector3, rot: Vector3, alpha: float, parent: Node) -> MeshInstance3D:
+	var quad := QuadMesh.new()
+	quad.size = size
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = _chain_link_texture()
+	m.albedo_color = Color(0.7, 0.72, 0.78, alpha)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.uv1_scale = Vector3(size.x / 0.25, size.y / 0.25, 1)
+	m.metallic = 0.6
+	m.roughness = 0.4
+	quad.material = m
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = quad
+	mesh.position = pos
+	mesh.rotation = rot
+	parent.add_child(mesh)
+	return mesh
+
+
 ## A diamond chain-link pattern that tiles (wire on clear).
 func _chain_link_texture() -> ImageTexture:
 	var size := 32
@@ -344,6 +430,17 @@ func _build_prop(block: StageBlock) -> void:
 					_box(Vector3(0.06, h - 0.02, size.z + 0.02), Vector3(top.x + x * (size.x - i * 0.08) / 2.0, y, top.z),
 							Color(0.6, 0.62, 0.66), whole)
 				_box(Vector3(0.2, 0.05, 0.02), Vector3(top.x, y, top.z + size.z / 2.0 + 0.01), Color(0.6, 0.62, 0.66), whole)
+		"roof":
+			# A panel of the shed roof: chain link on a steel frame. Broken:
+			# a ragged hole with a flap of mesh hanging down into it.
+			var steel := Color(0.3, 0.32, 0.36)
+			_mesh_panel(Vector2(size.x, size.z), top, Vector3(-PI / 2.0, 0, 0), 0.6, whole)
+			_see_through(_box(Vector3(size.x, 0.02, size.z), top + Vector3(0, -0.015, 0), Color(0.4, 0.4, 0.46), whole), 0.2)
+			for x in [-size.x / 2.0, size.x / 2.0]:
+				_see_through(_box(Vector3(0.04, 0.04, size.z), top + Vector3(x, -0.02, 0), steel, whole), 0.5)
+			var flap := _mesh_panel(Vector2(size.x * 0.8, size.z * 0.35), top + Vector3(0, -size.z * 0.17, -size.z / 2.0 + 0.05),
+					Vector3(-0.3, 0, 0), 0.6, broken)
+			flap.rotation.z = 0.15
 		_:
 			_box(size, top + Vector3(0, -size.y / 2.0, 0), block.side_color, whole)
 
@@ -432,7 +529,7 @@ func _build_crowd(ringside_floor: StageBlock) -> void:
 	var top := to_3d(ringside_floor.global_position)
 	var strip_width := crowd_texture.get_width() * 0.02
 	for row in crowd_rows:
-		var z := Wrestler.BARRICADE_DEPTH / PIXELS_PER_METER - 0.6 - row * 0.9
+		var z := _walls.position.y / PIXELS_PER_METER - 0.6 - row * 0.9
 		var y := top.y + 0.4 + row * 0.45
 		var x := -9.0 + (row % 2) * 0.7
 		while x < 9.0:
