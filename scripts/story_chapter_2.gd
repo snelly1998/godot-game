@@ -114,16 +114,14 @@ func _run_intro() -> void:
 	_shot(room + Vector3(-0.6, 1.7, -0.6), 4.2, {"cut": true, "tilt": 0.25})
 	await _title_card("CHAPTER 2", "HARDCORE GUN MATCH")
 	await _title_card("ONE WEEK LATER", "St. Mercy's General Hospital")
-	await _fade_to(0.0, 1.5)
-	await _wait(0.8)
-	await _say("COLE", "Ugh... where am I? Is this heaven?")
-	await _say("COLE", "...Why does heaven smell like soup?")
-	await _say("ON TV", "...and we are LIVE from Sunday Night Slamfest!")
+	await _fade_to(0.0, 1.0)
+	await _wait(0.5)
 	bed.pose("getup")  # Sits up.
 	_shot(room + Vector3(0.6, 2.0, -1.2), 4.8, {"side": -0.6, "tilt": 0.2})
-	await _say("COLE", "Wait. Sunday Night Slamfest? That's tonight?! That's MY title match!")
+	await _say("ON TV", "...LIVE from Sunday Night Slamfest!")
+	await _say("COLE", "Slamfest? That's MY title match!")
 	_shot(room + Vector3(2.3, 3.15, -1.95), 1.6, {"tilt": 0.05, "speed": 3.0})
-	await _wait(1.2)
+	await _wait(0.8)
 
 	# --- On TV: Hank wins the title Cole was meant to get.
 	await _fade_to(1.0, 0.3)
@@ -136,10 +134,7 @@ func _run_intro() -> void:
 	_shot(_mat(640, 0) + Vector3(0, 0.9, 0), 4.6, {"cut": true, "side": 0.3})
 	await _fade_to(0.0, 0.3)
 	_pop()
-	await _say("ANNOUNCER", "Hurricane Hank, stepping in for the injured Cole Carter! Who, folks, was shot. In an alley. By Hurricane Hank. Allegedly.")
-	await _say("CO-HOST", "Allegedly! Our lawyers are watching, Jim!")
-	await _say("ANNOUNCER", "Hank's cupping the ear! He's feeding off the crowd!")
-	await _say("CO-HOST", "Or he can't hear. The man is sixty-one years old.")
+	await _say("ANNOUNCER", "Hurricane Hank, stepping in for Cole Carter! Who was shot. By Hurricane Hank. Allegedly.")
 	_hide_box()
 	hank.pose_override = ""
 	await _press(hank, "jump")
@@ -157,7 +152,7 @@ func _run_intro() -> void:
 	await _wait(0.15)
 	duke.pose("lie_up")
 	_pop()
-	await _say("CO-HOST", "THE LEG DROP! Duke's whole career just flashed before his eyes, and it was mostly sunglasses!")
+	await _say("CO-HOST", "THE LEG DROP!")
 	hank.pose_override = "lie_down"  # The cover.
 	ref.position = _mat(500, 60)
 	ref.pose("lie_down")
@@ -180,9 +175,8 @@ func _run_intro() -> void:
 	if audio:
 		audio.play_music("theme_hank")
 	_shot(_at(hank) + Vector3(0, 1.6, 0), 4.8, {"side": 0.5, "tilt": 0.12})
-	await _say("ANNOUNCER", "ONE! TWO! THREE! HURRICANE HANK IS YOUR NEW CHAMPION!")
-	await _say("HANK", "Whatcha gonna do, Cole Carter, brother, when the new champ runs wild on your HOSPITAL BILL?!")
-	await _say("HANK", "Get well soon, dude! ...Actually, don't.")
+	await _say("ANNOUNCER", "HURRICANE HANK IS YOUR NEW CHAMPION!")
+	await _say("HANK", "Whatcha gonna do, Cole Carter, brother, when the new champ runs wild on YOU?!")
 
 	# --- Back in the hospital, the boss walks in.
 	await _fade_to(1.0, 0.3)
@@ -198,23 +192,16 @@ func _run_intro() -> void:
 	_shot(room + Vector3(-0.6, 1.7, -0.6), 3.8, {"cut": true, "side": 0.4, "tilt": 0.2})
 	await _fade_to(0.0, 0.3)
 	_bpm = 165.0  # He's not taking it well.
-	await _say("COLE", "That son of a bitch. That's MY belt! He SHOT me, and they gave him MY title shot?!")
+	await _say("COLE", "That son of a bitch. That's MY belt!")
 	var boss := _puppet(BOSS_SHEET, _hospital["door"], -1)
 	_shot(room + Vector3(0.0, 1.55, -0.7), 4.3, {"tilt": 0.15, "side": 0.4})
 	await _walk_puppet(boss, room + Vector3(0.5, 0.0, -0.4), 2.6)  # Power-walking.
 	boss.facing = -1
-	await _say("MCMANN", "Carter! You look like shit.")
-	await _say("COLE", "Mr. McMann! Sir, I got SHOT.")
-	await _say("MCMANN", "And Hank got a nine-point-four rating. You know what you got? A chalk outline and a bill for the alley.")
-	await _say("MCMANN", "I don't have time for losers, Carter. I've got a company to run and a hip to replace.")
-	await _say("MCMANN", "So here's the deal. You lose ONE more time, and you're FIRED.")
-	await _say("COLE", "Fired like... from a gun?")
-	await _say("MCMANN", "Fired like your CAREER, dumbass! ...Although after last week, I see why you asked.")
-	await _say("MCMANN", "Now get your ass out of that bed. That bed costs me eleven hundred dollars a night.")
+	await _say("MCMANN", "Carter! I don't have time for losers. Lose ONE more time and you're FIRED.")
 	_hide_box()
 	_walk_puppet(boss, _hospital["door"] + Vector3(1.6, 0, 0), 2.6)
-	await _wait(1.5)
-	await _fade_to(1.0, 0.8)
+	await _wait(0.8)
+	await _fade_to(1.0, 0.6)
 	boss.hide()
 	bed.hide()
 	_bpm = 72.0
@@ -227,21 +214,17 @@ func _run_intro() -> void:
 	await _wait(0.3)
 	_pop()
 	await _fade_to(0.0, 0.8)
-	await _say("COLE", "HANK! You cheap-shotted me, then you SHOT me in an alley, you mustached piece of shit!")
-	await _say("COLE", "And while I was in a coma, drinking soup through a straw, you stole my title!")
-	await _say("COLE", "You like guns so much? Fine. This Sunday. You and me. A HARDCORE. GUN. MATCH!")
+	await _say("COLE", "HANK! You SHOT me and stole my title, you mustached piece of shit!")
+	await _say("COLE", "You like guns so much? This Sunday. You and me. A HARDCORE. GUN. MATCH!")
 	_pop()
-	await _say("COLE", "One pistol in the middle of the ring. Empty. First man to load it and pull the trigger wins.")
 	if audio:
 		audio.play_music("theme_hank")
 	_unbench(hank, Vector2(1150, 160), -1, FLOOR_Y)
 	_show_mic(hank)
 	_hold_up_belt(hank)
 	_shot(_between(hero, hank) + Vector3(0, 0.3, 0), 6.8, {"side": 0.4})
-	await _wait(1.2)
-	await _say("HANK", "Whatcha gonna do, brother, when the Hurricane and his twenty-four-inch pythons LOAD UP ON YOU?!")
-	await _say("COLE", "...Those are just your arms, Hank. Nobody's scared of your arms.")
-	await _say("HANK", "You're on, dude! Say your prayers, take your vitamins, and buy a bulletproof vest, brother!")
+	await _wait(0.8)
+	await _say("HANK", "You're on, brother! Whatcha gonna do when the Hurricane LOADS UP ON YOU?!")
 	_hide_box()
 	if audio:
 		audio.stop_music()
@@ -358,7 +341,6 @@ func _run_outro() -> void:
 	hero.brain = ScriptBrain.new()
 	_shot(_at(hank) + Vector3(0, 0.3, 0), 3.6, {"side": 0.5, "tilt": 0.3})
 	await _say("ANNOUNCER", "HE SHOT HIM! COLE CARTER SHOT HURRICANE HANK! THIS IS A FAMILY SHOW!")
-	await _say("CO-HOST", "Relax, it's a Hardcore Gun Match. It's legal. I checked. Mostly.")
 	await _fade_to(1.0, 0.8)
 
 	# Ringside: Cole holds Hank up over his head, next to an open coffin.
@@ -373,8 +355,7 @@ func _run_outro() -> void:
 	_shot(COFFIN_AT + Vector3(-0.7, 1.4, 0), 5.0, {"cut": true, "side": 0.6, "tilt": 0.25})
 	await _fade_to(0.0, 0.8)
 	_pop()
-	await _say("COLE", "Hey Hank. Remember when you said there's no three count out here?")
-	await _say("COLE", "Turns out there's no three count in a coffin either. REST IN PIECES, BROTHER!")
+	await _say("COLE", "No three count in a coffin either, Hank. REST IN PIECES, BROTHER!")
 	_hide_box()
 	hero.pose_override = "press_throw"
 	if not _skipping:
@@ -398,9 +379,8 @@ func _run_outro() -> void:
 	_pop()
 	hero.pose_override = "taunt"
 	_shot(COFFIN_AT + Vector3(-0.6, 1.0, 0), 4.2, {"side": -0.5, "tilt": 0.2})
-	await _say("ANNOUNCER", "He put him in a COFFIN! Somebody call a priest! Or a lawyer! Or a priest who's also a lawyer!")
+	await _say("ANNOUNCER", "He put him in a COFFIN! Somebody call a priest!")
 	await _say("CO-HOST", "And with the champ in a box... is the title VACANT?!")
-	await _say("COLE", "Somebody poke some air holes in that thing. ...Or don't. I'm not your dad.")
 	_hide_box()
 	await _fade_to(1.0, 1.5)
 	_show_end_card("CHAPTER 2 COMPLETE", "Hurricane Hank: boxed and shipped")

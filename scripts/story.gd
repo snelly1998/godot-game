@@ -370,7 +370,7 @@ func _say(who: String, text: String) -> void:
 				t = type_time
 			if _line.visible_ratio >= 1.0:
 				_more.show()
-		elif _advance or t > type_time + 1.3 + text.length() * 0.03:
+		elif _advance or t > type_time + 0.9 + text.length() * 0.02:
 			break
 	_advance = false
 
@@ -389,8 +389,8 @@ func _title_card(title: String, subtitle: String) -> void:
 	_title.show()
 	_subtitle.show()
 	create_tween().tween_property(_title, "modulate:a", 1.0, 0.6)
-	create_tween().tween_property(_subtitle, "modulate:a", 1.0, 0.6).set_delay(0.5)
-	await _wait(2.6)
+	create_tween().tween_property(_subtitle, "modulate:a", 1.0, 0.6).set_delay(0.4)
+	await _wait(2.0)
 	var tween := create_tween().set_parallel()
 	tween.tween_property(_title, "modulate:a", 0.0, 0.5)
 	tween.tween_property(_subtitle, "modulate:a", 0.0, 0.5)

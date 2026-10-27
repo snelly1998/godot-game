@@ -105,12 +105,10 @@ func _run_intro() -> void:
 	_shot(_mat(530, 20) + Vector3(0, 1.0, 0), 4.8, {"cut": true, "side": 0.4, "tilt": 0.22})
 	await _title_card("CHAPTER 3", "THE VACANT TITLE")
 	await _fade_to(0.0, 1.0)
-	await _say("MCMANN", "Ladies and gentlemen! Due to Hurricane Hank being... in a box...")
-	await _say("MCMANN", "...the championship is hereby VACANT!")
+	await _say("MCMANN", "With Hurricane Hank... in a box... the championship is hereby VACANT!")
 	_pop()
-	await _say("COLE", "Uh, sir? Is anybody gonna move the coffin? It's been sitting there for a week.")
 	_shot(StoryChapter2.COFFIN_AT + Vector3(0, 0.8, 0), 3.4, {"side": -0.4, "tilt": 0.25})
-	await _say("MCMANN", "Union rules, Carter. The coffin guy's on break. He's been on break since 1997.")
+	await _wait(1.2)
 	_shot(_mat(640, 0) + Vector3(0, 1.0, 0), 5.4, {"tilt": 0.2})
 	await _say("MCMANN", "Tonight, for the title: Cole Carter... versus... BIG! JON! HUSTLE!")
 	_hide_box()
@@ -125,12 +123,11 @@ func _run_intro() -> void:
 	_shot(_between(hero, hustle), 5.0, {"tilt": 0.2})
 	await _say("COLE", "...I'm literally looking right at you, man.")
 	hustle.pose_override = "taunt"
-	await _say("HUSTLE", "That's what they all say, bro. Hustle! Loyalty! Respect! And cardio!")
-	await _say("MCMANN", "And remember, Carter. You lose tonight, you're FIRED. Now let's go, I'm double-parked.")
+	await _say("MCMANN", "And remember, Carter. You lose tonight, you're FIRED.")
 	_hide_box()
 	hustle.pose_override = ""
 	_walk_puppet(boss, _mat(1060, 0) + Vector3(0, -1.5, 0), 2.6)
-	await _wait(1.0)
+	await _wait(0.6)
 	boss.hide()
 	await _fade_to(1.0, 0.6)
 	await _title_card("THE VACANT TITLE", "Pin him or make him tap. Twice.")
@@ -186,15 +183,13 @@ func _run_outro() -> void:
 	_pop()
 	_shot(_at(hero) + Vector3(0, 1.1, 0), 3.8, {"cut": true, "side": 0.5, "tilt": 0.18})
 	await _say("ANNOUNCER", "COLE CARTER IS THE NEW CHAMPION! FROM A HOSPITAL BED TO THE TOP OF THE MOUNTAIN!")
-	await _say("COLE", "I did it! Mom! Dad! The guy who sold me the soup! I'M THE CHAMP!")
+	await _say("COLE", "I did it! I'M THE CHAMP!")
 	_hide_box()
 
 	# The lights go out.
 	_crowd(false)
 	_dim_lights(0.12, 1.5)
 	await _wait(1.6)
-	await _say("COLE", "...Hey. Who turned off the lights? I didn't pay for those, but still.")
-	_hide_box()
 	_light_turnbuckles()
 	_main.arena.camera.add_shake(0.5)
 	_shot(_mat(640, 0) + Vector3(0, 1.0, 0), 7.5, {"tilt": 0.3})
@@ -211,7 +206,7 @@ func _run_outro() -> void:
 	hero.facing = -hero.facing
 	_sound("gong")
 	_main.arena.camera.add_shake(0.6)
-	await _say("ANNOUNCER", "Oh my God. OH MY GOD! THAT'S THE GRAVEDIGGER'S GONG!")
+	await _say("ANNOUNCER", "OH MY GOD! THAT'S THE GRAVEDIGGER'S GONG!")
 	await _say("CO-HOST", "But he's been dead for years! ...Then again, dying is kind of his whole thing.")
 
 	# The coffin.
@@ -242,11 +237,6 @@ func _run_outro() -> void:
 	case.show()
 	_shot(digger.position + Vector3(0, 1.3, 0), 3.0, {"side": 0.3, "tilt": 0.12})
 	await _say("DIGGER", "Carter... you put a man... in MY coffin.")
-	await _say("DIGGER", "I SLEEP in that coffin. It's memory foam.")
-	_shot(_at(hero) + Vector3(0, 0.9, 0), 3.0, {"side": -0.4})
-	await _say("COLE", "Wait, you were IN there?! The whole week?! With HANK?!")
-	_shot(digger.position + Vector3(0, 1.3, 0), 3.0, {"side": 0.3, "tilt": 0.12})
-	await _say("DIGGER", "He talks in his sleep, brother. Constantly. About his pythons.")
 	case.position = digger.position + Vector3(0.0, 1.45, 0.08)  # Up over his head.
 	digger.pose("press_up")
 	await _say("DIGGER", "And this... is my Cash Grab briefcase. REFEREE. I'm cashing in.")
