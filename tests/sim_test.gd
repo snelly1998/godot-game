@@ -53,6 +53,7 @@ func place(a: Vector2, b: Vector2) -> void:
 func _initialize() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	main.items_enabled = false  # No random chairs falling into scripted tests.
+	main.use_roster = false     # Default stats, so the damage numbers are exact.
 	root.add_child(main)
 	p1 = main.get_node("Gameplay/Player1"); p2 = main.get_node("Gameplay/Player2")
 	_run()

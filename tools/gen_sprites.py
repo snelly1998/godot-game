@@ -116,50 +116,117 @@ POSES = [
                     bsh=(25, 21), bel=(29, 25), bha=(35, 26), bkn=(17, 38), bft=(13, 45), fkn=(31, 38), fft=(35, 45))),
 ]
 
-def draw(pose, trunks, boots, mask):
+def draw(pose, trunks, boots, mask, look=None):
+    look = look or {}
+    skin, skin_d = look.get("skin", SKIN), look.get("skin_d", SKIN_D)
+    hair_col = look.get("hair_color", HAIR)
+    torso = look.get("torso", 10)
     img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     p = pose
     tr_d = tuple(int(c * 0.7) for c in trunks[:3]) + (255,)
     # Back limbs (darker), torso, front limbs.
-    seg(img, p["bsh"], p["bel"], 4, SKIN_D); seg(img, p["bel"], p["bha"], 4, SKIN_D)
-    seg(img, p["bhip"], p["bkn"], 5, SKIN_D); seg(img, p["bkn"], p["bft"], 5, SKIN_D); seg(img, ((p["bkn"][0]+p["bft"][0])/2, (p["bkn"][1]+p["bft"][1])/2), p["bft"], 5, boots)
-    seg(img, p["neck"], p["hip"], 10, SKIN)
+    seg(img, p["bsh"], p["bel"], 4, skin_d); seg(img, p["bel"], p["bha"], 4, skin_d)
+    seg(img, p["bhip"], p["bkn"], 5, skin_d); seg(img, p["bkn"], p["bft"], 5, skin_d); seg(img, ((p["bkn"][0]+p["bft"][0])/2, (p["bkn"][1]+p["bft"][1])/2), p["bft"], 5, boots)
+    seg(img, p["neck"], p["hip"], torso, skin)
     # trunks: lower part of torso + top of legs
     hx, hy = p["hip"]; nx, ny = p["neck"]
     L = math.hypot(nx - hx, ny - hy) or 1.0
-    seg(img, (hx + (nx - hx) * 3 / L, hy + (ny - hy) * 3 / L), (hx, hy), 10, trunks)
+    seg(img, (hx + (nx - hx) * 3 / L, hy + (ny - hy) * 3 / L), (hx, hy), torso, trunks)
     seg(img, p["bhip"], (p["bhip"][0] + (p["bkn"][0] - p["bhip"][0]) * 0.3, p["bhip"][1] + (p["bkn"][1] - p["bhip"][1]) * 0.3), 5, tr_d)
-    seg(img, p["fhip"], p["fkn"], 5, SKIN); seg(img, p["fkn"], p["fft"], 5, SKIN); seg(img, ((p["fkn"][0]+p["fft"][0])/2, (p["fkn"][1]+p["fft"][1])/2), p["fft"], 5, boots)
+    seg(img, p["fhip"], p["fkn"], 5, skin); seg(img, p["fkn"], p["fft"], 5, skin); seg(img, ((p["fkn"][0]+p["fft"][0])/2, (p["fkn"][1]+p["fft"][1])/2), p["fft"], 5, boots)
     seg(img, p["fhip"], (p["fhip"][0] + (p["fkn"][0] - p["fhip"][0]) * 0.3, p["fhip"][1] + (p["fkn"][1] - p["fhip"][1]) * 0.3), 5, trunks)
-    disc(img, p["head"][0], p["head"][1], 4.6, mask if mask else SKIN)
+    disc(img, p["head"][0], p["head"][1], 4.6, mask if mask else skin)
     hx, hy = p["head"]
     eye = p.get("eye", (2, -1))
-    if mask:  # luchador mask: eye holes
+    pose_hair = p.get("hair", "top")
+    upright = pose_hair == "top"   # Standing poses: the face looks right, the top of the head is up.
+    def px(x, y, col, only_on_body=False):
+        x, y = int(hx + x), int(hy + y)
+        if 0 <= x < S and 0 <= y < S and (not only_on_body or img.getpixel((x, y))[3]):
+            img.putpixel((x, y), col)
+    if mask:  # luchador mask: eye holes, maybe with a trim around them
         if eye:
-            img.putpixel((int(hx + eye[0]), int(hy + eye[1])), (255, 255, 255, 255))
-            img.putpixel((int(hx + eye[0] + 1), int(hy + eye[1])), (255, 255, 255, 255))
+            if look.get("mask_trim") and upright:
+                for dx in range(eye[0] - 1, eye[0] + 3):
+                    px(dx, eye[1] - 1, look["mask_trim"], True); px(dx, eye[1] + 1, look["mask_trim"], True)
+                for dy in range(-4, 4):
+                    px(-1, dy, look["mask_trim"], True)  # stripe over the top
+            px(eye[0], eye[1], (255, 255, 255, 255)); px(eye[0] + 1, eye[1], (255, 255, 255, 255))
     else:
-        hair = p.get("hair", "top")
-        cells = [(dx, dy) for dx in range(-4, 3) for dy in (-4, -3)] if hair == "top" else \
-                [(dx, dy) for dx in (3, 4) for dy in range(-3, 4)] if hair == "right" else []
-        for dx, dy in cells:
-            x, y = int(hx + dx), int(hy + dy)
-            if 0 <= x < S and 0 <= y < S and img.getpixel((x, y))[3]: img.putpixel((x, y), HAIR)
+        style = look.get("hair", "top")
+        if style != "none":
+            if pose_hair == "top":
+                cells = [(dx, dy) for dx in range(-4, 3) for dy in (-4, -3)] if style == "top" else \
+                        [(dx, dy) for dx in (-5, -4, -3) for dy in range(-1, 5)]  # "sides": bald on top, long at the back
+            elif pose_hair == "right":
+                cells = [(dx, dy) for dx in (3, 4) for dy in range(-3, 4)] if style == "top" else \
+                        [(dx, dy) for dx in range(-1, 6) for dy in (3, 4, 5)]
+            else:
+                cells = []
+            for dx, dy in cells:
+                px(dx, dy, hair_col, style == "top")
         if eye:
-            img.putpixel((int(hx + eye[0]), int(hy + eye[1])), OUTLINE)
-    seg(img, p["fsh"], p["fel"], 4, SKIN); seg(img, p["fel"], p["fha"], 4, SKIN)
+            px(eye[0], eye[1], OUTLINE)
+        if upright and eye:
+            if look.get("eyebrow"):  # One eyebrow raised high.
+                px(eye[0], eye[1] - 2, OUTLINE); px(eye[0] + 1, eye[1] - 3, OUTLINE)
+            if look.get("mustache"):  # Horseshoe mustache.
+                m = look["mustache"]
+                for dx in range(1, 5):
+                    px(dx, 1, m)
+                for dy in (2, 3, 4):
+                    px(1, dy, m); px(4, dy, m)
+            if look.get("beard"):
+                for dx in range(0, 4):
+                    px(dx, 3, look["beard"]); px(dx, 4, look["beard"])
+            if look.get("glasses"):
+                for dx in range(0, 5):
+                    px(dx, -1, look["glasses"])
+                px(3, -1, (255, 255, 255, 255))
+            if look.get("hat"):  # Cowboy hat: a wide brim and a crown.
+                for dx in range(-7, 7):
+                    px(dx, -4, look["hat"])
+                for dy in (-7, -6, -5):
+                    for dx in range(-3, 4):
+                        px(dx, dy, look["hat"])
+                for dx in range(-3, 4):
+                    px(dx, -5, look.get("hat_band", look["hat"]))
+    seg(img, p["fsh"], p["fel"], 4, skin); seg(img, p["fel"], p["fha"], 4, skin)
+    if look.get("cuffs"):  # Fringed arm bands / wrist tape.
+        for a, b in ((p["fel"], p["fha"]), (p["bel"], p["bha"])):
+            disc(img, a[0] + (b[0] - a[0]) * 0.75, a[1] + (b[1] - a[1]) * 0.75, 2.2, look["cuffs"])
     return outline(img)
 
-def sheet(name, trunks, boots, mask=None):
+def sheet(name, trunks, boots, mask=None, look=None):
     out = Image.new("RGBA", (S * len(POSES), S), (0, 0, 0, 0))
     for i, (_, pose) in enumerate(POSES):
-        out.paste(draw(pose, trunks, boots, mask), (i * S, 0))
+        out.paste(draw(pose, trunks, boots, mask, look), (i * S, 0))
     out.save(f"{OUT}/{name}.png")
 
 sheet("wrestler_p1", (60, 120, 230, 255), (30, 40, 70, 255))
 sheet("wrestler_p2", (220, 50, 50, 255), (60, 20, 20, 255), mask=(200, 40, 60, 255))
 # Training punching bag: canvas-brown trunks, a blank sackcloth hood.
 sheet("wrestler_bag", (150, 120, 80, 255), (90, 70, 50, 255), mask=(205, 185, 140, 255))
+
+# The roster (scripts/roster.gd). Each has a main look and an alternate
+# color for mirror matches. Original parody characters.
+BLOND = (250, 225, 120, 255)
+HANK = {"skin": (226, 158, 108, 255), "skin_d": (180, 118, 78, 255), "hair": "sides", "hair_color": BLOND,
+        "mustache": BLOND, "torso": 12}
+sheet("hank_a", (240, 200, 40, 255), (200, 30, 30, 255), look=HANK)
+sheet("hank_b", (200, 30, 30, 255), (240, 200, 40, 255), look=HANK)
+DUKE = {"skin": (232, 178, 136, 255), "hat": (245, 240, 250, 255), "hat_band": (230, 90, 170, 255),
+        "glasses": (25, 20, 35, 255), "beard": (90, 60, 40, 255), "cuffs": (230, 90, 170, 255), "hair": "none"}
+sheet("duke_a", (150, 60, 170, 255), (230, 90, 170, 255), look=DUKE)
+sheet("duke_b", (40, 150, 150, 255), (240, 200, 60, 255), look=dict(DUKE, hat_band=(40, 150, 150, 255), cuffs=(240, 200, 60, 255), hat=(40, 40, 50, 255)))
+RAYO = {"skin": (205, 145, 105, 255), "skin_d": (160, 108, 75, 255), "torso": 9, "mask_trim": (225, 225, 235, 255),
+        "cuffs": (225, 225, 235, 255)}
+sheet("rayo_a", (40, 120, 220, 255), (235, 235, 240, 255), mask=(40, 120, 220, 255), look=RAYO)
+sheet("rayo_b", (210, 40, 50, 255), (30, 30, 35, 255), mask=(210, 40, 50, 255), look=dict(RAYO, mask_trim=(240, 200, 60, 255), cuffs=(240, 200, 60, 255)))
+BOULDER = {"skin": (176, 116, 80, 255), "skin_d": (135, 86, 58, 255), "hair": "none", "eyebrow": True, "torso": 11,
+           "cuffs": (30, 30, 35, 255)}
+sheet("boulder_a", (35, 35, 40, 255), (35, 35, 40, 255), look=BOULDER)
+sheet("boulder_b", (120, 30, 40, 255), (60, 60, 70, 255), look=dict(BOULDER, cuffs=(120, 30, 40, 255)))
 print("poses:", ", ".join(f"{i}={n}" for i, (n, _) in enumerate(POSES)))
 
 # Crowd: a strip of little pixel fans (heads and shoulders).

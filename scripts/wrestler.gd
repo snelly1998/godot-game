@@ -56,6 +56,7 @@ enum State {
 @export var start_facing: int = 1               ## 1 = right, -1 = left.
 @export var sprite_sheet: Texture2D             ## Pixel art shown in the 3D arena (see art/).
 @export var infinite_stocks: bool = false       ## Training bag: KOs never run out.
+@export var sprite_scale: float = 1.0           ## How big the sprite looks (hitboxes stay the same).
 
 @export_group("Movement")
 @export var run_speed: float = 340.0            ## Pixels per second.
@@ -71,6 +72,11 @@ enum State {
 @export var stocks: int = 3
 @export var weight: float = 1.0                 ## Heavier wrestlers fly less far.
 @export var max_shield: float = 50.0
+@export var power: float = 1.0                  ## Damage multiplier for everything we do.
+@export var max_jumps: int = 2                  ## Ground jump + double jump (El Rayo gets 3).
+## Moves this wrestler is best at: move name -> extra damage multiplier.
+## "throws" covers every throw. Set from scripts/roster.gd.
+@export var favorites: Dictionary = {}
 @export var show_hitboxes: bool = true          ## Debug outlines (also shown in 3D).
 
 ## Every strike and the grab, as plain data. Tweak numbers here to change
@@ -235,7 +241,6 @@ const THROWS := {
 }
 
 const BODY_SIZE := Vector2(44, 100)   ## Feet are at the origin (0, 0).
-const MAX_JUMPS := 2                  ## Ground jump + double jump.
 const HITLAG := 0.06                  ## Tiny freeze on hit. Makes hits feel heavy.
 const SHIELD_DRAIN := 12.0            ## Shield points lost per second held.
 const SHIELD_REGEN := 8.0             ## Shield points regained per second.
@@ -293,13 +298,14 @@ var ring: StageBlock                    ## The ring with the ropes. Set by main.
 var brain: CpuBrain = null
 var last_hit_was_combo: bool = false    ## Were we already reeling when hit? (training combo counter)
 var item: Item = null                   ## The chair we're carrying, if any.
+var character: String = ""              ## Roster id ("hank", ...), empty for the default look.
 var ladder: Item = null                 ## The ladder we're on (CLIMBING).
 var _ladder_side: int = -1              ## Which of its legs: -1 left, 1 right.
 var _air_peak_y: float = 0.0          ## Highest point of this trip into the air (smallest y).
 var _hit_ladder: bool = false         ## This move already hit a ladder.
 var _ladder_dive: bool = false        ## Jumped off a ladder and haven't landed yet.
 
-var _jumps_left: int = MAX_JUMPS
+var _jumps_left: int = 2
 var _fast_falling: bool = false
 var _rising_knee_used: bool = false
 var _run_left: float = 0.0
@@ -394,7 +400,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			_air_peak_y = minf(_air_peak_y, global_position.y)
 		if is_on_floor():
-			_jumps_left = MAX_JUMPS
+			_jumps_left = max_jumps
 			_fast_falling = false
 			_rising_knee_used = false
 			if state != State.ATTACK:
@@ -691,12 +697,10 @@ func _check_hitbox() -> void:
 				_start_holding(target)
 				_move_connected = true
 		else:
-			var move := _move
 			var bonus := _high_drop_bonus()
+			var move := _scaled(_move, float(favorites.get(current_move, 1.0)) * (1.0 + bonus))
 			if bonus > 0.0:
 				# Dove from way up high: hit much harder.
-				move = _move.duplicate()
-				move["damage"] = float(_move["damage"]) * (1.0 + bonus)
 				move["base_knockback"] = float(_move["base_knockback"]) * (1.0 + bonus * 0.3)
 			if target.receive_hit(move, self):
 				_hitlag_left = HITLAG + float(move["damage"]) * 0.004
@@ -724,6 +728,16 @@ func _check_ladder_hit() -> void:
 			_hit_ladder = true
 			l.take_hit(float(_move["damage"]), self)
 			return
+
+
+## A copy of a move or throw with its damage multiplied by our power and `extra`.
+func _scaled(move: Dictionary, extra: float) -> Dictionary:
+	var mult := power * extra
+	if is_equal_approx(mult, 1.0) or not move.has("damage"):
+		return move
+	var m := move.duplicate()
+	m["damage"] = float(move["damage"]) * mult
+	return m
 
 
 ## 0 for an ordinary hit, more the further we've fallen since the top of our
@@ -864,13 +878,14 @@ func _state_throwing(delta: float) -> void:
 			if _held:
 				var target := _held
 				_held = null
+				var thrown := _scaled(_throw, float(favorites.get("throws", 1.0)))
 				if _throw.has("whip"):
-					target.get_whipped(_throw, facing)
+					target.get_whipped(thrown, facing)
 				elif _throw.has("knockdown"):
-					target.get_slammed(_throw, self)
+					target.get_slammed(thrown, self)
 					_hitlag_left = HITLAG * 2.0
 				else:
-					target.receive_hit(_throw, self, true)
+					target.receive_hit(thrown, self, true)
 					_hitlag_left = HITLAG * 2.0
 	elif _throw_time >= duration + float(_throw.get("recovery", THROW_RECOVERY)):
 		state = State.NORMAL
@@ -1260,7 +1275,7 @@ func _respawn() -> void:
 	percent = 0.0
 	percent_changed.emit(percent)
 	_shield_hp = max_shield
-	_jumps_left = MAX_JUMPS
+	_jumps_left = max_jumps
 	_invincible_left = RESPAWN_INVINCIBILITY
 	carry_rotation = 0.0
 	_whipped = false

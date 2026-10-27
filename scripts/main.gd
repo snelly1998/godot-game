@@ -9,6 +9,7 @@ extends Node2D
 @export var respawn_position := Vector2(640, 100)
 @export var bag_sprite_sheet: Texture2D   ## What the training punching bag looks like.
 @export_file("*.tscn") var menu_scene: String = "res://scenes/menu.tscn"
+@export var use_roster: bool = true           ## Off in scripted tests: default stats, no character picks.
 @export var items_enabled: bool = true         ## Chairs, tables and ladders drop in (menu can turn this off).
 @export var item_spawn_time := Vector2(7.0, 12.0)  ## Seconds between drops (random in this range).
 @export var max_items: int = 2
@@ -80,6 +81,12 @@ func _apply_settings() -> void:
 			if w.brain == null: settings.rumble(i, 0.2, minf(strength / 500.0, 1.0), 0.25))
 	_training = settings.mode == settings.Mode.TRAINING
 	items_enabled = items_enabled and settings.items
+	# The wrestlers picked on character select (a mirror match gets P2 the
+	# alternate colors). In Training the bag keeps its own look.
+	for i in (1 if _training else 2):
+		var id: String = settings.characters[i]
+		if use_roster and Roster.WRESTLERS.has(id):
+			Roster.apply([p1, p2][i], id, i == 1 and id == settings.characters[0])
 	if _training:
 		# Player 2 becomes a punching bag: never moves, never runs out of stocks.
 		p2.brain = CpuBrain.new("bag")
@@ -93,6 +100,7 @@ func _apply_settings() -> void:
 		p2.got_hit.connect(_on_bag_hit)
 		training_info.show()
 		_update_training_info()
+		$HUD/P1Name.text = _display_name(p1)
 		return
 	for i in 2:
 		var w: Wrestler = [p1, p2][i]
@@ -101,8 +109,16 @@ func _apply_settings() -> void:
 		if level != "":
 			w.brain = CpuBrain.new(level)
 			w.tag = "CPU%d" % (i + 1)
-	$HUD/P1Name.text = p1.tag
-	$HUD/P2Name.text = p2.tag
+	$HUD/P1Name.text = _display_name(p1)
+	$HUD/P2Name.text = _display_name(p2)
+
+
+## "HANK (CPU1)", or just "P1" without a roster pick (scene run on its own).
+func _display_name(w: Wrestler) -> String:
+	if w.character == "":
+		return w.tag
+	var tag: String = Roster.WRESTLERS[w.character]["tag"]
+	return tag if w.tag.begins_with("P") else "%s (%s)" % [tag, w.tag]
 
 
 func _on_bag_hit(damage: float) -> void:
@@ -257,7 +273,7 @@ func _on_eliminated(winner: Wrestler) -> void:
 	if _game_over:
 		return
 	_game_over = true
-	_show_message("%s WINS!\nR: play again     Esc: menu" % winner.tag)
+	_show_message("%s WINS!\nR: play again     Esc: menu" % _display_name(winner))
 
 
 ## Show text in the middle of the screen. With a duration, it hides itself.

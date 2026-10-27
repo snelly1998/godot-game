@@ -1,9 +1,11 @@
 extends Control
-## Title menu: pick Training or Vs, set up the Vs slots, then start.
+## Title menu: pick Training or Vs, set up the Vs slots, then on to
+## character select.
 ## Works with mouse, keyboard (arrows + Enter) and gamepad (d-pad + A),
 ## because Godot buttons handle focus for us.
 
-@export_file("*.tscn") var match_scene: String = "res://scenes/main.tscn"
+## Training and Vs both go to character select, which then starts the match.
+@export_file("*.tscn") var select_scene: String = "res://scenes/character_select.tscn"
 @export_file("*.tscn") var controls_scene: String = "res://scenes/controls_menu.tscn"
 @export var p1_sheet: Texture2D
 @export var p2_sheet: Texture2D
@@ -80,12 +82,12 @@ func _show_vs() -> void:
 func _on_training() -> void:
 	GameSettings.mode = GameSettings.Mode.TRAINING
 	GameSettings.slots[0] = "Human"
-	get_tree().change_scene_to_file(match_scene)
+	get_tree().change_scene_to_file(select_scene)
 
 
 func _on_fight() -> void:
 	GameSettings.mode = GameSettings.Mode.VS
-	get_tree().change_scene_to_file(match_scene)
+	get_tree().change_scene_to_file(select_scene)
 
 
 ## Each slot cycles Human -> CPU Easy -> CPU Normal -> CPU Hard -> Human.
