@@ -226,6 +226,72 @@ func _run() -> void:
 	await tap("p1_heavy"); await wait(60)
 	check(p2.global_position.x > 1010, "lariat at 60%% sends P2 over the ropes (x %.0f, y %.0f)" % [p2.global_position.x, p2.global_position.y])
 
+	# Directional moves: holding a direction changes the move
+	for c in [["", "p1_attack", "jab"], ["p1_right", "p1_attack", "big_boot"], ["p1_up", "p1_attack", "headbutt"],
+			["p1_down", "p1_attack", "leg_sweep"], ["", "p1_heavy", "lariat"], ["p1_right", "p1_heavy", "spear"],
+			["p1_up", "p1_heavy", "uppercut"], ["p1_down", "p1_heavy", "stomp"]]:
+		await place(Vector2(500, 470), Vector2(800, 470))
+		if c[0] != "": Input.action_press(c[0])
+		await tap(c[1])
+		if c[0] != "": Input.action_release(c[0])
+		check(p1.current_move == c[2], "%s + %s = %s (got %s)" % [c[0] if c[0] != "" else "neutral", c[1], c[2], p1.current_move])
+		await wait(40)
+	await place(Vector2(500, 470), Vector2(800, 470))
+	var spear_x := p1.global_position.x
+	Input.action_press("p1_right"); await tap("p1_heavy"); Input.action_release("p1_right")
+	await wait(25)
+	check(p1.global_position.x - spear_x > 120.0, "the spear charges forward (%.0f px)" % (p1.global_position.x - spear_x))
+	await place(Vector2(600, 470), Vector2(650, 470))
+	p2.percent = 0.0
+	Input.action_press("p1_down"); await tap("p1_attack"); Input.action_release("p1_down")
+	await wait(12)
+	check(p2.state == Wrestler.State.KNOCKDOWN and p2.down_face_up, "leg sweep trips them onto their back (state %s)" % p2.state)
+	await wait(60)
+	await place(Vector2(500, 300), Vector2(800, 470))
+	Input.action_press("p1_down"); await tap("p1_heavy"); Input.action_release("p1_down")
+	check(p1.current_move == "leg_drop", "down + heavy in the air = leg drop (got %s)" % p1.current_move)
+	await wait(60)
+
+	# Air throws: jump while holding, then throw in the air
+	await place(Vector2(600, 470), Vector2(650, 470))
+	p2.percent = 0.0
+	await tap("p1_grab"); await wait(8)
+	await tap("p1_jump"); await wait(10)
+	check(p1.state == Wrestler.State.HOLDING and not p1.is_on_floor() and p2.global_position.y < 440,
+			"jumping with a grabbed opponent carries them up (y %.0f)" % p2.global_position.y)
+	var n := 0
+	while p1.state == Wrestler.State.HOLDING and n < 120: await wait(1); n += 1
+	check(p1.current_throw == "falling_powerbomb", "landing without picking a throw = powerbomb (%s)" % p1.current_throw)
+	n = 0
+	while p2.state != Wrestler.State.KNOCKDOWN and n < 60: await wait(1); n += 1
+	check(p2.state == Wrestler.State.KNOCKDOWN and p2.percent >= 14.0, "powerbomb slams them into the canvas (%s%%)" % p2.percent)
+	await wait(150)
+	await place(Vector2(600, 470), Vector2(650, 470))
+	p2.percent = 50.0
+	await tap("p1_grab"); await wait(8)
+	await tap("p1_jump"); await wait(6)
+	await tap("p1_up"); await wait(20)
+	check(p1.current_throw == "sky_toss" and p2.velocity.y < -200.0 and p2.global_position.y < 380,
+			"up in the air = sky toss, launches them up (y %.0f, vy %.0f)" % [p2.global_position.y, p2.velocity.y])
+	await wait(120)
+	await place(Vector2(500, 470), Vector2(550, 470))
+	p2.percent = 50.0
+	await tap("p1_grab"); await wait(8)
+	await tap("p1_jump"); await wait(6)
+	await tap("p1_right"); await wait(20)
+	check(p1.current_throw == "air_toss" and p2.velocity.x > 200.0, "forward in the air = air toss (vx %.0f)" % p2.velocity.x)
+	await wait(120)
+	await place(Vector2(600, 470), Vector2(650, 470))
+	p2.percent = 30.0
+	await tap("p1_grab"); await wait(8)
+	await tap("p1_jump"); await wait(6)
+	await tap("p1_left")
+	n = 0
+	while p2.state != Wrestler.State.KNOCKDOWN and n < 120: await wait(1); n += 1
+	check(p1.current_throw == "air_suplex" and p2.state == Wrestler.State.KNOCKDOWN and p2.global_position.x < p1.global_position.x,
+			"back in the air = air suplex, spikes them down behind (state %s)" % p2.state)
+	await wait(150)
+
 	# Elimination
 	p2.stocks = 1
 	p2.global_position = Vector2(640, 1200)

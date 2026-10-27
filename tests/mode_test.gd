@@ -127,7 +127,9 @@ func _run() -> void:
 	await wait(60)
 	check(absf(p2.global_position.x - x0) < 1.0, "bag stands still")
 	p1.brain = CpuBrain.new("hard")  # Let a CPU beat on it.
-	await wait(60 * 12)
+	for k in 6:
+		await wait(120)
+		print("   bag: p1 ", p1.global_position.round(), " st ", p1.state, " ", p1.current_move, " | bag ", p2.global_position.round(), " ", p2.percent, "% st ", p2.state)
 	check(p2.percent > 20.0, "bag takes damage (%d%%)" % p2.percent)
 	check(main._best_combo >= 1, "combo counter counts (best %d)" % main._best_combo)
 	p2.global_position = Vector2(640, 1200)

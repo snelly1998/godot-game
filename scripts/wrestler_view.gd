@@ -7,7 +7,8 @@ extends Node3D
 ## Frames in the sprite sheet, left to right (see art/README.txt).
 enum Frame { IDLE, WALK_A, WALK_B, RUN, AIR, JAB, LARIAT, UPPERCUT, KICK,
 		ELBOW_DROP, GRAB, HURT, BLOCK, DIZZY, KNEE, BOUNCE, LIE_UP, LIE_DOWN, GETUP,
-		CLINCH, SUPLEX_LIFT, BRIDGE, PRESS_UP, PRESS_THROW, HEADLOCK, DDT_FALL, TOSS, WHIP, CARRIED }
+		CLINCH, SUPLEX_LIFT, BRIDGE, PRESS_UP, PRESS_THROW, HEADLOCK, DDT_FALL, TOSS, WHIP, CARRIED,
+		BIG_BOOT, HEADBUTT, LEG_SWEEP, STOMP, LEG_DROP }
 
 ## The thrower's poses for each throw, as [pose, until this far through].
 ## Past 1.0 is the recovery after the throw lands, which keeps the last pose.
@@ -17,6 +18,10 @@ const THROW_POSES := {
 	"ddt": [[Frame.HEADLOCK, 0.4], [Frame.DDT_FALL, 99.0]],
 	"hip_toss": [[Frame.CLINCH, 0.35], [Frame.TOSS, 99.0]],
 	"irish_whip": [[Frame.WHIP, 99.0]],
+	"falling_powerbomb": [[Frame.PRESS_UP, 1.0], [Frame.PRESS_THROW, 99.0]],
+	"sky_toss": [[Frame.CLINCH, 0.3], [Frame.PRESS_UP, 99.0]],
+	"air_toss": [[Frame.CLINCH, 0.35], [Frame.TOSS, 99.0]],
+	"air_suplex": [[Frame.CLINCH, 0.2], [Frame.SUPLEX_LIFT, 99.0]],
 }
 
 ## Which frame each move uses.
@@ -24,7 +29,9 @@ const MOVE_FRAMES := {
 	"jab": Frame.JAB, "lariat": Frame.LARIAT, "running_lariat": Frame.LARIAT,
 	"uppercut": Frame.UPPERCUT, "grab": Frame.GRAB, "flying_elbow": Frame.JAB,
 	"elbow_drop": Frame.ELBOW_DROP, "dropkick": Frame.KICK,
-	"rising_knee": Frame.KNEE, "spear": Frame.RUN,
+	"rising_knee": Frame.KNEE, "spear": Frame.RUN, "running_spear": Frame.RUN,
+	"big_boot": Frame.BIG_BOOT, "headbutt": Frame.HEADBUTT, "leg_sweep": Frame.LEG_SWEEP,
+	"stomp": Frame.STOMP, "leg_drop": Frame.LEG_DROP,
 }
 const WALK_FRAME_TIME := 0.12
 

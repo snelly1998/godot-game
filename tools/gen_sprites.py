@@ -94,6 +94,17 @@ POSES = [
     # The wrestler being thrown: stiff and straight, so it reads well spinning.
     ("carried",   P(head=(24, 9), neck=(24, 16), hip=(24, 31), fsh=(26, 18), fel=(27, 25), fha=(27, 31), bsh=(22, 18),
                     bel=(21, 25), bha=(21, 31), bhip=(23, 31), bkn=(23, 38), bft=(23, 45), fhip=(25, 31), fkn=(25, 38), fft=(25, 45))),
+    # Directional strikes.
+    ("big_boot",  P(head=(21, 11), neck=(22, 18), hip=(23, 31), bsh=(20, 19), bel=(16, 24), bha=(13, 28), fsh=(24, 19),
+                    fel=(28, 24), fha=(29, 30), bhip=(22, 31), bkn=(21, 38), bft=(20, 45), fhip=(25, 31), fkn=(34, 26), fft=(43, 21))),
+    ("headbutt",  P(head=(30, 8), neck=(27, 15), hip=(23, 30), bsh=(25, 17), bel=(19, 23), bha=(16, 28), fsh=(28, 17),
+                    fel=(29, 24), fha=(26, 29))),
+    ("leg_sweep", P(head=(27, 20), neck=(24, 26), hip=(20, 36), bsh=(22, 27), bel=(18, 33), bha=(16, 39), fsh=(25, 27),
+                    fel=(29, 32), fha=(28, 38), bhip=(19, 37), bkn=(13, 40), bft=(12, 45), fhip=(21, 37), fkn=(31, 42), fft=(42, 44))),
+    ("stomp",     P(head=(23, 10), fel=(31, 16), fha=(32, 10), bel=(17, 16), bha=(16, 10),
+                    bkn=(20, 38), bft=(18, 45), fhip=(25, 31), fkn=(32, 34), fft=(35, 45))),
+    ("leg_drop",  P(head=(15, 11), neck=(16, 18), hip=(18, 30), bsh=(15, 19), bel=(10, 22), bha=(6, 24), fsh=(17, 19),
+                    fel=(12, 24), fha=(8, 28), bhip=(18, 31), bkn=(28, 33), bft=(39, 33), fhip=(19, 31), fkn=(29, 31), fft=(40, 31))),
 ]
 
 def draw(pose, trunks, boots, mask):
