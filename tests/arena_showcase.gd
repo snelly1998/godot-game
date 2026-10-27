@@ -1,6 +1,6 @@
 extends SceneTree
 # Record it with:  godot --write-movie /full/path/arena.avi --fixed-fps 30 -s tests/arena_showcase.gd
-# The arena (barricades, a wall KO, an announce table), the Steel Cage and
+# The arena (barricades, a wall crash, an announce table), the Steel Cage and
 # the Backstage Brawl.
 var settings
 var main
@@ -65,7 +65,7 @@ func _run() -> void:
 	Input.action_press("p1_left"); await hold("p1_up", 40); Input.action_release("p1_left")
 	await hold("p1_down", 60)
 	await hold("p1_right", 30)
-	caption.text = "Launched into the barricade hard enough: K.O.!"
+	caption.text = "Launch them into the barricade: it hurts, but only pins win"
 	await place(Vector2(700, 470), 0.0, Vector2(750, 470), 0.0)
 	p2.percent = 130.0; p2.percent_changed.emit(130.0)
 	await tap("p1_heavy")

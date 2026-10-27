@@ -11,9 +11,8 @@ const SLOT_TYPES := ["Human", "CPU Easy", "CPU Normal", "CPU Hard"]
 const EXTRA_SLOT_TYPES := ["Off", "CPU Easy", "CPU Normal", "CPU Hard"]
 
 ## The kinds of Vs match (see main.gd):
-##  standard - last one with stocks left (or a pin/submission) wins. 2-4 players.
-##             You lose a stock by getting knocked out: launched into the
-##             barricade (or up into the rafters) by a big hit.
+##  standard - last one with stocks left wins. 2-4 players. The only way to
+##             lose a stock is to get pinned or tap out.
 ##  tag      - 2 on 2. One from each team in the ring, partners tag in from the apron.
 ##  rumble   - "Over the Top": entrants come in on a timer, over the top rope
 ##             and onto the floor eliminates you. Last one in the ring wins.

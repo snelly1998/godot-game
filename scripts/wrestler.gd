@@ -6,10 +6,10 @@ extends CharacterBody2D
 ## How a Smash-style fighter works:
 ##  - Getting hit raises your damage PERCENT instead of lowering a health bar.
 ##  - The higher your percent, the further every hit launches you.
-##  - The arena is fenced in by barricades, so nobody falls out. Get launched
-##    into the barricade hard enough (or up into the rafters) and you're
-##    knocked out: you lose a STOCK. Lose all your stocks and you lose.
-##  - A pin or a submission wins on the spot.
+##  - The arena is fenced in by barricades (and has a roof), so nobody gets
+##    thrown out. Big launches smash you into the barricade instead, which hurts.
+##  - The only way to lose a STOCK is to get pinned or to tap out. Lose all
+##    your stocks and you lose.
 ##
 ## On top of strikes, wrestlers can GRAB. Grabs go straight through a shield,
 ## and once you're holding someone you throw them with a direction:
@@ -37,7 +37,7 @@ signal slammed(strength: float)  ## Hit the canvas: dust, rope rattle, camera sh
 signal high_flying(bonus: float)  ## Landed a dive from way up high (main.gd cheers).
 signal table_broken  ## Went through a table.
 signal prop_broken(block: StageBlock)  ## Went through an announce table (or a crate backstage).
-signal wall_crash(ko: bool)  ## Knocked into the barricade (or a wall, or the cage). `ko`: hard enough to lose a stock.
+signal wall_crash(hard: bool)  ## Knocked into the barricade (or a wall, or the cage). `hard`: a really big one.
 signal escaped_cage          ## Steel Cage: over the top (or out the door) and down on the floor. Match over.
 signal cage_climb_started    ## Steel Cage: started climbing the wall.
 signal dragged_off_cage      ## Steel Cage: someone grabbed our leg and pulled us down.
@@ -51,9 +51,9 @@ signal finisher_impact(move_name: String)   ## The moment it lands.
 # Pins and submissions. The attacker emits these:
 signal pin_started
 signal pin_count(count: int)                ## The referee's 1, 2 (and 3).
-signal pin_won                              ## Three! Match over.
+signal pin_won                              ## Three! They lose a stock (see last_victim).
 signal submission_started
-signal submission_won                       ## They tapped. Match over.
+signal submission_won                       ## They tapped: they lose a stock.
 # ...and whoever is pinned or in the hold emits these:
 signal springboarded                        ## Jumped off the ropes.
 signal kicked_out
@@ -308,10 +308,10 @@ const BARRICADE_DEPTH := -540.0       ## The crowd barricade behind the ring (an
 const BARRICADE_X := 600.0            ## The side barricades, this far left and right of the ring's middle.
 const WALL_CRASH_SPEED := 380.0       ## Knocked into a barricade or wall faster than this: it hurts...
 const WALL_CRASH_DAMAGE := 4.0
-const WALL_KO_SPEED := 900.0          ## ...and faster than this knocks you out (lose a stock).
+const WALL_HARD_SPEED := 900.0        ## ...and faster than this hurts twice as much.
 const WALL_BOUNCE := 0.35             ## How much speed you keep, bouncing off it.
 const WHIP_WALL_DAMAGE := 10.0        ## Irish whipped into a wall (backstage) or the barricade.
-const DEPTH_BLAST := 950.0            ## Further than this in depth and you lose a stock (only past the walls).
+const DEPTH_BLAST := 950.0            ## Somehow further than this in depth (past the walls)? Back you come.
 const PROP_DAMAGE := 12.0             ## Extra damage for going through an announce table or crate...
 const PROP_DOWN_TIME := 0.8           ## ...and extra time lying in the wreckage.
 # Steel Cage
@@ -400,7 +400,9 @@ var _reaching: bool = false
 var _last_x: float = 0.0
 var _last_depth: float = 0.0
 var _over_top: bool = false             ## Left the ring over the top rope (not under it).
-var blast_zone := Rect2(-250, -450, 1780, 1400)  ## Set by main.gd.
+## The roof is the top of this; past the other edges (which the walls should
+## never let happen) you're put back in the middle. Set by main.gd.
+var blast_zone := Rect2(-250, -450, 1780, 1400)
 var respawn_position := Vector2(640, 100)        ## Set by main.gd.
 var ring: StageBlock                    ## The ring with the ropes. Set by main.gd.
 ## When set, this wrestler is played by the computer instead of the keyboard
@@ -453,6 +455,7 @@ var _cinematic_facing: int = 1
 var _cinematic_partner: Wrestler = null
 var _cinematic_hit: bool = false
 var _hold_target: Wrestler = null      ## Who we're pinning or submitting.
+var last_victim: Wrestler = null       ## Who we just pinned (or made tap), for main.gd.
 var _hold_timer: float = 0.0
 var _hold_count: int = 0
 var _escape: float = 0.0               ## Presses so far, escaping a pin or a hold.
@@ -1525,6 +1528,7 @@ func _state_pinning(delta: float) -> void:
 			_release_hold()
 			t.state = State.KNOCKDOWN
 			t._down_left = 3.0
+			last_victim = t
 			pin_won.emit()
 
 
@@ -1557,6 +1561,7 @@ func _state_submitting(delta: float) -> void:
 		t.state = State.KNOCKDOWN
 		t._down_left = 3.0
 		t.tapped_out.emit()
+		last_victim = t
 		submission_won.emit()
 
 
@@ -2131,7 +2136,7 @@ func _check_ropes(previous_x: float) -> void:
 	global_position.x = (ring.rope_right() - half) if side == 1 else (ring.rope_left() + half)
 	ring.shake_ropes()
 	if cage:
-		_crash_into_wall(speed, false)  # Into the steel!
+		_crash_into_wall(speed)  # Into the steel!
 	match state:
 		State.HITSTUN, State.DIZZY:
 			# Knocked into the ropes: spring back the other way.
@@ -2205,6 +2210,11 @@ func _move_in_depth(delta: float) -> void:
 			var near_edge := block.depth_center + signf(before - block.depth_center) * (block.depth / 2.0 + 1.0)
 			depth = near_edge
 			depth_velocity = 0.0
+		elif absf(global_position.x - block.global_position.x) < block.width / 2.0 and block.covers_depth(depth) \
+				and block.covers_depth(before):
+			# Ended up underneath it somehow (nobody can reach you there): out the nearest side.
+			depth = block.depth_center + signf(depth - block.depth_center + 0.01) * (block.depth / 2.0 + 1.0)
+			depth_velocity = 0.0
 	# The barricades (or walls) in front and behind.
 	var half := BODY_DEPTH / 2.0
 	if depth - half < walls.position.y or depth + half > walls.end.y:
@@ -2246,21 +2256,18 @@ func _whipped_into_wall() -> void:
 	_knock_down(false, Vector2(-into * 120.0, -200.0))
 
 
-## Hit a wall at `speed`. Flying in from a big hit hurts (and a really big one
-## is a knockout). Returns true if it was a crash (bounce off), not a bump.
-func _crash_into_wall(speed: float, can_ko: bool = true) -> bool:
+## Hit a wall at `speed`. Flying in from a big hit hurts (a really big one,
+## twice as much). Returns true if it was a crash (bounce off), not a bump.
+func _crash_into_wall(speed: float) -> bool:
 	var flying := state == State.HITSTUN or (_tumbling and not is_on_floor()) or (state == State.KNOCKDOWN and not _down_on_mat)
 	if not flying or speed < WALL_CRASH_SPEED:
 		return false
-	if speed >= WALL_KO_SPEED and can_ko:
-		wall_crash.emit(true)
-		_lose_stock()  # Knocked out cold.
-		return true
-	var damage := WALL_CRASH_DAMAGE * (2.0 if speed >= WALL_KO_SPEED else 1.0)
+	var hard := speed >= WALL_HARD_SPEED
+	var damage := WALL_CRASH_DAMAGE * (2.0 if hard else 1.0)
 	percent += damage
 	percent_changed.emit(percent)
 	got_hit.emit(damage)
-	wall_crash.emit(false)
+	wall_crash.emit(hard)
 	return true
 
 
@@ -2287,7 +2294,7 @@ func _check_depth_ropes(before: float) -> void:
 	depth = (ring.rope_front() - half) if side == 1 else (ring.rope_back() + half)
 	ring.shake_ropes()
 	if cage:
-		_crash_into_wall(speed, false)
+		_crash_into_wall(speed)
 	if state == State.HITSTUN or state == State.DIZZY:
 		depth_velocity = -depth_velocity * ROPE_BOUNCE
 	else:
@@ -2298,9 +2305,16 @@ func _is_busy() -> bool:
 	return state in [State.HOLDING, State.THROWING, State.GRABBED, State.RESPAWNING, State.OUT]
 
 
+## Launched up into the roof: bump off it and fall back down. (Anywhere else
+## out of bounds shouldn't happen, but if it does you're put back, no harm done.)
 func _check_blast_zone() -> void:
-	if state != State.GRABBED and (not blast_zone.has_point(global_position) or absf(depth) > DEPTH_BLAST):
-		_lose_stock()
+	if state == State.GRABBED:
+		return
+	if global_position.y < blast_zone.position.y:
+		global_position.y = blast_zone.position.y
+		velocity.y = absf(velocity.y) * 0.2
+	elif not blast_zone.has_point(global_position) or absf(depth) > DEPTH_BLAST:
+		_respawn()
 
 
 func _lose_stock() -> void:

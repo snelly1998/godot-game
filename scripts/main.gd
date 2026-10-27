@@ -13,8 +13,8 @@ signal briefcase_won(w: Wrestler)                    ## Cash Grab: they got it.
 signal match_ended(winner: Wrestler, how: String)    ## how: "", "PINFALL", "SUBMISSION", "OVER THE TOP", "BRIEFCASE", "ESCAPE".
 signal cage_escaped(w: Wrestler)                     ## Steel Cage: they got out.
 
-## Anyone past this rectangle loses a stock. The barricades keep everyone
-## in at the sides, so in practice it's the top: launched up into the rafters.
+## The arena's bounds: its top is the roof (launch someone into it and they
+## bump off and fall). The barricades keep everyone in at the sides.
 @export var blast_zone := Rect2(-250, -450, 1780, 1350)
 @export var respawn_position := Vector2(640, 100)
 @export var bag_sprite_sheet: Texture2D   ## What the training punching bag looks like.
@@ -55,6 +55,7 @@ var _rumble_timer: float = 0.0
 var _rumble_label: Label
 var _ladder_timer: float = 0.0
 var _case_holder: Wrestler = null
+var _last_fall: String = "PINFALL"      ## How the last stock was lost ("PINFALL" or "SUBMISSION"), for the winner screen.
 ## The barricades around ringside: x left to right, y is depth back to front.
 var walls := Rect2(640.0 - Wrestler.BARRICADE_X, Wrestler.BARRICADE_DEPTH, Wrestler.BARRICADE_X * 2.0, -Wrestler.BARRICADE_DEPTH * 2.0)
 var props: Array[StageBlock] = []      ## Announce tables (backstage: crates, road cases).
@@ -235,10 +236,11 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 		arena.cheer()
 		_show_message(PROP_NAMES.get(block.kind, "THROUGH IT!"), 1.0))
 	w.sprayed.connect(func(): arena.spray_cloud(w))
-	w.wall_crash.connect(func(ko: bool):
-		arena.camera.add_shake(0.8 if ko else 0.4)
-		if not ko:
-			_show_message("INTO THE %s!" % w.wall_name, 0.7))
+	w.wall_crash.connect(func(hard: bool):
+		arena.camera.add_shake(0.8 if hard else 0.4)
+		if hard:
+			arena.cheer()
+		_show_message("INTO THE %s!" % w.wall_name, 0.7))
 	w.eliminated.connect(_check_winner)
 	w.stock_lost.connect(_on_stock_lost.bind(w))
 	w.went_over_top.connect(_on_over_top.bind(w))
@@ -879,12 +881,12 @@ func _on_stock_lost(w: Wrestler) -> void:
 	if match_type == "rumble":
 		_show_message("%s IS ELIMINATED!" % _display_name(w), 1.0)
 		wrestler_eliminated.emit(w)
-	else:
-		_show_message("K.O.!", 0.8)
+	elif w.stocks > 0 and not w.infinite_stocks:
+		_show_message("%s LOSES A STOCK!" % _display_name(w), 1.0)
 
 
-## Someone's out of stocks (or thrown out of Over the Top). If only one team
-## is left, they win.
+## Someone's out of stocks (pinned or made to tap one time too many, or
+## thrown out of Over the Top). If only one team is left, they win.
 func _check_winner() -> void:
 	if _game_over or not _rumble_queue.is_empty() or story:
 		return  # (The story decides for itself when the fight's over.)
@@ -895,10 +897,10 @@ func _check_winner() -> void:
 			teams[w.team] = true
 			last = w
 	if teams.size() == 1:
-		_end_match(last, "OVER THE TOP" if match_type == "rumble" else "")
+		_end_match(last, "OVER THE TOP" if match_type == "rumble" else _last_fall)
 
 
-## `how` is "" for running them out of stocks, or "PINFALL" / "SUBMISSION" /
+## `how` is how the last stock went ("PINFALL" / "SUBMISSION"), or
 ## "OVER THE TOP" / "BRIEFCASE".
 func _end_match(winner: Wrestler, how: String) -> void:
 	if _game_over:
@@ -959,10 +961,14 @@ func _on_hold_won(w: Wrestler, how: String) -> void:
 		await get_tree().create_timer(1.2, false).timeout
 		_reset_bag()
 		return
-	if how == "SUBMISSION":
-		_show_message("TAP OUT!", 0.8)
-		await get_tree().create_timer(0.8, false).timeout
-	_end_match(w, how)
+	# Pinned or tapped: that's a stock gone (the only way to lose one). Leave
+	# them lying there a moment first.
+	_show_message("3! PINFALL!" if how == "PINFALL" else "TAP OUT!", 1.0)
+	var loser := w.last_victim
+	_last_fall = how
+	await get_tree().create_timer(1.0, false).timeout
+	if loser and is_instance_valid(loser) and loser.is_in_play() and not _game_over:
+		loser._lose_stock()
 
 
 ## "MASH TO KICK OUT!": how close the one on the bottom is to escaping, and
