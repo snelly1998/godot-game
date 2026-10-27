@@ -2,7 +2,7 @@ class_name Roster
 extends RefCounted
 ## The wrestlers you can pick on the character select screen. Each one is
 ## plain data: the sprite sheets, a few stats, and the moves they're best at.
-## To add a wrestler, draw a sheet (same 36-frame layout as art/wrestler_p1.png)
+## To add a wrestler, draw a sheet (same 71-frame layout as art/wrestler_p1.png)
 ## and add an entry here.
 ##
 ##  sheets      - main look, then an alternate color used in mirror matches
