@@ -427,5 +427,5 @@ static func movie_set(parent: Node, floor_y: float) -> Node3D:
 	box(root, Vector3(0.5, 0.05, 0.45), Vector3(-5.4, floor_y + 0.6, -3.2), Color(0.6, 0.45, 0.25))
 	box(root, Vector3(0.5, 0.4, 0.04), Vector3(-5.4, floor_y + 0.95, -3.43), Color(0.1, 0.1, 0.1))
 	label(root, "DIRECTOR", Vector3(-5.4, floor_y + 0.95, -3.4), Color(1, 1, 1), 30)
-	label(root, "\"LETHAL BOULDER 3\"", Vector3(-1.0, floor_y + 2.7, -4.05), Color(1.0, 1.0, 1.0), 90)
+	label(root, "QUIET ON SET", Vector3(-1.0, floor_y + 2.7, -4.05), Color(1.0, 1.0, 1.0), 90)
 	return root

@@ -78,6 +78,10 @@ func _init() -> void:
 			# match is won for him (playing every scene in the middle on the way).
 			story.hero.brain = CpuBrain.new("hard")
 			story.hero.brain.match_type = story.match_type()
+			story.hero.rope_break_speed = 1e9  # (The clip's Cole doesn't go over the top.)
+			story.hero.percent_changed.connect(func(p: float):
+				if p > 90.0:
+					story.hero.percent = 60.0)  # ...or get beaten.
 			await wait(fight_frames)
 			if story.phase == StoryMode.Phase.FIGHT:
 				story.cheat_to_win()

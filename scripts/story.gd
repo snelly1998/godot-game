@@ -20,10 +20,15 @@ const CHAPTERS := ["res://scripts/story_chapter_1.gd", "res://scripts/story_chap
 		"res://scripts/story_chapter_4.gd", "res://scripts/story_chapter_5.gd", "res://scripts/story_chapter_6.gd",
 		"res://scripts/story_chapter_7.gd", "res://scripts/story_chapter_8.gd", "res://scripts/story_chapter_9.gd",
 		"res://scripts/story_chapter_10.gd", "res://scripts/story_chapter_11.gd", "res://scripts/story_chapter_12.gd",
-		"res://scripts/story_chapter_13.gd"]
+		"res://scripts/story_chapter_13.gd", "res://scripts/story_chapter_14.gd", "res://scripts/story_chapter_15.gd",
+		"res://scripts/story_chapter_16.gd", "res://scripts/story_chapter_17.gd", "res://scripts/story_chapter_18.gd",
+		"res://scripts/story_chapter_19.gd", "res://scripts/story_chapter_20.gd", "res://scripts/story_chapter_21.gd",
+		"res://scripts/story_chapter_22.gd"]
 const CHAPTER_NAMES := ["Ambushed", "Hardcore Gun Match", "The Vacant Title", "Rest in Pieces",
 		"Wee Problem", "The Big Turn", "Snake Eyes", "Robes and Regrets", "The Bodyslam Challenge",
-		"Sock It to Me", "Hey, Yo, Ladder", "One Hit Wonder", "Back Alley Beer Bash"]
+		"Sock It to Me", "Hey, Yo, Ladder", "One Hit Wonder", "Back Alley Beer Bash",
+		"Heartbreak Kid Gloves", "Rulebook", "Lightning in a Cage", "Lights, Camera, Boulder", "Dazzled",
+		"Acknowledge Me", "Hostile Takeover", "You're Fired", "Rasslemadness Royale"]
 const BOSS_SHEET := "res://art/mcmann_a.png"       ## Mr. McMann, who runs the place.
 const REF_SHEET := "res://art/story_ref.png"
 const TYPE_SPEED := 45.0       ## Letters per second in the dialogue box.

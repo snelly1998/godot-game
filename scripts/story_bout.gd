@@ -477,6 +477,13 @@ func _pop() -> void:
 		audio.crowd("pop")
 
 
+## The crowd can't believe it.
+func _gasp() -> void:
+	var audio := get_node_or_null("/root/Audio")
+	if audio and _has_crowd():
+		audio.crowd("gasp")
+
+
 func _sound(name: String) -> void:
 	var audio := get_node_or_null("/root/Audio")
 	if audio and not _skipping:
@@ -598,12 +605,11 @@ func _floor_at(x: float, depth: float) -> Vector3:
 
 
 ## Where people come out from: the ringside floor in the front right corner,
-## out past the ring steps.
+## in front of the ring steps (and inside the barricade).
 func _stage() -> Vector3:
-	return _floor_at(1260.0, 380.0)
+	return _floor_at(1180.0, 470.0)
 
 
-## Frame someone walking out from the stage (from the right, so the ring
-## steps aren't in the way).
+## Frame someone walking out from the stage.
 func _stage_shot(offset: Vector3, distance: float, cut := false) -> void:
-	_shot(_stage() + offset, distance, {"cut": cut, "side": 0.35, "tilt": 0.15})
+	_shot(_stage() + offset, distance, {"cut": cut, "side": 0.2, "tilt": 0.15})
