@@ -9,7 +9,7 @@ enum Frame { IDLE, WALK_A, WALK_B, RUN, AIR, JAB, LARIAT, UPPERCUT, KICK,
 		ELBOW_DROP, GRAB, HURT, BLOCK, DIZZY, KNEE, BOUNCE, LIE_UP, LIE_DOWN, GETUP,
 		CLINCH, SUPLEX_LIFT, BRIDGE, PRESS_UP, PRESS_THROW, HEADLOCK, DDT_FALL, TOSS, WHIP, CARRIED,
 		BIG_BOOT, HEADBUTT, LEG_SWEEP, STOMP, LEG_DROP, CHAIR_SWING, CLIMB,
-		CHAIR_WINDUP, CHAIR_FOLLOW }
+		CHAIR_WINDUP, CHAIR_FOLLOW, TAUNT }
 
 ## The thrower's poses for each throw, as [pose, until this far through].
 ## Past 1.0 is the recovery after the throw lands, which keeps the last pose.
@@ -33,6 +33,8 @@ const MOVE_FRAMES := {
 	"rising_knee": Frame.KNEE, "spear": Frame.RUN, "running_spear": Frame.RUN,
 	"big_boot": Frame.BIG_BOOT, "headbutt": Frame.HEADBUTT, "leg_sweep": Frame.LEG_SWEEP,
 	"stomp": Frame.STOMP, "leg_drop": Frame.LEG_DROP, "chair_shot": Frame.CHAIR_SWING,
+	"signature_boot": Frame.BIG_BOOT, "signature_elbow": Frame.JAB, "signature_rocket": Frame.KICK,
+	"signature_spear": Frame.RUN,
 }
 const WALK_FRAME_TIME := 0.12
 
@@ -102,6 +104,8 @@ func _process(delta: float) -> void:
 
 
 func _pick_frame(delta: float) -> int:
+	if wrestler.pose_override != "":
+		return Frame.get(wrestler.pose_override.to_upper(), Frame.IDLE)  # A finisher's choreography.
 	match wrestler.state:
 		Wrestler.State.ATTACK:
 			if wrestler.current_move == "chair_shot":

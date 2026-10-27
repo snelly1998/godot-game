@@ -58,6 +58,11 @@ func _ready() -> void:
 	# extra arguments, so one function can serve both players.
 	_connect_hud(p1, $HUD/P1Percent, $HUD/P1Stocks)
 	_connect_hud(p2, $HUD/P2Percent, $HUD/P2Stocks)
+	_build_cinematic_overlay()
+	for w in [p1, p2]:
+		_connect_finisher(w)
+	if _training:
+		_meters[1].hide()  # The bag doesn't need one.
 	p1.eliminated.connect(_on_eliminated.bind(p2))
 	p2.eliminated.connect(_on_eliminated.bind(p1))
 
@@ -164,6 +169,116 @@ func _update_controls_label() -> void:
 		pad_names.append("%s %s" % [gs.CONTROLS[c], gs.pad_names(0, c)])
 	parts.append("Pad: " + ", ".join(pad_names))
 	label.text = "     ".join(parts) + "     Up also jumps     Esc: menu"
+
+
+# --- Meter, signatures and finishers ---
+
+var _meters: Array[Control] = []
+var _bars_top: ColorRect
+var _bars_bottom: ColorRect
+var _banner: Label
+
+
+## A meter bar under each player's stocks, and a "FINISHER!" prompt when
+## their finisher is ready.
+func _connect_finisher(w: Wrestler) -> void:
+	var slot := 0 if w == p1 else 1
+	var box := Control.new()
+	box.position = Vector2(240.0 + slot * 640.0, 154.0)
+	$HUD.add_child(box)
+	_meters.append(box)
+	var back := ColorRect.new()
+	back.color = Color(0, 0, 0, 0.6)
+	back.size = Vector2(160, 12)
+	box.add_child(back)
+	var fill := ColorRect.new()
+	fill.position = Vector2(2, 2)
+	fill.size = Vector2(0, 8)
+	fill.color = Color(1.0, 0.75, 0.2)
+	box.add_child(fill)
+	var prompt := Label.new()
+	prompt.position = Vector2(-40, 14)
+	prompt.size = Vector2(240, 24)
+	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prompt.add_theme_font_size_override("font_size", 16)
+	prompt.add_theme_color_override("font_outline_color", Color.BLACK)
+	prompt.add_theme_constant_override("outline_size", 6)
+	box.add_child(prompt)
+	var finisher_button := func() -> String:
+		var gs := get_node_or_null("/root/GameSettings")
+		if gs == null or w.brain != null:
+			return ""
+		var pad := not Input.get_connected_joypads().is_empty()
+		return " [%s]" % (gs.pad_names(slot, "finisher") if pad else gs.key_names(slot, "finisher"))
+	var refresh := func(_x = null) -> void:
+		fill.size.x = 156.0 * w.meter / Wrestler.METER_MAX
+		if w.finisher_ready():
+			fill.color = Color(1.0, 0.3, 0.2)
+			prompt.text = "FINISHER!" + finisher_button.call()
+		elif w.meter >= Wrestler.METER_MAX:
+			fill.color = Color(1.0, 0.95, 0.4)
+			prompt.text = "SIGNATURE: Heavy"
+		else:
+			fill.color = Color(1.0, 0.75, 0.2)
+			prompt.text = ""
+	w.meter_changed.connect(refresh)
+	w.finisher_ready_changed.connect(refresh)
+	refresh.call()
+	w.signature_landed.connect(func(move_name: String):
+		arena.cheer()
+		_show_message(move_name + "!", 0.8))
+	w.finisher_started.connect(func(move_name: String):
+		_play_cinematic(move_name, float(Finishers.TIMELINES[w.finisher]["duration"])))
+	w.finisher_impact.connect(func(_move_name: String):
+		arena.camera.add_shake(1.0)
+		arena.cheer()
+		# A split second of slow motion on the impact.
+		Engine.time_scale = 0.3
+		await get_tree().create_timer(0.3, true, false, true).timeout
+		Engine.time_scale = 1.0)
+
+
+func _build_cinematic_overlay() -> void:
+	_bars_top = ColorRect.new()
+	_bars_bottom = ColorRect.new()
+	for bar in [_bars_top, _bars_bottom]:
+		bar.color = Color.BLACK
+		bar.size = Vector2(1280, 0)
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		$HUD.add_child(bar)
+	_banner = Label.new()
+	_banner.position = Vector2(0, 600)
+	_banner.size = Vector2(1280, 80)
+	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner.add_theme_font_size_override("font_size", 46)
+	_banner.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	_banner.add_theme_color_override("font_outline_color", Color.BLACK)
+	_banner.add_theme_constant_override("outline_size", 12)
+	_banner.hide()
+	$HUD.add_child(_banner)
+
+
+## Letterbox bars, the move's name and a close camera for the finisher.
+func _play_cinematic(move_name: String, duration: float) -> void:
+	arena.camera.cinematic = true
+	_banner.text = move_name + "!"
+	_banner.show()
+	message.hide()
+	var tween := create_tween().set_parallel()
+	tween.tween_property(_bars_top, "size:y", 90.0, 0.25)
+	tween.tween_property(_bars_bottom, "size:y", 90.0, 0.25)
+	tween.tween_property(_bars_bottom, "position:y", 630.0, 0.25).from(720.0)
+	for node in [$HUD/P1Percent, $HUD/P2Percent, $HUD/Controls]:
+		node.modulate.a = 0.3
+	await get_tree().create_timer(duration).timeout
+	arena.camera.cinematic = false
+	_banner.hide()
+	tween = create_tween().set_parallel()
+	tween.tween_property(_bars_top, "size:y", 0.0, 0.3)
+	tween.tween_property(_bars_bottom, "position:y", 720.0, 0.3)
+	for node in [$HUD/P1Percent, $HUD/P2Percent]:
+		node.modulate.a = 1.0
+	$HUD/Controls.modulate.a = 0.6
 
 
 func _update_training_info() -> void:

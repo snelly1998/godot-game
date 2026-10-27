@@ -9,6 +9,7 @@ extends Camera3D
 @export var follow_speed: float = 3.0     ## Higher = snappier.
 
 var wrestlers: Array = []                 ## Set by arena.gd.
+var cinematic: bool = false               ## Move in close for a finisher (main.gd).
 var _focus := Vector3(0, 0.6, 0)
 var _distance: float = 8.0
 var _trauma: float = 0.0                  ## 0 to 1. Shake strength, fades out.
@@ -36,9 +37,11 @@ func _process(delta: float) -> void:
 	center.y = clampf(center.y, -1.0, 2.5)
 	var spread := maxf(high.x - low.x, (high.y - low.y) * 1.6)
 	var target_distance := clampf(min_distance + spread * 0.5, min_distance, max_distance)
+	if cinematic:
+		target_distance = min_distance * 0.62 + spread * 0.55
 
 	# Ease toward the target instead of snapping (frame-rate independent).
-	var t := 1.0 - exp(-follow_speed * delta)
+	var t := 1.0 - exp(-follow_speed * (2.0 if cinematic else 1.0) * delta)
 	_focus = _focus.lerp(center, t)
 	_distance = lerpf(_distance, target_distance, t)
 
