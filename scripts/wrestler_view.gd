@@ -15,7 +15,9 @@ enum Frame { IDLE, WALK_A, WALK_B, RUN, AIR, JAB, LARIAT, UPPERCUT, KICK,
 		CROUCH, RISE, APEX, FALL, TUCK,
 		JAB_WIND, LARIAT_WIND, UPPERCUT_WIND, BOOT_WIND, HEADBUTT_WIND, SWEEP_WIND,
 		SPEAR_WIND, STOMP_WIND, GRAB_WIND, ELBOW_WIND, KICK_WIND, LEGDROP_WIND,
-		SWING, SWING_KICK, DOUBLED, SPLASH, SIGN, FLEX, POINT, POINT_UP, PERCH, HULK, CRADLE, SLAM_KNEEL }
+		SWING, SWING_KICK, DOUBLED, SPLASH, SIGN, FLEX, POINT, POINT_UP, PERCH, HULK, CRADLE, SLAM_KNEEL,
+		CHOKE_LIFT, SHUSH, SIT_DROP, STUNNER_GRAB, TOAST, SIT_UP, THROAT_SLASH, KNEEL_BOTH, KNEEL_OVER, PRESENT, JIG,
+		LEG_LOCK, WAVE, SHARPSHOOT, CLAW, STRUT, KNEE_UP }
 
 const WALK_CYCLE := [Frame.WALK_0, Frame.WALK_1, Frame.WALK_2, Frame.WALK_3,
 		Frame.WALK_4, Frame.WALK_5, Frame.WALK_6, Frame.WALK_7]
@@ -44,7 +46,12 @@ const MOVE_FRAMES := {
 	"big_boot": Frame.BIG_BOOT, "headbutt": Frame.HEADBUTT, "leg_sweep": Frame.LEG_SWEEP,
 	"stomp": Frame.STOMP, "leg_drop": Frame.LEG_DROP, "chair_shot": Frame.CHAIR_SWING,
 	"signature_boot": Frame.BIG_BOOT, "signature_elbow": Frame.JAB, "signature_rocket": Frame.KICK,
-	"signature_spear": Frame.RUN,
+	"signature_spear": Frame.RUN, "signature_knockout": Frame.JAB, "signature_shin": Frame.BIG_BOOT,
+	"signature_clothesline": Frame.LARIAT, "signature_press": Frame.SPLASH, "signature_old_school": Frame.CHAIR_FOLLOW,
+	"signature_chop": Frame.LARIAT, "signature_giant_headbutt": Frame.HEADBUTT, "signature_running_knee": Frame.KNEE,
+	"signature_backhand": Frame.LARIAT, "signature_shoulder": Frame.RUN, "signature_superman": Frame.JAB,
+	"signature_superkick": Frame.BIG_BOOT, "signature_slap": Frame.JAB, "signature_shuffle": Frame.JAB,
+	"signature_legsweep": Frame.LEG_SWEEP,
 }
 ## The pose held during each move's startup, before it can hit.
 const WINDUP_FRAMES := {
@@ -54,6 +61,13 @@ const WINDUP_FRAMES := {
 	"leg_sweep": Frame.SWEEP_WIND, "spear": Frame.SPEAR_WIND, "running_spear": Frame.SPEAR_WIND,
 	"stomp": Frame.STOMP_WIND, "grab": Frame.GRAB_WIND, "elbow_drop": Frame.ELBOW_WIND,
 	"dropkick": Frame.KICK_WIND, "rising_knee": Frame.TUCK, "leg_drop": Frame.LEGDROP_WIND,
+	"signature_knockout": Frame.LARIAT_WIND, "signature_shin": Frame.BOOT_WIND,
+	"signature_clothesline": Frame.LARIAT_WIND, "signature_press": Frame.SPEAR_WIND,
+	"signature_old_school": Frame.PRESS_UP, "signature_chop": Frame.LARIAT_WIND,
+	"signature_giant_headbutt": Frame.HEADBUTT_WIND, "signature_running_knee": Frame.RUN,
+	"signature_backhand": Frame.LARIAT_WIND, "signature_shoulder": Frame.SPEAR_WIND,
+	"signature_superman": Frame.CROUCH, "signature_superkick": Frame.BOOT_WIND, "signature_slap": Frame.JAB_WIND,
+	"signature_shuffle": Frame.JAB_WIND, "signature_legsweep": Frame.SWEEP_WIND,
 }
 const WALK_CYCLE_TIME := 0.64          ## One full walk cycle (both steps) at top speed.
 const RUN_CYCLE_TIME := 0.42           ## One full stride running off the ropes.
@@ -66,7 +80,8 @@ const GHOST_EVERY := 0.035             ## Seconds between afterimages.
 const GHOST_LIFE := 0.22
 ## Moves fast enough to leave afterimages behind.
 const BLUR_MOVES := ["running_lariat", "spear", "running_spear", "dropkick", "flying_elbow",
-		"signature_spear", "signature_rocket", "signature_elbow", "rising_knee", "leg_drop", "elbow_drop"]
+		"signature_spear", "signature_rocket", "signature_elbow", "signature_press", "signature_old_school", "signature_running_knee", "signature_shoulder",
+		"signature_superman", "rising_knee", "leg_drop", "elbow_drop"]
 
 var wrestler: Wrestler                ## Set by arena.gd.
 var _cycle: float = 0.0               ## 0..1 through the walk or run cycle.

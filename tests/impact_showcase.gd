@@ -85,7 +85,10 @@ func finisher(me: String, foe: String) -> void:
 func _run() -> void:
 	await process_frame
 	var only := OS.get_cmdline_user_args()
-	var foes := {"hank": "duke", "duke": "boulder", "rayo": "hank", "boulder": "rayo"}
+	var foes := {"hank": "duke", "duke": "boulder", "rayo": "hank", "boulder": "rayo",
+			"colossus": "rayo", "clover": "boulder", "silas": "duke", "clint": "hank", "digger": "clint",
+			"rex": "hayden", "jacques": "hustle", "mangler": "santos", "santos": "brent", "hustle": "ronan",
+			"ronan": "rex", "hayden": "brent", "mcmann": "shay", "shay": "mcmann", "brent": "hayden"}
 	if only.is_empty():
 		await start("boulder", "hank")
 		for cam in main.find_children("*", "RingCamera", true, false):

@@ -10,6 +10,21 @@ distorted power-chord guitar, bass, drums, brass, trumpet, nylon guitar,
   theme_duke.ogg     Dazzlin' Duke: a regal glam fanfare with a strut
   theme_rayo.ogg     El Rayo: fast Latin rock, trumpets and nylon guitar
   theme_boulder.ogg  The Boulder: heavy hip-hop rock, 808s and a nasty riff
+  theme_colossus.ogg The Colossus: slow, crushing doom riff with timpani
+  theme_clover.ogg   Wee Clover: a fast Irish jig on whistle and fiddle-ish lead
+  theme_silas.ogg    Silas the Serpent: slow, creeping minor-key menace and a rattle
+  theme_clint.ogg    Ice Cold Clint: glass-smash intro into a mean hard-rock riff
+  theme_digger.ogg   The Gravedigger: funeral organ, tolling bells, a slow dirge
+  theme_rex.ogg      Dandy Rex Royal: a grand, pompous orchestral fanfare
+  theme_jacques.ogg  Jacques the Giant: a slow, stomping march with tuba-ish bass
+  theme_mangler.ogg  The Mangler: unhinged, clanking industrial grind
+  theme_santos.ogg   Switchblade Santos: a cool, swaggering minor groove with a whistle lead
+  theme_hustle.ogg   Big Jon Hustle: brassy, bright fanfare-rock
+  theme_ronan.ogg    Ronan the Ruler: heavy, brooding riff with war drums
+  theme_hayden.ogg   Heartthrob Hayden: a sexy, swinging guitar strut
+  theme_mcmann.ogg   Mr. McMann: a rich, self-important stomp with organ and brass
+  theme_shay.ogg     Shay McMann: punchy hip-hop beat with synth stabs
+  theme_brent.ogg    Brent Hartley: crisp, heroic 80s rock
   theme_menu.ogg     Main menu: upbeat driving rock
 """
 
@@ -535,10 +550,335 @@ def theme_menu():
     return s.render(0.5)
 
 
+def theme_colossus():
+    """A giant's doom riff in drop C: slow, huge, timpani on every step."""
+    seed(6)
+    s = Song(72, 8)
+    riff = [(0, 1.5, "C2"), (1.5, 0.5, "C2"), (2, 1, "Eb2"), (3, 1, "C2")]
+    turn = [(0, 1.5, "Ab1"), (1.5, 0.5, "Ab1"), (2, 1, "G1"), (3, 1, "Bb1")]
+    for bar in range(8):
+        for b, ln, note in (riff if bar % 2 == 0 else turn):
+            g = guitar(power(midi(note)), s.beats(ln) * 0.95, gain_drive=12.0, bright=0.7)
+            s.put("gtrL", g, bar, b, 0.85, pan=-0.6, send=0.2)
+            s.put("gtrR", g, bar, b + 0.012, 0.85, pan=0.6, send=0.2)
+            s.put("bass", bass(hz(note), s.beats(ln) * 0.95, 0.8), bar, b, 0.9)
+        s.put("timp", timpani(hz("C2")), bar, 0, 0.9, send=0.35)
+        s.put("timp", timpani(hz("G1")), bar, 2, 0.6, send=0.35)
+    drum_beat(s, 8, [0, 1.5], [2], hats=1.0, hat_gain=0.2, crash_on=(0, 4))
+    s.put("brass", brass([hz(n) for n in ["C3", "G3", "C4"]], s.beats(8), 0.7), 4, 0, 0.6, send=0.4)
+    s.put("brass", brass([hz(n) for n in ["Ab2", "Eb3", "Ab3"]], s.beats(8), 0.7), 6, 0, 0.6, send=0.4)
+    fill(s, 7, (140, 110, 85, 65))
+    return s.render(0.8)
+
+
+def theme_clover():
+    """A quick Irish jig in D, in 6/8: whistle melody, bodhran and plucks."""
+    seed(7)
+    s = Song(300, 16, beats_per_bar=6)   # Six fast eighths to the bar.
+    prog = ["D3", "D3", "G2", "A2"]
+    for bar in range(16):
+        root = midi(prog[bar % 4])
+        for b in (0, 3):
+            for k, n in enumerate([0, 7, 12, 16]):
+                s.put("pluck", nylon(hz(root + 12 + n), s.beats(2.5)), bar, b + k * 0.08, 0.3, pan=-0.35, send=0.25)
+            s.put("bass", bass(hz(root - 12), s.beats(2.5), 1.2), bar, b, 0.7)
+        for b, g in [(0, 1.0), (1, 0.4), (2, 0.5), (3, 0.9), (4, 0.4), (5, 0.6)]:
+            s.put("bodhran", tom(95 if g > 0.8 else 140), bar, b, 0.6 * g, pan=0.3, send=0.15)
+    tune = ["F#5", "A5", "A5", "B5", "A5", "F#5", "E5", "D5", "E5", "F#5", "E5", "D5",
+            "G5", "B5", "B5", "A5", "B5", "G5", "A5", "F#5", "E5", "D5", "E5", "A4"]
+    for rep in range(4):
+        for i, note in enumerate(tune):
+            bar, b = 4 * rep + i // 6, i % 6
+            if rep == 0 and bar < 2:
+                continue  # Let the band count in.
+            s.put("whistle", lead(hz(note), s.beats(0.9), 0.004, kind="square", drive_=1.2), bar, b, 0.35,
+                  pan=0.2, send=0.3)
+    s.put("cym", crash(2.0), 2, 0, 0.3)
+    return s.render(0.6, 1.1)
+
+
+def theme_silas():
+    """Slow and creeping in E minor: low strings, a lurking bass, a rattle."""
+    seed(8)
+    s = Song(84, 8)
+    for bar in range(8):
+        chord = ["E2", "B2", "E3", "G3"] if bar % 4 < 2 else ["C2", "G2", "C3", "E3"]
+        if bar % 4 == 3:
+            chord = ["B1", "F#2", "B2", "D#3"]
+        if bar % 2 == 0 or bar % 4 == 3:
+            s.put("strings", strings([hz(n) for n in chord], s.beats(8 if bar % 4 != 3 else 4)), bar, 0, 0.8,
+                  pan=-0.2, send=0.5)
+        for b, note in [(0, chord[0]), (1.5, chord[0]), (3, chord[1])]:
+            s.put("bass", bass(hz(note), s.beats(1.2), 0.7), bar, b, 0.8)
+        for i in range(4):  # The rattle.
+            s.put("rattle", mix(*[shaker() for _ in range(3)]), bar, 2 + i * 0.25, 0.25 + 0.1 * (i == 0), pan=0.6,
+                  send=0.2)
+        s.put("kick", kick(0.8), bar, 0, 0.9, send=0.1)
+        s.put("snare", snare(160, 0.6, 0.2), bar, 2, 0.5, send=0.4)
+    mel = [(2, 0, 1, "E4"), (2, 1, 0.5, "F#4"), (2, 1.5, 1.5, "G4"), (2, 3, 1, "F#4"),
+           (3, 0, 2, "D#4"), (3, 2, 2, "B3"),
+           (6, 0, 1, "E4"), (6, 1, 0.5, "G4"), (6, 1.5, 1.5, "B4"), (6, 3, 1, "A4"),
+           (7, 0, 2, "F#4"), (7, 2, 2, "D#4")]
+    for bar, b, ln, note in mel:
+        s.put("lead", lead(hz(note), s.beats(ln), 0.01, drive_=2.5), bar, b, 0.35, pan=0.15, send=0.45)
+    return s.render(0.8)
+
+
+def theme_clint():
+    """Breaking glass, then a mean mid-tempo hard-rock riff in A."""
+    seed(9)
+    s = Song(120, 16)
+    # Bar 0: the glass. A bright crash, shimmering metal and a noise burst.
+    glass = mix(crash(2.5) * 0.8, metal([3100, 4700, 6200, 7900, 9600], 1.5, [0.3, 0.25, 0.2, 0.15, 0.1]) * 0.6,
+                highpass(noise(0.4), 3000) * exp_env(0.4, 0.08))
+    s.put("glass", glass, 0, 0, 1.0, send=0.4)
+    s.put("glass", glass * 0.6, 0, 2, 1.0, pan=0.3, send=0.4)
+    riff = [(0, 0.5, 0, True), (0.5, 0.5, 0, True), (1, 0.75, 3, False), (1.75, 0.25, 0, True),
+            (2, 0.5, 5, False), (2.5, 0.5, 0, True), (3, 1, 7, False)]
+    for bar in range(1, 16):
+        m = midi("A2") if bar % 4 != 3 else midi("D3")
+        for b, ln, off, mute in riff:
+            g = guitar(power(m + off - (12 if off >= 7 else 0)), s.beats(ln) * 0.92, mute=mute)
+            s.put("gtrL", g, bar, b, 0.8, pan=-0.6, send=0.1)
+            s.put("gtrR", g, bar, b + 0.01, 0.8, pan=0.6, send=0.1)
+            s.put("bass", bass(hz(m - 12 + off), s.beats(ln) * 0.9), bar, b, 0.8)
+    drum_beat(s, 15, [0, 0.5, 2.5], [1, 3], hats=0.5, start=1, crash_on=(0, 8), open_hat_beats=(3.5,))
+    fill(s, 8)
+    fill(s, 15)
+    hook = [(0, 0, 1, "A4"), (0, 1, 1, "C5"), (0, 2, 2, "D5"), (1, 0, 1, "E5"), (1, 1, 1, "D5"), (1, 2, 2, "C5"),
+            (2, 0, 1, "A4"), (2, 1, 1, "C5"), (2, 2, 1, "D5"), (2, 3, 1, "G5"), (3, 0, 4, "E5")]
+    for bo, b, ln, note in hook:
+        s.put("lead", lead(hz(note), s.beats(ln)), 9 + bo, b, 0.45, pan=0.15, send=0.3)
+    return s.render(0.55)
+
+
+def theme_digger():
+    """A funeral march in D minor: church organ, tolling bells, a slow dirge."""
+    seed(10)
+    s = Song(60, 8)
+    bell = lambda f: metal([f, f * 2.01, f * 2.76, f * 4.07, f * 5.43], 4.0, [2.5, 1.5, 1.0, 0.6, 0.4],
+                           [1.0, 0.6, 0.4, 0.25, 0.15])
+    chords = [["D3", "F3", "A3", "D4"], ["Bb2", "F3", "Bb3", "D4"], ["G2", "D3", "G3", "Bb3"], ["A2", "E3", "A3", "C#4"]]
+    for bar in range(8):
+        ch = chords[bar % 4]
+        s.put("organ", organ([hz(n) for n in ch], s.beats(4)), bar, 0, 0.9, pan=-0.1, send=0.6)
+        s.put("organ", organ([hz(midi(ch[0]) - 12)], s.beats(4)), bar, 0, 0.6, send=0.5)
+        s.put("bell", bell(hz("D4")), bar, 0, 0.5, pan=0.4, send=0.6)
+        s.put("timp", timpani(hz("D2")), bar, 0, 0.7, send=0.5)
+        s.put("timp", timpani(hz("D2")), bar, 2.5, 0.35, send=0.5)
+        s.put("timp", timpani(hz("D2")), bar, 3, 0.45, send=0.5)
+    s.put("gong", mix(crash(5.0) * 0.6, timpani(hz("D1"))), 0, 0, 0.8, send=0.6)
+    s.put("gong", mix(crash(5.0) * 0.6, timpani(hz("D1"))), 4, 0, 0.8, send=0.6)
+    return s.render(0.95, 1.1)
+
+
+def theme_rex():
+    """A grand, pompous fanfare in C: timpani, brass, strings, cymbals."""
+    seed(11)
+    s = Song(96, 8)
+    prog = [["C3", "E3", "G3", "C4"], ["F3", "A3", "C4", "F4"], ["G3", "B3", "D4", "G4"], ["C3", "E3", "G3", "C4"]]
+    for bar in range(8):
+        ch = prog[(bar // 2) % 4]
+        s.put("strings", strings([hz(n) for n in ch], s.beats(8 if bar % 2 == 0 else 0.1)), bar, 0, 0.8 if bar % 2 == 0 else 0,
+              pan=0.25, send=0.45)
+        s.put("timp", timpani(hz(ch[0]) / 2), bar, 0, 0.8, send=0.4)
+        s.put("timp", timpani(hz(ch[0]) / 2), bar, 3, 0.4, send=0.4)
+    s.put("hit", synth_hit([hz(n) for n in ["C3", "G3", "C4", "E4"]], 3.0), 0, 0, 0.9, send=0.4)
+    s.put("hit", synth_hit([hz(n) for n in ["C3", "G3", "C4", "E4"]], 3.0), 4, 0, 0.9, send=0.4)
+    fan = [(0, 2, 1, "G4"), (0, 3, 1, "C5"), (1, 0, 3, "E5"), (1, 3, 1, "D5"), (2, 0, 1, "C5"), (2, 1, 1, "D5"),
+           (2, 2, 2, "F5"), (3, 0, 4, "G5"), (5, 0, 1, "A5"), (5, 1, 1, "G5"), (5, 2, 2, "F5"), (6, 0, 2, "E5"),
+           (6, 2, 2, "D5"), (7, 0, 4, "C5")]
+    for bar, b, ln, note in fan:
+        s.put("brass", brass([hz(note), hz(note) / 2], s.beats(ln) * 0.95, 1.1), bar, b, 0.7, pan=-0.15, send=0.4)
+    return s.render(0.85)
+
+
+def theme_jacques():
+    """A slow, stomping march: big low brass and bass drum on every step."""
+    seed(12)
+    s = Song(80, 8)
+    line = ["G1", "D2", "G1", "D2", "C2", "G1", "D2", "D2"]
+    for bar in range(8):
+        for b in range(4):
+            note = line[(bar * 2 + b // 2) % 8]
+            s.put("tuba", bass(hz(note), s.beats(0.9), 0.6), bar, b, 0.9)
+            s.put("kick", kick(0.7), bar, b, 0.9, send=0.15)
+        s.put("snare", snare(170, 0.8, 0.18), bar, 1, 0.5, send=0.3)
+        s.put("snare", snare(170, 0.8, 0.18), bar, 3, 0.5, send=0.3)
+        root = midi(line[(bar * 2) % 8])
+        s.put("brass", brass([hz(root + 12), hz(root + 19), hz(root + 24)], s.beats(1.5), 0.8), bar, 0, 0.7, send=0.4)
+        s.put("brass", brass([hz(root + 12), hz(root + 19), hz(root + 24)], s.beats(1.5), 0.8), bar, 2, 0.55, send=0.4)
+    s.put("cym", crash(3.0), 0, 0, 0.5)
+    s.put("cym", crash(3.0), 4, 0, 0.5)
+    return s.render(0.7)
+
+
+def theme_mangler():
+    """Unhinged, clanking industrial grind: metal hits and a sludgy riff."""
+    seed(13)
+    s = Song(100, 8)
+    clank = lambda: metal([410, 980, 1530, 2210], 0.5, [0.25, 0.15, 0.1, 0.08])
+    for bar in range(8):
+        for b, ln, note in [(0, 0.75, "D2"), (0.75, 0.25, "D2"), (1, 0.5, "Eb2"), (2, 0.75, "D2"), (3, 0.5, "Ab1"),
+                            (3.5, 0.5, "A1")]:
+            g = guitar(power(midi(note)), s.beats(ln) * 0.9, mute=ln < 0.5, gain_drive=14.0, bright=0.6)
+            s.put("gtrL", g, bar, b, 0.8, pan=-0.6, send=0.1)
+            s.put("gtrR", g, bar, b + 0.015, 0.8, pan=0.6, send=0.1)
+            s.put("bass", bass(hz(note), s.beats(ln) * 0.9, 0.7), bar, b, 0.8)
+        for b in (0.5, 1.75, 2.5, 3.75):
+            s.put("clank", clank(), bar, b, 0.45, pan=0.5 if b % 1 else -0.5, send=0.35)
+    drum_beat(s, 8, [0, 0.75, 2, 2.5], [1, 3], hats=0.25, hat_gain=0.15, crash_on=(0, 4))
+    return s.render(0.6)
+
+
+def theme_santos():
+    """A cool, swaggering groove in A minor with a whistled lead."""
+    seed(14)
+    s = Song(92, 8, swing=0.25)
+    for bar in range(8):
+        root = ["A1", "A1", "D2", "E2"][bar % 4]
+        for b, ln, off in [(0, 0.75, 0), (1, 0.5, 12), (1.5, 0.5, 10), (2, 0.75, 7), (3, 0.5, 0), (3.5, 0.5, 3)]:
+            s.put("bass", bass(hz(midi(root) + off), s.beats(ln), 1.2), bar, b, 0.85)
+        ch = [midi(root) + 24 + n for n in (0, 3, 7, 10)]
+        s.put("organ", organ([hz(n) for n in ch], s.beats(0.4)), bar, 1, 0.5, pan=0.3, send=0.25)
+        s.put("organ", organ([hz(n) for n in ch], s.beats(0.4)), bar, 3, 0.5, pan=0.3, send=0.25)
+    drum_beat(s, 8, [0, 2.5], [1, 3], hats=0.5, crash_on=(0,), snare_sound=mix(snare(210), clap() * 0.7))
+    mel = [(2, 0, 1, "E5"), (2, 1, 0.5, "D5"), (2, 1.5, 1.5, "C5"), (2, 3, 1, "A4"), (3, 0, 2, "B4"), (3, 2, 2, "E4"),
+           (6, 0, 1, "A5"), (6, 1, 0.5, "G5"), (6, 1.5, 1.5, "E5"), (6, 3, 1, "C5"), (7, 0, 4, "A4")]
+    for bar, b, ln, note in mel:
+        s.put("whistle", lead(hz(note), s.beats(ln), 0.012, kind="square", drive_=1.1), bar, b, 0.3, pan=-0.2, send=0.45)
+    return s.render(0.6)
+
+
+def theme_hustle():
+    """Brassy, bright fanfare-rock in Bb: horns up front, driving drums."""
+    seed(15)
+    s = Song(126, 8)
+    prog = ["Bb1", "Bb1", "Eb2", "F2"]
+    for bar in range(8):
+        m = midi(prog[bar % 4])
+        for b in [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5]:
+            s.put("gtr", guitar(power(m + 12, True, False), s.beats(0.45), mute=True), bar, b, 0.6, pan=-0.5, send=0.1)
+            s.put("bass", bass(hz(m), s.beats(0.45)), bar, b, 0.7)
+    drum_beat(s, 8, [0, 2, 2.5], [1, 3], hats=0.5, crash_on=(0, 4))
+    horn = [(0, 0, 0.5, "F4"), (0, 0.5, 0.5, "F4"), (0, 1, 1, "Bb4"), (0, 2.5, 1.5, "D5"),
+            (1, 0, 0.5, "C5"), (1, 0.5, 0.5, "Bb4"), (1, 1, 3, "C5"),
+            (2, 0, 0.5, "Eb5"), (2, 0.5, 0.5, "D5"), (2, 1, 1, "C5"), (2, 2.5, 1.5, "Bb4"), (3, 0, 4, "F5")]
+    for rep in (0, 4):
+        for bo, b, ln, note in horn:
+            f = hz(note)
+            s.put("brass", brass([f, f * 2 ** (-5 / 12)], s.beats(ln) * 0.92, 1.3), rep + bo, b, 0.7, pan=0.2, send=0.3)
+    return s.render(0.55)
+
+
+def theme_ronan():
+    """A heavy, brooding riff in D with tribal war drums."""
+    seed(16)
+    s = Song(88, 8)
+    for bar in range(8):
+        notes = [("D2", 1.5), ("D2", 0.5), ("F2", 1), ("C2", 1)] if bar % 2 == 0 else [("Bb1", 1.5), ("Bb1", 0.5), ("A1", 2)]
+        b = 0.0
+        for note, ln in notes:
+            g = guitar(power(midi(note)), s.beats(ln) * 0.95, gain_drive=11.0, bright=0.8)
+            s.put("gtrL", g, bar, b, 0.8, pan=-0.6, send=0.2)
+            s.put("gtrR", g, bar, b + 0.012, 0.8, pan=0.6, send=0.2)
+            s.put("bass", bass(hz(note), s.beats(ln) * 0.95, 0.8), bar, b, 0.85)
+            b += ln
+        for b2, f, g2 in [(0, 110, 1.0), (0.5, 140, 0.5), (1.5, 110, 0.7), (2, 90, 1.0), (2.75, 140, 0.5), (3.5, 110, 0.7)]:
+            s.put("war", tom(f), bar, b2, 0.7 * g2, pan=-0.3 if f > 100 else 0.3, send=0.3)
+    drum_beat(s, 8, [0, 2], [1, 3], hats=0, crash_on=(0, 4))
+    return s.render(0.75)
+
+
+def theme_hayden():
+    """A sexy, swinging guitar strut in E, slow and full of itself."""
+    seed(17)
+    s = Song(84, 8, swing=0.35)
+    for bar in range(8):
+        root = ["E2", "E2", "A2", "B2"][bar % 4]
+        m = midi(root)
+        for b, ln, off in [(0, 0.5, 0), (0.5, 0.5, 7), (1, 0.5, 9), (1.5, 0.5, 7), (2, 0.5, 0), (2.5, 0.5, 7),
+                           (3, 0.5, 10), (3.5, 0.5, 9)]:
+            s.put("gtr", guitar([hz(m + off), hz(m + off + 7)], s.beats(ln) * 0.9, mute=False, gain_drive=4.0), bar, b,
+                  0.55, pan=-0.4, send=0.2)
+            s.put("bass", bass(hz(m - 12 + off), s.beats(ln) * 0.9), bar, b, 0.7)
+    drum_beat(s, 8, [0, 1.5, 2], [1, 3], hats=0.5, crash_on=(0, 4), snare_sound=mix(snare(200), clap() * 0.5))
+    mel = [(4, 0, 1.5, "G#4"), (4, 1.5, 0.5, "B4"), (4, 2, 2, "E5"), (5, 0, 1, "D5"), (5, 1, 1, "B4"), (5, 2, 2, "G#4"),
+           (6, 0, 1.5, "A4"), (6, 1.5, 0.5, "C#5"), (6, 2, 2, "E5"), (7, 0, 2, "F#5"), (7, 2, 2, "D#5")]
+    for bar, b, ln, note in mel:
+        s.put("lead", lead(hz(note), s.beats(ln)), bar, b, 0.4, pan=0.2, send=0.35)
+    return s.render(0.6)
+
+
+def theme_mcmann():
+    """A rich, self-important stomp: organ, brass and a stomp-clap."""
+    seed(18)
+    s = Song(100, 8)
+    chords = [["F2", "C3", "F3", "A3"], ["D2", "A2", "D3", "F3"], ["Bb1", "F2", "Bb2", "D3"], ["C2", "G2", "C3", "E3"]]
+    for bar in range(8):
+        ch = chords[bar % 4]
+        s.put("organ", organ([hz(n) for n in ch], s.beats(4)), bar, 0, 0.8, send=0.4)
+        for b in (0, 2):
+            s.put("kick", kick(0.9), bar, b, 1.0, send=0.1)
+        for b in (1, 3):
+            s.put("clap", mix(clap(), snare(190) * 0.5), bar, b, 0.8, send=0.35)
+        s.put("bass", bass(hz(ch[0]), s.beats(1.8)), bar, 0, 0.8)
+        s.put("bass", bass(hz(ch[0]), s.beats(1.8)), bar, 2, 0.7)
+    stabs = [(0, 0, "F4"), (1, 0, "D4"), (2, 0, "Bb3"), (3, 0, "C4"), (3, 2, "E4")]
+    for rep in (0, 4):
+        for bo, b, note in stabs:
+            f = hz(note)
+            s.put("brass", brass([f, f * 2 ** (4 / 12), f * 2 ** (7 / 12)], s.beats(1.2), 1.1), rep + bo, b, 0.7, send=0.35)
+    s.put("cym", crash(3.0), 0, 0, 0.5)
+    return s.render(0.7)
+
+
+def theme_shay():
+    """A punchy hip-hop beat with synth stabs, a little cocky."""
+    seed(19)
+    s = Song(96, 8)
+    for bar in range(8):
+        root = ["G1", "G1", "Eb2", "F2"][bar % 4]
+        s.put("808", sub808(hz(root), s.beats(1.5)), bar, 0, 0.9)
+        s.put("808", sub808(hz(root), s.beats(0.75)), bar, 2.5, 0.8)
+        f = hz(midi(root) + 24)
+        for b in (0.5, 1.5, 3, 3.5):
+            s.put("stab", synth_hit([f, f * 2 ** (3 / 12), f * 2 ** (7 / 12)], 0.4) * 0.6, bar, b, 0.5, pan=0.3, send=0.2)
+    drum_beat(s, 8, [0, 1.75, 2.5], [1, 3], hats=0.25, hat_gain=0.18, crash_on=(0,), snare_sound=mix(snare(230), clap()))
+    return s.render(0.5)
+
+
+def theme_brent():
+    """Crisp, heroic 80s rock in A: chiming guitars and a soaring lead."""
+    seed(20)
+    s = Song(132, 8)
+    prog = ["A2", "F2", "G2", "A2"]
+    for bar in range(8):
+        m = midi(prog[bar % 4])
+        for b in [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5]:
+            s.put("gtrL", guitar(power(m), s.beats(0.45), mute=b % 1 == 0.5), bar, b, 0.65, pan=-0.6, send=0.1)
+            s.put("gtrR", guitar(power(m), s.beats(0.45), mute=b % 1 == 0.5), bar, b + 0.01, 0.65, pan=0.6, send=0.1)
+            s.put("bass", bass(hz(m - 12), s.beats(0.45)), bar, b, 0.7)
+    drum_beat(s, 8, [0, 2, 2.5], [1, 3], hats=0.5, crash_on=(0, 4))
+    mel = [(0, 0, 2, "E5"), (0, 2, 1, "C#5"), (0, 3, 1, "E5"), (1, 0, 2, "F5"), (1, 2, 2, "C5"), (2, 0, 2, "D5"),
+           (2, 2, 1, "B4"), (2, 3, 1, "D5"), (3, 0, 4, "E5"), (4, 0, 2, "A5"), (4, 2, 2, "E5"), (5, 0, 2, "F5"),
+           (5, 2, 2, "A5"), (6, 0, 2, "G5"), (6, 2, 2, "D5"), (7, 0, 4, "E5")]
+    for bar, b, ln, note in mel:
+        s.put("lead", lead(hz(note), s.beats(ln)), bar, b, 0.42, pan=0.15, send=0.35)
+    fill(s, 7)
+    return s.render(0.6)
+
+
 def main():
     import sys
     songs = {"theme_hank": theme_hank, "theme_duke": theme_duke, "theme_rayo": theme_rayo,
-             "theme_boulder": theme_boulder, "theme_menu": theme_menu}
+             "theme_boulder": theme_boulder, "theme_colossus": theme_colossus, "theme_clover": theme_clover,
+             "theme_silas": theme_silas, "theme_clint": theme_clint, "theme_digger": theme_digger,
+             "theme_rex": theme_rex, "theme_jacques": theme_jacques, "theme_mangler": theme_mangler,
+             "theme_santos": theme_santos, "theme_hustle": theme_hustle, "theme_ronan": theme_ronan,
+             "theme_hayden": theme_hayden, "theme_mcmann": theme_mcmann, "theme_shay": theme_shay,
+             "theme_brent": theme_brent,
+             "theme_menu": theme_menu}
     only = sys.argv[1:]
     for name, fn in songs.items():
         if only and name not in only:
