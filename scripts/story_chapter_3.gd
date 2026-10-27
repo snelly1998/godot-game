@@ -263,14 +263,11 @@ func _run_outro() -> void:
 
 ## Turn the arena's lights down to `k` of what they were.
 func _dim_lights(k: float, seconds: float) -> void:
-	for n in ["RingSpotlight", "WarmFill", "CoolFill", "CrowdLight"]:
-		var l := _main.arena.get_node_or_null(n) as Light3D
-		if l == null:
-			continue
-		if _skipping:
-			l.light_energy *= k
-		else:
-			create_tween().tween_property(l, "light_energy", l.light_energy * k, seconds)
+	var arena = _main.arena
+	if _skipping:
+		arena.house_lights *= k
+	else:
+		create_tween().tween_property(arena, "house_lights", arena.house_lights * k, seconds)
 	var env_node := _main.arena.get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if env_node:
 		var env := env_node.environment.duplicate() as Environment

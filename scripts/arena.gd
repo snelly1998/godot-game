@@ -33,6 +33,7 @@ var _next_flash: float = 0.0
 var _spotlight_energy: float = 3.0
 var _dim: float = 0.0                 ## 0 = normal lights, 1 = dark arena with one spotlight (finishers).
 var _fill_energy: Dictionary = {}
+var house_lights: float = 1.0          ## Story mode turns the whole place down with this (1 = normal).
 var _walls := Rect2()                 ## The barricades, in 2D: x, and depth as y.
 var _prop_views := {}                 ## StageBlock -> [whole Node3D, broken Node3D].
 var backstage: bool = false           ## Backstage Brawl: a corridor, no ring or crowd. Set by main.gd.
@@ -52,9 +53,6 @@ static func to_3d(p: Vector2, depth: float = 0.0) -> Vector3:
 ## Called by main.gd once the 2D gameplay nodes exist.
 func setup(ring: StageBlock, ringside_floor: StageBlock, wrestlers: Array, walls: Rect2) -> void:
 	add_child(fx)
-	_spotlight_energy = spotlight.light_energy
-	for light in [$WarmFill, $CoolFill, $CrowdLight]:
-		_fill_energy[light] = light.light_energy
 	_ring = ring
 	_walls = walls
 	if street:
@@ -68,6 +66,10 @@ func setup(ring: StageBlock, ringside_floor: StageBlock, wrestlers: Array, walls
 	for node in get_tree().get_nodes_in_group("stage_blocks"):
 		if (node as StageBlock).prop_layer > 0:
 			_build_prop(node)
+	# After building: backstage and the street turn these down.
+	_spotlight_energy = spotlight.light_energy
+	for light in [$WarmFill, $CoolFill, $CrowdLight]:
+		_fill_energy[light] = light.light_energy
 	camera.wrestlers = []
 	for w in wrestlers:
 		add_wrestler(w)
@@ -286,8 +288,8 @@ func _process(delta: float) -> void:
 		_depth_ropes[1].position.z = wobble
 	# Finishers: dim the house lights and pop camera flashes in the stands.
 	for light in _fill_energy:
-		light.light_energy = _fill_energy[light] * (1.0 - 0.75 * _dim)
-	spotlight.light_energy = _spotlight_energy * (1.0 + 0.6 * _dim)
+		light.light_energy = _fill_energy[light] * (1.0 - 0.75 * _dim) * house_lights
+	spotlight.light_energy = _spotlight_energy * (1.0 + 0.6 * _dim) * house_lights
 	spotlight.spot_angle = lerpf(40.0, 24.0, _dim)
 	if _dim < 0.01:
 		spotlight.position = spotlight.position.lerp(Vector3(0, 7, 1.5), 1.0 - exp(-4.0 * delta))
