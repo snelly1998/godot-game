@@ -15,6 +15,9 @@ wrestler_p1.png / wrestler_p2.png
   To add more frames (a separate suplex pose, say), add them at the end and
   add a name to the Frame list in scripts/wrestler_view.gd.
 
+wrestler_bag.png
+  The Training mode punching bag. Same 29-frame layout as the wrestlers.
+
 crowd.png
   A strip of fans that gets repeated to fill the stands.
 

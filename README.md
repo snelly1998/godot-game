@@ -1,20 +1,37 @@
 # Wrestling Platform Fighter HD-2D (Godot 4 starter)
 
 A Smash Bros-style platform fighter with pro wrestling moves, for two players
-on one keyboard (or two gamepads). Pixel-art wrestlers fight in a 3D arena
+on one keyboard or two controllers, or one player against the computer. Pixel-art wrestlers fight in a 3D arena
 with lighting, a crowd and a TV-style camera (the "HD-2D" look), while the
 fighting itself stays on one flat plane like Smash.
 
 ## Open it
 1. Install Godot 4.3 or newer (the standard version, not .NET): https://godotengine.org/download
 2. Open Godot, click **Import**, and pick the `project.godot` file in this folder.
-2. Press **F5** (or the ▶ Play button) to run.
+3. Press **F5** (or the ▶ Play button) to run.
 
 It uses the **Forward+** renderer, which needs a graphics card that supports
 Vulkan (almost any PC from the last ~8 years). That's what gives you the soft
 depth-of-field blur on the crowd and the foreground ropes. If Godot complains,
 switch to **Compatibility** in the top-right corner of the editor: everything
 still works, just without the blur.
+
+## Modes
+The game opens on a menu. Use the mouse, the arrow keys and Enter, or a
+controller (stick/d-pad to move, **A** to pick, **B** to go back).
+
+- **Training:** you against a punching bag. It never fights back, never runs
+  out of stocks and comes back after every ring-out. The screen shows your
+  current combo (hits in a row before the bag recovers), the damage it did and
+  your best combo. Press **R** / **Start** to reset the bag to 0%.
+- **Vs:** set each player slot to **Human**, **CPU Easy**, **CPU Normal** or
+  **CPU Hard**, pick the number of stocks (1 to 5) and press **FIGHT!**. Two
+  CPUs can fight each other too.
+  - Easy CPUs think slowly, make lots of mistakes and barely shield or mash.
+  - Normal CPUs shield sometimes, mash out of grabs and use the rising knee to get back.
+  - Hard CPUs react fast, shield often, mash hard and save the hip toss for when you're at a high %.
+
+Press **Esc** (or **Back** / **Select** on a controller) during a match to go back to the menu.
 
 ## How you win
 - Hits raise your **damage %**. The higher it is, the further you fly.
@@ -23,17 +40,25 @@ still works, just without the blur.
 - Last wrestler with stocks left wins. Press **R** (or Enter / Start) to play again.
 
 ## Controls
-| Action | Player 1 | Player 2 | Gamepad |
+| Action | Player 1 | Player 2 | Controller (Xbox / PlayStation) |
 |---|---|---|---|
 | Move | A / D | ← / → | Left stick or d-pad |
 | Up / down (aim moves and throws) | W / S | ↑ / ↓ | Left stick or d-pad |
 | Jump (press again in the air to double jump) | Space | Numpad 0 or M | A / Cross |
 | Strike | F | Numpad 1 or , | X / Square |
 | Heavy | G | Numpad 2 or . | Y / Triangle |
-| Grab | H | Numpad 3 or / | B / Circle or LB |
-| Shield (hold) | Left Shift | Numpad Enter or Right Shift | RB |
+| Grab | H | Numpad 3 or / | B / Circle, LB / L1 or LT / L2 |
+| Shield (hold) | Left Shift | Numpad Enter or Right Shift | RB / R1 or RT / R2 |
+| Play again (or reset the bag in Training) | R / Enter | R / Enter | Start / Options |
+| Back to the menu | Esc | Esc | Back / Share |
 
-The first gamepad plugged in is Player 1 and the second is Player 2.
+Switch Pro and other controllers work too, using the same button positions
+(the bottom face button is jump).
+
+The first controller plugged in is Player 1 and the second is Player 2. If
+they're the wrong way round, press **Swap controllers** on the Vs screen. The
+menu also lists which controllers it can see. Controllers rumble when your
+wrestler gets hit (harder for slams).
 Change any key in **Project > Project Settings > Input Map**.
 
 Also: tap **down** in the air to fast fall, and press **F1** to swap to a
@@ -121,7 +146,10 @@ the fight only ever happens on one plane, and 2D physics is simpler and more pre
 
 | File | What it does |
 |---|---|
-| `scenes/main.tscn` + `scripts/main.gd` | The match: ring and floor layout, HUD, countdown, KOs and the winner screen. |
+| `scenes/menu.tscn` + `scripts/menu.gd` | The main menu and the Vs setup screen. |
+| `scripts/game_settings.gd` | Remembers the menu choices (mode, Human/CPU slots, stocks, which controller is which) between scenes. It's an autoload called `GameSettings`. |
+| `scenes/main.tscn` + `scripts/main.gd` | The match: ring and floor layout, HUD, countdown, KOs, the winner screen, and the Training mode bag and combo counter. |
+| `scripts/cpu_brain.gd` | The computer player. It "presses buttons" for a wrestler, so CPUs use exactly the same moves as people. The `SETTINGS` table at the top holds each difficulty's reaction time, shield and mash chance and mistake rate. |
 | `scenes/wrestler.tscn` + `scripts/wrestler.gd` | One wrestler: movement, every move, grabs, throws, rope bounces, knockback, stocks and respawning. Both players use this scene. |
 | `scripts/stage_block.gd` | The 2D ring (with ropes) and ringside floor. Resize them in the Inspector and the 3D ring follows. |
 | `scenes/arena.tscn` + `scripts/arena.gd` | The 3D arena: builds the ring, ropes, floor and crowd. Lights, fog and blur are nodes in the scene you can tweak. |
@@ -130,6 +158,7 @@ the fight only ever happens on one plane, and 2D physics is simpler and more pre
 | `art/` | Placeholder sprite sheets and crowd. See `art/README.txt` to swap in your own pixel art. |
 | `tools/gen_sprites.py` | The Python script that drew the placeholder art (optional). |
 | `tests/sim_test.gd` | An automated test that plays a few moves and checks the results (see below). |
+| `tests/mode_test.gd` | Tests the menu, CPU vs CPU matches, CPUs getting back to the ring, controller mapping and Training mode. |
 | `tests/throw_showcase.gd` | Every throw once, in slow motion. Record it the same way as the demo match. |
 | `tests/demo_match.gd` | A scripted demo match. Record a video of it with `godot --write-movie demo.avi --fixed-fps 60 -s tests/demo_match.gd`. |
 
@@ -153,11 +182,12 @@ the fight only ever happens on one plane, and 2D physics is simpler and more pre
   Tune them with the `ROPE_...` constants.
 - **Physics layers:** 1 stage, 3 fighters, 4 hitboxes, 5 hurtboxes.
 
-## Running the test
+## Running the tests
 From this folder, with Godot on your PATH:
 
 ```
 godot --headless -s tests/sim_test.gd
+godot --headless -s tests/mode_test.gd
 ```
 
 It plays through walking, double jumps, a jab, a blocked lariat, a grab
@@ -167,6 +197,7 @@ time down at low and high %, mashing, elbow drops on a downed wrestler), rolling
 getting knocked over the top rope, and the winner screen, and prints PASS or FAIL for each.
 
 ## Good next steps
+0. **Up to 4 players:** Vs has 2 slots for now. Adding slots 3 and 4 means two more wrestlers in `main.tscn`, more `p3_`/`p4_` actions and a CPU brain that picks a target.
 1. **Real pixel art:** draw your wrestlers over the placeholder sheets (same frame order), then add more frames for walk cycles and each throw.
 2. **More wrestlers:** give each one different `weight`, speed and a different `MOVES` table.
 3. **Top-rope moves:** let wrestlers climb the turnbuckles and dive off with a splash or a flying elbow.

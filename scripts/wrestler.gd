@@ -52,6 +52,7 @@ enum State {
 @export var body_color: Color = Color(0.3, 0.6, 1.0)
 @export var start_facing: int = 1               ## 1 = right, -1 = left.
 @export var sprite_sheet: Texture2D             ## Pixel art shown in the 3D arena (see art/).
+@export var infinite_stocks: bool = false       ## Training bag: KOs never run out.
 
 @export_group("Movement")
 @export var run_speed: float = 340.0            ## Pixels per second.
@@ -210,6 +211,10 @@ var opponent: Wrestler                ## Set by main.gd.
 var blast_zone := Rect2(-250, -450, 1780, 1400)  ## Set by main.gd.
 var respawn_position := Vector2(640, 100)        ## Set by main.gd.
 var ring: StageBlock                    ## The ring with the ropes. Set by main.gd.
+## When set, this wrestler is played by the computer instead of the keyboard
+## or gamepad (see cpu_brain.gd). Set by main.gd from the menu choices.
+var brain: CpuBrain = null
+var last_hit_was_combo: bool = false    ## Were we already reeling when hit? (training combo counter)
 
 var _jumps_left: int = MAX_JUMPS
 var _fast_falling: bool = false
@@ -270,6 +275,9 @@ func _physics_process(delta: float) -> void:
 		_hitlag_left -= delta
 		queue_redraw()
 		return
+
+	if brain:
+		brain.think(self, delta)  # The CPU decides which "buttons" to hold this frame.
 
 	if state != State.GRABBED:
 		_apply_gravity(delta)
@@ -632,6 +640,7 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 		return false
 
 	var damage: float = move["damage"]
+	last_hit_was_combo = state == State.HITSTUN or state == State.KNOCKDOWN or state == State.DIZZY
 	if state == State.SHIELD and not is_throw:
 		# Blocked: no percent, the shield takes the damage instead.
 		_shield_hp -= damage * 1.5
@@ -669,6 +678,7 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 ## A slam (suplex, DDT, press): bounce off the canvas and stay down.
 func get_slammed(throw: Dictionary, attacker: Wrestler) -> void:
 	var damage: float = throw["damage"]
+	last_hit_was_combo = false
 	percent += damage
 	percent_changed.emit(percent)
 	got_hit.emit(damage)
@@ -879,7 +889,8 @@ func _check_blast_zone() -> void:
 
 
 func _lose_stock() -> void:
-	stocks -= 1
+	if not infinite_stocks:
+		stocks -= 1
 	stocks_changed.emit(stocks)
 	stock_lost.emit()
 	velocity = Vector2.ZERO
@@ -929,15 +940,22 @@ func is_hitlagged() -> bool:
 	return _hitlag_left > 0.0
 
 
+# All controls go through these three, so the CPU can stand in for a player.
 func _input_dir() -> float:
+	if brain:
+		return brain.axis()
 	return Input.get_axis(player_prefix + "left", player_prefix + "right")
 
 
 func _pressed(action: String) -> bool:
+	if brain:
+		return brain.is_pressed(action)
 	return Input.is_action_pressed(player_prefix + action)
 
 
 func _just_pressed(action: String) -> bool:
+	if brain:
+		return brain.is_just_pressed(action)
 	return Input.is_action_just_pressed(player_prefix + action)
 
 

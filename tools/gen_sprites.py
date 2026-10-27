@@ -138,6 +138,8 @@ def sheet(name, trunks, boots, mask=None):
 
 sheet("wrestler_p1", (60, 120, 230, 255), (30, 40, 70, 255))
 sheet("wrestler_p2", (220, 50, 50, 255), (60, 20, 20, 255), mask=(200, 40, 60, 255))
+# Training punching bag: canvas-brown trunks, a blank sackcloth hood.
+sheet("wrestler_bag", (150, 120, 80, 255), (90, 70, 50, 255), mask=(205, 185, 140, 255))
 print("poses:", ", ".join(f"{i}={n}" for i, (n, _) in enumerate(POSES)))
 
 # Crowd: a strip of little pixel fans (heads and shoulders).
