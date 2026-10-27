@@ -9,7 +9,7 @@ extends Node2D
 ##           throws it, grab drops it. It bends out of shape after a few shots.
 ##  Table  - stands where it lands. Slam someone (or knock them flat) on top
 ##           of it and they go straight through it, which hurts a lot.
-##  Ladder - an A-frame that stands where it lands. Press up next to either
+##  Ladder - an A-frame that stands where it lands. Jump next to either
 ##           side to climb that leg, then jump off the top. The higher you
 ##           dive from, the harder you hit. Hit it enough (a few jabs, or one
 ##           dropkick) and it topples over, throwing off whoever's on it.
@@ -42,6 +42,7 @@ const LADDER_CRASH := {                ## Standing where a ladder comes down.
 var kind: Kind = Kind.CHAIR
 var mode: Mode = Mode.FALLING
 var velocity := Vector2.ZERO
+var depth: float = 0.0                 ## Toward the camera (+) or away, like Wrestler.depth.
 var holder: Wrestler = null            ## Who's carrying it (chairs only).
 var thrower: Wrestler = null           ## Who threw it, so it can't hit them.
 var hits_left: int = CHAIR_HITS
@@ -114,6 +115,7 @@ func _physics_process(delta: float) -> void:
 			# In the holder's hands. The grip is the chair's bottom end (the legs).
 			var hold: Array = holder.chair_hold()
 			global_position = holder.global_position + hold[0]
+			depth = holder.depth
 			hold_angle = hold[1]
 		Mode.TOPPLING:
 			_topple_speed += 9.0 * delta  # Slow to tip, then faster and faster.
@@ -134,7 +136,7 @@ func _ground_below(previous_y: float) -> float:
 	var best := NAN
 	for s in stages:
 		var block := s as StageBlock
-		if absf(global_position.x - block.global_position.x) > block.width / 2.0:
+		if not block.covers(global_position.x, depth):
 			continue
 		var top := block.global_position.y
 		if previous_y <= top + 1.0 and (is_nan(best) or top < best):
@@ -154,6 +156,8 @@ func _check_thrown_hit() -> void:
 	for node in get_tree().get_nodes_in_group("wrestlers"):
 		var w := node as Wrestler
 		if w == thrower or not w.is_in_play() or (thrower and not thrower.is_foe(w)):
+			continue
+		if absf(w.depth - depth) > Wrestler.HIT_DEPTH:
 			continue
 		var r := Rect2(w.global_position - Vector2(22, 100), Vector2(44, 100))
 		if r.has_point(global_position + Vector2(0, -size().y / 2.0)):
@@ -187,6 +191,7 @@ func throw_from(by: Wrestler) -> void:
 	thrower = by
 	mode = Mode.THROWN
 	global_position = by.global_position + Vector2(30.0 * by.facing, -60.0)
+	depth = by.depth
 	velocity = Vector2(1000.0 * by.facing, -120.0)  # Flat and fast, about half the ring.
 
 
@@ -247,7 +252,7 @@ func _topple(from: Wrestler) -> void:
 func _crash() -> void:
 	for node in get_tree().get_nodes_in_group("wrestlers"):
 		var w := node as Wrestler
-		if w == _toppled_by or not w.is_in_play() or not w.is_on_floor():
+		if w == _toppled_by or not w.is_in_play() or not w.is_on_floor() or absf(w.depth - depth) > Wrestler.HIT_DEPTH:
 			continue
 		var along := (w.global_position.x - global_position.x) * topple_dir
 		if along > 0.0 and along < size().y and absf(w.global_position.y - global_position.y) < 30.0:
@@ -261,4 +266,5 @@ func _crash() -> void:
 func is_under(w: Wrestler) -> bool:
 	return kind == Kind.TABLE and mode == Mode.RESTING \
 			and absf(w.global_position.x - global_position.x) < size().x / 2.0 + 10.0 \
+			and absf(w.depth - depth) < 50.0 \
 			and absf(w.global_position.y - global_position.y) < 40.0

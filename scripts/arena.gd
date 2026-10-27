@@ -2,8 +2,9 @@ class_name Arena
 extends Node3D
 ## The 3D arena: what players actually see.
 ##
-## The fight itself still happens on a flat 2D plane (the "Gameplay" node in
-## main.tscn), exactly like Smash Bros. This scene is the presentation layer:
+## The fight itself runs on 2D physics (the "Gameplay" node in main.tscn),
+## plus a `depth` for how far toward or away from the camera each wrestler
+## and item is (see Wrestler.depth). This scene is the presentation layer:
 ## it builds a 3D ring that matches the 2D one, shows each wrestler as a
 ## pixel-art sprite that follows its 2D body, and runs the camera.
 ## So to change how the game PLAYS, edit the 2D side. To change how it
@@ -13,8 +14,6 @@ extends Node3D
 const PIXELS_PER_METER := 100.0
 ## This 2D point becomes the 3D origin: the middle of the ring mat.
 const ORIGIN_2D := Vector2(640, 470)
-const RING_DEPTH := 6.0        ## How deep the ring is, toward the camera (meters).
-const FLOOR_DEPTH := 14.0
 const ROPE_COLORS := [Color(0.85, 0.15, 0.2), Color(0.95, 0.95, 0.95), Color(0.2, 0.3, 0.85)]
 
 @export var wrestler_view_scene: PackedScene
@@ -22,6 +21,7 @@ const ROPE_COLORS := [Color(0.85, 0.15, 0.2), Color(0.95, 0.95, 0.95), Color(0.2
 @export var crowd_rows: int = 5
 
 var _side_ropes: Array[Node3D] = []   ## Left and right rope sets, which wobble.
+var _depth_ropes: Array[Node3D] = []  ## Back and front rope sets.
 var _ring: StageBlock
 var _crowd: Array[Sprite3D] = []
 var _cheer: float = 0.0
@@ -32,9 +32,10 @@ var _cable: MeshInstance3D
 @onready var camera: RingCamera = $Camera3D
 
 
-## Turn a 2D gameplay position into a 3D position on the fighting plane (z = 0).
-static func to_3d(p: Vector2) -> Vector3:
-	return Vector3((p.x - ORIGIN_2D.x) / PIXELS_PER_METER, (ORIGIN_2D.y - p.y) / PIXELS_PER_METER, 0.0)
+## Turn a 2D gameplay position (plus a depth in pixels, + toward the camera,
+## see Wrestler.depth) into a 3D position.
+static func to_3d(p: Vector2, depth: float = 0.0) -> Vector3:
+	return Vector3((p.x - ORIGIN_2D.x) / PIXELS_PER_METER, (ORIGIN_2D.y - p.y) / PIXELS_PER_METER, depth / PIXELS_PER_METER)
 
 
 ## Called by main.gd once the 2D gameplay nodes exist.
@@ -91,6 +92,8 @@ func _process(delta: float) -> void:
 		var wobble := sin(Time.get_ticks_msec() / 25.0) * 0.08 * _ring.rope_shake
 		_side_ropes[0].position.x = -wobble
 		_side_ropes[1].position.x = wobble
+		_depth_ropes[0].position.z = -wobble
+		_depth_ropes[1].position.z = wobble
 	# Crowd bobs a little all the time, and jumps when someone gets KO'd.
 	_cheer = maxf(_cheer - delta * 0.6, 0.0)
 	var t := Time.get_ticks_msec() / 1000.0
@@ -111,10 +114,11 @@ func _build_ring(ring: StageBlock) -> void:
 	var width := ring.width / PIXELS_PER_METER
 	var height := ring.thickness / PIXELS_PER_METER
 	var rope_x := (ring.width / 2.0 - StageBlock.ROPE_INSET) / PIXELS_PER_METER
-	var post_z := RING_DEPTH / 2.0 - StageBlock.ROPE_INSET / PIXELS_PER_METER
+	var ring_depth := ring.depth / PIXELS_PER_METER  # Front to back.
+	var post_z := ring_depth / 2.0 - StageBlock.ROPE_INSET / PIXELS_PER_METER
 
-	_box(Vector3(width, 0.08, RING_DEPTH), center + Vector3(0, -0.04, 0), Color(0.7, 0.7, 0.75))  # Mat.
-	_box(Vector3(width - 0.02, height - 0.08, RING_DEPTH - 0.02),
+	_box(Vector3(width, 0.08, ring_depth), center + Vector3(0, -0.04, 0), Color(0.7, 0.7, 0.75))  # Mat.
+	_box(Vector3(width - 0.02, height - 0.08, ring_depth - 0.02),
 			center + Vector3(0, -0.08 - (height - 0.08) / 2.0, 0), Color(0.45, 0.12, 0.18))  # Apron skirt.
 
 	var post_height := StageBlock.ROPE_HEIGHT / PIXELS_PER_METER + 0.1
@@ -123,13 +127,16 @@ func _build_ring(ring: StageBlock) -> void:
 			_cylinder(0.06, post_height, center + Vector3(x, post_height / 2.0, z), Color(0.3, 0.3, 0.35))
 			_box(Vector3(0.14, 0.14, 0.14), center + Vector3(x, post_height - 0.05, z), Color(0.95, 0.75, 0.2))
 
-	for i in StageBlock.ROPE_HEIGHTS.size():
-		var y: float = StageBlock.ROPE_HEIGHTS[i] / PIXELS_PER_METER
-		var color: Color = ROPE_COLORS[i % ROPE_COLORS.size()]
-		for z in [-post_z, post_z]:  # Back and front ropes run left to right.
-			var rope := _cylinder(0.025, rope_x * 2.0, center + Vector3(0, y, z), color)
+	for side in [-1, 1]:  # Back and front ropes run left to right. They wobble too.
+		var holder := Node3D.new()
+		add_child(holder)
+		_depth_ropes.append(holder)
+		for i in StageBlock.ROPE_HEIGHTS.size():
+			var y: float = StageBlock.ROPE_HEIGHTS[i] / PIXELS_PER_METER
+			var rope := _cylinder(0.025, rope_x * 2.0, center + Vector3(0, y, side * post_z),
+					ROPE_COLORS[i % ROPE_COLORS.size()], holder)
 			rope.rotation.z = PI / 2.0
-	for side in [-1, 1]:  # Side ropes run front to back. These are the bouncy ones.
+	for side in [-1, 1]:  # Side ropes run front to back.
 		var holder := Node3D.new()
 		add_child(holder)
 		_side_ropes.append(holder)
@@ -143,11 +150,14 @@ func _build_ring(ring: StageBlock) -> void:
 func _build_floor(ringside_floor: StageBlock) -> void:
 	var top := to_3d(ringside_floor.global_position)
 	var width := ringside_floor.width / PIXELS_PER_METER
-	_box(Vector3(width, 0.2, FLOOR_DEPTH), top + Vector3(0, -0.1, 0), Color(0.22, 0.22, 0.28))
+	var floor_depth := ringside_floor.depth / PIXELS_PER_METER
+	var ring_depth := _ring.depth / PIXELS_PER_METER
+	_box(Vector3(width, 0.2, floor_depth), top + Vector3(0, -0.1, 0), Color(0.22, 0.22, 0.28))
 	# Blue padded mats around the ring.
-	_box(Vector3(width - 1.0, 0.03, RING_DEPTH + 2.0), top + Vector3(0, 0.015, 0), Color(0.15, 0.22, 0.45))
-	# Barricade along the back.
-	_box(Vector3(width, 0.9, 0.15), top + Vector3(0, 0.45, -FLOOR_DEPTH / 2.0 + 1.5), Color(0.1, 0.1, 0.12))
+	_box(Vector3(width - 1.0, 0.03, ring_depth + 2.0), top + Vector3(0, 0.015, 0), Color(0.15, 0.22, 0.45))
+	# Barricade along the back (Wrestler.BARRICADE_DEPTH: you can't walk past it).
+	_box(Vector3(width, 0.9, 0.15), top + Vector3(0, 0.45, Wrestler.BARRICADE_DEPTH / PIXELS_PER_METER - 0.1),
+			Color(0.1, 0.1, 0.12))
 
 
 func _build_crowd(ringside_floor: StageBlock) -> void:
@@ -156,7 +166,7 @@ func _build_crowd(ringside_floor: StageBlock) -> void:
 	var top := to_3d(ringside_floor.global_position)
 	var strip_width := crowd_texture.get_width() * 0.02
 	for row in crowd_rows:
-		var z := -FLOOR_DEPTH / 2.0 + 0.9 - row * 0.9
+		var z := Wrestler.BARRICADE_DEPTH / PIXELS_PER_METER - 0.6 - row * 0.9
 		var y := top.y + 0.4 + row * 0.45
 		var x := -9.0 + (row % 2) * 0.7
 		while x < 9.0:

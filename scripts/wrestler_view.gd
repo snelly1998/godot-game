@@ -98,7 +98,7 @@ func _ready() -> void:
 ## Puff of dust off the canvas. Bigger slams kick up more.
 func _on_slammed(strength: float) -> void:
 	dust.amount = clampi(int(strength / 12.0), 6, 40)
-	dust.global_position = Vector3(position.x, shadow.global_position.y, 0.0)
+	dust.global_position = Vector3(position.x, shadow.global_position.y, position.z)
 	dust.restart()
 
 func _process(delta: float) -> void:
@@ -106,7 +106,7 @@ func _process(delta: float) -> void:
 	shadow.visible = visible
 	if not visible:
 		return
-	position = Arena.to_3d(wrestler.global_position) + Vector3(0, 0, wrestler.view_depth)
+	position = Arena.to_3d(wrestler.global_position, wrestler.depth)
 
 	# 2D's y axis points down and 3D's points up, so rotations flip sign.
 	_update_motion(delta)
@@ -236,17 +236,19 @@ func _update_motion(delta: float) -> void:
 
 
 ## A soft dark blob on whatever is under the wrestler (ring or floor).
-## We find the ground with a 2D raycast, since that's where the physics is.
 func _update_shadow() -> void:
-	var from := wrestler.global_position
-	var query := PhysicsRayQueryParameters2D.create(from, from + Vector2(0, 2000), 1)
-	var hit := wrestler.get_world_2d().direct_space_state.intersect_ray(query)
-	if hit.is_empty():
+	var ground_y := NAN
+	for block in [wrestler.ring, wrestler.ringside]:
+		if block and block.covers(wrestler.global_position.x, wrestler.depth) \
+				and wrestler.global_position.y <= block.global_position.y + 2.0:
+			ground_y = block.global_position.y
+			break
+	if is_nan(ground_y):
 		shadow.visible = false
 		return
-	var ground := Arena.to_3d(hit["position"])
+	var ground := Arena.to_3d(Vector2(wrestler.global_position.x, ground_y))
 	var height := position.y - ground.y
-	shadow.global_position = Vector3(position.x, ground.y + 0.01, wrestler.view_depth)
+	shadow.global_position = Vector3(position.x, ground.y + 0.01, position.z)
 	shadow.scale = Vector3.ONE * clampf(1.0 - height * 0.25, 0.4, 1.0)
 
 

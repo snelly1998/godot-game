@@ -31,10 +31,10 @@ const MOVE_LIST := [
 		["Stomp", "Down + {heavy}", "strike", "stomp", "Hits whoever is lying at your feet."],
 	]],
 	["OFF THE ROPES", [
-		["Running Spear", "Run into the ropes, then {attack}", "strike", "running_spear", "A low tackle as you come off the ropes."],
-		["Running Lariat", "Run into the ropes, then {heavy}", "strike", "running_lariat", "Hits like a truck."],
+		["Running Spear", "Double-tap to run off the ropes, then {attack}", "strike", "running_spear", "A low tackle as you come off the ropes."],
+		["Running Lariat", "Double-tap to run off the ropes, then {heavy}", "strike", "running_lariat", "Hits like a truck."],
 		["Springboard", "Push into the ropes + {jump}", "", "", "Bounce off the ropes, high enough for a dive."],
-		["Climb", "Up next to a ladder or in a corner", "", "", "Climb the ladder or the turnbuckle, then jump off. Higher dives hit harder."],
+		["Climb", "{jump} next to a ladder or in a corner", "", "", "Climb the ladder or the turnbuckle, then jump off. Higher dives hit harder."],
 	]],
 	["IN THE AIR", [
 		["Flying Elbow", "In the air: {attack}", "air", "flying_elbow", "Elbow first, straight ahead."],
@@ -255,7 +255,7 @@ func _drop(kind: Item.Kind) -> void:
 		x = clampf(x, ring.rope_left() + 70.0, ring.rope_right() - 70.0)  # Keep it in the ring.
 	else:
 		x = clampf(x, 100.0, 1180.0)
-	_dropped.append(main.spawn_item(kind, Vector2(x, -80.0)))
+	_dropped.append(main.spawn_item(kind, Vector2(x, -80.0), p1.depth))
 	_status.text = "%s dropped in. Resume to use it." % ["A steel chair", "A table", "A ladder"][kind]
 
 
@@ -430,9 +430,9 @@ func _short_input(text: String) -> String:
 	for c in gs.CONTROLS:
 		var b: String = gs.pad_names(_slot, c) if pad else gs.key_names(_slot, c)
 		text = text.replace("{%s}" % c, b.get_slice(" / ", 0))
-	return text.replace("In the air: ", "Air: ").replace("Run into the ropes, then ", "Run: ") \
+	return text.replace("In the air: ", "Air: ").replace("Double-tap to run off the ropes, then ", "Run: ") \
 			.replace("Holding a chair: ", "Chair: ").replace("Next to them: ", "").replace("After the signature, next to them: ", "") \
-			.replace("Push into the ropes + ", "Ropes + ").replace("Up next to a ladder or in a corner", "Up")
+			.replace("Push into the ropes + ", "Ropes + ").replace(" next to a ladder or in a corner", " in a corner")
 
 
 ## "Startup 13f   Active 8f   Recovery 21f   Damage 12%" (frames at 60 fps).

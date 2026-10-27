@@ -5,6 +5,11 @@ extends StaticBody2D
 ## its own collision from `width` and `thickness`, so you can resize it in
 ## the Inspector and see it update. The top edge sits at this node's y.
 ##
+## The 2D collision only knows left/right and up/down. `depth` is how far the
+## block reaches toward (and away from) the camera, centered on the fighting
+## line: wrestlers walk around in depth too, and only stand on the ring while
+## they're within its depth (see Wrestler._update_ring_collision()).
+##
 ## "@tool" makes the _draw() below run inside the editor too.
 
 @export var width: float = 760.0:
@@ -20,6 +25,8 @@ extends StaticBody2D
 	set(value):
 		has_ropes = value
 		queue_redraw()
+## Front to back, in pixels (the same scale as `width`). The ring is about square.
+@export var depth: float = 600.0
 @export var top_color: Color = Color(0.85, 0.85, 0.9)
 @export var side_color: Color = Color(0.55, 0.2, 0.25)
 
@@ -55,6 +62,25 @@ func rope_left() -> float:
 
 func rope_right() -> float:
 	return global_position.x + width / 2.0 - ROPE_INSET
+
+
+## The front and back ropes, in depth (+ is toward the camera).
+func rope_front() -> float:
+	return depth / 2.0 - ROPE_INSET
+
+
+func rope_back() -> float:
+	return -depth / 2.0 + ROPE_INSET
+
+
+## Is the point at `x`, `z` (depth) over this block?
+func covers(x: float, z: float) -> bool:
+	return absf(x - global_position.x) <= width / 2.0 and absf(z) <= depth / 2.0
+
+
+## Inside all four ropes?
+func inside_ropes(x: float, z: float) -> bool:
+	return x > rope_left() and x < rope_right() and z > rope_back() and z < rope_front()
 
 
 ## True if a wrestler with feet at `feet_y` would run into the ropes.

@@ -2,8 +2,8 @@
 
 A Smash Bros-style platform fighter with pro wrestling moves, for two players
 on one keyboard or two controllers, or one player against the computer. Pixel-art wrestlers fight in a 3D arena
-with lighting, a crowd and a TV-style camera (the "HD-2D" look), while the
-fighting itself stays on one flat plane like Smash.
+with lighting, a crowd and a TV-style camera (the "HD-2D" look), and you can
+walk around the whole ring, like the WWE games.
 
 ## Open it
 1. Install Godot 4.3 or newer (the standard version, not .NET): https://godotengine.org/download
@@ -96,9 +96,9 @@ Their "best at" moves do extra damage. The stats live in `scripts/roster.gd`.
 ## Controls
 | Action | Player 1 | Player 2 | Controller (Xbox / PlayStation) |
 |---|---|---|---|
-| Move | A / D | ← / → | Left stick or d-pad |
-| Up / down (aim moves) | W / S | ↑ / ↓ | Left stick or d-pad |
-| Jump (press again in the air to double jump). Pushing **up** jumps too. | Space or W | Numpad 0, M or ↑ | X / Square, or stick up |
+| Move left / right (double-tap to run) | A / D | ← / → | Left stick or d-pad |
+| Move back / forward around the ring (also aims moves) | W / S | ↑ / ↓ | Left stick or d-pad |
+| Jump (press again in the air to double jump) | Space | Numpad 0 or M | X / Square |
 | Strike | F | Numpad 1 or , | A / Cross |
 | Heavy | G | Numpad 2 or . | B / Circle |
 | Grab | H | Numpad 3 or / | RB / R1 |
@@ -110,9 +110,10 @@ Their "best at" moves do extra damage. The stats live in `scripts/roster.gd`.
 Switch Pro and other controllers work too, using the same button positions
 (the bottom face button is strike, like Smash).
 
-Up then strike or heavy straight away still gives the up attack, and up next
-to a ladder climbs it. A button pressed a moment early (while landing, or at
-the end of another move) still comes out.
+Up and down walk you around the ring, toward and away from the camera, so
+pushing up no longer jumps. The direction you're holding when you press strike
+or heavy still picks the move (up + strike is the headbutt). A button pressed a
+moment early (while landing, or at the end of another move) still comes out.
 
 With one person playing (Training, or Vs against a CPU), any controller
 works. With two people, the first controller plugged in is Player 1 and the
@@ -125,26 +126,45 @@ saved (to `user://controls.cfg`); **Reset to defaults** puts them back. The
 defaults live in **Project > Project Settings > Input Map**. Training mode
 shows your buttons at the bottom of the screen.
 
-Also: tap **down** in the air to fast fall, and press **F1** to swap to a
-flat 2D debug view that shows the real hitboxes.
+Also: press **shield** in the air to fast fall, and press **F1** to swap to a
+flat 2D debug view that shows the real hitboxes (it can't show depth).
+
+## Moving around the ring
+You can walk anywhere in the ring and around the ringside floor, not just left
+and right.
+- **Up / down** walk away from / toward the camera. When you're not walking
+  sideways you turn to face your opponent on your own.
+- **Hits only land when you're lined up** with someone. A move slides you over
+  a little as it winds up, so you don't miss by a hair. Grabs pull them onto
+  your line.
+- **Knock them out any side.** Hits launch away from you, leaning the way
+  they were standing off your line. **Hold up or down as a big hit lands** to
+  send them that way, over the back or front ropes.
+- The **ring apron** is a wall from the floor: jump up onto it. Walk off the
+  **front of the ringside floor** and you fall (and lose a stock). The **crowd
+  barricade** behind the ring stops you, unless you're launched over it.
+- Tag partners wait in their corner by the **back** post, so walk into that
+  corner to tag.
 
 ## The ring and the ropes
 - The ring sits on a **ringside floor**, so you can fight outside the ring too.
   Jump back up onto the apron to get back in.
-- **Run into the ropes** and you bounce off at full speed. While running you
-  can do a **Running Lariat** (heavy), a **Spear** (strike), a running grab, or
-  a flying leap (jump). Tap back to stop. Hit the other ropes and you keep going.
+- **Double-tap left or right to run.** Run into the ropes and you bounce off at
+  full speed. While running you can do a **Running Lariat** (heavy), a **Spear**
+  (strike), a running grab, or a flying leap (jump). Tap back to stop. Hit the
+  other ropes and you keep going. Walking into the ropes just stops you.
+- There are ropes on **all four sides**, and they all work the same way.
 - **Get knocked into the ropes** by a light hit and you spring back into the ring.
   A big enough hit sends you sailing over the top rope instead.
 - **Springboard**: stand next to the ropes, push into them and press jump. You
   bounce off them and fly back into the ring; strike or heavy in the air for a
   flying dropkick or elbow (it counts as a high dive).
-- **Turnbuckles**: walk into a corner and push up to climb the top turnbuckle.
-  Jump off the top for a dive (strike or heavy on the way down), or hold down to
-  climb back down.
+- **Turnbuckles**: all four corners have one. Walk into a corner and press jump
+  to climb straight up onto it. Jump off the top for a dive into the ring
+  (strike or heavy on the way down), or hold down to climb back down.
 - **Leave the ring** by jumping over the ropes from a step back (jumping while
-  pushing into them springboards instead), or hold **down** while walking into
-  them to roll under.
+  pushing into them springboards instead), or **keep walking into the ropes**
+  for a moment to roll out under them.
 
 ## Move list
 Like Smash, the direction you hold when you press a button picks the move.
@@ -186,7 +206,7 @@ nothing, so walking in doesn't throw by accident):
 | Finisher | Gorilla Press: lift them overhead, then drop them face first. |
 | Shield | Hip Toss: the one throw that launches, so it can win a ring-out at high %. |
 
-**Jump (or push up) while holding someone** to leap into the air with them,
+**Jump while holding someone** to leap into the air with them,
 then pick an air throw on the way up:
 
 | Button in the air | Throw |
@@ -246,7 +266,7 @@ Turn them off with **Items** on the Vs screen.
   powerbomb, leg sweep, or any hit that knocks them flat) and they go
   **through the table**: extra damage and extra time on the mat.
 - **Ladder:** an A-frame that stands where it lands. Walk up to either side
-  and press **up** to climb that leg, **up/down** to go up and down, **jump**
+  and press **jump** to climb that leg, **up/down** to go up and down, **jump**
   to dive off the top. **Hit the ladder** (three jabs, or one dropkick) and it
   topples over: whoever's on it gets thrown off and hurt (worse the higher they
   were), and anyone it lands on gets flattened.
@@ -339,7 +359,8 @@ on the end are variants; the game picks one at random each time.
 
 So **to change how the game plays, edit the 2D side**, and **to change how it
 looks, edit the 3D side**. Fighting games are often built like this because
-the fight only ever happens on one plane, and 2D physics is simpler and more predictable.
+2D physics is simpler and more predictable. Moving toward and away from the
+camera is a `depth` number on top of the 2D physics (see "Depth" below).
 
 | File | What it does |
 |---|---|
@@ -367,6 +388,8 @@ the fight only ever happens on one plane, and 2D physics is simpler and more pre
 | `tests/moves_showcase.gd` | Every directional move and air throw, with its input on screen. |
 | `tests/pause_test.gd` | Tests the pause menu: pausing, every move list preview, the hitbox toggle and dropping weapons in Training. |
 | `tests/pause_showcase.gd` | Screenshots (or a clip) of the pause menu and move list. |
+| `tests/depth_test.gd` | Tests moving around the ring: walking in depth, the front and back ropes, rolling out the back, the apron and barricade, falling off the front, lining up hits, knocking someone over the front ropes, and the four turnbuckles. |
+| `tests/depth_showcase.gd` | Records a clip of moving around the ring, then a CPU match. |
 | `tests/match_types_test.gd` | Tests Tag Team, Over the Top, Cash Grab and 4-way matches, and has CPUs play each to a finish. Run it with `--fixed-fps 60` so the CPU matches go fast. |
 | `tests/match_types_showcase.gd` | Records a clip of the three match types. |
 | `tests/demo_match.gd` | A scripted demo match. Record a video of it with `godot --write-movie demo.avi --fixed-fps 60 -s tests/demo_match.gd`. |
@@ -388,7 +411,16 @@ the fight only ever happens on one plane, and 2D physics is simpler and more pre
 - **Ropes** aren't physics objects. `_check_ropes()` in `wrestler.gd` checks
   whether you just crossed a rope line while your feet were below the top rope,
   and if so pushes you back and decides what happens (bounce, run, or stop).
-  Tune them with the `ROPE_...` constants.
+  Tune them with the `ROPE_...` constants. `_check_depth_ropes()` does the
+  same for the front and back ropes.
+- **Depth.** The physics is still 2D (left/right and up/down), so Godot's
+  collision handles floors and walls. On top of that every wrestler and item
+  has a `depth` (pixels toward the camera, 0 = the middle of the ring), moved
+  by hand in `_move_in_depth()`. The ring's collision (layer 2) only applies
+  to a wrestler while they're within the ring's depth (`_update_stage_collision()`),
+  which is how you can walk off the front or back of it. Hits check depth too
+  (`HIT_DEPTH`). Each `StageBlock` has a `depth` you can change in the Inspector;
+  the 3D arena is built from it.
 - **Teams.** Every wrestler has a `team` number (everyone's on their own in
   Standard). Hits and grabs only land on someone from another team, and each
   wrestler's `opponent` is simply the nearest foe, which is what the CPU and the
@@ -396,7 +428,7 @@ the fight only ever happens on one plane, and 2D physics is simpler and more pre
 - **Match events.** `main.gd` emits `tag_made`, `entrant_entered`,
   `wrestler_eliminated`, `briefcase_reach_started`, `briefcase_won` and
   `match_ended`, so sound and announcer calls can hook in without touching the rules.
-- **Physics layers:** 1 stage, 3 fighters, 4 hitboxes, 5 hurtboxes.
+- **Physics layers:** 1 floor, 2 ring, 3 fighters, 4 hitboxes, 5 hurtboxes.
 
 ## Running the tests
 From this folder, with Godot on your PATH:
@@ -406,6 +438,7 @@ godot --headless -s tests/sim_test.gd
 godot --headless -s tests/mode_test.gd
 godot --headless -s tests/items_test.gd
 godot --headless -s tests/audio_test.gd
+godot --headless -s tests/depth_test.gd
 godot --headless --fixed-fps 60 -s tests/match_types_test.gd
 ```
 
