@@ -55,11 +55,13 @@ func think(me: Wrestler, _delta: float) -> void:
 	_cooldown -= 1
 
 	match me.state:
-		Wrestler.State.GRABBED, Wrestler.State.KNOCKDOWN:
+		Wrestler.State.GRABBED, Wrestler.State.KNOCKDOWN, Wrestler.State.PINNED, Wrestler.State.SUBMITTED:
 			if randf() < float(_cfg["mash"]):  # Mash to escape / get up.
 				_tap(["attack", "jump", "grab"].pick_random())
 		Wrestler.State.HOLDING:
-			if _cooldown <= 0 and me.is_on_floor():
+			if me.finisher_ready():
+				_tap("finisher")
+			elif _cooldown <= 0 and me.is_on_floor():
 				if randf() < float(_cfg["air_throw"]):
 					_tap("jump")  # Leap with them, then throw on the way up.
 					_plan(14, _pick_air_throw(me, foe), 2)
@@ -100,6 +102,23 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 		_hold(toward, 3)
 		_hold("down", 3)
 		return
+
+	# They're down and we're next to them: go for the pin or a submission.
+	if foe.state == Wrestler.State.KNOCKDOWN and foe._down_on_mat and absf(dx) < Wrestler.PIN_RANGE - 10.0 \
+			and me.is_on_floor() and _cooldown <= 0 and randf() < 0.5:
+		if foe.percent > 80.0 and randf() < 0.6:
+			_hold("down", 3)  # Pin: more likely to stick at high %.
+		_tap("grab")
+		_cooldown = _cfg["think"]
+		return
+
+	# Finisher ready and they're close: do it.
+	if me.finisher_ready() and absf(dx) < Wrestler.FINISHER_RANGE - 10.0 and me.is_on_floor() and _cooldown <= 0:
+		_tap("finisher")
+		_cooldown = 10
+		return
+	if me.finisher_ready() and me.is_on_floor():
+		_hold(toward, 3)  # Close in for it.
 
 	if me.state == Wrestler.State.RUNNING:
 		# Off the ropes: running lariat if they're in front, otherwise stop.

@@ -53,6 +53,7 @@ Their "best at" moves do extra damage. The stats live in `scripts/roster.gd`.
 - Hits raise your **damage %**. The higher it is, the further you fly.
 - Fly off the edge of the screen (or fall past the end of the ringside floor)
   and you lose a **stock**. Everyone starts with 3.
+- Or win on the spot with a **pinfall** (a 3-count) or a **submission** (they tap).
 - Last wrestler with stocks left wins. Press **R** (or Enter / Start) to play again.
 
 ## Controls
@@ -65,7 +66,7 @@ Their "best at" moves do extra damage. The stats live in `scripts/roster.gd`.
 | Heavy | G | Numpad 2 or . | B / Circle |
 | Grab | H | Numpad 3 or / | RB / R1 |
 | Shield (hold) | Shift | Numpad - | LB / L1, LT / L2 or RT / R2 |
-| Finisher (throws now, finishers later) | R | Numpad 5 or L | Y / Triangle |
+| Finisher (when it's ready; see below) | R | Numpad 5 or L | Y / Triangle |
 | Play again (or reset the bag in Training) | R / Enter | R / Enter | Start / Options |
 | Back to the menu | Esc | Esc | Back / Share |
 
@@ -98,8 +99,15 @@ flat 2D debug view that shows the real hitboxes.
   a flying leap (jump). Tap back to stop. Hit the other ropes and you keep going.
 - **Get knocked into the ropes** by a light hit and you spring back into the ring.
   A big enough hit sends you sailing over the top rope instead.
-- **Leave the ring** by jumping over the ropes, or hold **down** while walking
-  into them to roll under.
+- **Springboard**: stand next to the ropes, push into them and press jump. You
+  bounce off them and fly back into the ring; strike or heavy in the air for a
+  flying dropkick or elbow (it counts as a high dive).
+- **Turnbuckles**: walk into a corner and push up to climb the top turnbuckle.
+  Jump off the top for a dive (strike or heavy on the way down), or hold down to
+  climb back down.
+- **Leave the ring** by jumping over the ropes from a step back (jumping while
+  pushing into them springboards instead), or hold **down** while walking into
+  them to roll under.
 
 ## Move list
 Like Smash, the direction you hold when you press a button picks the move.
@@ -162,6 +170,32 @@ along a path and spun (`_carry_offset()` in `wrestler.gd`) so they stay in the
 thrower's hands. To change a throw's timing, edit its `duration` and
 `recovery` in the `THROWS` table.
 
+## Meter, signatures and finishers
+Each player has a **meter** under their stocks. It fills as you deal damage
+(and a bit when you take it).
+
+1. **Meter full:** **heavy** on the ground does your **signature** (Hurricane
+   Boot, Dazzle Elbow, Rayo Rocket or Boulder Spear). That spends the meter.
+2. **Land the signature** (not blocked) and your **finisher** is ready for 6
+   seconds. The HUD says "FINISHER!" with your button.
+3. **Finisher button** (Y on a pad, R / Numpad 5 for the keyboards) next to
+   them, or while holding them: the finisher. It can't be blocked or escaped,
+   works on someone shielding, dizzy or lying down, and plays as its own
+   close-up scene with letterbox bars and a split second of slow motion when
+   it lands.
+
+| Wrestler | Finisher |
+|---|---|
+| Hurricane Hank | **Hurricane Leg Drop**: boot to the face, cup an ear to the crowd, leap and drop the leg (26%) |
+| Dazzlin' Duke | **Diamond Elbow from the Sky**: uppercut, point to the sky, leap off-screen and come down elbow first (25%) |
+| El Rayo | **Lightning Springboard**: two jabs, run at the ropes, springboard, flip and dropkick (22%) |
+| The Boulder | **The Boulder Slam**: scoop them up, hold them overhead, slam them down (24%) |
+
+Each finisher is a timeline of poses and positions in `scripts/finishers.gd`,
+so they're easy to tweak or add to. Signals for sound and the crowd (on each
+Wrestler): `meter_changed`, `signature_landed`, `finisher_ready_changed`,
+`finisher_started` and `finisher_impact`.
+
 ## Items: chairs, tables and ladders
 Every 7 to 12 seconds an item drops into the ring (or out on the floor).
 Turn them off with **Items** on the Vs screen.
@@ -185,6 +219,19 @@ after a long fall does up to 2.5 times the damage, and a big one flattens the
 other wrestler. A normal double jump isn't high enough; you need a ladder.
 Tune it with the `HIGH_DROP_...` and `LADDER_DIVE_BONUS` constants in
 `wrestler.gd`, and the item numbers at the top of `item.gd`.
+
+## Pins and submissions
+Both work on an opponent who is down on the mat after a knockdown.
+- **Down + grab** goes for the **pin**. The ref counts 1, 2, 3. The wrestler
+  being pinned mashes any button to kick out; the more damage they've taken,
+  the more presses it needs. Kick out and the pinner gets shoved back. At 3,
+  the pinner wins the match (in Training the bag just resets).
+- **Grab** puts them in a **submission**. It keeps adding damage while they
+  mash to escape. Escape and it's a **reversal**: the attacker gets knocked
+  down. Hold on long enough and they **tap out**, and the attacker wins.
+- A bar under the wrestlers shows how close the escape is.
+- The CPU goes for pins and submissions, and mashes out of them.
+- Tune it with the `PIN_...` and `SUB_...` constants in `wrestler.gd`.
 
 ## Knockdowns
 Slams (suplex, press, DDT) bounce the other wrestler off the canvas, and they

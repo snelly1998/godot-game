@@ -114,6 +114,100 @@ POSES = [
                     bsh=(22, 19), bel=(20, 12), bha=(16, 14), bkn=(21, 38), bft=(19, 45), fkn=(28, 38), fft=(30, 45))),
     ("chair_follow", P(head=(29, 14), neck=(27, 20), hip=(23, 31), fsh=(27, 21), fel=(31, 23), fha=(36, 25),
                     bsh=(25, 21), bel=(29, 25), bha=(35, 26), bkn=(17, 38), bft=(13, 45), fkn=(31, 38), fft=(35, 45))),
+    ("taunt",     P(head=(24, 9), fel=(31, 13), fha=(32, 5), bel=(17, 13), bha=(16, 5),   # Arms up to the crowd.
+                    bkn=(20, 38), bft=(18, 45), fkn=(28, 38), fft=(30, 45))),
+]
+
+
+# Smooth movement: whole walk and run cycles, worked out from a phase so the
+# feet, knees, bob and arm swing all line up from frame to frame.
+LEG = 8.0
+def knee_for(hip, foot):
+    """Knee for a two-bone leg from hip to foot, bending forward (to the right)."""
+    dx, dy = foot[0] - hip[0], foot[1] - hip[1]
+    d = math.hypot(dx, dy) or 1.0
+    if d >= 2 * LEG:
+        return (hip[0] + dx / 2, hip[1] + dy / 2)
+    h = math.sqrt(LEG * LEG - (d / 2) ** 2)
+    return (hip[0] + dx / 2 + dy / d * h, hip[1] + dy / 2 - dx / d * h)
+
+def cycle_pose(phase, run=False):
+    a = phase * 2 * math.pi
+    stride, lift, lean = (9.0, 6.0, 4.0) if run else (6.0, 3.0, 0.0)
+    bob = -(1.5 if run else 1.0) * abs(math.sin(a))       # Highest when the feet pass.
+    hip = (24 + lean * 0.25, 30 + bob)
+    d = dict(BASE)
+    d.update(hip=hip, fhip=(hip[0] + 1, hip[1] + 1), bhip=(hip[0] - 1, hip[1] + 1),
+             neck=(24 + lean, 17 + bob), head=(25 + lean * 1.2, 10 + bob + lean * 0.25),
+             fsh=(26 + lean, 19 + bob), bsh=(22 + lean, 19 + bob))
+    for leg, off in (("f", 0.0), ("b", math.pi)):
+        c, sn = math.cos(a + off), math.sin(a + off)
+        foot = (24 + stride * c, 45 - lift * max(0.0, -sn))  # Lifted while it swings forward.
+        d[leg + "ft"] = foot
+        d[leg + "kn"] = knee_for(d[leg + "hip"], foot)
+    sw = -math.cos(a)                                     # Arms swing against the legs.
+    fsh, bsh = d["fsh"], d["bsh"]
+    if run:  # Elbows bent, pumping.
+        d["fel"] = (fsh[0] + 6 * sw, fsh[1] + 5); d["fha"] = (d["fel"][0] + 5, d["fel"][1] - 3)
+        d["bel"] = (bsh[0] - 6 * sw, bsh[1] + 5); d["bha"] = (d["bel"][0] + 5, d["bel"][1] - 3)
+    else:    # Front fist stays up in a loose guard.
+        d["fel"] = (fsh[0] + 4 + 2 * sw, fsh[1] + 5); d["fha"] = (d["fel"][0] + 1 + 2 * sw, d["fel"][1] - 6)
+        d["bel"] = (bsh[0] - 3 - 3 * sw, bsh[1] + 6); d["bha"] = (d["bel"][0] + 2 - 3 * sw, d["bel"][1] + 5)
+    return d
+
+def up(d, dy, keys=("head", "neck", "fsh", "bsh", "fel", "fha", "bel", "bha")):
+    return {k: ((v[0], v[1] + dy) if k in keys else v) for k, v in d.items()}
+
+WALK_FRAMES, RUN_FRAMES = 8, 6
+for i in range(WALK_FRAMES):
+    POSES.append((f"walk_{i}", cycle_pose(i / WALK_FRAMES)))
+for i in range(RUN_FRAMES):
+    POSES.append((f"run_{i}", cycle_pose(i / RUN_FRAMES, run=True)))
+POSES += [
+    ("breathe",   up(P(), 1)),   # Idle breathing: shoulders and head drop a pixel.
+    # Jumping and falling.
+    ("crouch",    P(head=(26, 15), neck=(25, 22), hip=(23, 35), fsh=(27, 23), bsh=(23, 23), fel=(31, 28), fha=(33, 23),
+                    bel=(21, 29), bha=(24, 33), fhip=(24, 36), bhip=(22, 36), fkn=(30, 39), fft=(28, 45),
+                    bkn=(17, 40), bft=(19, 45))),
+    ("rise",      P(head=(25, 8), neck=(24, 15), hip=(24, 28), fsh=(26, 17), bsh=(22, 17), fel=(30, 11), fha=(31, 4),
+                    bel=(19, 12), bha=(19, 5), fhip=(25, 29), bhip=(23, 29), fkn=(30, 33), fft=(28, 40),
+                    bkn=(22, 36), bft=(20, 43))),
+    ("apex",      P(fel=(31, 17), fha=(36, 14), bel=(17, 18), bha=(12, 16),
+                    bkn=(20, 35), bft=(20, 41), fkn=(29, 34), fft=(28, 41))),
+    ("fall",      P(head=(25, 11), neck=(24, 18), fel=(31, 13), fha=(34, 7), bel=(17, 13), bha=(15, 6),
+                    bkn=(21, 38), bft=(19, 45), fkn=(28, 37), fft=(29, 44))),
+    ("tuck",      P(head=(26, 16), neck=(25, 22), hip=(23, 31), fsh=(26, 23), bsh=(23, 23), fel=(31, 27), fha=(30, 32),
+                    bel=(27, 28), bha=(28, 33), fhip=(24, 32), bhip=(22, 32), fkn=(32, 27), fft=(28, 35),
+                    bkn=(30, 29), bft=(26, 37))),
+    # Windups: the pose held before each strike comes out.
+    ("jab_wind",  P(head=(24, 10), neck=(23, 17), fsh=(25, 19), fel=(23, 24), fha=(28, 21), bel=(19, 24), bha=(23, 27),
+                    bkn=(19, 38), bft=(16, 45), fkn=(28, 38), fft=(30, 45))),
+    ("lariat_wind", P(head=(22, 11), neck=(23, 18), fsh=(23, 19), fel=(16, 21), fha=(9, 19), bsh=(25, 19),
+                    bel=(29, 24), bha=(33, 22), bkn=(18, 38), bft=(14, 45), fkn=(30, 38), fft=(33, 45))),
+    ("uppercut_wind", P(head=(25, 14), neck=(24, 21), hip=(23, 33), fsh=(26, 22), bsh=(22, 22), fel=(23, 28), fha=(27, 34),
+                    bel=(19, 28), bha=(22, 33), fhip=(24, 34), bhip=(22, 34), fkn=(29, 39), fft=(29, 45),
+                    bkn=(18, 40), bft=(18, 45))),
+    ("boot_wind", P(head=(22, 11), neck=(23, 18), fsh=(25, 19), bsh=(21, 19), fel=(28, 24), fha=(30, 19),
+                    bel=(17, 23), bha=(13, 26), bkn=(22, 38), bft=(21, 45), fkn=(31, 29), fft=(28, 37))),
+    ("headbutt_wind", P(head=(20, 11), neck=(22, 18), fsh=(24, 19), bsh=(21, 19), fel=(31, 21), fha=(37, 19),
+                    bel=(27, 23), bha=(34, 22), bkn=(19, 38), bft=(17, 45), fkn=(29, 38), fft=(31, 45))),
+    ("sweep_wind", P(head=(28, 21), neck=(25, 27), hip=(22, 36), bsh=(23, 28), bel=(20, 34), bha=(19, 40), fsh=(26, 28),
+                    fel=(30, 33), fha=(30, 39), bhip=(21, 37), fhip=(23, 37), fkn=(28, 41), fft=(27, 45),
+                    bkn=(14, 40), bft=(7, 43))),
+    ("spear_wind", P(head=(31, 22), neck=(27, 27), hip=(19, 34), fsh=(28, 28), bsh=(25, 28), fel=(22, 31), fha=(17, 29),
+                    bel=(20, 32), bha=(14, 31), fhip=(20, 35), bhip=(18, 35), fkn=(28, 39), fft=(28, 45),
+                    bkn=(14, 40), bft=(12, 45))),
+    ("stomp_wind", P(head=(23, 10), fel=(30, 15), fha=(33, 11), bel=(18, 15), bha=(14, 12),
+                    bkn=(21, 38), bft=(20, 45), fkn=(31, 26), fft=(31, 34))),
+    ("grab_wind", P(head=(26, 11), neck=(25, 18), fel=(32, 17), fha=(37, 13), bel=(28, 20), bha=(34, 16),
+                    bkn=(19, 38), bft=(16, 45), fkn=(29, 38), fft=(32, 45))),
+    # Air windups.
+    ("elbow_wind", P(head=(24, 12), neck=(24, 19), fsh=(26, 20), fel=(31, 11), fha=(26, 9), bel=(18, 17), bha=(14, 13),
+                    bkn=(20, 35), bft=(20, 41), fkn=(30, 33), fft=(28, 40))),
+    ("kick_wind", P(head=(19, 14), neck=(21, 20), hip=(24, 31), fsh=(23, 21), bsh=(20, 21), fel=(18, 15), fha=(15, 10),
+                    bel=(16, 17), bha=(12, 13), fkn=(32, 26), fft=(29, 33), bkn=(31, 29), bft=(28, 36))),
+    ("legdrop_wind", P(head=(20, 12), neck=(21, 19), hip=(23, 31), fsh=(22, 20), bsh=(20, 20), fel=(16, 21), fha=(11, 18),
+                    bel=(15, 23), bha=(10, 21), bkn=(22, 38), bft=(21, 45), fkn=(30, 24), fft=(35, 16))),
 ]
 
 def draw(pose, trunks, boots, mask, look=None):

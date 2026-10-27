@@ -14,14 +14,15 @@ extends Node2D
 ##           dive from, the harder you hit. Hit it enough (a few jabs, or one
 ##           dropkick) and it topples over, throwing off whoever's on it.
 
-enum Kind { CHAIR, TABLE, LADDER }
+enum Kind { CHAIR, TABLE, LADDER, TURNBUCKLE }  ## Turnbuckles are the ring's corners: always there, never drawn.
 enum Mode { FALLING, RESTING, CARRIED, THROWN, BROKEN, TOPPLING }
 
 signal toppled                         ## A ladder hit the mat.
 
 ## Size on the 2D plane (feet at the bottom middle, like a wrestler).
 ## A folding chair, a full-size wrestling table, and an A-frame ladder well over a wrestler's height.
-const SIZES := {Kind.CHAIR: Vector2(55, 55), Kind.TABLE: Vector2(150, 58), Kind.LADDER: Vector2(130, 240)}
+const SIZES := {Kind.CHAIR: Vector2(55, 55), Kind.TABLE: Vector2(150, 58), Kind.LADDER: Vector2(130, 240),
+		Kind.TURNBUCKLE: Vector2(20, 110)}
 const LADDER_FOOT := 65.0              ## Where a climber starts, out from the middle, on either side.
 const GRAVITY := 1900.0
 const CHAIR_HITS := 4                  ## Chair shots before the chair is wrecked.
@@ -56,7 +57,11 @@ var _toppled_by: Wrestler = null
 
 
 func _ready() -> void:
-	add_to_group("items")
+	if kind == Kind.TURNBUCKLE:
+		add_to_group("turnbuckles")  # Not an "item": doesn't count toward spawns.
+		mode = Mode.RESTING
+	else:
+		add_to_group("items")
 
 
 func size() -> Vector2:
@@ -71,6 +76,8 @@ func top_y() -> float:
 ## Where someone climbing the ladder's leg on `side` (-1 left, 1 right)
 ## stands at height `y`. The legs lean in and meet at the top.
 func climb_x(side: int, y: float) -> float:
+	if kind == Kind.TURNBUCKLE:
+		return global_position.x
 	var up := clampf((global_position.y - y) / size().y, 0.0, 1.0)
 	return global_position.x + side * LADDER_FOOT * (1.0 - up)
 
@@ -84,6 +91,8 @@ func is_standing() -> bool:
 
 
 func _physics_process(delta: float) -> void:
+	if kind == Kind.TURNBUCKLE:
+		return
 	match mode:
 		Mode.FALLING, Mode.THROWN:
 			velocity.y += GRAVITY * (0.5 if mode == Mode.THROWN else 1.0) * delta
