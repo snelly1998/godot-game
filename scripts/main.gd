@@ -88,12 +88,14 @@ func _ready() -> void:
 	gameplay.visible = false
 	_build_cinematic_overlay()
 	_build_struggle_bar()
-	# The ring's corners: climb the turnbuckle and dive off the top.
+	# The ring's four corners: climb the turnbuckle and dive off the top.
 	for x in [ring.rope_left() + 10.0, ring.rope_right() - 10.0]:
-		var t := Item.new()
-		t.kind = Item.Kind.TURNBUCKLE
-		t.position = Vector2(x, ring.global_position.y)
-		gameplay.add_child(t)
+		for z in [ring.rope_back() + 10.0, ring.rope_front() - 10.0]:
+			var t := Item.new()
+			t.kind = Item.Kind.TURNBUCKLE
+			t.position = Vector2(x, ring.global_position.y)
+			t.depth = z
+			gameplay.add_child(t)
 	if _training:
 		_meters[1].hide()  # The bag doesn't need one.
 	match match_type:
@@ -146,6 +148,7 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 	w.blast_zone = blast_zone
 	w.respawn_position = respawn_position
 	w.ring = ring
+	w.ringside = $Gameplay/Floor
 	w.team = info["team"]
 	w.set_meta("entry", i + 1)
 	w.body_color = TEAM_COLORS[w.team] if match_type == "tag" else PLAYER_COLORS[i % PLAYER_COLORS.size()]
@@ -457,7 +460,7 @@ func _update_controls_label() -> void:
 		label.add_theme_font_size_override("font_size", 16)
 		label.text = ("Strike [%s]: jab, side = big boot, up = headbutt, down = leg sweep      " +
 				"Heavy [%s]: lariat, side = spear, up = uppercut, down = stomp\n" +
-				"Jump [%s or Up]      Shield [%s]      Grab [%s], then:  Strike suplex,  Heavy DDT,  Grab whip,  " +
+				"Up/Down walk around the ring      Jump [%s]      Shield [%s]      Grab [%s], then:  Strike suplex,  Heavy DDT,  Grab whip,  " +
 				"Finisher [%s] press,  Shield hip toss,  Jump to leap with them\n" +
 				"In the air: Strike flying elbow, down = elbow drop      Heavy dropkick, up = rising knee, down = leg drop      " +
 				"Holding a chair: Strike swings it, Heavy throws it") % [
@@ -473,7 +476,7 @@ func _update_controls_label() -> void:
 	for c in ["jump", "attack", "heavy", "grab", "shield", "finisher"]:
 		pad_names.append("%s %s" % [gs.CONTROLS[c], gs.pad_names(0, c)])
 	parts.append("Pad: " + ", ".join(pad_names))
-	label.text = "     ".join(parts) + "     Up also jumps     Esc: pause, move list"
+	label.text = "     ".join(parts) + "     Up/Down: walk around the ring     Esc: pause, move list"
 
 
 # --- Meter, signatures and finishers ---
@@ -652,15 +655,20 @@ func _update_item_spawns(delta: float) -> void:
 		if (it as Item).kind != Item.Kind.CHAIR:
 			kinds.erase((it as Item).kind)
 	var x := randf_range(ring.global_position.x - ring.width / 2.0 + 60.0, ring.global_position.x + ring.width / 2.0 - 60.0)
+	var z := randf_range(ring.rope_back() + 50.0, ring.rope_front() - 50.0)
 	if randf() < 0.25:  # Sometimes it lands out on the ringside floor instead.
-		x = [randf_range(120.0, 260.0), randf_range(1020.0, 1160.0)].pick_random()
-	spawn_item(kinds.pick_random(), Vector2(x, -80.0))
+		if randf() < 0.5:
+			x = [randf_range(120.0, 260.0), randf_range(1020.0, 1160.0)].pick_random()
+		else:
+			z = randf_range(ring.depth / 2.0 + 60.0, ring.depth / 2.0 + 250.0)  # Out front.
+	spawn_item(kinds.pick_random(), Vector2(x, -80.0), z)
 
 
 ## Drop an item into the match at `where` (it falls until it lands).
-func spawn_item(kind: Item.Kind, where: Vector2) -> Item:
+func spawn_item(kind: Item.Kind, where: Vector2, depth: float = 0.0) -> Item:
 	var it := Item.new()
 	it.kind = kind
+	it.depth = depth
 	it.stages = [ring, $Gameplay/Floor]
 	it.position = where
 	gameplay.add_child(it)
@@ -677,6 +685,8 @@ func _reset_bag() -> void:
 	p2.percent_changed.emit(0.0)
 	p2.global_position = Vector2(820, 470)
 	p2.velocity = Vector2.ZERO
+	p2.depth = 0.0
+	p2.depth_velocity = 0.0
 	_combo = 0
 	_combo_damage = 0.0
 	_update_training_info()

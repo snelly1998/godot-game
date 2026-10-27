@@ -16,6 +16,7 @@ const SETTINGS := {
 	"bag":    {"think": 9999, "shield": 0.0, "mash": 0.0, "mistakes": 1.0,  "smart": false, "knee": false, "air_throw": 0.0},
 }
 const ATTACK_RANGE := 70.0
+const LINE_UP := 22.0       ## Get within this much of their depth before swinging.
 
 var difficulty: String
 var match_type: String = "standard"  ## Set by main.gd: "tag", "rumble" and "cash" change the plan.
@@ -45,6 +46,11 @@ func is_just_pressed(action: String) -> bool:
 
 func axis() -> float:
 	return (1.0 if is_pressed("right") else 0.0) - (1.0 if is_pressed("left") else 0.0)
+
+
+## Down (toward the camera) is +1, up is -1. Same as Wrestler._depth_dir().
+func depth_axis() -> float:
+	return (1.0 if is_pressed("down") else 0.0) - (1.0 if is_pressed("up") else 0.0)
 
 
 # --- Thinking ---
@@ -79,31 +85,37 @@ func think(me: Wrestler, _delta: float) -> void:
 
 func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	var dx := foe.global_position.x - me.global_position.x
+	var dz := foe.depth - me.depth
 	var toward := "right" if dx > 0.0 else "left"
 	var away := "left" if dx > 0.0 else "right"
 	var ring := me.ring
 
 	# 1. Falling toward the pit: get back.
 	if not me.is_on_floor() and (me.global_position.x < 120.0 or me.global_position.x > 1160.0
-			or me.global_position.y > 600.0):
+			or me.global_position.y > 600.0 or me.depth > 620.0):
 		_recover(me)
 		return
 
 	# 2. Down on the ringside floor while they're in the ring: climb back in.
-	var in_ring_x := absf(me.global_position.x - ring.global_position.x) < ring.width / 2.0
-	var foe_in_ring_x := absf(foe.global_position.x - ring.global_position.x) < ring.width / 2.0
-	if me.global_position.y > ring.global_position.y + 20.0 and foe_in_ring_x and me.is_on_floor():
-		var to_ring := "right" if ring.global_position.x > me.global_position.x else "left"
-		_hold(to_ring, 3)
-		if absf(me.global_position.x - ring.global_position.x) < ring.width / 2.0 + 70.0:
+	var me_in := _on_ring(me)
+	var foe_in := _on_ring(foe)
+	if not me_in and foe_in and me.is_on_floor():
+		var out_x := absf(me.global_position.x - ring.global_position.x) - ring.width / 2.0
+		var out_z := absf(me.depth) - ring.depth / 2.0
+		if out_x > -20.0:
+			_hold("right" if ring.global_position.x > me.global_position.x else "left", 3)
+		if out_z > -20.0:
+			_hold("up" if me.depth > 0.0 else "down", 3)
+		if maxf(out_x, out_z) < 70.0:
 			_tap("jump")
 			_plan(14, "jump", 2)
 		return
-	# They went outside the ring: roll under the ropes after them. (Not in
-	# Over the Top: whoever's outside is out, or still on their way in.)
-	if in_ring_x and not foe_in_ring_x and me.is_on_floor() and match_type != "rumble":
+	# They went outside the ring: walk into the ropes after them to roll
+	# under. (Not in Over the Top: whoever's outside is out, or on their way in.)
+	if me_in and not foe_in and me.is_on_floor() and match_type != "rumble":
 		_hold(toward, 3)
-		_hold("down", 3)
+		if absf(dz) > 10.0:
+			_hold("down" if dz > 0.0 else "up", 3)
 		return
 
 	if match_type == "tag" and _tag_plan(me):
@@ -113,7 +125,7 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 
 	# They're down and we're next to them: go for the pin or a submission.
 	if me.pins_allowed and foe.state == Wrestler.State.KNOCKDOWN and foe._down_on_mat and absf(dx) < Wrestler.PIN_RANGE - 10.0 \
-			and me.is_on_floor() and _cooldown <= 0 and randf() < 0.5:
+			and absf(dz) < Wrestler.HIT_DEPTH and me.is_on_floor() and _cooldown <= 0 and randf() < 0.5:
 		if foe.percent > 80.0 and randf() < 0.6:
 			_hold("down", 3)  # Pin: more likely to stick at high %.
 		_tap("grab")
@@ -121,12 +133,14 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 		return
 
 	# Finisher ready and they're close: do it.
-	if me.finisher_ready() and absf(dx) < Wrestler.FINISHER_RANGE - 10.0 and me.is_on_floor() and _cooldown <= 0:
+	if me.finisher_ready() and absf(dx) < Wrestler.FINISHER_RANGE - 10.0 and absf(dz) < Wrestler.HIT_DEPTH \
+			and me.is_on_floor() and _cooldown <= 0:
 		_tap("finisher")
 		_cooldown = 10
 		return
 	if me.finisher_ready() and me.is_on_floor():
 		_hold(toward, 3)  # Close in for it.
+		_line_up(dz)
 
 	if me.state == Wrestler.State.RUNNING:
 		# Off the ropes: running lariat if they're in front, otherwise stop.
@@ -164,7 +178,12 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 		_tap("heavy")
 		return
 
-	# 4. Get in range.
+	# 4. Get in range, and lined up in depth.
+	if absf(dz) > LINE_UP:
+		_line_up(dz)
+		if absf(dx) > ATTACK_RANGE:
+			_hold(toward, 2)
+		return
 	if absf(dx) > ATTACK_RANGE:
 		_hold(toward, 2)
 		# They're coming off the ropes at us: lariat them on the way in.
@@ -192,7 +211,7 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 			_tap("heavy")  # Stomp!
 		else:
 			_tap("jump")
-			_hold("down", 18)
+			_plan(12, "down", 4)  # (Only briefly: down also walks toward the camera.)
 			_plan(14, "attack", 2)  # Elbow drop!
 	elif foe.global_position.y < me.global_position.y - 60.0:
 		_hold("up", 3)
@@ -217,6 +236,17 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 		else:
 			_hold("up", 3)
 			_tap("heavy")  # Uppercut
+
+
+## Walk toward their depth (up is away from the camera, down toward it).
+func _line_up(dz: float) -> void:
+	if absf(dz) > 6.0:
+		_hold("down" if dz > 0.0 else "up", 2)
+
+
+## Standing in the ring (not out on the floor)?
+func _on_ring(w: Wrestler) -> bool:
+	return w.ring.covers(w.global_position.x, w.depth) and w.global_position.y <= w.ring.global_position.y + 20.0
 
 
 ## Ground throws are on buttons: strike German suplex, heavy DDT, grab Irish
@@ -268,6 +298,7 @@ func _tag_plan(me: Wrestler) -> bool:
 		_wants_tag = false
 		return true
 	_hold("right" if me.apron_spot().x > me.global_position.x else "left", 2)
+	_line_up(Wrestler.APRON_DEPTH - me.depth)
 	return true
 
 
@@ -293,8 +324,11 @@ func _cash_plan(me: Wrestler, foe: Wrestler, dx: float) -> bool:
 	var on_ring := absf(me.global_position.y - ladder.global_position.y) < 10.0
 	if not on_ring:
 		return false  # Get back in the ring first (handled above).
-	if absf(lx) > Wrestler.LADDER_RANGE - 15.0:
-		_hold("right" if lx > 0.0 else "left", 2)
+	var lz := ladder.depth - me.depth
+	if absf(lx) > Wrestler.LADDER_RANGE - 15.0 or absf(lz) > LINE_UP:
+		if absf(lx) > Wrestler.LADDER_RANGE - 15.0:
+			_hold("right" if lx > 0.0 else "left", 2)
+		_line_up(lz)
 		return true
 	if _cooldown > 0:
 		return true
@@ -305,7 +339,7 @@ func _cash_plan(me: Wrestler, foe: Wrestler, dx: float) -> bool:
 			_hold("right" if lx > 0.0 else "left", 2)
 		_tap("attack")
 	else:
-		_tap("up")  # Climb!
+		_tap("jump")  # Climb!
 	return true
 
 
@@ -341,6 +375,7 @@ func _briefcase_ladder(me: Wrestler) -> Item:
 func _recover(me: Wrestler) -> void:
 	var to_center := "right" if me.global_position.x < 640.0 else "left"
 	_hold(to_center, 3)
+	_line_up(-me.depth)
 	if me.velocity.y > 0.0 and me._jumps_left > 0:
 		_tap("jump")
 	elif me.velocity.y > 0.0 and _cfg["knee"] and not me._rising_knee_used:

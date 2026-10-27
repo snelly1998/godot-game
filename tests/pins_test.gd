@@ -26,6 +26,7 @@ func place(a: Vector2, b: Vector2) -> void:
 		w.velocity = Vector2.ZERO; w.state = Wrestler.State.NORMAL; w.pose_override = ""
 		w._set_lying(false); w._tumbling = false; w._invincible_left = 0.0; w.ladder = null
 		w.percent = 0.0
+		w.depth = 0.0; w.depth_velocity = 0.0
 	p1.global_position = a; p2.global_position = b
 	p1.facing = 1; p2.facing = -1
 	main._game_over = false
@@ -125,14 +126,16 @@ func _run() -> void:
 	check(sprang[0] and p1.velocity.x < -200.0 and p1.velocity.y < -500.0 and p1.facing == -1, "springboard off the ropes, back into the ring (vx %.0f, vy %.0f)" % [p1.velocity.x, p1.velocity.y])
 	await wait(80)
 
-	# Turnbuckle: up in the corner climbs it; dive off the top.
+	# Turnbuckle: jump in the corner climbs it; dive off the top.
 	await place(Vector2(p1.ring.rope_right() - 15, 470), Vector2(800, 470))
-	await tap("p1_up")
-	check(p1.state == Wrestler.State.CLIMBING and p1.ladder.kind == Item.Kind.TURNBUCKLE, "up in the corner climbs the turnbuckle")
-	Input.action_press("p1_up"); await wait(50); Input.action_release("p1_up")
+	p1.depth = p1.ring.rope_front() - 20.0
+	await wait(2)
+	await tap("p1_jump")
+	check(p1.state == Wrestler.State.CLIMBING and p1.ladder.kind == Item.Kind.TURNBUCKLE, "jump in the corner climbs the turnbuckle")
 	await wait(3)
 	check(p1.global_position.y < 375.0 and p1.facing == -1, "on top, facing the ring (y %.0f)" % p1.global_position.y)
 	p2.global_position.x = p1.global_position.x - 150
+	p2.depth = p1.depth - 70.0  # The dive comes off the corner on a diagonal.
 	await wait(2)
 	Input.action_press("p1_left")  # Leap toward them.
 	await tap("p1_jump"); await wait(20)

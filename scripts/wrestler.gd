@@ -16,8 +16,14 @@ extends CharacterBody2D
 ##
 ## The ROPES keep you in the ring: run into them to bounce off at full
 ## speed, or get knocked or whipped into them and come flying back.
-## Jump over them, or hold down while walking into them to roll under,
-## to get out to the ringside floor.
+## Jump over them, or keep walking into them to roll under, to get out to
+## the ringside floor.
+##
+## DEPTH: the physics is 2D (left/right and up/down), but wrestlers also walk
+## toward and away from the camera, around the whole ring. That's `depth`
+## (in pixels, + toward the camera, 0 = the middle of the ring), moved by
+## hand alongside the 2D body. Hits only land on someone lined up with you in
+## depth, and the ring only holds you up while you're within its depth.
 
 # Signals let main.gd update the HUD without the wrestler knowing about it.
 signal percent_changed(percent: float)
@@ -95,7 +101,7 @@ enum State {
 @export var double_jump_velocity: float = -640.0
 @export var gravity: float = 1900.0
 @export var max_fall_speed: float = 950.0
-@export var fast_fall_speed: float = 1500.0     ## Tap down in the air.
+@export var fast_fall_speed: float = 1500.0     ## Shield in the air.
 
 @export_group("Combat")
 @export var stocks: int = 3
@@ -277,11 +283,22 @@ const HOLD_DISTANCE := 46.0           ## How far in front a held opponent is.
 const MASH_POWER := 0.08              ## Seconds each button press shaves off a hold.
 const THROW_RECOVERY := 0.15
 const INPUT_BUFFER := 0.1             ## A button pressed this early (say, while landing) still counts.
-const TAP_JUMP_WAIT := 0.05           ## Up jumps after this long, unless strike or heavy comes first (an up attack).
 const BUFFERED := ["jump", "attack", "heavy", "grab", "finisher"]
 const RESPAWN_DELAY := 1.0
 const RESPAWN_INVINCIBILITY := 1.5
 const PUSH_WIDTH := 40.0              ## Wrestlers can't stand closer than this.
+const DEPTH_SPEED := 0.8              ## Walking toward or away from the camera is a bit slower than sideways.
+const BODY_DEPTH := 40.0              ## How thick a wrestler is, front to back (bump into anyone you could hit).
+const HIT_DEPTH := 40.0               ## Hits (and grabs) only reach someone this close in depth.
+const ALIGN_RANGE := 90.0             ## A move slides toward a foe this close in depth while it winds up...
+const ALIGN_SPEED := 400.0            ## ...this fast...
+const ALIGN_CLOSE := 18.0             ## ...until they're this close.
+const AIM_LEAN := 0.45                ## Hold up or down as a hit lands: it launches them that way (radians).
+const ROLL_UNDER_TIME := 0.35         ## Walk into the ropes this long and you roll out under them.
+const DOUBLE_TAP := 0.25              ## Tap left or right twice this fast to run (at the ropes, and off them).
+const BARRICADE_DEPTH := -540.0       ## The crowd barricade behind the ring. Only a big launch clears it.
+const DEPTH_BLAST := 950.0            ## Further than this in depth (into the crowd) and you lose a stock.
+const APRON_DEPTH := -260.0           ## Tag partners wait by the back post.
 const TUMBLE_KNOCKBACK := 600.0       ## Launched harder than this? You land in a knockdown.
 const SLAM_BOUNCE := 380.0            ## How high a slam pops you off the canvas...
 const SLAM_BOUNCE_PER_PERCENT := 1.5  ## ...plus this much per 1%.
@@ -339,9 +356,16 @@ var rope_break_speed: float = ROPE_BREAK_SPEED  ## Lower in the Rumble, so peopl
 var briefcase: Node2D = null            ## Cash Grab: the briefcase hanging over the ring.
 var briefcase_pull: float = 0.0         ## Seconds spent pulling it down (BRIEFCASE_PULL_TIME wins).
 var tint: Color = Color.WHITE           ## A third wrestler with the same look gets tinted.
-var view_depth: float = 0.0             ## Pushes the 3D sprite back (tag partners stand by the back post).
+var depth: float = 0.0                  ## Toward the camera (+) or away (-) from the middle of the ring, in pixels.
+var depth_velocity: float = 0.0
+var ringside: StageBlock                ## The ringside floor. Set by main.gd.
+var _rope_push_time: float = 0.0        ## How long we've been walking into the ropes (long enough = roll under).
+var _rope_pushed: bool = false          ## Pushed into the ropes this frame.
+var _tap_dir: int = 0                   ## Last left (-1) or right (1) tap, for double-tap running...
+var _tap_left: float = 0.0              ## ...and how long a second tap still counts.
 var _reaching: bool = false
 var _last_x: float = 0.0
+var _last_depth: float = 0.0
 var _over_top: bool = false             ## Left the ring over the top rope (not under it).
 var blast_zone := Rect2(-250, -450, 1780, 1400)  ## Set by main.gd.
 var respawn_position := Vector2(640, 100)        ## Set by main.gd.
@@ -382,7 +406,6 @@ var _throw_time: float = 0.0
 var _throw_released: bool = false
 var _hold_jumped: bool = false        ## Jumped while holding someone: air throws.
 var _buffer := {}                      ## Buffered button -> seconds it's still good for.
-var _tap_jump_left: float = 0.0        ## Up was just pressed: jump when this runs out.
 var carry_rotation: float = 0.0       ## Spins us while being suplexed.
 var meter: float = 0.0                 ## Fills as you deal and take damage.
 var signature: String = "signature_boot"         ## Set by Roster.apply().
@@ -466,6 +489,7 @@ func _physics_process(delta: float) -> void:
 		_apply_gravity(delta)
 
 	var previous_x := global_position.x
+	_rope_pushed = false
 	match state:
 		State.NORMAL: _state_normal(delta)
 		State.ATTACK: _state_attack(delta)
@@ -481,6 +505,7 @@ func _physics_process(delta: float) -> void:
 
 	# The holder moves us around while we're grabbed, so skip physics then.
 	if state != State.GRABBED:
+		_update_stage_collision()
 		move_and_slide()
 		# Remember where each fall starts (kept through an air attack's landing).
 		if (is_on_floor() and state != State.ATTACK) or state == State.CLIMBING:
@@ -501,6 +526,10 @@ func _physics_process(delta: float) -> void:
 
 	_push_away_from_others()
 	_check_ropes(previous_x)
+	if state != State.GRABBED and state != State.CLIMBING:
+		_move_in_depth(delta)
+	if not _rope_pushed:
+		_rope_push_time = 0.0
 	_track_ring_exit()
 	_check_blast_zone()
 	queue_redraw()
@@ -510,22 +539,52 @@ func _physics_process(delta: float) -> void:
 
 func _state_normal(delta: float) -> void:
 	var dir := _input_dir() if can_act else 0.0
+	var ddir := _depth_dir() if can_act else 0.0
 
-	# Walk on the ground, drift in the air.
+	# Walk on the ground, drift in the air: sideways and in depth.
 	var accel := ground_accel if is_on_floor() else air_accel
-	velocity.x = move_toward(velocity.x, dir * run_speed, accel * delta)
-	if is_on_floor() and dir != 0.0:
-		facing = 1 if dir > 0.0 else -1
+	var walk := Vector2(dir, ddir * DEPTH_SPEED)
+	if walk.length() > 1.0:
+		walk = walk.normalized()  # Diagonals aren't faster.
+	velocity.x = move_toward(velocity.x, walk.x * run_speed, accel * delta)
+	depth_velocity = move_toward(depth_velocity, walk.y * run_speed, accel * delta)
+	if is_on_floor():
+		if dir != 0.0:
+			facing = 1 if dir > 0.0 else -1
+		else:
+			_face_opponent()  # Not walking sideways: keep squared up to them.
 
 	if not can_act:
 		return
 
-	if is_on_floor() and _rope_behind_push() != 0 and _just_pressed("jump"):  # (Reading jump uses it up, so check it last.)
+	# Double-tap left or right: run. Run into the ropes to bounce off them.
+	for d in [-1, 1]:
+		if is_on_floor() and _raw_just_pressed("right" if d == 1 else "left"):
+			if _tap_dir == d and _tap_left > 0.0 and item == null:
+				_tap_left = 0.0
+				_start_running(d, false)
+				return
+			_tap_dir = d
+			_tap_left = DOUBLE_TAP
+
+	# Next to a ladder, or in a corner: jump climbs it.
+	var climbable: Item = null
+	if is_on_floor() and item == null:
+		climbable = _nearest_turnbuckle()
+		if climbable == null:
+			climbable = _nearest_item(Item.Kind.LADDER, LADDER_RANGE)
+	var rope := _rope_behind_push()
+	if climbable and _just_pressed("jump"):  # (Reading jump uses it up, so check the rest first.)
+		_start_climbing(climbable)
+		return
+	elif is_on_floor() and rope != Vector2.ZERO and _just_pressed("jump"):
 		# Jump while pushing into the ropes: springboard off them, back into
 		# the ring, high enough for a dive.
-		var away := -_rope_behind_push()
-		facing = away
-		velocity = Vector2(away * 360.0, jump_velocity * 1.3)
+		var away := -rope
+		if away.x != 0.0:
+			facing = int(away.x)
+		velocity = Vector2(away.x * 360.0, jump_velocity * 1.3)
+		depth_velocity = away.y * 300.0
 		_jumps_left = 1
 		_ladder_dive = true
 		_air_peak_y = global_position.y
@@ -538,7 +597,8 @@ func _state_normal(delta: float) -> void:
 		_jumps_left -= 1
 		_fast_falling = false
 
-	if _just_pressed("down") and not is_on_floor() and velocity.y > -100.0:
+	# Shield in the air: fast fall. (Down walks toward the camera.)
+	if _raw_just_pressed("shield") and not is_on_floor() and velocity.y > -100.0:
 		_fast_falling = true
 
 	if is_on_floor() and _pressed("shield"):
@@ -555,15 +615,6 @@ func _state_normal(delta: float) -> void:
 		elif _just_pressed("grab"):
 			lose_item()
 		return
-
-	# Next to a ladder (or in a corner): press up to climb it.
-	if is_on_floor() and _just_pressed("up") and not _pressed("attack") and not _pressed("heavy"):
-		var l := _nearest_item(Item.Kind.LADDER, LADDER_RANGE)
-		if l == null:
-			l = _nearest_turnbuckle()
-		if l:
-			_start_climbing(l)
-			return
 
 	# Pick a move from the button and the direction being held, like Smash:
 	# neutral, side, up or down each give a different move.
@@ -615,7 +666,7 @@ func _nearest_item(kind: Item.Kind, reach: float) -> Item:
 		var it := node as Item
 		if it.kind != kind or not it.is_standing():
 			continue
-		if absf(it.global_position.y - global_position.y) > 30.0:
+		if absf(it.global_position.y - global_position.y) > 30.0 or absf(it.depth - depth) > HIT_DEPTH:
 			continue
 		var d := absf(it.global_position.x - global_position.x)
 		if d <= best_d:
@@ -637,30 +688,49 @@ func _nearest_turnbuckle() -> Item:
 	for node in get_tree().get_nodes_in_group("turnbuckles"):
 		var t := node as Item
 		if absf(t.global_position.x - global_position.x) < TURNBUCKLE_RANGE \
+				and absf(t.depth - depth) < TURNBUCKLE_RANGE \
 				and absf(t.global_position.y - global_position.y) < 10.0:
 			return t
 	return null
 
 
-## 1 or -1 if we're right by the ropes on that side and pushing into them.
-func _rope_behind_push() -> int:
-	if ring == null or absf(global_position.y - ring.global_position.y) > 5.0:
-		return 0
+## Which ropes we're right by and pushing into: (1, 0) for the right-hand
+## ropes, (-1, 0) the left, (0, 1) the front, (0, -1) the back, or zero.
+func _rope_behind_push() -> Vector2:
+	if ring == null or absf(global_position.y - ring.global_position.y) > 5.0 \
+			or not ring.inside_ropes(global_position.x, depth):
+		return Vector2.ZERO
 	var dir := _input_dir()
+	var ddir := _depth_dir()
 	if dir > 0.0 and ring.rope_right() - global_position.x < SPRINGBOARD_RANGE:
-		return 1
+		return Vector2(1, 0)
 	if dir < 0.0 and global_position.x - ring.rope_left() < SPRINGBOARD_RANGE:
-		return -1
-	return 0
+		return Vector2(-1, 0)
+	if ddir > 0.0 and ring.rope_front() - depth < SPRINGBOARD_RANGE:
+		return Vector2(0, 1)
+	if ddir < 0.0 and depth - ring.rope_back() < SPRINGBOARD_RANGE:
+		return Vector2(0, -1)
+	return Vector2.ZERO
+
+
+## Turn to face whoever we're fighting (unless they're right on top of us).
+func _face_opponent() -> void:
+	if opponent and opponent.is_in_play() and absf(opponent.global_position.x - global_position.x) > 8.0:
+		facing = 1 if opponent.global_position.x > global_position.x else -1
 
 
 func _start_climbing(l: Item) -> void:
 	ladder = l
 	state = State.CLIMBING
 	velocity = Vector2.ZERO
+	depth_velocity = 0.0
+	depth = l.depth
 	# Climb the leg on our side, facing the ladder.
 	_ladder_side = 1 if global_position.x > l.global_position.x else -1
 	facing = -_ladder_side
+	if l.kind == Item.Kind.TURNBUCKLE:
+		global_position.y = l.top_y()  # Straight up onto the top rope.
+		facing = _ladder_side
 	global_position.x = l.climb_x(_ladder_side, global_position.y)
 
 
@@ -706,6 +776,8 @@ func _state_climbing() -> void:
 
 
 func _leave_ladder(jump: float) -> void:
+	if jump != 0.0 and ladder and is_instance_valid(ladder) and ladder.kind == Item.Kind.TURNBUCKLE:
+		depth_velocity = -signf(ladder.depth) * 160.0  # Off the corner and into the ring.
 	ladder = null
 	_reaching = false
 	briefcase_pull = 0.0
@@ -733,6 +805,7 @@ func _state_running(delta: float) -> void:
 		state = State.NORMAL
 		return
 	velocity.x = facing * ROPE_RUN_SPEED
+	depth_velocity = 0.0
 
 	# Whipped wrestlers just run. Everyone else can act out of a run.
 	if _whipped or not can_act:
@@ -773,6 +846,8 @@ func _start_move(move_name: String) -> void:
 	var dir := _input_dir()
 	if dir != 0.0 and state != State.RUNNING:
 		facing = 1 if dir > 0.0 else -1
+	elif state == State.NORMAL and is_on_floor():
+		_face_opponent()
 	state = State.ATTACK
 
 	# Move the hitbox to where this attack lands (flipped to our facing).
@@ -794,12 +869,32 @@ func _state_attack(delta: float) -> void:
 
 	var startup: float = _move["startup"]
 	var active_end: float = startup + float(_move["active"])
+	if _move_time < active_end and not _move_connected:
+		_line_up_with_target(delta)
 	if current_move == "chair_shot":
 		hitbox_shape.position = chair_center()  # The chair is the hitbox.
 	if is_hitbox_active() and not _move_connected:
 		_check_hitbox()
 	if _move_time >= active_end + float(_move["recovery"]):
 		state = State.NORMAL
+
+
+## Winding up at someone a little off our line? Slide toward them in depth,
+## so attacks don't whiff by a hair.
+func _line_up_with_target(delta: float) -> void:
+	var best: Wrestler = null
+	var best_d := ALIGN_RANGE
+	for o in foes():
+		var dx := (o.global_position.x - global_position.x) * facing
+		var dz := absf(o.depth - depth)
+		if dx > -10.0 and dx < 220.0 and dz < best_d:
+			best = o
+			best_d = dz
+	if best and best_d > ALIGN_CLOSE:
+		# Close enough to hit, not dead center: an off-center hit still
+		# sends them off at a slight angle.
+		var target := best.depth - signf(best.depth - depth) * ALIGN_CLOSE
+		depth = move_toward(depth, target, ALIGN_SPEED * delta)
 
 
 ## How far into the current move we are, in seconds.
@@ -862,6 +957,8 @@ func _check_hitbox() -> void:
 		var target := area.get_parent() as Wrestler
 		if target == null or not is_foe(target):
 			continue  # No hitting your own tag partner.
+		if absf(target.depth - depth) > HIT_DEPTH:
+			continue  # Lined up sideways, but they're in front of or behind us.
 		if _move["type"] == "grab":
 			if target.can_be_grabbed():
 				_start_holding(target)
@@ -895,7 +992,7 @@ func _check_ladder_hit() -> void:
 	r.position += global_position
 	for node in get_tree().get_nodes_in_group("items"):
 		var l := node as Item
-		if l.kind != Item.Kind.LADDER or not l.is_standing() or l == ladder:
+		if l.kind != Item.Kind.LADDER or not l.is_standing() or l == ladder or absf(l.depth - depth) > HIT_DEPTH:
 			continue
 		var box := Rect2(l.global_position - Vector2(l.size().x / 2.0, l.size().y), l.size())
 		if r.intersects(box):
@@ -975,7 +1072,8 @@ func _try_finisher() -> void:
 	var best: Wrestler = null
 	var best_d := FINISHER_RANGE
 	for o in foes():
-		if o.state == State.GRABBED or o.state == State.GETUP or absf(o.global_position.y - global_position.y) > 40.0:
+		if o.state == State.GRABBED or o.state == State.GETUP or absf(o.global_position.y - global_position.y) > 40.0 \
+				or absf(o.depth - depth) > HIT_DEPTH * 1.5:
 			continue
 		var d := absf(o.global_position.x - global_position.x)
 		if d <= best_d:
@@ -1009,8 +1107,12 @@ func _start_finisher(target: Wrestler) -> void:
 		var lo := ring.rope_left() + (back if facing == 1 else front)
 		var hi := ring.rope_right() - (front if facing == 1 else back)
 		_cinematic_anchor.x = clampf(_cinematic_anchor.x, lo, hi)
+	if ring and ring.inside_ropes(global_position.x, depth):
+		depth = clampf(depth, ring.rope_back() + 40.0, ring.rope_front() - 40.0)
+	target.depth = depth  # The whole show happens on our line.
 	for w in [self, target]:
 		w.velocity = Vector2.ZERO
+		w.depth_velocity = 0.0
 		w.lose_item()
 		w.ladder = null
 		w._set_lying(false)
@@ -1086,6 +1188,7 @@ func _pin_target() -> Wrestler:
 	for o in foes():
 		if o.state == State.KNOCKDOWN and o._down_on_mat \
 				and absf(o.global_position.x - global_position.x) < PIN_RANGE \
+				and absf(o.depth - depth) < HIT_DEPTH * 1.5 \
 				and absf(o.global_position.y - global_position.y) < 20.0:
 			return o
 	return null
@@ -1118,6 +1221,9 @@ func _begin_hold(target: Wrestler, my_state: State, their_state: State, needed: 
 	facing = 1 if target.global_position.x >= global_position.x else -1
 	velocity = Vector2.ZERO
 	target.velocity = Vector2.ZERO
+	depth_velocity = 0.0
+	target.depth_velocity = 0.0
+	depth = target.depth
 	target.state = their_state
 	target._escape = 0.0
 	target._escape_needed = needed
@@ -1279,6 +1385,7 @@ func _state_holding(delta: float) -> void:
 		_start_throw("falling_powerbomb")
 		return
 	_held.global_position = global_position + Vector2(HOLD_DISTANCE * facing, -8.0 if airborne else 0.0)
+	_held.depth = depth
 
 	# Hold too long (or get mashed out of) and they break free.
 	_hold_left -= delta
@@ -1325,6 +1432,7 @@ func _start_holding(target: Wrestler) -> void:
 	state = State.HOLDING
 	_hold_jumped = false
 	velocity = Vector2.ZERO
+	depth_velocity = 0.0
 	# Higher percent = harder to escape, like in Smash.
 	_hold_left = 0.9 + target.percent * 0.01
 	target.become_grabbed(self)
@@ -1361,6 +1469,7 @@ func _state_throwing(delta: float) -> void:
 		if _held:
 			var t := clampf(_throw_time / duration, 0.0, 1.0)
 			_held.global_position = global_position + _carry_offset(t)
+			_held.depth = depth
 		var done := _throw_time >= duration
 		if until_landing:
 			# Air slams land when we do (or after a while, if we never land).
@@ -1511,6 +1620,13 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 			+ percent * float(move["knockback_growth"])) / weight
 	var angle := deg_to_rad(float(move["angle"]))
 	velocity = Vector2(cos(angle) * attacker.facing, -sin(angle)) * knockback
+	# Hit from a little in front or behind? The launch leans that way too,
+	# so you can send someone over the front or back ropes.
+	var lean := atan2(depth - attacker.depth, maxf(absf(global_position.x - attacker.global_position.x), 60.0))
+	if attacker != self and not is_throw:
+		lean = clampf(lean + attacker._depth_dir() * AIM_LEAN, -0.8, 0.8)
+	depth_velocity = absf(velocity.x) * sin(lean)
+	velocity.x *= cos(lean)
 	if is_on_floor() and velocity.y > 0.0:
 		velocity.y *= -0.6  # Spiked into the floor: bounce off it.
 
@@ -1693,6 +1809,7 @@ func _break_shield() -> void:
 
 
 func _update_timers(delta: float) -> void:
+	_tap_left = maxf(_tap_left - delta, 0.0)
 	if _finisher_ready_left > 0.0:
 		_finisher_ready_left -= delta
 		if _finisher_ready_left <= 0.0:
@@ -1713,7 +1830,7 @@ func _push_away_from_others() -> void:
 			continue
 		var dx := global_position.x - other.global_position.x
 		var dy := absf(global_position.y - other.global_position.y)
-		if absf(dx) < PUSH_WIDTH and dy < BODY_SIZE.y:
+		if absf(dx) < PUSH_WIDTH and dy < BODY_SIZE.y and absf(depth - other.depth) < BODY_DEPTH:
 			var side := signf(dx) if dx != 0.0 else float(-facing)
 			# move_and_collide so we can't get pushed through a wall or floor.
 			move_and_collide(Vector2(side * (PUSH_WIDTH - absf(dx)) * 0.5, 0))
@@ -1727,6 +1844,8 @@ func _check_ropes(previous_x: float) -> void:
 		return
 	if not ring.is_below_top_rope(global_position.y):
 		return  # Jumped over the ropes (or down on the floor outside).
+	if depth <= ring.rope_back() or depth >= ring.rope_front():
+		return  # Outside the front or back ropes: these ones don't reach.
 
 	var half := BODY_SIZE.x / 2.0
 	var side := 0  # Which rope we just hit: -1 left, 1 right.
@@ -1737,11 +1856,11 @@ func _check_ropes(previous_x: float) -> void:
 	if side == 0:
 		return
 
-	# Hold down while walking into the ropes to roll under them.
-	if state == State.NORMAL and can_act and _pressed("down"):
+	# Keep walking into the ropes to roll under them.
+	if _rolling_under(_input_dir() * side > 0.0):
 		return
 	# A big enough hit sends you sailing over the top rope.
-	if state == State.HITSTUN and velocity.length() > rope_break_speed:
+	if state == State.HITSTUN and Vector3(velocity.x, velocity.y, depth_velocity).length() > rope_break_speed:
 		return
 
 	global_position.x = (ring.rope_right() - half) if side == 1 else (ring.rope_left() + half)
@@ -1754,13 +1873,77 @@ func _check_ropes(previous_x: float) -> void:
 			_start_running(-side, _whipped)
 			if _whipped:
 				_run_left = WHIP_RECOVER_TIME
-		State.NORMAL:
-			if velocity.x * side >= run_speed * 0.9 and is_on_floor():
-				_start_running(-side, false)  # Ran into them: bounce off!
-			else:
-				velocity.x = 0.0
 		_:
 			velocity.x = 0.0
+
+
+## Walking into the ropes: true once we've kept at it long enough to roll under.
+func _rolling_under(pushing: bool) -> bool:
+	if state != State.NORMAL or not can_act or not pushing or not is_on_floor():
+		return false
+	_rope_pushed = true
+	_rope_push_time += get_physics_process_delta_time()
+	return _rope_push_time >= ROLL_UNDER_TIME
+
+
+## Use the ring's collision only while we're within its depth. Off the front
+## or back of it, we drop past it to the ringside floor (and past the end of
+## the floor, into the void).
+func _update_stage_collision() -> void:
+	if ring:
+		set_collision_mask_value(2, absf(depth) <= ring.depth / 2.0)
+	if ringside:
+		set_collision_mask_value(1, absf(depth) <= ringside.depth / 2.0)
+
+
+## Move toward or away from the camera. The ring's apron is a wall from the
+## floor (jump up onto it), the front and back ropes work like the side ones,
+## and the crowd barricade stops anyone who isn't flying.
+func _move_in_depth(delta: float) -> void:
+	if state != State.NORMAL:
+		var drag := ground_accel * (0.5 if state == State.ATTACK else 1.0) if is_on_floor() else 250.0
+		depth_velocity = move_toward(depth_velocity, 0.0, drag * delta)
+	var before := depth
+	depth += depth_velocity * delta
+	if ring == null:
+		return
+	var edge := ring.depth / 2.0
+	var beside_ring := absf(global_position.x - ring.global_position.x) < ring.width / 2.0 + BODY_SIZE.x / 2.0
+	if beside_ring and absf(before) > edge and absf(depth) <= edge and global_position.y > ring.global_position.y + 2.0:
+		depth = signf(before) * (edge + 1.0)  # Bumped into the apron.
+		depth_velocity = 0.0
+	if depth < BARRICADE_DEPTH and before >= BARRICADE_DEPTH:
+		var flying := state == State.HITSTUN and absf(depth_velocity) > rope_break_speed * 0.6
+		if not flying:
+			depth = BARRICADE_DEPTH
+			depth_velocity = 0.0
+	_check_depth_ropes(before)
+
+
+## The front and back ropes: same as the side ones (see _check_ropes()).
+func _check_depth_ropes(before: float) -> void:
+	if state == State.GRABBED or not ring.is_below_top_rope(global_position.y):
+		return
+	if global_position.x <= ring.rope_left() or global_position.x >= ring.rope_right():
+		return
+	var half := BODY_DEPTH / 2.0
+	var side := 0
+	if before + half <= ring.rope_front() and depth + half > ring.rope_front():
+		side = 1
+	elif before - half >= ring.rope_back() and depth - half < ring.rope_back():
+		side = -1
+	if side == 0:
+		return
+	if _rolling_under(_depth_dir() * side > 0.0):
+		return
+	if state == State.HITSTUN and Vector3(velocity.x, velocity.y, depth_velocity).length() > rope_break_speed:
+		return
+	depth = (ring.rope_front() - half) if side == 1 else (ring.rope_back() + half)
+	ring.shake_ropes()
+	if state == State.HITSTUN or state == State.DIZZY:
+		depth_velocity = -depth_velocity * ROPE_BOUNCE
+	else:
+		depth_velocity = 0.0
 
 
 func _is_busy() -> bool:
@@ -1768,7 +1951,7 @@ func _is_busy() -> bool:
 
 
 func _check_blast_zone() -> void:
-	if state != State.GRABBED and not blast_zone.has_point(global_position):
+	if state != State.GRABBED and (not blast_zone.has_point(global_position) or absf(depth) > DEPTH_BLAST):
 		_lose_stock()
 
 
@@ -1805,6 +1988,8 @@ func _respawn() -> void:
 		return
 	global_position = respawn_position
 	velocity = Vector2.ZERO
+	depth = 0.0
+	depth_velocity = 0.0
 	percent = 0.0
 	percent_changed.emit(percent)
 	_shield_hp = max_shield
@@ -1848,7 +2033,7 @@ func _update_target() -> void:
 	var best: Wrestler = null
 	var best_d := INF
 	for w in foes():
-		var d := global_position.distance_squared_to(w.global_position)
+		var d := global_position.distance_squared_to(w.global_position) + pow(w.depth - depth, 2.0)
 		if d < best_d:
 			best = w
 			best_d = d
@@ -1858,7 +2043,8 @@ func _update_target() -> void:
 
 func _foe_within(reach: float) -> bool:
 	for w in foes():
-		if absf(w.global_position.x - global_position.x) < reach and absf(w.global_position.y - global_position.y) < 40.0:
+		if absf(w.global_position.x - global_position.x) < reach and absf(w.global_position.y - global_position.y) < 40.0 \
+				and absf(w.depth - depth) < reach:
 			return true
 	return false
 
@@ -1875,7 +2061,7 @@ func can_tag() -> bool:
 		return false
 	if absf(global_position.y - ring.global_position.y) > 5.0:
 		return false
-	return absf(global_position.x - apron_spot().x) < TAG_RANGE
+	return absf(global_position.x - apron_spot().x) < TAG_RANGE and absf(depth - APRON_DEPTH) < TAG_RANGE
 
 
 ## Tag! We step out onto the apron and our partner comes over the top rope.
@@ -1897,15 +2083,16 @@ func go_to_apron() -> void:
 	pose_override = ""
 	carry_rotation = 0.0
 	velocity = Vector2.ZERO
+	depth_velocity = 0.0
 	global_position = apron_spot()
+	depth = APRON_DEPTH  # By the back post, holding the tag rope.
 	facing = -corner
-	view_depth = -2.6  # By the back post, holding the tag rope.
 	state = State.APRON
 
 
 ## Hop over the top rope into the ring, briefly untouchable.
 func enter_from_apron() -> void:
-	view_depth = 0.0
+	depth = APRON_DEPTH
 	global_position = apron_spot() + Vector2(0, -100)
 	velocity = Vector2(-corner * 260.0, -420.0)
 	facing = -corner
@@ -1936,9 +2123,10 @@ func _track_ring_exit() -> void:
 	var x := global_position.x
 	if ring == null:
 		return
-	var inside := x > ring.rope_left() and x < ring.rope_right()
-	var was_inside := _last_x > ring.rope_left() and _last_x < ring.rope_right()
+	var inside := ring.inside_ropes(x, depth)
+	var was_inside := ring.inside_ropes(_last_x, _last_depth)
 	_last_x = x
+	_last_depth = depth
 	var at_ring_level := global_position.y <= ring.global_position.y + 2.0
 	if inside and is_on_floor() and at_ring_level:
 		_over_top = false  # Back in the ring.
@@ -1959,7 +2147,7 @@ func can_reach_briefcase() -> bool:
 		return false
 	if global_position.y > ladder.top_y() + 2.0:
 		return false
-	return absf(global_position.x - briefcase.global_position.x) < BRIEFCASE_REACH \
+	return absf(global_position.x - briefcase.global_position.x) < BRIEFCASE_REACH and absf(depth) < BRIEFCASE_REACH \
 			and absf(global_position.y - 120.0 - briefcase.global_position.y) < 40.0
 
 
@@ -1999,6 +2187,13 @@ func _input_dir() -> float:
 	return Input.get_axis(player_prefix + "left", player_prefix + "right")
 
 
+## Down (toward the camera) is +1, up is -1.
+func _depth_dir() -> float:
+	if brain:
+		return brain.depth_axis()
+	return Input.get_axis(player_prefix + "up", player_prefix + "down")
+
+
 func _pressed(action: String) -> bool:
 	if brain:
 		return brain.is_pressed(action)
@@ -2006,8 +2201,8 @@ func _pressed(action: String) -> bool:
 
 
 ## A new press this frame. Buttons in BUFFERED also count if they were
-## pressed a moment ago and nothing has used them yet, and pushing up counts
-## as jump (tap-jump, like Smash). Reading a buffered press uses it up.
+## pressed a moment ago and nothing has used them yet. Reading a buffered
+## press uses it up.
 func _just_pressed(action: String) -> bool:
 	if action in BUFFERED:
 		return _buffer.erase(action)
@@ -2029,22 +2224,11 @@ func _read_buttons(delta: float) -> void:
 	for action in BUFFERED:
 		if _raw_just_pressed(action):
 			_buffer[action] = INPUT_BUFFER
-	# Tap-jump: up jumps, unless strike or heavy comes right after it (that's
-	# an up attack) or up was for climbing a ladder.
-	if _raw_just_pressed("up"):
-		_tap_jump_left = TAP_JUMP_WAIT
-	elif _tap_jump_left > 0.0:
-		_tap_jump_left -= delta
-		if _buffer.has("attack") or _buffer.has("heavy") or state == State.CLIMBING:
-			_tap_jump_left = 0.0
-		elif _tap_jump_left <= 0.0:
-			_buffer["jump"] = INPUT_BUFFER
 
 
 ## Forget buffered presses (after a hit, say, so nothing old fires later).
 func _clear_buttons() -> void:
 	_buffer.clear()
-	_tap_jump_left = 0.0
 
 
 # -------------------------------------------------------------- drawing

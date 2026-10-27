@@ -29,10 +29,10 @@ func _process(_delta: float) -> void:
 	if not is_instance_valid(item):
 		queue_free()
 		return
-	position = Arena.to_3d(item.global_position)
+	position = Arena.to_3d(item.global_position, item.depth)
 	# Chairs sit just in front of the wrestlers; tables and ladders just behind,
 	# so you can see who's on them.
-	position.z = 0.05 if item.kind == Item.Kind.CHAIR else -0.05
+	position.z += 0.05 if item.kind == Item.Kind.CHAIR else -0.05
 	var broken := item.mode == Item.Mode.BROKEN
 	if item.kind == Item.Kind.CHAIR:
 		var upright := item.mode == Item.Mode.CARRIED or item.mode == Item.Mode.THROWN or broken

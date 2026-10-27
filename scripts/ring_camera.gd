@@ -1,11 +1,13 @@
 class_name RingCamera
 extends Camera3D
-## Follows both wrestlers like a TV camera: keeps them in frame, pulls back
-## when they're far apart, and shakes on big hits.
+## Follows the wrestlers like a TV camera: keeps them in frame, pulls back
+## when they're far apart, and shakes on big hits. It looks down on the ring
+## at an angle, so you can see how far toward or away from it everyone is.
 
 @export var min_distance: float = 5.5
 @export var max_distance: float = 10.0
-@export var height: float = 1.1           ## How far above the action the camera sits.
+@export var height: float = 1.1           ## How far above the action the camera sits...
+@export var tilt: float = 0.42            ## ...plus this much per meter away, so it looks down on the ring.
 @export var follow_speed: float = 3.0     ## Higher = snappier.
 
 var wrestlers: Array = []                 ## Set by arena.gd.
@@ -24,7 +26,7 @@ func _process(delta: float) -> void:
 	var points: Array[Vector3] = []
 	for w in wrestlers:
 		if w.is_in_play():
-			points.append(Arena.to_3d(w.global_position) + Vector3(0, 0.6, 0))
+			points.append(Arena.to_3d(w.global_position, w.depth) + Vector3(0, 0.6, 0))
 	for p in extra_points:
 		points.append(p)
 	if points.is_empty():
@@ -38,7 +40,8 @@ func _process(delta: float) -> void:
 	var center := (low + high) / 2.0
 	center.x = clampf(center.x, -4.5, 4.5)   # Don't chase people off into the void.
 	center.y = clampf(center.y, -1.0, 3.0)
-	var spread := maxf(high.x - low.x, (high.y - low.y) * 1.6)
+	center.z = clampf(center.z, -2.5, 3.0)
+	var spread := maxf(maxf(high.x - low.x, (high.y - low.y) * 1.6), (high.z - low.z) * 1.4)
 	var target_distance := clampf(min_distance + spread * 0.5, min_distance, max_distance)
 	if cinematic:
 		target_distance = min_distance * 0.62 + spread * 0.55
@@ -48,7 +51,7 @@ func _process(delta: float) -> void:
 	_focus = _focus.lerp(center, t)
 	_distance = lerpf(_distance, target_distance, t)
 
-	position = _focus + Vector3(0, height + _distance * 0.12, _distance)
+	position = _focus + Vector3(0, height + _distance * tilt, _distance)
 	look_at(_focus + Vector3(0, 0.1, 0))
 
 	# Screen shake. Squaring the trauma makes small hits subtle, big ones wild.

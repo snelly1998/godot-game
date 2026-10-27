@@ -106,7 +106,7 @@ func _refresh() -> void:
 		var slot: int = key[0]
 		var control: String = key[1]
 		_buttons[key].text = GameSettings.key_names(slot, control) if key[2] else GameSettings.pad_names(slot, control)
-	_hint.text = "Pick a box, then press the new key or button. Up also jumps. Saved automatically."
+	_hint.text = "Pick a box, then press the new key or button. Up and down walk around the ring. Saved automatically."
 
 
 func _button(text: String, action: Callable) -> Button:
