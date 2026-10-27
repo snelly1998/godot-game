@@ -153,7 +153,7 @@ func _land() -> void:
 func _check_thrown_hit() -> void:
 	for node in get_tree().get_nodes_in_group("wrestlers"):
 		var w := node as Wrestler
-		if w == thrower or not w.is_in_play():
+		if w == thrower or not w.is_in_play() or (thrower and not thrower.is_foe(w)):
 			continue
 		var r := Rect2(w.global_position - Vector2(22, 100), Vector2(44, 100))
 		if r.has_point(global_position + Vector2(0, -size().y / 2.0)):

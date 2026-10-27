@@ -25,6 +25,9 @@ var _side_ropes: Array[Node3D] = []   ## Left and right rope sets, which wobble.
 var _ring: StageBlock
 var _crowd: Array[Sprite3D] = []
 var _cheer: float = 0.0
+var _briefcase: Node2D
+var _briefcase_view: Node3D
+var _cable: MeshInstance3D
 
 @onready var camera: RingCamera = $Camera3D
 
@@ -40,11 +43,34 @@ func setup(ring: StageBlock, ringside_floor: StageBlock, wrestlers: Array) -> vo
 	_build_ring(ring)
 	_build_floor(ringside_floor)
 	_build_crowd(ringside_floor)
+	camera.wrestlers = []
 	for w in wrestlers:
-		var view: WrestlerView = wrestler_view_scene.instantiate()
-		view.wrestler = w
-		add_child(view)
-	camera.wrestlers = wrestlers
+		add_wrestler(w)
+
+
+## Show a wrestler (main.gd calls this for Over the Top's late entrants too).
+func add_wrestler(w: Wrestler) -> void:
+	var view: WrestlerView = wrestler_view_scene.instantiate()
+	view.wrestler = w
+	add_child(view)
+	camera.wrestlers.append(w)
+
+
+## Cash Grab: a silver briefcase on a cable over the ring. It follows the 2D
+## `briefcase` node, and the cable goes once someone pulls it down.
+func add_briefcase(briefcase: Node2D) -> void:
+	_briefcase = briefcase
+	_briefcase_view = Node3D.new()
+	add_child(_briefcase_view)
+	var case := _box(Vector3(0.5, 0.36, 0.14), Vector3.ZERO, Color(0.75, 0.77, 0.8))
+	case.reparent(_briefcase_view, false)
+	(case.mesh.material as StandardMaterial3D).metallic = 0.8
+	(case.mesh.material as StandardMaterial3D).roughness = 0.3
+	var trim := _box(Vector3(0.52, 0.05, 0.16), Vector3(0, 0.05, 0), Color(0.2, 0.55, 0.25))
+	trim.reparent(_briefcase_view, false)
+	var handle := _box(Vector3(0.16, 0.06, 0.04), Vector3(0, 0.22, 0), Color(0.1, 0.1, 0.1))
+	handle.reparent(_briefcase_view, false)
+	_cable = _cylinder(0.012, 4.0, Vector3(0, 2.25, 0), Color(0.15, 0.15, 0.15), _briefcase_view)
 
 
 ## Show a chair, table or ladder that just dropped into the match.
@@ -71,6 +97,11 @@ func _process(delta: float) -> void:
 	for i in _crowd.size():
 		var row_bob := absf(sin(t * (2.0 + _cheer * 8.0) + i * 1.7)) * (0.03 + _cheer * 0.25)
 		_crowd[i].position.y = _crowd[i].get_meta("base_y") + row_bob
+	if _briefcase:
+		var hanging: bool = _briefcase.get_meta("hanging", true)
+		_briefcase_view.position = to_3d(_briefcase.global_position) + Vector3(0, 0.18, 0)
+		_briefcase_view.rotation.z = sin(t * 1.3) * 0.05 if hanging else 0.0  # Swings a little on its cable.
+		_cable.visible = hanging
 
 
 # ------------------------------------------------------------ building
