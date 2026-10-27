@@ -208,6 +208,49 @@ POSES += [
                     bel=(16, 17), bha=(12, 13), fkn=(32, 26), fft=(29, 33), bkn=(31, 29), bft=(28, 36))),
     ("legdrop_wind", P(head=(20, 12), neck=(21, 19), hip=(23, 31), fsh=(22, 20), bsh=(20, 20), fel=(16, 21), fha=(11, 18),
                     bel=(15, 23), bha=(10, 21), bkn=(22, 38), bft=(21, 45), fkn=(30, 24), fft=(35, 16))),
+    # Finisher poses (finishers.gd).
+    # Hanging from a rope by both hands, body straight: the game swings it round (the 619).
+    ("swing",     P(head=(24, 11), neck=(24, 17), hip=(24, 31), fsh=(26, 19), fel=(26, 11), fha=(26, 3),
+                    bsh=(22, 19), bel=(23, 11), bha=(24, 3), bhip=(23, 31), bkn=(23, 38), bft=(23, 45),
+                    fhip=(25, 31), fkn=(25, 38), fft=(25, 45))),
+    # ...and snapping one leg out at the bottom of the swing.
+    ("swing_kick", P(head=(24, 11), neck=(24, 17), hip=(24, 31), fsh=(26, 19), fel=(26, 11), fha=(26, 3),
+                    bsh=(22, 19), bel=(23, 11), bha=(24, 3), bhip=(23, 31), bkn=(22, 38), bft=(21, 45),
+                    fhip=(25, 31), fkn=(31, 36), fft=(38, 40))),
+    # Doubled over, dazed, arms hanging (caught in the ropes).
+    ("doubled",   P(head=(35, 28), neck=(31, 24), hip=(21, 31), fsh=(31, 25), bsh=(29, 24), fel=(32, 32), fha=(33, 38),
+                    bel=(30, 31), bha=(31, 37), bhip=(20, 31), bkn=(19, 38), bft=(18, 45), fhip=(22, 31), fkn=(25, 38),
+                    fft=(25, 45), eye=(1, 2))),
+    # Flying flat, belly down, arms and legs out: a splash.
+    ("splash",    P(head=(40, 25), neck=(34, 26), hip=(19, 27), bsh=(33, 25), fsh=(34, 27), fel=(38, 20), fha=(43, 16),
+                    bel=(37, 31), bha=(42, 35), bhip=(19, 27), bkn=(12, 23), bft=(5, 20), fhip=(19, 28), fkn=(12, 31),
+                    fft=(5, 34), eye=None, hair="right")),
+    # Hand signs up at the face for the crowd.
+    ("sign",      P(head=(24, 10), fel=(30, 18), fha=(29, 11), bel=(27, 21), bha=(30, 15),
+                    bkn=(19, 38), bft=(16, 45), fkn=(29, 38), fft=(32, 45))),
+    # Double biceps.
+    ("flex",      P(head=(24, 10), fsh=(27, 19), fel=(32, 18), fha=(32, 11), bsh=(21, 19), bel=(16, 18), bha=(16, 11),
+                    bkn=(19, 38), bft=(16, 45), fkn=(29, 38), fft=(32, 45))),
+    # Pointing (or wagging a finger) straight at someone.
+    ("point",     P(head=(25, 10), fel=(32, 16), fha=(39, 13), bel=(19, 24), bha=(22, 29),
+                    bkn=(20, 38), bft=(18, 45), fkn=(28, 38), fft=(31, 45))),
+    # Pointing up at the sky.
+    ("point_up",  P(head=(24, 10), fel=(27, 11), fha=(28, 2), bel=(19, 24), bha=(21, 29))),
+    # Crouched on the top rope, arms out for balance.
+    ("perch",     P(head=(26, 15), neck=(25, 22), hip=(23, 35), fsh=(27, 23), bsh=(23, 23), fel=(33, 21), fha=(39, 18),
+                    bel=(18, 22), bha=(12, 19), fhip=(24, 36), bhip=(22, 36), fkn=(30, 39), fft=(28, 45),
+                    bkn=(17, 40), bft=(19, 45))),
+    # Powering up: fists clenched in front, knees bent, shaking with it.
+    ("hulk",      P(head=(25, 12), neck=(24, 19), hip=(24, 32), fsh=(27, 21), bsh=(21, 21), fel=(31, 26), fha=(28, 21),
+                    bel=(17, 26), bha=(21, 22), fhip=(25, 33), bhip=(23, 33), bkn=(18, 39), bft=(15, 45),
+                    fkn=(30, 39), fft=(33, 45))),
+    # Arms wrapped round someone held sideways across the chest, leaning back.
+    ("cradle",    P(head=(22, 11), neck=(22, 18), hip=(24, 31), fsh=(24, 20), bsh=(21, 20), fel=(31, 25), fha=(36, 20),
+                    bel=(29, 27), bha=(35, 24), bkn=(19, 38), bft=(16, 45), fkn=(29, 38), fft=(32, 45))),
+    # Down on one knee, arms driven into the mat: the end of a slam.
+    ("slam_kneel", P(head=(33, 22), neck=(29, 26), hip=(22, 36), fsh=(30, 27), bsh=(28, 27), fel=(36, 32), fha=(41, 37),
+                    bel=(34, 34), bha=(39, 39), fhip=(23, 37), fkn=(30, 38), fft=(30, 45), bhip=(21, 37),
+                    bkn=(17, 45), bft=(9, 45))),
 ]
 
 def draw(pose, trunks, boots, mask, look=None):
