@@ -148,5 +148,42 @@ func _run() -> void:
 	check(low > 0.0 and p2.percent > low * 1.8, "elbow drop off the ladder hits much harder (%s%% vs %s%%)" % [p2.percent, low])
 	check(flyer[0] > 0.0 and p2.state in [Wrestler.State.KNOCKDOWN, Wrestler.State.GETUP], "a big dive flattens them (bonus %.2f)" % flyer[0])
 
+	# Knocking the ladder over
+	await clear_items()
+	await place(Vector2(520, 470), Vector2(900, 470))
+	ladder = main.spawn_item(Item.Kind.LADDER, Vector2(600, 300))
+	await wait(40)
+	await tap("p1_attack"); await wait(14)
+	check(ladder.mode == Item.Mode.RESTING and ladder.shake > 0.0, "one jab just rocks the ladder")
+	await tap("p1_attack"); await wait(14)
+	await tap("p1_attack"); await wait(6)
+	check(ladder.mode == Item.Mode.TOPPLING and ladder.topple_dir == 1, "three jabs knock it over, away from you")
+	var crashed := [false]
+	ladder.toppled.connect(func(): crashed[0] = true)
+	await wait(60)
+	check(crashed[0], "it crashes down onto the mat")
+	await clear_items()
+
+	# Dropkick it with someone on top: they fly off and get hurt
+	await place(Vector2(440, 470), Vector2(900, 470))
+	ladder = main.spawn_item(Item.Kind.LADDER, Vector2(640, 300))
+	await wait(40)
+	p2.global_position.x = 700; p2.facing = -1
+	await wait(2)
+	await tap("p2_up")
+	Input.action_press("p2_up"); await wait(70); Input.action_release("p2_up")
+	check(p2.state == Wrestler.State.CLIMBING and p2.global_position.y < 300, "P2 is up the ladder (y %.0f)" % p2.global_position.y)
+	p1.global_position.x = 530
+	await wait(2)
+	await tap("p1_jump"); await wait(8)
+	await tap("p1_heavy")
+	n = 0
+	while ladder.mode == Item.Mode.RESTING and n < 40: await wait(1); n += 1
+	await wait(3)
+	check(ladder.mode == Item.Mode.TOPPLING, "one dropkick knocks it over")
+	check(p2.state == Wrestler.State.HITSTUN and p2.percent >= 12.0 and p2.velocity.x > 100.0,
+			"P2 gets thrown off and hurt (%s%%, vx %.0f)" % [p2.percent, p2.velocity.x])
+	await wait(90)
+
 	print("DONE, %d failures" % fails)
 	quit(fails)

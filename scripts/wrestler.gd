@@ -294,6 +294,7 @@ var item: Item = null                   ## The chair we're carrying, if any.
 var ladder: Item = null                 ## The ladder we're on (CLIMBING).
 var _ladder_side: int = -1              ## Which of its legs: -1 left, 1 right.
 var _air_peak_y: float = 0.0          ## Highest point of this trip into the air (smallest y).
+var _hit_ladder: bool = false         ## This move already hit a ladder.
 var _ladder_dive: bool = false        ## Jumped off a ladder and haven't landed yet.
 
 var _jumps_left: int = MAX_JUMPS
@@ -595,6 +596,7 @@ func _start_move(move_name: String) -> void:
 	_tumbling = false
 	_move_time = 0.0
 	_move_connected = false
+	_hit_ladder = false
 
 	# Let the player turn around as they start a move (not mid-run).
 	var dir := _input_dir()
@@ -673,6 +675,8 @@ static func _chair_swing_angle(t: float) -> float:
 
 ## Look for an opponent's Hurtbox inside our Hitbox.
 func _check_hitbox() -> void:
+	if _move["type"] != "grab" and not _hit_ladder:
+		_check_ladder_hit()
 	for area in hitbox.get_overlapping_areas():
 		# Each Hurtbox is a child of a wrestler.
 		var target := area.get_parent() as Wrestler
@@ -701,6 +705,21 @@ func _check_hitbox() -> void:
 						# A big splash flattens them.
 						target._knock_down(true, Vector2(facing * 80.0, -300.0))
 		return
+
+
+## Strikes knock ladders about (and over). See Item.take_hit().
+func _check_ladder_hit() -> void:
+	var r := hitbox_rect()
+	r.position += global_position
+	for node in get_tree().get_nodes_in_group("items"):
+		var l := node as Item
+		if l.kind != Item.Kind.LADDER or not l.is_standing() or l == ladder:
+			continue
+		var box := Rect2(l.global_position - Vector2(l.size().x / 2.0, l.size().y), l.size())
+		if r.intersects(box):
+			_hit_ladder = true
+			l.take_hit(float(_move["damage"]), self)
+			return
 
 
 ## 0 for an ordinary hit, more the further we've fallen since the top of our

@@ -184,6 +184,10 @@ func spawn_item(kind: Item.Kind, where: Vector2) -> Item:
 	it.position = where
 	gameplay.add_child(it)
 	arena.add_item_view(it)
+	it.toppled.connect(func():
+		arena.camera.add_shake(0.5)
+		arena.cheer()
+		_show_message("TIMBER!", 0.7))
 	return it
 
 

@@ -142,14 +142,19 @@ thrower's hands. To change a throw's timing, edit its `duration` and
 Every 7 to 12 seconds an item drops into the ring (or out on the floor).
 Turn them off with **Items** on the Vs screen.
 
-- **Steel chair:** walk up to it and press **grab** to pick it up. **Strike**
-  swings it (a big hit), **heavy** throws it across the ring, **grab** drops
-  it. It bends after a few shots and then breaks. You drop it if you get hit.
+- **Steel chair:** lies folded flat on the mat. Walk up to it and press
+  **grab** to pick it up. **Strike** winds up and swings it over and down (a
+  big hit, wherever the chair actually lands), **heavy** throws it across the
+  ring, **grab** drops it. It bends after a few shots and then breaks. You
+  drop it if you get hit.
 - **Table:** stands where it lands. Slam someone onto it (suplex, press, DDT,
   powerbomb, leg sweep, or any hit that knocks them flat) and they go
   **through the table**: extra damage and extra time on the mat.
-- **Ladder:** stands where it lands. Walk up to it and press **up** to climb,
-  **up/down** to go up and down, **jump** to dive off the top.
+- **Ladder:** an A-frame that stands where it lands. Walk up to either side
+  and press **up** to climb that leg, **up/down** to go up and down, **jump**
+  to dive off the top. **Hit the ladder** (three jabs, or one dropkick) and it
+  topples over: whoever's on it gets thrown off and hurt (worse the higher they
+  were), and anyone it lands on gets flattened.
 
 **The higher you dive from, the harder you hit.** An air attack that lands
 after a long fall does up to 2.5 times the damage, and a big one flattens the

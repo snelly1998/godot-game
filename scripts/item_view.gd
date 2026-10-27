@@ -41,9 +41,14 @@ func _process(_delta: float) -> void:
 	else:
 		frame = 1 if broken else 0
 	rotation.z = -item.spin
+	if item.kind == Item.Kind.LADDER:
+		# Toppling pivots on the far foot; a hit makes it wobble.
+		var falling := item.mode == Item.Mode.TOPPLING or broken
+		offset.x = -item.topple_dir * 20.0 if falling else 0.0
+		rotation.z += sin(item.shake * 60.0) * item.shake * 0.25
 	var carried := item.mode == Item.Mode.CARRIED
 	if carried:
 		flip_h = item.holder.facing < 0
 		rotation.z = -item.hold_angle * item.holder.facing  # 2D angles flip sign in 3D.
 	if item.mode == Item.Mode.BROKEN:
-		modulate.a = 1.0 - item._broken_time / 0.8
+		modulate.a = clampf(1.0 - item._broken_time / 0.8, 0.0, 1.0)

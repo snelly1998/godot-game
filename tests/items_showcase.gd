@@ -97,6 +97,24 @@ func _run() -> void:
 	await wait(90)
 	Engine.time_scale = 1.0
 	await wait(50)
+	# Knock the ladder over with someone on it
+	await reset(440, 700)
+	for it in get_nodes_in_group("items"): it.queue_free()
+	caption.text = "Dropkick the ladder: it topples and they go flying"
+	main.spawn_item(Item.Kind.LADDER, Vector2(640, -150))
+	await wait(70)
+	p2.brain = null  # Drive P2 by hand to climb it.
+	p2.facing = -1
+	await tap("p2_up")
+	Input.action_press("p2_up"); await wait(70); Input.action_release("p2_up")
+	p1.global_position.x = 530
+	await wait(10)
+	Engine.time_scale = 0.6
+	await tap("p1_jump"); await wait(8)
+	await tap("p1_heavy")
+	await wait(120)
+	Engine.time_scale = 1.0
+	await wait(40)
 	caption.text = ""
 	await wait(10)
 	quit()
