@@ -235,14 +235,15 @@ func _update_motion(delta: float) -> void:
 	_last_vy = vy
 
 
-## A soft dark blob on whatever is under the wrestler (ring or floor).
+## A soft dark blob on whatever is under the wrestler (ring, floor or a table).
 func _update_shadow() -> void:
 	var ground_y := NAN
-	for block in [wrestler.ring, wrestler.ringside]:
-		if block and block.covers(wrestler.global_position.x, wrestler.depth) \
-				and wrestler.global_position.y <= block.global_position.y + 2.0:
+	for node in wrestler.get_tree().get_nodes_in_group("stage_blocks"):  # The ring, the floor, the props.
+		var block := node as StageBlock
+		if block.covers(wrestler.global_position.x, wrestler.depth) \
+				and wrestler.global_position.y <= block.global_position.y + 2.0 \
+				and (is_nan(ground_y) or block.global_position.y < ground_y):
 			ground_y = block.global_position.y
-			break
 	if is_nan(ground_y):
 		shadow.visible = false
 		return

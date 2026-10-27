@@ -166,7 +166,7 @@ func _refresh() -> void:
 		_slot_buttons[i].text = "Player %d:  %s" % [i + 1, GameSettings.slot_type(i)]
 		_slot_buttons[i].visible = i < 2 or type != "rumble"
 	_stocks_button.text = "Stocks:  %d" % GameSettings.stocks
-	_stocks_button.visible = type == "standard" or type == "tag"
+	_stocks_button.visible = type == "standard" or type == "tag" or type == "backstage"
 	_entrants_button.text = "Entrants:  %d" % GameSettings.rumble_entrants
 	_entrants_button.visible = type == "rumble"
 	_rumble_cpu_button.text = "Other entrants:  %s" % GameSettings.rumble_cpu

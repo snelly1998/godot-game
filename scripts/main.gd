@@ -10,10 +10,11 @@ signal entrant_entered(w: Wrestler, number: int)     ## Over the Top: the next e
 signal wrestler_eliminated(w: Wrestler)              ## Over the Top: thrown out (over the top or off the screen).
 signal briefcase_reach_started(w: Wrestler)          ## Cash Grab: someone's pulling at the briefcase.
 signal briefcase_won(w: Wrestler)                    ## Cash Grab: they got it.
-signal match_ended(winner: Wrestler, how: String)    ## how: "", "PINFALL", "SUBMISSION", "OVER THE TOP", "BRIEFCASE".
+signal match_ended(winner: Wrestler, how: String)    ## how: "", "PINFALL", "SUBMISSION", "OVER THE TOP", "BRIEFCASE", "ESCAPE".
+signal cage_escaped(w: Wrestler)                     ## Steel Cage: they got out.
 
-## Anyone past this rectangle loses a stock. It's a bit bigger than the
-## 1280x720 screen, so you see people fly off before they're gone.
+## Anyone past this rectangle loses a stock. The barricades keep everyone
+## in at the sides, so in practice it's the top: launched up into the rafters.
 @export var blast_zone := Rect2(-250, -450, 1780, 1350)
 @export var respawn_position := Vector2(640, 100)
 @export var bag_sprite_sheet: Texture2D   ## What the training punching bag looks like.
@@ -54,6 +55,9 @@ var _rumble_timer: float = 0.0
 var _rumble_label: Label
 var _ladder_timer: float = 0.0
 var _case_holder: Wrestler = null
+## The barricades around ringside: x left to right, y is depth back to front.
+var walls := Rect2(640.0 - Wrestler.BARRICADE_X, Wrestler.BARRICADE_DEPTH, Wrestler.BARRICADE_X * 2.0, -Wrestler.BARRICADE_DEPTH * 2.0)
+var props: Array[StageBlock] = []      ## Announce tables (backstage: crates, road cases).
 
 @onready var p1: Wrestler = $Gameplay/Player1
 @onready var p2: Wrestler = $Gameplay/Player2
@@ -74,6 +78,9 @@ func _ready() -> void:
 		if not _training:
 			match_type = settings.match_type
 
+	if match_type == "backstage":
+		_clear_out_ring()
+
 	# Who's in the match: one entry per wrestler (Over the Top: per entrant).
 	var lineup := _lineup(settings)
 	var count := lineup.size()
@@ -87,13 +94,15 @@ func _ready() -> void:
 	for i in range(wrestlers.size(), count):
 		_placeholder_panel(i, _rumble_queue[i - wrestlers.size()])
 
+	_build_venue()
+	arena.backstage = match_type == "backstage"
 	# The 2D gameplay is hidden; players see the 3D arena built from it.
-	arena.setup(ring, $Gameplay/Floor, wrestlers)
+	arena.setup(ring, $Gameplay/Floor, wrestlers, walls)
 	gameplay.visible = false
 	_build_cinematic_overlay()
 	_build_struggle_bar()
 	# The ring's four corners: climb the turnbuckle and dive off the top.
-	for x in [ring.rope_left() + 10.0, ring.rope_right() - 10.0]:
+	for x in ([] if match_type == "backstage" else [ring.rope_left() + 10.0, ring.rope_right() - 10.0]):
 		for z in [ring.rope_back() + 10.0, ring.rope_front() - 10.0]:
 			var t := Item.new()
 			t.kind = Item.Kind.TURNBUCKLE
@@ -106,6 +115,7 @@ func _ready() -> void:
 		"tag": _setup_tag()
 		"rumble": _setup_rumble()
 		"cash": _setup_cash()
+		"cage": _setup_cage()
 
 	# Sound: hits, the crowd and the announcer (see scripts/match_audio.gd).
 	var match_audio := MatchAudio.new()
@@ -146,7 +156,7 @@ func _new_wrestler(i: int) -> Wrestler:
 	var w: Wrestler = WRESTLER_SCENE.instantiate()
 	w.player_prefix = "p%d_" % (i + 1)  # Never read: extra wrestlers are always CPUs.
 	w.sprite_sheet = p1.sprite_sheet if i % 2 == 0 else p2.sprite_sheet
-	w.position = Vector2(START_X[i % START_X.size()], ring.global_position.y)
+	w.position = Vector2(START_X[i % START_X.size()], _start_y())
 	w.start_facing = 1 if w.position.x < 640.0 else -1
 	gameplay.add_child(w)
 	return w
@@ -158,10 +168,16 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 	w.respawn_position = respawn_position
 	w.ring = ring
 	w.ringside = $Gameplay/Floor
+	w.walls = walls
+	if match_type == "backstage":
+		w.global_position.y = _start_y()
+		w.respawn_position = Vector2(640.0, _start_y())
+		w.wall_name = "WALL"
 	w.team = info["team"]
 	w.set_meta("entry", i + 1)
 	w.body_color = TEAM_COLORS[w.team] if match_type == "tag" else PLAYER_COLORS[i % PLAYER_COLORS.size()]
-	w.pins_allowed = match_type == "standard" or match_type == "tag"
+	w.pins_allowed = match_type in ["standard", "tag", "backstage"]
+	w.cage = match_type == "cage"
 	if match_type == "rumble":
 		w.rope_break_speed = rumble_rope_break
 	var level: String = info["level"]
@@ -173,7 +189,7 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 		w.tag = "P%d" % (i + 1)
 	if settings and not _training:
 		w.stocks = 1 if match_type == "rumble" else settings.stocks
-	w.infinite_stocks = match_type == "cash"
+	w.infinite_stocks = match_type == "cash" or match_type == "cage"
 	_apply_look(w, info["character"])
 	if _training and i == 1:
 		# Player 2 becomes a punching bag: never moves, never runs out of stocks.
@@ -199,6 +215,15 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 		arena.camera.add_shake(0.6)
 		arena.cheer()
 		_show_message("THROUGH THE TABLE!", 0.9))
+	w.prop_broken.connect(func(block: StageBlock):
+		arena.camera.add_shake(0.9)
+		arena.cheer()
+		_show_message(PROP_NAMES.get(block.kind, "THROUGH IT!"), 1.0))
+	w.sprayed.connect(func(): arena.spray_cloud(w))
+	w.wall_crash.connect(func(ko: bool):
+		arena.camera.add_shake(0.8 if ko else 0.4)
+		if not ko:
+			_show_message("INTO THE %s!" % w.wall_name, 0.7))
 	w.eliminated.connect(_check_winner)
 	w.stock_lost.connect(_on_stock_lost.bind(w))
 	w.went_over_top.connect(_on_over_top.bind(w))
@@ -225,6 +250,77 @@ func _apply_look(w: Wrestler, id: String) -> void:
 	Roster.apply(w, id, alt)
 	if n > 0:
 		w.tint = LOOK_TINTS[(n - 1) % LOOK_TINTS.size()]
+
+
+# --- The arena around the ring ---
+
+const PROP_NAMES := {"announce_table": "THROUGH THE ANNOUNCE TABLE!", "crate": "THROUGH THE CRATE!"}
+const FIRST_PROP_LAYER := 6  ## Physics layers 1-5 are taken (see Wrestler); each prop gets the next one.
+
+
+## Barricades all the way round (nobody falls out any more) and two announce
+## tables at ringside: one in front of the ring, one on the left.
+func _build_venue() -> void:
+	var floor_y: float = $Gameplay/Floor.global_position.y
+	if match_type == "backstage":
+		_build_backstage(floor_y)
+		return
+	_add_prop("announce_table", Vector2(640.0, floor_y - 80.0), Vector2(300.0, 80.0), 445.0, 80.0, true)
+	_add_prop("announce_table", Vector2(140.0, floor_y - 80.0), Vector2(90.0, 80.0), -150.0, 220.0, true)
+
+
+## Where wrestlers start: on the mat (backstage, on the floor).
+func _start_y() -> float:
+	return $Gameplay/Floor.global_position.y if match_type == "backstage" else ring.global_position.y
+
+
+# --- Backstage Brawl ---
+
+## Backstage there's no ring: it's moved far out of the way (and given no
+## size), so nothing stands on it, bounces off its ropes or climbs in.
+func _clear_out_ring() -> void:
+	ring.has_ropes = false
+	ring.width = 0.0
+	ring.depth = 0.0
+	ring.collision_layer = 0
+	ring.global_position = Vector2(640.0, 5000.0)
+	walls = Rect2(40.0, -420.0, 1200.0, 840.0)  # The corridor's walls.
+	max_items = 6
+
+
+## The corridor behind the arena: a stack of road cases to dive off, wooden
+## crates to slam people through, a catering table, and weapons lying about.
+func _build_backstage(floor_y: float) -> void:
+	_add_prop("road_case", Vector2(190.0, floor_y - 150.0), Vector2(130.0, 150.0), -330.0, 90.0, false)
+	_add_prop("road_case", Vector2(1090.0, floor_y - 70.0), Vector2(110.0, 70.0), 320.0, 70.0, false)
+	_add_prop("crate", Vector2(1060.0, floor_y - 90.0), Vector2(90.0, 90.0), -320.0, 90.0, true)
+	_add_prop("crate", Vector2(930.0, floor_y - 80.0), Vector2(80.0, 80.0), -340.0, 80.0, true)
+	_add_prop("crate", Vector2(400.0, floor_y - 90.0), Vector2(90.0, 90.0), 300.0, 80.0, true)
+	var start := {Item.Kind.TABLE: [700.0, -250.0], Item.Kind.PIPE: [560.0, 150.0], Item.Kind.KENDO: [860.0, 230.0],
+			Item.Kind.EXTINGUISHER: [1120.0, 60.0], Item.Kind.TRASH_CAN: [320.0, -140.0], Item.Kind.CHAIR: [760.0, 90.0]}
+	for kind in start:
+		spawn_item(kind, Vector2(start[kind][0], floor_y - 5.0), start[kind][1])
+
+
+## A solid block on the floor you can stand on (a table, a crate...), `size`
+## is width x height. Each one gets its own physics layer.
+func _add_prop(kind: String, top_middle: Vector2, size: Vector2, depth_center: float, depth: float, breakable: bool) -> StageBlock:
+	var block := StageBlock.new()
+	block.kind = kind
+	block.width = size.x
+	block.thickness = size.y
+	block.depth = depth
+	block.depth_center = depth_center
+	block.breakable = breakable
+	block.position = top_middle
+	block.prop_layer = FIRST_PROP_LAYER + props.size()
+	block.collision_layer = 1 << (block.prop_layer - 1)
+	block.collision_mask = 0
+	block.top_color = Color(0.3, 0.3, 0.35)
+	block.side_color = Color(0.15, 0.15, 0.18)
+	gameplay.add_child(block)
+	props.append(block)
+	return block
 
 
 # --- Tag team ---
@@ -358,6 +454,29 @@ func _on_briefcase_grabbed(w: Wrestler) -> void:
 	_end_match(w, "BRIEFCASE")
 
 
+# --- Steel Cage (escape to win) ---
+
+func _setup_cage() -> void:
+	arena.add_cage(ring)
+	for w in wrestlers:
+		_panels[wrestlers.find(w)]["stocks"].hide()  # No KOs in here: just get out.
+		w.wall_name = "STEEL"
+		w.escaped_cage.connect(_on_escaped.bind(w))
+		w.cage_climb_started.connect(func(): _show_message("%s IS CLIMBING!" % _display_name(w), 0.6))
+		w.dragged_off_cage.connect(func():
+			arena.camera.add_shake(0.5)
+			arena.cheer()
+			_show_message("DRAGGED DOWN!", 0.8))
+
+
+func _on_escaped(w: Wrestler) -> void:
+	if _game_over:
+		return
+	arena.cheer()
+	cage_escaped.emit(w)
+	_end_match(w, "ESCAPE")
+
+
 # --- HUD ---
 
 ## Spread the HUD panels across the top: two like before, up to eight for
@@ -486,6 +605,14 @@ func _update_controls_label() -> void:
 		pad_names.append("%s %s" % [gs.CONTROLS[c], gs.pad_names(0, c)])
 	parts.append("Pad: " + ", ".join(pad_names))
 	label.text = "     ".join(parts) + "     Up/Down: walk around the ring     Esc: pause, move list"
+	if match_type == "cage" or match_type == "backstage":
+		label.offset_top = 640.0  # Room for one more line.
+	if match_type == "cage":
+		label.text += "\nSTEEL CAGE: jump at a wall to climb it, keep pushing (or Up) to go over the top, " + \
+				"or hold Right + Grab at the door. Grab someone climbing above you to drag them down."
+	elif match_type == "backstage":
+		label.text += "\nBACKSTAGE: Grab picks up a weapon, Strike swings it, Heavy throws it (the extinguisher sprays). " + \
+				"Slam them through the crates!"
 
 
 # --- Meter, signatures and finishers ---
@@ -658,14 +785,21 @@ func _update_item_spawns(delta: float) -> void:
 		return
 	# Chairs are the most common. Only one table and one ladder at a time.
 	var kinds := [Item.Kind.CHAIR, Item.Kind.CHAIR, Item.Kind.TABLE, Item.Kind.LADDER]
+	if match_type == "backstage":
+		kinds = [Item.Kind.CHAIR, Item.Kind.PIPE, Item.Kind.KENDO, Item.Kind.TRASH_CAN, Item.Kind.EXTINGUISHER, Item.Kind.TABLE]
 	if match_type == "cash":
 		kinds.erase(Item.Kind.LADDER)  # The Cash Grab looks after its own ladder.
 	for it in items:
-		if (it as Item).kind != Item.Kind.CHAIR:
+		if not (it as Item).is_weapon():
 			kinds.erase((it as Item).kind)
+	if match_type == "backstage":
+		# Somebody on the crew tosses one in.
+		spawn_item(kinds.pick_random(), Vector2(randf_range(walls.position.x + 80.0, walls.end.x - 80.0), 300.0),
+				randf_range(walls.position.y + 60.0, walls.end.y - 60.0))
+		return
 	var x := randf_range(ring.global_position.x - ring.width / 2.0 + 60.0, ring.global_position.x + ring.width / 2.0 - 60.0)
 	var z := randf_range(ring.rope_back() + 50.0, ring.rope_front() - 50.0)
-	if randf() < 0.25:  # Sometimes it lands out on the ringside floor instead.
+	if randf() < 0.25 and match_type != "cage":  # Sometimes it lands out on the ringside floor instead.
 		if randf() < 0.5:
 			x = [randf_range(120.0, 260.0), randf_range(1020.0, 1160.0)].pick_random()
 		else:
@@ -678,7 +812,7 @@ func spawn_item(kind: Item.Kind, where: Vector2, depth: float = 0.0) -> Item:
 	var it := Item.new()
 	it.kind = kind
 	it.depth = depth
-	it.stages = [ring, $Gameplay/Floor]
+	it.stages = get_tree().get_nodes_in_group("stage_blocks")
 	it.position = where
 	gameplay.add_child(it)
 	arena.add_item_view(it)
@@ -752,6 +886,8 @@ func _end_match(winner: Wrestler, how: String) -> void:
 		wins = "WINS OVER THE TOP"
 	elif how == "BRIEFCASE":
 		wins = "GRABS THE BRIEFCASE"
+	elif how == "ESCAPE":
+		wins = "ESCAPES THE CAGE"
 	_show_message("%s %s!\nR: play again     Esc: pause" % [who, wins])
 	match_ended.emit(winner, how)
 
@@ -836,6 +972,13 @@ func _build_struggle_bar() -> void:
 
 func _update_struggle_bar() -> void:
 	for top in wrestlers:
+		if top.is_escaping_cage() and not _game_over:
+			_struggle.show()
+			var how := "CLIMBING OVER" if top.cage_wall != Vector2.ZERO else "CRAWLING OUT THE DOOR"
+			_struggle_label.text = "%s IS %s!" % [_display_name(top), how]
+			_struggle_escape.size.x = 0.0
+			_struggle_hold.size.x = 316.0 * top.cage_escape_progress()
+			return
 		if top.can_reach_briefcase() and top.briefcase_pull > 0.0 and not _game_over:
 			_struggle.show()
 			_struggle_label.text = "%s IS PULLING DOWN THE BRIEFCASE!" % _display_name(top)

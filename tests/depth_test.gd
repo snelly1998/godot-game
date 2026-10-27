@@ -80,7 +80,7 @@ func _run() -> void:
 	check(p1.depth < -ring.depth / 2.0 and absf(p1.global_position.y - 620.0) < 3.0,
 			"keep walking into them: roll out to the floor behind the ring (depth %.0f, y %.0f)" % [p1.depth, p1.global_position.y])
 	await hold("p1_up", 120)
-	check(absf(p1.depth - Wrestler.BARRICADE_DEPTH) < 2.0, "the crowd barricade stops you (depth %.0f)" % p1.depth)
+	check(absf(p1.depth - (Wrestler.BARRICADE_DEPTH + Wrestler.BODY_DEPTH / 2.0)) < 2.0, "the crowd barricade stops you (depth %.0f)" % p1.depth)
 	# Back toward the ring: the apron is a wall from the floor...
 	await hold("p1_down", 90)
 	check(p1.depth < -ring.depth / 2.0 and absf(p1.global_position.y - 620.0) < 3.0,
@@ -91,14 +91,14 @@ func _run() -> void:
 	check(absf(p1.global_position.y - 470.0) < 3.0 and ring.inside_ropes(p1.global_position.x, p1.depth),
 			"jump back in over the back ropes (depth %.0f, y %.0f)" % [p1.depth, p1.global_position.y])
 
-	# Walk off the front of the floor and you fall (and lose a stock)
+	# The front barricade stops you too: no walking off the front any more
 	await place(Vector2(400, 620), ring.depth / 2.0 + 80.0, Vector2(900, 470), 0.0)
 	var stocks := p1.stocks
 	p1.stocks = 99
 	await hold("p1_down", 120)
 	await wait(60)
-	check(p1.stocks == 98, "walk off the front of the ringside floor: you lose a stock")
-	await wait(100)
+	check(p1.stocks == 99 and p1.is_on_floor() and p1.depth > ring.depth / 2.0,
+			"walk toward the camera on the floor: the front barricade stops you (depth %.0f)" % p1.depth)
 
 	# Hits only land on someone lined up with you
 	await place(Vector2(600, 470), 0.0, Vector2(645, 470), 130.0)
@@ -114,10 +114,14 @@ func _run() -> void:
 	# Hold down as a big hit lands: it sends them toward the camera, over the front ropes
 	await place(Vector2(600, 470), 200.0, Vector2(680, 470), 210.0)
 	p2.percent = 120.0
-	await tap("p1_heavy"); Input.action_press("p1_down"); await wait(20); Input.action_release("p1_down"); await wait(70)
-	check(p2.depth > ring.depth / 2.0 and p2.global_position.y > 600.0,
-			"a big hit leaning toward the front sends them over the front ropes (depth %.0f, y %.0f)" % [p2.depth, p2.global_position.y])
-	while p2.state != Wrestler.State.NORMAL: await wait(1)  # Lost a stock off the front: wait for the respawn.
+	await tap("p1_heavy"); Input.action_press("p1_down"); await wait(20); Input.action_release("p1_down")
+	var furthest := 0.0
+	for i in 70:
+		await wait(1)
+		furthest = maxf(furthest, p2.depth)
+	check(furthest > ring.depth / 2.0,
+			"a big hit leaning toward the front sends them over the front ropes (depth %.0f)" % furthest)
+	while p2.state != Wrestler.State.NORMAL: await wait(1)  # Into the front barricade: wait till they're back up.
 	await wait(30)
 
 	# Grabbing lines them up

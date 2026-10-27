@@ -6,8 +6,10 @@ extends CharacterBody2D
 ## How a Smash-style fighter works:
 ##  - Getting hit raises your damage PERCENT instead of lowering a health bar.
 ##  - The higher your percent, the further every hit launches you.
-##  - Fly past the edge of the screen (the "blast zone") and you lose a STOCK.
-##  - Lose all your stocks and you lose the match.
+##  - The arena is fenced in by barricades, so nobody falls out. Get launched
+##    into the barricade hard enough (or up into the rafters) and you're
+##    knocked out: you lose a STOCK. Lose all your stocks and you lose.
+##  - A pin or a submission wins on the spot.
 ##
 ## On top of strikes, wrestlers can GRAB. Grabs go straight through a shield,
 ## and once you're holding someone you throw them with a direction:
@@ -34,6 +36,12 @@ signal got_hit(damage: float)  ## The 3D camera shakes on this.
 signal slammed(strength: float)  ## Hit the canvas: dust, rope rattle, camera shake.
 signal high_flying(bonus: float)  ## Landed a dive from way up high (main.gd cheers).
 signal table_broken  ## Went through a table.
+signal prop_broken(block: StageBlock)  ## Went through an announce table (or a crate backstage).
+signal wall_crash(ko: bool)  ## Knocked into the barricade (or a wall, or the cage). `ko`: hard enough to lose a stock.
+signal escaped_cage          ## Steel Cage: over the top (or out the door) and down on the floor. Match over.
+signal cage_climb_started    ## Steel Cage: started climbing the wall.
+signal dragged_off_cage      ## Steel Cage: someone grabbed our leg and pulled us down.
+signal sprayed               ## Let off a fire extinguisher (the 3D view puffs a cloud).
 # For the HUD, the crowd and sound effects:
 signal meter_changed(meter: float)          ## 0 to METER_MAX.
 signal signature_landed(move_name: String)  ## Our finisher is now ready for a few seconds.
@@ -296,8 +304,23 @@ const ALIGN_CLOSE := 18.0             ## ...until they're this close.
 const AIM_LEAN := 0.45                ## Hold up or down as a hit lands: it launches them that way (radians).
 const ROLL_UNDER_TIME := 0.35         ## Walk into the ropes this long and you roll out under them.
 const DOUBLE_TAP := 0.25              ## Tap left or right twice this fast to run (at the ropes, and off them).
-const BARRICADE_DEPTH := -540.0       ## The crowd barricade behind the ring. Only a big launch clears it.
-const DEPTH_BLAST := 950.0            ## Further than this in depth (into the crowd) and you lose a stock.
+const BARRICADE_DEPTH := -540.0       ## The crowd barricade behind the ring (and in front, at +540).
+const BARRICADE_X := 600.0            ## The side barricades, this far left and right of the ring's middle.
+const WALL_CRASH_SPEED := 380.0       ## Knocked into a barricade or wall faster than this: it hurts...
+const WALL_CRASH_DAMAGE := 4.0
+const WALL_KO_SPEED := 900.0          ## ...and faster than this knocks you out (lose a stock).
+const WALL_BOUNCE := 0.35             ## How much speed you keep, bouncing off it.
+const DEPTH_BLAST := 950.0            ## Further than this in depth and you lose a stock (only past the walls).
+const PROP_DAMAGE := 12.0             ## Extra damage for going through an announce table or crate...
+const PROP_DOWN_TIME := 0.8           ## ...and extra time lying in the wreckage.
+# Steel Cage
+const CAGE_CLIMB_SPEED := 110.0       ## Slower than a ladder.
+const CAGE_HEIGHT := 300.0            ## Top of the cage, above the mat.
+const CAGE_OVER_TIME := 0.9           ## Seconds perched on top, swinging a leg over.
+const CAGE_PULL_RANGE := 55.0         ## Grab a climber this close (sideways and in depth) to drag them down...
+const CAGE_PULL_HEIGHT := 140.0       ## ...while their feet are still this low (any higher: climb after them, or jump).
+const DOOR_TIME := 2.6                ## Seconds of holding grab at the door to crawl out.
+const DOOR_WIDTH := 70.0              ## The door, in the middle of the right-hand wall.
 const APRON_DEPTH := -260.0           ## Tag partners wait by the back post.
 const TUMBLE_KNOCKBACK := 600.0       ## Launched harder than this? You land in a knockdown.
 const SLAM_BOUNCE := 380.0            ## How high a slam pops you off the canvas...
@@ -359,6 +382,15 @@ var tint: Color = Color.WHITE           ## A third wrestler with the same look g
 var depth: float = 0.0                  ## Toward the camera (+) or away (-) from the middle of the ring, in pixels.
 var depth_velocity: float = 0.0
 var ringside: StageBlock                ## The ringside floor. Set by main.gd.
+## The barricades (or backstage, the walls): x from left to right, y is depth
+## from back to front. Nobody gets out of this. Set by main.gd.
+var walls := Rect2(40.0, -540.0, 1200.0, 1080.0)
+var wall_name: String = "BARRICADE"     ## For "INTO THE BARRICADE!" (main.gd).
+var cage: bool = false                  ## Steel Cage: the ring is walled in. Set by main.gd.
+var cage_wall := Vector2.ZERO           ## Climbing the cage: which wall, as the way out ((1, 0) = right).
+var cage_over: float = 0.0              ## Seconds spent swinging over the top.
+var door_time: float = 0.0              ## Seconds spent crawling out the door.
+var _escaping: bool = false             ## Over the cage (or out the door), dropping to the floor.
 var _rope_push_time: float = 0.0        ## How long we've been walking into the ropes (long enough = roll under).
 var _rope_pushed: bool = false          ## Pushed into the ropes this frame.
 var _tap_dir: int = 0                   ## Last left (-1) or right (1) tap, for double-tap running...
@@ -506,7 +538,9 @@ func _physics_process(delta: float) -> void:
 	# The holder moves us around while we're grabbed, so skip physics then.
 	if state != State.GRABBED:
 		_update_stage_collision()
+		var before_slide := velocity
 		move_and_slide()
+		_check_side_walls(before_slide)
 		# Remember where each fall starts (kept through an air attack's landing).
 		if (is_on_floor() and state != State.ATTACK) or state == State.CLIMBING:
 			_air_peak_y = global_position.y
@@ -523,6 +557,9 @@ func _physics_process(delta: float) -> void:
 		_was_on_floor = is_on_floor()
 		if landed and _tumbling and (state == State.HITSTUN or state == State.NORMAL):
 			_land_hard()
+		if _escaping and is_on_floor() and global_position.y > ring.global_position.y + 20.0:
+			_escaping = false
+			escaped_cage.emit()  # Both feet on the floor, outside the cage.
 
 	_push_away_from_others()
 	_check_ropes(previous_x)
@@ -577,6 +614,9 @@ func _state_normal(delta: float) -> void:
 	if climbable and _just_pressed("jump"):  # (Reading jump uses it up, so check the rest first.)
 		_start_climbing(climbable)
 		return
+	elif cage and is_on_floor() and rope != Vector2.ZERO and _just_pressed("jump"):
+		_start_cage_climb(rope)  # Steel Cage: jump at the wall to climb it.
+		return
 	elif is_on_floor() and rope != Vector2.ZERO and _just_pressed("jump"):
 		# Jump while pushing into the ropes: springboard off them, back into
 		# the ring, high enough for a dive.
@@ -605,10 +645,21 @@ func _state_normal(delta: float) -> void:
 		state = State.SHIELD
 		return
 
+	# Steel Cage: hold grab at the door to crawl out of it.
+	if cage and _at_door() and _pressed("grab") and item == null:
+		door_time += delta
+		if door_time >= DOOR_TIME:
+			_go_through_door()
+		return
+	door_time = maxf(door_time - delta * 2.0, 0.0)
+
 	# Carrying a chair: strike swings it, heavy throws it, grab drops it.
+	# (A fire extinguisher sprays instead of being thrown.)
 	if item:
 		if _just_pressed("attack"):
 			_start_move("chair_shot")
+		elif item.kind == Item.Kind.EXTINGUISHER and _just_pressed("heavy"):
+			_spray()
 		elif _just_pressed("heavy"):
 			item.throw_from(self)
 			item = null
@@ -642,9 +693,12 @@ func _state_normal(delta: float) -> void:
 		else:
 			_start_move("dropkick")
 	elif _just_pressed("grab") and is_on_floor():
-		var chair := _nearest_item(Item.Kind.CHAIR, PICKUP_RANGE)
+		var chair := nearest_weapon(PICKUP_RANGE)
 		var downed := _pin_target()
-		if downed:
+		var climber := _cage_climber_in_reach()
+		if climber:
+			climber.drag_off_cage(self)  # Grab their leg and yank them down.
+		elif downed:
 			# Grab someone who's down: a submission. Hold down too for a pin.
 			if _pressed("down"):
 				_start_pin(downed)
@@ -673,6 +727,41 @@ func _nearest_item(kind: Item.Kind, reach: float) -> Item:
 			best = it
 			best_d = d
 	return best
+
+
+## The closest weapon lying within `reach` (a chair, a pipe...), or null.
+func nearest_weapon(reach: float) -> Item:
+	var best: Item = null
+	for kind in Item.WEAPONS:
+		var it := _nearest_item(kind, reach)
+		if it and (best == null or absf(it.global_position.x - global_position.x) < absf(best.global_position.x - global_position.x)):
+			best = it
+	return best
+
+
+## Fire extinguisher: a white cloud in front of us. Anyone caught in it is
+## left dazed (a free hit). Three sprays, then it's empty and we drop it.
+func _spray() -> void:
+	sprayed.emit()
+	for w in foes():
+		var dx := (w.global_position.x - global_position.x) * facing
+		if dx > -10.0 and dx < Item.SPRAY_RANGE and absf(w.depth - depth) < HIT_DEPTH * 1.5 \
+				and absf(w.global_position.y - global_position.y) < 90.0 and w.can_be_dazed():
+			w.state = State.DIZZY
+			w._stun_left = Item.SPRAY_DAZE
+			w.velocity.x = facing * 60.0
+			w.lose_item()
+			w.got_hit.emit(0.0)
+	item.sprays_left -= 1
+	if item.sprays_left <= 0:
+		var empty := item
+		lose_item()
+		empty.smash()
+
+
+## Can a spray (or anything else that dazes) catch us right now?
+func can_be_dazed() -> bool:
+	return state in [State.NORMAL, State.ATTACK, State.SHIELD, State.RUNNING, State.GETUP] and _invincible_left <= 0.0
 
 
 ## Let go of the chair we're carrying (it drops where we are).
@@ -737,6 +826,9 @@ func _start_climbing(l: Item) -> void:
 ## On a ladder: climb with up/down, jump (or attack) to leap off the top.
 func _state_climbing() -> void:
 	velocity = Vector2.ZERO
+	if cage_wall != Vector2.ZERO:
+		_state_cage_climb()
+		return
 	if ladder == null or not is_instance_valid(ladder) or not ladder.is_standing():
 		_leave_ladder(0.0)
 		return
@@ -778,14 +870,164 @@ func _state_climbing() -> void:
 func _leave_ladder(jump: float) -> void:
 	if jump != 0.0 and ladder and is_instance_valid(ladder) and ladder.kind == Item.Kind.TURNBUCKLE:
 		depth_velocity = -signf(ladder.depth) * 160.0  # Off the corner and into the ring.
+	var off_cage := cage_wall
+	cage_wall = Vector2.ZERO
+	cage_over = 0.0
 	ladder = null
 	_reaching = false
 	briefcase_pull = 0.0
 	state = State.NORMAL
 	velocity = Vector2(facing * 140.0 if jump != 0.0 else 0.0, jump)
+	if off_cage != Vector2.ZERO:
+		# Off the cage wall, back into the ring.
+		velocity.x = -off_cage.x * (220.0 if jump != 0.0 else 40.0)
+		depth_velocity = -off_cage.y * (220.0 if jump != 0.0 else 40.0)
+		if off_cage.x != 0.0:
+			facing = -int(off_cage.x)
 	_jumps_left = 1  # Still have the double jump.
 	_air_peak_y = global_position.y
 	_ladder_dive = jump != 0.0
+
+
+# ------------------------------------------------------------ steel cage
+# The ring is walled in (see _held_in_by_ropes()). Jump at a wall to climb
+# it, push into it (or up) to climb, and at the top keep pushing to swing a
+# leg over and drop to the floor: that's an escape, and it wins. Or crawl
+# out of the door in the right-hand wall. A hit knocks you off; standing
+# under a climber, grab drags them down.
+
+## `wall` is the way out: (1, 0) the right-hand wall, (0, -1) the back...
+func _start_cage_climb(wall: Vector2) -> void:
+	state = State.CLIMBING
+	cage_wall = wall
+	cage_over = 0.0
+	ladder = null
+	velocity = Vector2.ZERO
+	depth_velocity = 0.0
+	if wall.x != 0.0:
+		global_position.x = (ring.rope_right() - BODY_SIZE.x / 2.0) if wall.x > 0.0 else (ring.rope_left() + BODY_SIZE.x / 2.0)
+		facing = int(wall.x)
+	else:
+		depth = (ring.rope_front() - BODY_DEPTH / 2.0) if wall.y > 0.0 else (ring.rope_back() + BODY_DEPTH / 2.0)
+	global_position.y -= 2.0  # Off the mat (so the ring doesn't count as the floor).
+	cage_climb_started.emit()
+
+
+func _state_cage_climb() -> void:
+	if not can_act:
+		return
+	var dt := get_physics_process_delta_time()
+	var push := _input_dir() * cage_wall.x + _depth_dir() * cage_wall.y  # Into the wall is +.
+	var side_wall := cage_wall.y == 0.0
+	var up := push > 0.0 or (side_wall and _pressed("up"))
+	var down := push < 0.0 or (side_wall and _pressed("down"))
+	var rival := _rival_on_cage()
+	if rival and (_just_pressed("attack") or _just_pressed("heavy")):
+		# Someone's climbing right next to us: punch them off.
+		if rival.receive_hit(_scaled(LADDER_PUNCH, 1.0), self):
+			_hitlag_left = HITLAG
+		return
+	if _just_pressed("jump") or _just_pressed("attack") or _just_pressed("heavy"):
+		_leave_ladder(jump_velocity)  # Dive back into the ring (from the top: a big one).
+		return
+	var top := cage_top()
+	var y := global_position.y + ((1.0 if down else 0.0) - (1.0 if up else 0.0)) * CAGE_CLIMB_SPEED * dt
+	global_position.y = clampf(y, top, ring.global_position.y - 2.0)
+	if up and global_position.y <= top + 1.0:
+		cage_over += dt  # At the top: swing a leg over.
+		if cage_over >= CAGE_OVER_TIME:
+			_go_over_cage()
+	elif down and global_position.y >= ring.global_position.y - 2.5:
+		_leave_ladder(0.0)  # Climbed back down.
+
+
+## The top of the cage walls (a y position).
+func cage_top() -> float:
+	return ring.global_position.y - CAGE_HEIGHT
+
+
+## How far through climbing over the top we are (0 to 1), for the HUD.
+func cage_escape_progress() -> float:
+	if cage_wall != Vector2.ZERO:
+		return cage_over / CAGE_OVER_TIME
+	return door_time / DOOR_TIME
+
+
+## Over the top and drop down outside. Landing on the floor wins.
+func _go_over_cage() -> void:
+	var wall := cage_wall
+	cage_wall = Vector2.ZERO
+	cage_over = 0.0
+	state = State.NORMAL
+	_escaping = true
+	_invincible_left = 1.0
+	if wall.x != 0.0:
+		global_position.x = ring.global_position.x + wall.x * (ring.width / 2.0 + 30.0)
+	else:
+		depth = wall.y * (ring.depth / 2.0 + 30.0)
+	global_position.y = cage_top() - 10.0
+	velocity = Vector2(wall.x * 80.0, -150.0)
+	depth_velocity = wall.y * 80.0
+	_air_peak_y = global_position.y
+
+
+## Standing at the door in the middle of the right-hand wall, pushing into it?
+func _at_door() -> bool:
+	return is_on_floor() and absf(global_position.y - ring.global_position.y) < 5.0 \
+			and ring.rope_right() - global_position.x < SPRINGBOARD_RANGE and absf(depth) < DOOR_WIDTH / 2.0 \
+			and _input_dir() > 0.0
+
+
+func _go_through_door() -> void:
+	door_time = 0.0
+	_escaping = true
+	_invincible_left = 1.0
+	global_position.x = ring.global_position.x + ring.width / 2.0 + 30.0
+	velocity = Vector2(120.0, -200.0)
+
+
+## A foe on the cage wall right above us, close enough to grab by the leg.
+func _cage_climber_in_reach() -> Wrestler:
+	if not cage:
+		return null
+	for w in foes():
+		if w.state == State.CLIMBING and w.cage_wall != Vector2.ZERO \
+				and absf(w.global_position.x - global_position.x) < CAGE_PULL_RANGE \
+				and absf(w.depth - depth) < CAGE_PULL_RANGE and w.global_position.y < global_position.y - 10.0 \
+				and w.global_position.y > global_position.y - CAGE_PULL_HEIGHT:
+			return w
+	return null
+
+
+## Somebody grabbed our leg: down off the cage and onto the mat, hard.
+func drag_off_cage(by: Wrestler) -> void:
+	var wall := cage_wall
+	var height := clampf((ring.global_position.y - global_position.y) / CAGE_HEIGHT, 0.0, 1.0)
+	cage_wall = Vector2.ZERO
+	cage_over = 0.0
+	global_position.y = ring.global_position.y - 4.0
+	percent += 4.0 + 8.0 * height
+	percent_changed.emit(percent)
+	got_hit.emit(4.0 + 8.0 * height)
+	facing = int(wall.x) if wall.x != 0.0 else -by.facing
+	_knock_down(false, Vector2(-wall.x * 90.0, -220.0))
+	depth_velocity = -wall.y * 90.0
+	dragged_off_cage.emit()
+
+
+## Another climber on the same wall, close enough to punch.
+func _rival_on_cage() -> Wrestler:
+	for w in foes():
+		if w.state == State.CLIMBING and w.cage_wall == cage_wall \
+				and absf(w.global_position.y - global_position.y) < 80.0 \
+				and absf(w.global_position.x - global_position.x) + absf(w.depth - depth) < 90.0:
+			return w
+	return null
+
+
+## Climbing over (or crawling out) right now: the HUD shows how close they are.
+func is_escaping_cage() -> bool:
+	return (cage_wall != Vector2.ZERO and cage_over > 0.0) or door_time > 0.0
 
 
 ## Which way the stick is pushed, for picking moves. Up and down win over
@@ -836,6 +1078,8 @@ func _start_running(dir: int, whipped: bool) -> void:
 
 func _start_move(move_name: String) -> void:
 	_move = move_data(move_name)
+	if move_name == "chair_shot" and item and Item.WEAPONS.has(item.kind):
+		_move = _move.merged(Item.WEAPONS[item.kind]["swing"], true)  # A pipe hits harder than a chair...
 	current_move = move_name
 	_tumbling = false
 	_move_time = 0.0
@@ -1612,6 +1856,9 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 		attacker.set_meter(attacker.meter + damage * METER_PER_DAMAGE_DEALT)
 	lose_item()  # Getting hit makes you drop your chair.
 	ladder = null
+	cage_wall = Vector2.ZERO  # Knocked off the cage...
+	cage_over = 0.0
+	door_time = 0.0           # ...or away from the door.
 	_reaching = false
 	briefcase_pull = 0.0  # Knocked off: start pulling again from scratch.
 	_clear_buttons()  # Don't fire something you pressed before you got hit.
@@ -1694,6 +1941,7 @@ func _knock_down(face_up: bool, bounce: Vector2) -> void:
 	_set_lying(true)
 	lose_item()
 	ladder = null
+	cage_wall = Vector2.ZERO
 	# Landed on a table? Straight through it.
 	for node in get_tree().get_nodes_in_group("items"):
 		var table := node as Item
@@ -1705,6 +1953,19 @@ func _knock_down(face_up: bool, bounce: Vector2) -> void:
 			_down_left += Item.TABLE_DOWN_TIME
 			velocity.y = minf(velocity.y, -150.0)  # Less bounce: you're in the wreckage.
 			table_broken.emit()
+			break
+	# Or an announce table (a crate, backstage): it gives way and we drop
+	# through the wreckage to the floor.
+	for block in _props():
+		if block.breakable and block.covers(global_position.x, depth) \
+				and absf(global_position.y - block.global_position.y) < 30.0:
+			block.break_apart()
+			percent += PROP_DAMAGE
+			percent_changed.emit(percent)
+			got_hit.emit(PROP_DAMAGE)
+			_down_left += PROP_DOWN_TIME
+			velocity.y = 0.0
+			prop_broken.emit(block)
 			break
 	slammed.emit(absf(bounce.y))
 	if ring:
@@ -1841,9 +2102,9 @@ func _push_away_from_others() -> void:
 ## They only stop you while your feet are below the top rope and you're
 ## heading OUT of the ring, so you can always climb back in.
 func _check_ropes(previous_x: float) -> void:
-	if ring == null or state == State.GRABBED:
+	if ring == null or state == State.GRABBED or _escaping:
 		return
-	if not ring.is_below_top_rope(global_position.y):
+	if not _held_in_by_ropes():
 		return  # Jumped over the ropes (or down on the floor outside).
 	if depth <= ring.rope_back() or depth >= ring.rope_front():
 		return  # Outside the front or back ropes: these ones don't reach.
@@ -1857,15 +2118,19 @@ func _check_ropes(previous_x: float) -> void:
 	if side == 0:
 		return
 
-	# Keep walking into the ropes to roll under them.
-	if _rolling_under(_input_dir() * side > 0.0):
-		return
-	# A big enough hit sends you sailing over the top rope.
-	if state == State.HITSTUN and Vector3(velocity.x, velocity.y, depth_velocity).length() > rope_break_speed:
-		return
+	var speed := Vector3(velocity.x, velocity.y, depth_velocity).length()
+	if not cage:
+		# Keep walking into the ropes to roll under them.
+		if _rolling_under(_input_dir() * side > 0.0):
+			return
+		# A big enough hit sends you sailing over the top rope.
+		if state == State.HITSTUN and speed > rope_break_speed:
+			return
 
 	global_position.x = (ring.rope_right() - half) if side == 1 else (ring.rope_left() + half)
 	ring.shake_ropes()
+	if cage:
+		_crash_into_wall(speed, false)  # Into the steel!
 	match state:
 		State.HITSTUN, State.DIZZY:
 			# Knocked into the ropes: spring back the other way.
@@ -1876,6 +2141,14 @@ func _check_ropes(previous_x: float) -> void:
 				_run_left = WHIP_RECOVER_TIME
 		_:
 			velocity.x = 0.0
+
+
+## Do the ropes (or the cage) keep us in right now? The ropes only reach up
+## to the top rope; the cage walls go all the way up (you climb out).
+func _held_in_by_ropes() -> bool:
+	if cage:
+		return global_position.y <= ring.global_position.y + 2.0
+	return ring.is_below_top_rope(global_position.y)
 
 
 ## Walking into the ropes: true once we've kept at it long enough to roll under.
@@ -1895,6 +2168,18 @@ func _update_stage_collision() -> void:
 		set_collision_mask_value(2, absf(depth) <= ring.depth / 2.0)
 	if ringside:
 		set_collision_mask_value(1, absf(depth) <= ringside.depth / 2.0)
+	for block in _props():
+		set_collision_mask_value(block.prop_layer, not block.broken and block.covers_depth(depth))
+
+
+## The announce tables (backstage: crates and road cases). See main.gd.
+func _props() -> Array[StageBlock]:
+	var list: Array[StageBlock] = []
+	if is_inside_tree():
+		for node in get_tree().get_nodes_in_group("stage_blocks"):
+			if (node as StageBlock).prop_layer > 0:
+				list.append(node)
+	return list
 
 
 ## Move toward or away from the camera. The ring's apron is a wall from the
@@ -1906,24 +2191,62 @@ func _move_in_depth(delta: float) -> void:
 		depth_velocity = move_toward(depth_velocity, 0.0, drag * delta)
 	var before := depth
 	depth += depth_velocity * delta
-	if ring == null:
-		return
-	var edge := ring.depth / 2.0
-	var beside_ring := absf(global_position.x - ring.global_position.x) < ring.width / 2.0 + BODY_SIZE.x / 2.0
-	if beside_ring and absf(before) > edge and absf(depth) <= edge and global_position.y > ring.global_position.y + 2.0:
-		depth = signf(before) * (edge + 1.0)  # Bumped into the apron.
-		depth_velocity = 0.0
-	if depth < BARRICADE_DEPTH and before >= BARRICADE_DEPTH:
-		var flying := state == State.HITSTUN and absf(depth_velocity) > rope_break_speed * 0.6
-		if not flying:
-			depth = BARRICADE_DEPTH
+	# The ring's apron, and the props, are walls from below: jump up onto them.
+	var blocks: Array[StageBlock] = _props()
+	if ring:
+		blocks.append(ring)
+	for block in blocks:
+		if block.broken or global_position.y <= block.global_position.y + 2.0:
+			continue
+		if absf(global_position.x - block.global_position.x) >= block.width / 2.0 + BODY_SIZE.x / 2.0:
+			continue
+		if not block.covers_depth(before) and block.covers_depth(depth):
+			var near_edge := block.depth_center + signf(before - block.depth_center) * (block.depth / 2.0 + 1.0)
+			depth = near_edge
 			depth_velocity = 0.0
-	_check_depth_ropes(before)
+	# The barricades (or walls) in front and behind.
+	var half := BODY_DEPTH / 2.0
+	if depth - half < walls.position.y or depth + half > walls.end.y:
+		var side := 1.0 if depth + half > walls.end.y else -1.0
+		depth = (walls.end.y - half) if side > 0.0 else (walls.position.y + half)
+		var speed := Vector3(velocity.x, velocity.y, depth_velocity).length()
+		depth_velocity = -depth_velocity * WALL_BOUNCE if _crash_into_wall(speed) else 0.0
+	if ring:
+		_check_depth_ropes(before)
+
+
+## The barricades (or walls) left and right. Called right after moving.
+func _check_side_walls(before_slide: Vector2) -> void:
+	var half := BODY_SIZE.x / 2.0
+	var x := global_position.x
+	if x - half >= walls.position.x and x + half <= walls.end.x:
+		return
+	global_position.x = clampf(x, walls.position.x + half, walls.end.x - half)
+	var speed := Vector3(before_slide.x, before_slide.y, depth_velocity).length()
+	velocity.x = -before_slide.x * WALL_BOUNCE if _crash_into_wall(speed) else 0.0
+
+
+## Hit a wall at `speed`. Flying in from a big hit hurts (and a really big one
+## is a knockout). Returns true if it was a crash (bounce off), not a bump.
+func _crash_into_wall(speed: float, can_ko: bool = true) -> bool:
+	var flying := state == State.HITSTUN or (_tumbling and not is_on_floor()) or (state == State.KNOCKDOWN and not _down_on_mat)
+	if not flying or speed < WALL_CRASH_SPEED:
+		return false
+	if speed >= WALL_KO_SPEED and can_ko:
+		wall_crash.emit(true)
+		_lose_stock()  # Knocked out cold.
+		return true
+	var damage := WALL_CRASH_DAMAGE * (2.0 if speed >= WALL_KO_SPEED else 1.0)
+	percent += damage
+	percent_changed.emit(percent)
+	got_hit.emit(damage)
+	wall_crash.emit(false)
+	return true
 
 
 ## The front and back ropes: same as the side ones (see _check_ropes()).
 func _check_depth_ropes(before: float) -> void:
-	if state == State.GRABBED or not ring.is_below_top_rope(global_position.y):
+	if state == State.GRABBED or _escaping or not _held_in_by_ropes():
 		return
 	if global_position.x <= ring.rope_left() or global_position.x >= ring.rope_right():
 		return
@@ -1935,12 +2258,16 @@ func _check_depth_ropes(before: float) -> void:
 		side = -1
 	if side == 0:
 		return
-	if _rolling_under(_depth_dir() * side > 0.0):
-		return
-	if state == State.HITSTUN and Vector3(velocity.x, velocity.y, depth_velocity).length() > rope_break_speed:
-		return
+	var speed := Vector3(velocity.x, velocity.y, depth_velocity).length()
+	if not cage:
+		if _rolling_under(_depth_dir() * side > 0.0):
+			return
+		if state == State.HITSTUN and speed > rope_break_speed:
+			return
 	depth = (ring.rope_front() - half) if side == 1 else (ring.rope_back() + half)
 	ring.shake_ropes()
+	if cage:
+		_crash_into_wall(speed, false)
 	if state == State.HITSTUN or state == State.DIZZY:
 		depth_velocity = -depth_velocity * ROPE_BOUNCE
 	else:
@@ -1967,6 +2294,8 @@ func _lose_stock() -> void:
 	velocity = Vector2.ZERO
 	lose_item()
 	ladder = null
+	cage_wall = Vector2.ZERO
+	_escaping = false
 	_reaching = false
 	if partner and partner.state == State.APRON:
 		partner.enter_from_apron()  # Our partner comes in to take over.

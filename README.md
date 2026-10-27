@@ -21,7 +21,7 @@ The game opens on a menu. Use the mouse, the arrow keys and Enter, or a
 controller (stick/d-pad to move, **A** to pick, **B** to go back).
 
 - **Training:** you against a punching bag. It never fights back, never runs
-  out of stocks and comes back after every ring-out. The screen shows your
+  out of stocks and comes back after every KO. The screen shows your
   current combo (hits in a row before the bag recovers), the damage it did and
   your best combo. Press **R** / **Start** to reset the bag to 0%.
 - **Vs:** set each player slot to **Human**, **CPU Easy**, **CPU Normal** or
@@ -69,6 +69,26 @@ always CPUs (there are two sets of controls), and can be switched **Off**.
   having the ladder knocked over, drops you and resets the pull. Someone on the
   other side of the ladder can **strike** to punch you off it. KOs just send
   you back in, and there are no pins.
+- **Steel Cage:** the ring is caged in, and the only way to win is to
+  **escape**. You can't roll under the ropes or get knocked over them: big hits
+  smash you into the steel instead (extra damage). **Jump at a wall** to climb
+  it, keep pushing into it (or hold **up**) to climb, and at the top keep
+  pushing to swing a leg over. Drop to the floor outside and you win. Or walk
+  to the **door** in the middle of the right-hand wall and **hold right +
+  grab** to crawl out (about 2.5 seconds). Any hit knocks you off the wall or
+  away from the door. Standing under someone who's only just started climbing,
+  **grab** their leg to drag them down; once they're higher, jump and dropkick
+  them off, or climb up beside them and **strike** to punch them off. Jump
+  off the top of the cage back into the ring for a huge dive. No pins, and
+  no stocks.
+- **Backstage Brawl:** no ring. You fight in the corridor behind the arena,
+  with weapons lying about and more getting tossed in: a **lead pipe** (hits
+  the hardest, never breaks), a **kendo stick**, a **trash can**, a **fire
+  extinguisher** (**heavy** sprays a cloud that leaves whoever's in front of
+  you dazed, three sprays) and a steel chair. Slam someone onto a **wooden
+  crate** (or the catering table) and they go through it. The **road cases**
+  are solid: climb the tall stack and dive off it. Pins, submissions and KOs
+  (getting launched into a wall) all count.
 
 ## Character select
 After Training or **FIGHT!** comes the character select screen. Each human
@@ -88,8 +108,11 @@ Their "best at" moves do extra damage. The stats live in `scripts/roster.gd`.
 
 ## How you win
 - Hits raise your **damage %**. The higher it is, the further you fly.
-- Fly off the edge of the screen (or fall past the end of the ringside floor)
-  and you lose a **stock**. Everyone starts with 3.
+- Nobody falls out of the arena: there are **barricades** all the way round
+  the ringside floor. Get launched into one hard enough (about where you'd
+  have flown off the screen before) and you're **knocked out**: you lose a
+  **stock**. A smaller crash just hurts a little. Get launched up into the
+  rafters and that's a KO too. Everyone starts with 3 stocks.
 - Or win on the spot with a **pinfall** (a 3-count) or a **submission** (they tap).
 - Last wrestler with stocks left wins. Press **R** (or Enter / Start) to play again.
 
@@ -140,14 +163,18 @@ and right.
 - **Knock them out any side.** Hits launch away from you, leaning the way
   they were standing off your line. **Hold up or down as a big hit lands** to
   send them that way, over the back or front ropes.
-- The **ring apron** is a wall from the floor: jump up onto it. Walk off the
-  **front of the ringside floor** and you fall (and lose a stock). The **crowd
-  barricade** behind the ring stops you, unless you're launched over it.
+- The **ring apron** is a wall from the floor: jump up onto it. The
+  **barricades** round the ringside floor stop everyone, even when they're
+  launched (see How you win).
 - Tag partners wait in their corner by the **back** post, so walk into that
   corner to tag.
 
 ## The ring and the ropes
 - The ring sits on a **ringside floor**, so you can fight outside the ring too.
+- Two **announce tables** sit at ringside: a long one in front of the ring and
+  one on the left. Jump up and stand on them. Slam someone onto one (or knock
+  them flat on it) and they go **through the announce table**: big damage and
+  a long time in the wreckage, and the table's gone for the rest of the match.
   Jump back up onto the apron to get back in.
 - **Double-tap left or right to run.** Run into the ropes and you bounce off at
   full speed. While running you can do a **Running Lariat** (heavy), a **Spear**
@@ -368,15 +395,16 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `scripts/game_settings.gd` | Remembers the menu choices (mode, Human/CPU slots, stocks, which controller is which) between scenes. It's an autoload called `GameSettings`. |
 | `scenes/main.tscn` + `scripts/main.gd` | The match: ring and floor layout, HUD, countdown, KOs, the winner screen, and the Training mode bag and combo counter. |
 | `scripts/pause_menu.gd` | The pause menu: move list with animated hitbox previews (drawn straight from the move data in `wrestler.gd`), the hitbox toggle, and Training's weapon drops. |
-| `scripts/item.gd` + `scripts/item_view.gd` | Chairs, tables and ladders: how they fall, get carried and thrown, and break, plus their 3D sprite. `main.gd` drops them in. |
+| `scripts/item.gd` + `scripts/item_view.gd` | Chairs, tables, ladders and the backstage weapons (`WEAPONS` holds each one's damage and how many shots it lasts): how they fall, get carried and thrown, and break, plus their 3D sprite. `main.gd` drops them in. |
 | `scripts/cpu_brain.gd` | The computer player. It "presses buttons" for a wrestler, so CPUs use exactly the same moves as people. The `SETTINGS` table at the top holds each difficulty's reaction time, shield and mash chance and mistake rate. It also knows the match types: tagging out when tired, throwing people toward the nearest ropes in Over the Top, and going for the ladder in the Cash Grab. |
 | `scenes/wrestler.tscn` + `scripts/wrestler.gd` | One wrestler: movement, every move, grabs, throws, rope bounces, knockback, stocks and respawning. Both players use this scene. |
-| `scripts/stage_block.gd` | The 2D ring (with ropes) and ringside floor. Resize them in the Inspector and the 3D ring follows. |
+| `scripts/stage_block.gd` | The 2D ring (with ropes) and ringside floor, plus the solid props you can stand on (announce tables; backstage, crates and road cases). `main.gd` places the props (`_build_venue()`), and breakable ones give way when someone's slammed on them. Each prop gets its own physics layer, so standing on one doesn't bump you into another behind it. |
 | `scenes/arena.tscn` + `scripts/arena.gd` | The 3D arena: builds the ring, ropes, floor and crowd. Lights, fog and blur are nodes in the scene you can tweak. |
 | `scenes/wrestler_view.tscn` + `scripts/wrestler_view.gd` | One wrestler's pixel sprite, shadow, shield bubble and name tag. Picks the sprite frame from what the wrestler is doing. |
 | `scripts/ring_camera.gd` | Follows both wrestlers, zooms out when they're apart, shakes on big hits. |
 | `art/` | Placeholder sprite sheets and crowd. See `art/README.txt` to swap in your own pixel art. |
 | `tools/gen_sprites.py` | The Python script that drew the placeholder art (optional). |
+| `tools/gen_weapons.py` | Draws the backstage weapon sprites (pipe, kendo stick, trash can, extinguisher). |
 | `scripts/audio.gd` | All the sound: effects, crowd, announcer, music and volume buses. It's an autoload called `Audio`. Menu buttons click on their own. |
 | `scripts/match_audio.gd` | Listens to a match (wrestler signals, plus watching their states) and decides what to play and how excited the crowd is. `main.gd` adds one. |
 | `audio/` + `tools/audio/` | The sound files, and the Python scripts that generated them. |
@@ -388,8 +416,10 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `tests/moves_showcase.gd` | Every directional move and air throw, with its input on screen. |
 | `tests/pause_test.gd` | Tests the pause menu: pausing, every move list preview, the hitbox toggle and dropping weapons in Training. |
 | `tests/pause_showcase.gd` | Screenshots (or a clip) of the pause menu and move list. |
-| `tests/depth_test.gd` | Tests moving around the ring: walking in depth, the front and back ropes, rolling out the back, the apron and barricade, falling off the front, lining up hits, knocking someone over the front ropes, and the four turnbuckles. |
+| `tests/depth_test.gd` | Tests moving around the ring: walking in depth, the front and back ropes, rolling out the back, the apron and barricades, lining up hits, knocking someone over the front ropes, and the four turnbuckles. |
 | `tests/depth_showcase.gd` | Records a clip of moving around the ring, then a CPU match. |
+| `tests/arena_test.gd` | Tests the barricades and wall KOs, the announce tables, the Steel Cage (climbing, being knocked off and dragged down, climbing over, the door) and the Backstage Brawl (weapons, the extinguisher, crates, road cases), and has CPUs finish a cage match and a backstage brawl. Run it with `--fixed-fps 60`. |
+| `tests/arena_showcase.gd` | Records a clip of the arena, the Steel Cage and the Backstage Brawl. |
 | `tests/match_types_test.gd` | Tests Tag Team, Over the Top, Cash Grab and 4-way matches, and has CPUs play each to a finish. Run it with `--fixed-fps 60` so the CPU matches go fast. |
 | `tests/match_types_showcase.gd` | Records a clip of the three match types. |
 | `tests/demo_match.gd` | A scripted demo match. Record a video of it with `godot --write-movie demo.avi --fixed-fps 60 -s tests/demo_match.gd`. |
@@ -440,6 +470,7 @@ godot --headless -s tests/items_test.gd
 godot --headless -s tests/depth_test.gd
 godot --headless -s tests/audio_test.gd
 godot --headless --fixed-fps 60 -s tests/match_types_test.gd
+godot --headless --fixed-fps 60 -s tests/arena_test.gd
 ```
 
 It plays through walking, double jumps, a jab, a blocked lariat, a grab

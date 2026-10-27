@@ -27,6 +27,14 @@ extends StaticBody2D
 		queue_redraw()
 ## Front to back, in pixels (the same scale as `width`). The ring is about square.
 @export var depth: float = 600.0
+## Where the block's middle is in depth (+ toward the camera). The ring and the
+## floor sit on the fighting line (0); props like the announce tables don't.
+@export var depth_center: float = 0.0
+## Slam someone onto it (or land on it hard) and it breaks: an announce table,
+## a wooden crate. Once broken it's gone (nothing stands on it).
+@export var breakable: bool = false
+## What it is, for the 3D view: "ring", "floor", "announce_table", "crate", "road_case"...
+@export var kind: String = ""
 @export var top_color: Color = Color(0.85, 0.85, 0.9)
 @export var side_color: Color = Color(0.55, 0.2, 0.25)
 
@@ -35,11 +43,19 @@ const ROPE_HEIGHT := 95.0     ## Height of the top rope above the mat.
 const ROPE_HEIGHTS := [30.0, 55.0, 80.0]
 
 var rope_shake: float = 0.0  ## 1 right after a bounce, fades to 0. The 3D ropes read this too.
+var broken: bool = false      ## A breakable block someone went through.
+## Props (anything but the ring and the floor) each get their own physics
+## layer, so a wrestler can stand on one prop without bumping into another
+## that's at the same x but further back. Set by main.gd (0 = not a prop).
+var prop_layer: int = 0
+
+signal broke  ## Someone went through it.
 
 
 func _ready() -> void:
 	if Engine.is_editor_hint():
 		return  # Only build collision when the game runs.
+	add_to_group("stage_blocks")  # Wrestlers and items look for things to stand on here.
 	var shape := RectangleShape2D.new()
 	shape.size = Vector2(width, thickness)
 	var collision := CollisionShape2D.new()
@@ -75,7 +91,22 @@ func rope_back() -> float:
 
 ## Is the point at `x`, `z` (depth) over this block?
 func covers(x: float, z: float) -> bool:
-	return absf(x - global_position.x) <= width / 2.0 and absf(z) <= depth / 2.0
+	return not broken and absf(x - global_position.x) <= width / 2.0 and covers_depth(z)
+
+
+## Is depth `z` within this block, front to back?
+func covers_depth(z: float) -> bool:
+	return absf(z - depth_center) <= depth / 2.0
+
+
+## Smash it (see `breakable`): its collision goes, so whoever's on it drops
+## through to the floor.
+func break_apart() -> void:
+	if broken:
+		return
+	broken = true
+	collision_layer = 0
+	broke.emit()
 
 
 ## Inside all four ropes?
