@@ -33,6 +33,22 @@ controller (stick/d-pad to move, **A** to pick, **B** to go back).
 
 Press **Esc** (or **Back** / **Select** on a controller) during a match to go back to the menu.
 
+## Character select
+After Training or **FIGHT!** comes the character select screen. Each human
+player moves their cursor with **left/right** and picks with **jump** or
+**strike**; **grab** un-picks (or goes back to the menu). You can also click or
+tap a wrestler. CPUs pick at random. When everyone's picked, the match starts.
+If both players pick the same wrestler, Player 2 wears the other colors.
+
+| Wrestler | Style | Best at |
+|---|---|---|
+| Hurricane Hank | Big and heavy: slow, hits hard, hard to launch | Big Boot, Leg Drop |
+| Dazzlin' Duke | All-rounder | Elbow Drop (much harder), Flying Elbow |
+| El Rayo | Light and fast, with a triple jump, but flies further | Dropkick, Rising Knee |
+| The Boulder | Strong and solid | Every throw, Spear |
+
+Their "best at" moves do extra damage. The stats live in `scripts/roster.gd`.
+
 ## How you win
 - Hits raise your **damage %**. The higher it is, the further you fly.
 - Fly off the edge of the screen (or fall past the end of the ringside floor)

@@ -51,6 +51,8 @@ var _walk_time: float = 0.0
 
 func _ready() -> void:
 	sprite.texture = wrestler.sprite_sheet
+	sprite.pixel_size *= wrestler.sprite_scale
+	sprite.position.y = 24.0 * sprite.pixel_size - pivot.position.y  # Keep the feet on the mat.
 	sprite.hframes = Frame.size()
 	tag.text = wrestler.tag
 	tag.modulate = wrestler.body_color.lightened(0.3)

@@ -1,0 +1,280 @@
+extends Control
+## Character select: shown after the menu, before the match.
+##
+## Each human player moves their cursor with left/right and locks in with
+## jump or strike. Grab un-picks (or, if you haven't picked, goes back to the
+## menu). CPU players pick at random. In Training only Player 1 picks.
+## You can also click (or tap) a wrestler to pick them for Player 1.
+## Once everyone has picked, the match starts.
+
+@export_file("*.tscn") var match_scene: String = "res://scenes/main.tscn"
+@export_file("*.tscn") var menu_scene: String = "res://scenes/menu.tscn"
+
+const CARD := Vector2(220, 260)
+const CARD_GAP := 30.0
+const CARDS_Y := 110.0
+const PLAYER_COLORS := [Color(1.0, 0.35, 0.3), Color(0.4, 0.65, 1.0)]
+
+var _cursor: Array[int] = [0, 1]
+var _ready_flags: Array[bool] = [false, false]
+var _picking: Array[bool] = [true, true]   ## false for a CPU (or the training bag).
+var _cards: Array[Panel] = []
+var _cursor_tags: Array[Label] = []
+var _info: Array[Dictionary] = []          ## Labels/bars for each player's panel.
+var _status: Label
+var _starting := false
+
+
+func _ready() -> void:
+	var training := GameSettings.mode == GameSettings.Mode.TRAINING
+	for i in 2:
+		if i == 1 and training:
+			_picking[i] = false
+		elif GameSettings.cpu_difficulty(i) != "":
+			_picking[i] = false
+			_cursor[i] = randi() % Roster.ORDER.size()
+			_ready_flags[i] = true
+		else:
+			_cursor[i] = maxi(Roster.ORDER.find(GameSettings.characters[i]), 0)
+
+	var title := _label("CHOOSE YOUR WRESTLER", 44)
+	title.position = Vector2(0, 30)
+	title.size = Vector2(1280, 60)
+	add_child(title)
+
+	var total := Roster.ORDER.size() * CARD.x + (Roster.ORDER.size() - 1) * CARD_GAP
+	for n in Roster.ORDER.size():
+		_add_card(n, Vector2((1280 - total) / 2.0 + n * (CARD.x + CARD_GAP), CARDS_Y))
+	for i in 2:
+		var t := _label("P%d" % (i + 1), 22)
+		t.add_theme_color_override("font_color", PLAYER_COLORS[i])
+		t.size = Vector2(60, 30)
+		add_child(t)
+		_cursor_tags.append(t)
+		_add_info_panel(i, Vector2(70 + i * 600, 400), training and i == 1)
+
+	_status = _label("", 20)
+	_status.modulate = Color(1, 1, 1, 0.7)
+	_status.position = Vector2(0, 670)
+	_status.size = Vector2(1280, 30)
+	add_child(_status)
+	_refresh()
+
+
+func _process(_delta: float) -> void:
+	if _starting:
+		return
+	for i in 2:
+		if not _picking[i]:
+			continue
+		var p := "p%d_" % (i + 1)
+		if not _ready_flags[i]:
+			if Input.is_action_just_pressed(p + "left"):
+				_move(i, -1)
+			elif Input.is_action_just_pressed(p + "right"):
+				_move(i, 1)
+			elif Input.is_action_just_pressed(p + "jump") or Input.is_action_just_pressed(p + "attack"):
+				_pick(i)
+			elif Input.is_action_just_pressed(p + "grab"):
+				_back()
+				return
+		elif Input.is_action_just_pressed(p + "grab"):
+			_ready_flags[i] = false
+			_refresh()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	# Esc on the keyboard always goes back (pad B is grab, handled above).
+	if event is InputEventKey and event.is_action_pressed("ui_cancel"):
+		_back()
+
+
+func _move(i: int, step: int) -> void:
+	_cursor[i] = posmod(_cursor[i] + step, Roster.ORDER.size())
+	_refresh()
+
+
+func _pick(i: int) -> void:
+	_ready_flags[i] = true
+	GameSettings.rumble(i, 0.3, 0.3, 0.1)
+	_refresh()
+	_maybe_start()
+
+
+func _back() -> void:
+	get_tree().change_scene_to_file(menu_scene)
+
+
+func _maybe_start() -> void:
+	for i in 2:
+		if _picking[i] and not _ready_flags[i]:
+			return
+	_starting = true
+	for i in 2:
+		GameSettings.characters[i] = Roster.ORDER[_cursor[i]]
+	_status.text = "FIGHT!"
+	await get_tree().create_timer(0.7).timeout
+	if match_scene != "":  # Empty in tests.
+		get_tree().change_scene_to_file(match_scene)
+
+
+func _on_card_clicked(event: InputEvent, n: int) -> void:
+	var tapped: bool = event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT
+	if not tapped or _starting or not _picking[0]:
+		return
+	_cursor[0] = n
+	_pick(0)
+
+
+func _refresh() -> void:
+	for n in _cards.size():
+		var style: StyleBoxFlat = _cards[n].get_theme_stylebox("panel")
+		style.border_color = Color(1, 1, 1, 0.15)
+		for i in [1, 0]:  # Player 1's color wins when both are on the same card.
+			if _shows_cursor(i) and _cursor[i] == n:
+				style.border_color = PLAYER_COLORS[i]
+	for i in 2:
+		var tag := _cursor_tags[i]
+		tag.visible = _shows_cursor(i)
+		var card := _cards[_cursor[i]]
+		var both := _shows_cursor(0) and _shows_cursor(1) and _cursor[0] == _cursor[1]
+		tag.position = card.position + Vector2(CARD.x / 2.0 - 30 + (i * 2 - 1) * 30 * float(both), -30)
+		tag.text = "P%d" % (i + 1) if _picking[i] else "CPU"
+		_fill_info(i)
+	var waiting: Array[String] = []
+	for i in 2:
+		if _picking[i] and not _ready_flags[i]:
+			waiting.append("P%d" % (i + 1))
+	if not waiting.is_empty():
+		_status.text = "Left / Right to choose,  Jump or Strike to pick,  Grab to go back   (waiting on %s)" % ", ".join(waiting)
+
+
+func _shows_cursor(i: int) -> bool:
+	return GameSettings.mode != GameSettings.Mode.TRAINING or i == 0
+
+
+func _fill_info(i: int) -> void:
+	var ui := _info[i]
+	if ui.is_empty():
+		return
+	var id: String = Roster.ORDER[_cursor[i]]
+	var d: Dictionary = Roster.WRESTLERS[id]
+	var who := "P%d" % (i + 1) if _picking[i] else "CPU (random)"
+	ui["who"].text = who + ("   READY!" if _ready_flags[i] and _picking[i] else "")
+	ui["name"].text = d["name"]
+	ui["bio"].text = d["bio"]
+	ui["best"].text = "Best at: " + d["best"]
+	var bars := Roster.stat_bars(id)
+	for stat in bars:
+		ui["bars"][stat].size.x = 260.0 * bars[stat]
+	var portrait: TextureRect = ui["portrait"]
+	(portrait.texture as AtlasTexture).atlas = _sheet(id, i)
+
+
+## Mirror matches: Player 2 wears the alternate colors (same as in the match).
+func _sheet(id: String, i: int) -> Texture2D:
+	var alt := i == 1 and _cursor[0] == _cursor[1]
+	return load(Roster.WRESTLERS[id]["sheets"][1 if alt else 0])
+
+
+# --- Building the UI in code (like the menu) ---
+
+func _add_card(n: int, pos: Vector2) -> void:
+	var id: String = Roster.ORDER[n]
+	var card := Panel.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.14, 0.11, 0.2)
+	style.set_border_width_all(6)
+	style.set_corner_radius_all(6)
+	card.add_theme_stylebox_override("panel", style)
+	card.position = pos
+	card.size = CARD
+	card.gui_input.connect(_on_card_clicked.bind(n))
+	add_child(card)
+	_cards.append(card)
+	var portrait := _portrait(load(Roster.WRESTLERS[id]["sheets"][0]), Vector2(200, 200))
+	portrait.position = Vector2(10, 6)
+	card.add_child(portrait)
+	var title := _label(Roster.WRESTLERS[id]["name"], 22)
+	title.position = Vector2(0, 212)
+	title.size = Vector2(CARD.x, 36)
+	card.add_child(title)
+
+
+func _add_info_panel(i: int, pos: Vector2, is_bag: bool) -> void:
+	var box := Control.new()
+	box.position = pos
+	add_child(box)
+	if is_bag:
+		var bag := _label("P2: Training bag", 26)
+		bag.modulate = Color(1, 1, 1, 0.5)
+		bag.size = Vector2(540, 40)
+		box.add_child(bag)
+		_info.append({})
+		return
+	var ui := {}
+	var portrait := _portrait(load(Roster.WRESTLERS[Roster.ORDER[0]]["sheets"][0]), Vector2(170, 170))
+	portrait.position = Vector2(0, 50) if i == 0 else Vector2(370, 50)
+	portrait.flip_h = i == 1
+	box.add_child(portrait)
+	ui["portrait"] = portrait
+	var x := 180.0 if i == 0 else 0.0
+	ui["who"] = _left_label(box, Vector2(x, 0), 22)
+	ui["who"].add_theme_color_override("font_color", PLAYER_COLORS[i])
+	ui["name"] = _left_label(box, Vector2(x, 28), 32)
+	ui["bio"] = _left_label(box, Vector2(x, 72), 16)
+	ui["bio"].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ui["bio"].size = Vector2(360, 44)
+	ui["bars"] = {}
+	var y := 124.0
+	for stat in ["Power", "Speed", "Weight", "Air"]:
+		var l := _left_label(box, Vector2(x, y - 4), 16)
+		l.text = stat
+		var back := ColorRect.new()
+		back.color = Color(1, 1, 1, 0.12)
+		back.position = Vector2(x + 80, y)
+		back.size = Vector2(260, 14)
+		box.add_child(back)
+		var bar := ColorRect.new()
+		bar.color = PLAYER_COLORS[i]
+		bar.position = back.position
+		bar.size = Vector2(0, 14)
+		box.add_child(bar)
+		ui["bars"][stat] = bar
+		y += 24.0
+	ui["best"] = _left_label(box, Vector2(x, y + 2), 18)
+	ui["best"].add_theme_color_override("font_color", Color(1, 0.85, 0.35))
+	_info.append(ui)
+
+
+func _portrait(sheet: Texture2D, dims: Vector2) -> TextureRect:
+	var frame := AtlasTexture.new()
+	frame.atlas = sheet
+	frame.region = Rect2(0, 0, 48, 48)
+	var rect := TextureRect.new()
+	rect.texture = frame
+	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rect.size = dims
+	return rect
+
+
+func _label(text: String, font_size: int) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_color_override("font_outline_color", Color.BLACK)
+	l.add_theme_constant_override("outline_size", 8)
+	return l
+
+
+func _left_label(parent: Control, pos: Vector2, font_size: int) -> Label:
+	var l := _label("", font_size)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	l.position = pos
+	parent.add_child(l)
+	return l
