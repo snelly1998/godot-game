@@ -94,50 +94,50 @@ enum State {
 const MOVES := {
 	# --- On the ground ---
 	"jab": {  # Attack: quick forearm. Weak but fast.
-		"type": "strike", "startup": 0.05, "active": 0.06, "recovery": 0.12,
+		"type": "strike", "startup": 0.06, "active": 0.06, "recovery": 0.12,
 		"damage": 3.0, "base_knockback": 160.0, "knockback_growth": 1.5, "angle": 30.0,
 		"hitbox_offset": Vector2(42, -64), "hitbox_size": Vector2(40, 22),
 	},
 	"lariat": {  # Heavy: charge forward with a clothesline. A finisher.
-		"type": "strike", "startup": 0.18, "active": 0.14, "recovery": 0.35,
+		"type": "strike", "startup": 0.22, "active": 0.14, "recovery": 0.35,
 		"damage": 12.0, "base_knockback": 360.0, "knockback_growth": 8.0, "angle": 35.0,
 		"hitbox_offset": Vector2(46, -66), "hitbox_size": Vector2(62, 26),
 		"lunge": 460.0,
 	},
 	"uppercut": {  # Up + Heavy: launches straight up.
-		"type": "strike", "startup": 0.14, "active": 0.12, "recovery": 0.35,
+		"type": "strike", "startup": 0.17, "active": 0.12, "recovery": 0.35,
 		"damage": 10.0, "base_knockback": 330.0, "knockback_growth": 7.0, "angle": 85.0,
 		"hitbox_offset": Vector2(26, -104), "hitbox_size": Vector2(40, 54),
 	},
 	"running_lariat": {  # Heavy while running off the ropes. Hits like a truck.
-		"type": "strike", "startup": 0.10, "active": 0.16, "recovery": 0.40,
+		"type": "strike", "startup": 0.12, "active": 0.16, "recovery": 0.40,
 		"damage": 15.0, "base_knockback": 420.0, "knockback_growth": 9.0, "angle": 38.0,
 		"hitbox_offset": Vector2(46, -66), "hitbox_size": Vector2(66, 28),
 	},
 	"big_boot": {  # Side + Strike: a boot to the face. Longer reach than the jab.
-		"type": "strike", "startup": 0.09, "active": 0.08, "recovery": 0.22,
+		"type": "strike", "startup": 0.11, "active": 0.08, "recovery": 0.22,
 		"damage": 7.0, "base_knockback": 250.0, "knockback_growth": 4.5, "angle": 30.0,
 		"hitbox_offset": Vector2(44, -62), "hitbox_size": Vector2(50, 30),
 	},
 	"headbutt": {  # Up + Strike: pops them up. Good for starting combos and anti-air.
-		"type": "strike", "startup": 0.06, "active": 0.08, "recovery": 0.18,
+		"type": "strike", "startup": 0.08, "active": 0.08, "recovery": 0.18,
 		"damage": 5.0, "base_knockback": 200.0, "knockback_growth": 2.5, "angle": 80.0,
 		"hitbox_offset": Vector2(22, -104), "hitbox_size": Vector2(38, 32),
 	},
 	"leg_sweep": {  # Down + Strike: kicks their legs out, so they land on their back.
-		"type": "strike", "startup": 0.07, "active": 0.10, "recovery": 0.25,
+		"type": "strike", "startup": 0.08, "active": 0.10, "recovery": 0.25,
 		"damage": 5.0, "base_knockback": 120.0, "knockback_growth": 1.0, "angle": 10.0,
 		"hitbox_offset": Vector2(40, -12), "hitbox_size": Vector2(58, 24),
 		"trip": true,
 	},
 	"spear": {  # Side + Heavy: a charging tackle across the ring.
-		"type": "strike", "startup": 0.12, "active": 0.20, "recovery": 0.40,
+		"type": "strike", "startup": 0.15, "active": 0.20, "recovery": 0.40,
 		"damage": 11.0, "base_knockback": 330.0, "knockback_growth": 6.5, "angle": 25.0,
 		"hitbox_offset": Vector2(38, -40), "hitbox_size": Vector2(54, 44),
 		"lunge": 560.0,
 	},
 	"stomp": {  # Down + Heavy: stomp on whoever is at your feet. Hits downed wrestlers.
-		"type": "strike", "startup": 0.12, "active": 0.08, "recovery": 0.30,
+		"type": "strike", "startup": 0.14, "active": 0.08, "recovery": 0.30,
 		"damage": 8.0, "base_knockback": 150.0, "knockback_growth": 1.5, "angle": 10.0,
 		"hitbox_offset": Vector2(34, -8), "hitbox_size": Vector2(42, 18),
 	},
@@ -160,7 +160,7 @@ const MOVES := {
 	},
 	# --- In the air ---
 	"flying_elbow": {  # Attack in the air.
-		"type": "strike", "startup": 0.06, "active": 0.15, "recovery": 0.15,
+		"type": "strike", "startup": 0.08, "active": 0.15, "recovery": 0.15,
 		"damage": 6.0, "base_knockback": 220.0, "knockback_growth": 3.5, "angle": 40.0,
 		"hitbox_offset": Vector2(30, -52), "hitbox_size": Vector2(44, 40),
 	},
@@ -171,7 +171,7 @@ const MOVES := {
 		"vertical_boost": 550.0,
 	},
 	"dropkick": {  # Heavy in the air: both feet forward.
-		"type": "strike", "startup": 0.14, "active": 0.18, "recovery": 0.30,
+		"type": "strike", "startup": 0.16, "active": 0.18, "recovery": 0.30,
 		"damage": 11.0, "base_knockback": 330.0, "knockback_growth": 7.5, "angle": 30.0,
 		"hitbox_offset": Vector2(40, -40), "hitbox_size": Vector2(56, 36),
 		"lunge": 260.0,
