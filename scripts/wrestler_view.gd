@@ -42,6 +42,8 @@ const MOVE_FRAMES := {
 	"rising_knee": Frame.KNEE, "spear": Frame.RUN, "running_spear": Frame.RUN,
 	"big_boot": Frame.BIG_BOOT, "headbutt": Frame.HEADBUTT, "leg_sweep": Frame.LEG_SWEEP,
 	"stomp": Frame.STOMP, "leg_drop": Frame.LEG_DROP, "chair_shot": Frame.CHAIR_SWING,
+	"signature_boot": Frame.BIG_BOOT, "signature_elbow": Frame.JAB, "signature_rocket": Frame.KICK,
+	"signature_spear": Frame.RUN,
 }
 ## The pose held during each move's startup, before it can hit.
 const WINDUP_FRAMES := {
@@ -140,13 +142,15 @@ func _process(delta: float) -> void:
 
 
 func _pick_frame(delta: float) -> int:
+	if wrestler.pose_override != "":
+		return Frame.get(wrestler.pose_override.to_upper(), Frame.IDLE)  # A finisher's choreography.
 	match wrestler.state:
 		Wrestler.State.ATTACK:
 			if wrestler.current_move == "chair_shot":
 				# Wind up, swing, follow through (matches the chair's arc).
 				var t := wrestler.move_time()
 				return Frame.CHAIR_WINDUP if t < 0.12 else (Frame.CHAIR_SWING if t < 0.24 else Frame.CHAIR_FOLLOW)
-			if wrestler.move_time() < float(Wrestler.MOVES[wrestler.current_move]["startup"]):
+			if wrestler.move_time() < float(Wrestler.move_data(wrestler.current_move)["startup"]):
 				return WINDUP_FRAMES.get(wrestler.current_move, MOVE_FRAMES.get(wrestler.current_move, Frame.JAB))
 			return MOVE_FRAMES.get(wrestler.current_move, Frame.JAB)
 		Wrestler.State.SHIELD:

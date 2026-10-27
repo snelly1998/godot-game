@@ -114,10 +114,10 @@ POSES = [
                     bsh=(22, 19), bel=(20, 12), bha=(16, 14), bkn=(21, 38), bft=(19, 45), fkn=(28, 38), fft=(30, 45))),
     ("chair_follow", P(head=(29, 14), neck=(27, 20), hip=(23, 31), fsh=(27, 21), fel=(31, 23), fha=(36, 25),
                     bsh=(25, 21), bel=(29, 25), bha=(35, 26), bkn=(17, 38), bft=(13, 45), fkn=(31, 38), fft=(35, 45))),
+    ("taunt",     P(head=(24, 9), fel=(31, 13), fha=(32, 5), bel=(17, 13), bha=(16, 5),   # Arms up to the crowd.
+                    bkn=(20, 38), bft=(18, 45), fkn=(28, 38), fft=(30, 45))),
 ]
 
-# Frame 38 is the meter thread's taunt pose; idle stands in here until that lands.
-POSES.append(("taunt", P()))
 
 # Smooth movement: whole walk and run cycles, worked out from a phase so the
 # feet, knees, bob and arm swing all line up from frame to frame.

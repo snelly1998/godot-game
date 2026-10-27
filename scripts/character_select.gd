@@ -163,7 +163,7 @@ func _fill_info(i: int) -> void:
 	ui["who"].text = who + ("   READY!" if _ready_flags[i] and _picking[i] else "")
 	ui["name"].text = d["name"]
 	ui["bio"].text = d["bio"]
-	ui["best"].text = "Best at: " + d["best"]
+	ui["best"].text = "Best at: %s\nFinisher: %s" % [d["best"], Finishers.TIMELINES[d["finisher"]]["name"].capitalize()]
 	var bars := Roster.stat_bars(id)
 	for stat in bars:
 		ui["bars"][stat].size.x = 260.0 * bars[stat]

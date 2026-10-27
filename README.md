@@ -65,7 +65,7 @@ Their "best at" moves do extra damage. The stats live in `scripts/roster.gd`.
 | Heavy | G | Numpad 2 or . | B / Circle |
 | Grab | H | Numpad 3 or / | RB / R1 |
 | Shield (hold) | Shift | Numpad - | LB / L1, LT / L2 or RT / R2 |
-| Finisher (throws now, finishers later) | R | Numpad 5 or L | Y / Triangle |
+| Finisher (when it's ready; see below) | R | Numpad 5 or L | Y / Triangle |
 | Play again (or reset the bag in Training) | R / Enter | R / Enter | Start / Options |
 | Back to the menu | Esc | Esc | Back / Share |
 
@@ -161,6 +161,32 @@ throw they are (`THROW_POSES` in `wrestler_view.gd`). The opponent is carried
 along a path and spun (`_carry_offset()` in `wrestler.gd`) so they stay in the
 thrower's hands. To change a throw's timing, edit its `duration` and
 `recovery` in the `THROWS` table.
+
+## Meter, signatures and finishers
+Each player has a **meter** under their stocks. It fills as you deal damage
+(and a bit when you take it).
+
+1. **Meter full:** **heavy** on the ground does your **signature** (Hurricane
+   Boot, Dazzle Elbow, Rayo Rocket or Boulder Spear). That spends the meter.
+2. **Land the signature** (not blocked) and your **finisher** is ready for 6
+   seconds. The HUD says "FINISHER!" with your button.
+3. **Finisher button** (Y on a pad, R / Numpad 5 for the keyboards) next to
+   them, or while holding them: the finisher. It can't be blocked or escaped,
+   works on someone shielding, dizzy or lying down, and plays as its own
+   close-up scene with letterbox bars and a split second of slow motion when
+   it lands.
+
+| Wrestler | Finisher |
+|---|---|
+| Hurricane Hank | **Hurricane Leg Drop**: boot to the face, cup an ear to the crowd, leap and drop the leg (26%) |
+| Dazzlin' Duke | **Diamond Elbow from the Sky**: uppercut, point to the sky, leap off-screen and come down elbow first (25%) |
+| El Rayo | **Lightning Springboard**: two jabs, run at the ropes, springboard, flip and dropkick (22%) |
+| The Boulder | **The Boulder Slam**: scoop them up, hold them overhead, slam them down (24%) |
+
+Each finisher is a timeline of poses and positions in `scripts/finishers.gd`,
+so they're easy to tweak or add to. Signals for sound and the crowd (on each
+Wrestler): `meter_changed`, `signature_landed`, `finisher_ready_changed`,
+`finisher_started` and `finisher_impact`.
 
 ## Items: chairs, tables and ladders
 Every 7 to 12 seconds an item drops into the ring (or out on the floor).

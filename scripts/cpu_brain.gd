@@ -59,7 +59,9 @@ func think(me: Wrestler, _delta: float) -> void:
 			if randf() < float(_cfg["mash"]):  # Mash to escape / get up.
 				_tap(["attack", "jump", "grab"].pick_random())
 		Wrestler.State.HOLDING:
-			if _cooldown <= 0 and me.is_on_floor():
+			if me.finisher_ready():
+				_tap("finisher")
+			elif _cooldown <= 0 and me.is_on_floor():
 				if randf() < float(_cfg["air_throw"]):
 					_tap("jump")  # Leap with them, then throw on the way up.
 					_plan(14, _pick_air_throw(me, foe), 2)
@@ -100,6 +102,14 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 		_hold(toward, 3)
 		_hold("down", 3)
 		return
+
+	# Finisher ready and they're close: do it.
+	if me.finisher_ready() and absf(dx) < Wrestler.FINISHER_RANGE - 10.0 and me.is_on_floor() and _cooldown <= 0:
+		_tap("finisher")
+		_cooldown = 10
+		return
+	if me.finisher_ready() and me.is_on_floor():
+		_hold(toward, 3)  # Close in for it.
 
 	if me.state == Wrestler.State.RUNNING:
 		# Off the ropes: running lariat if they're in front, otherwise stop.
