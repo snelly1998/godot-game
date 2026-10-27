@@ -246,11 +246,14 @@ func _run_outro() -> void:
 	await _wait(0.9)
 	await _say("RAZOR", "You still don't get it, Cole.")
 	await _say("RAZOR", "This ain't the ring.")
-	if absf(razor.global_position.x - hero.global_position.x) > 380.0 or absf(razor.depth - hero.depth) > 60.0:
-		var side := signf(razor.global_position.x - hero.global_position.x)
-		_walk(razor, Vector2(hero.global_position.x + side * 300.0, hero.depth))
+	# He squares up a few steps away from Cole, on the roomier side.
+	var side := 1.0 if hero.global_position.x < 640.0 else -1.0
+	var mark := Vector2(hero.global_position.x + side * 280.0, hero.depth)
+	if Vector2(razor.global_position.x, razor.depth).distance_to(mark) > 30.0:
+		_walk(razor, mark)
 		_shot(_between(hero, razor), 5.5)
-		await _until_arrived(razor, 3.0)
+		await _until_arrived(razor, 4.0)
+		_place(razor, mark, -int(side))
 	_face_each_other(hero, razor)
 	await _wait(0.3)
 	# He reaches into his jacket...
@@ -262,6 +265,7 @@ func _run_outro() -> void:
 	hero.pose_override = "block"  # Hands up.
 	_shot(_at(hero) + Vector3(0, 0.35, 0), 3.0, {"side": -0.6 * razor.facing, "speed": 5.0})
 	await _say("COLE", "Whoa. Whoa. Razor... put it down. This isn't you.")
+	_hide_box()
 	_shot(_between(hero, razor) + Vector3(0, 0.2, 0), 5.0, {"tilt": 0.2})
 	await _wait(1.4)
 	_gunshot(razor)
@@ -365,12 +369,17 @@ func _pick_attackers() -> void:
 func _beat(w: Wrestler) -> void:
 	beaten.append(w)
 	w.lose_item()
-	var face_up := w.down_face_up if w.state == Wrestler.State.KNOCKDOWN else true
+	var knocked_down := w.state == Wrestler.State.KNOCKDOWN
+	var face_up := w.down_face_up if knocked_down else true
 	w.state = Wrestler.State.OUT
 	w.velocity = Vector2.ZERO
 	w.depth_velocity = 0.0
-	if w.global_position.y > _floor_y or w.global_position.y < _floor_y - 300.0:
+	# Knocked out against a wall (maybe in mid-air): he slides down it to the street.
+	if not knocked_down or w.global_position.y > _floor_y:
 		w.global_position.y = _floor_y
+	var walls := STREET_WALLS.grow(-30.0)
+	w.global_position.x = clampf(w.global_position.x, walls.position.x, walls.end.x)
+	w.depth = clampf(w.depth, walls.position.y, walls.end.y)
 	var body := Sprite3D.new()
 	body.texture = w.sprite_sheet
 	body.hframes = WrestlerView.Frame.size()
@@ -619,7 +628,8 @@ func _fade_to(alpha: float, seconds: float) -> void:
 
 func _shot(focus: Vector3, distance: float, extra := {}) -> void:
 	_follow = null
-	var s := {"focus": focus, "distance": distance, "speed": 2.2}
+	# Aim a little low, so whoever's in shot sits above the dialogue box.
+	var s := {"focus": focus + Vector3(0, -0.35, 0), "distance": distance, "speed": 2.2}
 	s.merge(extra, true)
 	_main.arena.camera.shot = s
 
