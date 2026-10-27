@@ -285,13 +285,14 @@ func _run_outro() -> void:
 	await _wait(2.0)
 	_fade.color = Color(0, 0, 0, _fade.color.a)
 	await _fade_to(1.0, 2.0)
-	_end_cutscene()
-	_show_end_card()
+	_show_end_card()  # (Stays dark: no going back to the fight's HUD.)
 
 
 func _show_end_card() -> void:
 	phase = Phase.DONE
 	_in_cutscene = false
+	_skipping = false
+	_main.get_node("HUD").visible = false
 	_hide_box()
 	for bar in _bars:
 		bar.size.y = 0.0

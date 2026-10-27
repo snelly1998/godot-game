@@ -114,6 +114,8 @@ func _init() -> void:
 	check(story.hero.state == Wrestler.State.KNOCKDOWN, "...and stays down")
 	took = await until(func(): return story.phase == StoryMode.Phase.DONE, 60.0)
 	check(story.phase == StoryMode.Phase.DONE and story._title.text == "TO BE CONTINUED...", "Ends on TO BE CONTINUED")
+	await wait(60)
+	check(story._fade.color.a > 0.99 and not main.get_node("HUD").visible, "The end card stays on a black screen")
 
 	# --- Skipping the last scene.
 	await start_story()
