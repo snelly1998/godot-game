@@ -12,9 +12,7 @@ extends StoryMode
 const RING_Y := 470.0
 const FLOOR_Y := 620.0
 const RING_SHEET := "res://art/story_hero_ring.png"
-const HUSTLE := {"tag": "HUSTLE", "name": "Big Jon Hustle", "sheet": "res://art/story_hustle.png", "power": 0.95,
-		"weight": 1.1, "scale": 1.04}
-const DIGGER_SHEET := "res://art/story_digger.png"
+const DIGGER_SHEET := "res://art/digger_a.png"
 const FALLS := 2               ## Pins or submissions to win (or lose).
 
 var hustle: Wrestler
@@ -28,7 +26,7 @@ func match_type() -> String:
 
 func lineup() -> Array[Dictionary]:
 	return [{"slot": 0, "level": "", "character": "", "team": 0},
-			{"slot": 1, "level": "normal", "character": "", "team": 1}]
+			{"slot": 1, "level": "normal", "character": "hustle", "team": 1}]
 
 
 func setup(main: Node) -> void:
@@ -36,12 +34,10 @@ func setup(main: Node) -> void:
 	hero.sprite_sheet = load(RING_SHEET)
 	hero.stocks = FALLS
 	hustle = main.wrestlers[1]
-	_dress(hustle, HUSTLE)
-	hustle.weight = HUSTLE["weight"]
-	hustle.sprite_scale = HUSTLE["scale"]
+	hustle.tag = "HUSTLE"
 	hustle.stocks = FALLS
 	hustle.eliminated.connect(_on_hustle_beaten)
-	(main._panels[1]["name"] as Label).text = HUSTLE["tag"]
+	(main._panels[1]["name"] as Label).text = hustle.tag
 	_floor_y = RING_Y
 
 

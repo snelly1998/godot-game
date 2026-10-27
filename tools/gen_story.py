@@ -175,20 +175,9 @@ BLOND = (250, 225, 120, 255)
 sheet("thug_hank", {"top": (25, 25, 28, 255), "sleeves": "none", "pants": (40, 40, 45, 255), "hair": "sides",
                     "hair_color": BLOND, "mustache": BLOND, "head_rag": (20, 20, 22, 255), "brow": True,
                     "skin": (226, 158, 108, 255), "torso": 12, "shoes": (230, 230, 230, 255)})
-# The referee and the boss, Mr. McMann (suit, tie, slicked-back grey hair).
+# The referee. (The boss, Big Jon Hustle and the Gravedigger use their roster sheets.)
 sheet("story_ref", {"top": (235, 235, 235, 255), "stripes": (25, 25, 28, 255), "sleeves": "short",
                     "pants": (30, 30, 34, 255), "hair": "short", "hair_color": (60, 45, 35, 255)})
-sheet("story_boss", {"top": (30, 32, 48, 255), "stripe": (235, 235, 240, 255), "tie": (170, 30, 40, 255),
-                     "pants": (30, 32, 48, 255), "hair": "slick", "hair_color": (175, 175, 180, 255), "brow": True,
-                     "skin": (236, 186, 150, 255), "torso": 12, "shoes": (15, 15, 15, 255)})
-# Chapter 3. Big Jon Hustle: bright t-shirt, jorts, sweatbands and a cap.
-sheet("story_hustle", {"top": (120, 200, 60, 255), "sleeves": "short", "pants": (90, 120, 170, 255),
-                       "beanie": (240, 130, 30, 255), "skin": (226, 172, 130, 255), "torso": 12,
-                       "shoes": (240, 240, 245, 255)})
-# The Gravedigger: long black coat, black hat, long black hair, deathly pale.
-sheet("story_digger", {"top": (22, 20, 26, 255), "pants": (18, 16, 20, 255), "hair": "sides",
-                       "hair_color": (12, 10, 14, 255), "beanie": (14, 12, 16, 255), "brow": True,
-                       "skin": (214, 204, 200, 255), "torso": 13, "shoes": (10, 10, 12, 255)})
 # Cole in his ring gear for the match: red trunks, white boots.
 out = Image.new("RGBA", (S * len(g.POSES), S), (0, 0, 0, 0))
 for i, (_, pose) in enumerate(g.POSES):
