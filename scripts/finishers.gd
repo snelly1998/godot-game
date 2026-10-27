@@ -449,10 +449,11 @@ const TIMELINES := {
 	# head over his shoulder and sits down: the Stunner. They pop up and flop
 	# back down. Then two cans, smashed together, and a long drink.
 	"ice_cold_stunner": {
-		"name": "ICE COLD STUNNER", "duration": 5.0, "impact": 0.95, "damage": 25.0,
+		"name": "ICE COLD STUNNER", "duration": 5.8, "impact": 0.95, "damage": 25.0,
 		"beats": [[0.2, 8.0], [1.35, 6.0, "slam"], [2.55, 3.0, "attacker"], [3.6, 3.0, "attacker"]],
 		"calls": [[0.25, "KICK TO THE GUT!"], [0.8, "STUNNER!"], [2.0, "SOMEBODY GIVE HIM A DRINK!"],
-				[4.2, "AND THAT'S THE FINAL WORD!"]],
+				[4.2, "AND THAT'S THE FINAL WORD!"],
+				[4.9, "'CAUSE ICE COLD SAID SO!"]],
 		"slow": [[0.9, 1.15, 0.25]],
 		"attacker": [
 			[0.0, Vector2(0, 0), "clinch"],
@@ -474,6 +475,8 @@ const TIMELINES := {
 			[3.8, Vector2(28, 0), "point_up", 0.0, true],
 			[4.3, Vector2(28, 0), "toast"],
 			[4.7, Vector2(28, 0), "flex"],
+			[4.95, Vector2(28, 0), "point"],         # 'Cause he said so.
+			[5.4, Vector2(28, 0), "toast"],
 		],
 		"victim": [
 			[0.0, Vector2(60, 0), "hurt"],
