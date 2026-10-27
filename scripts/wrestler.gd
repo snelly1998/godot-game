@@ -34,6 +34,9 @@ signal stock_lost
 signal eliminated  ## Emitted when the last stock is gone.
 signal got_hit(damage: float)  ## The 3D camera shakes on this.
 signal slammed(strength: float)  ## Hit the canvas: dust, rope rattle, camera shake.
+## A strike connected with us at `contact` (2D, global): the hit flash goes
+## there. `power` is about the damage; `dir` is which way it was going.
+signal struck(contact: Vector2, power: float, dir: int, blocked: bool)
 signal high_flying(bonus: float)  ## Landed a dive from way up high (main.gd cheers).
 signal table_broken  ## Went through a table.
 signal prop_broken(block: StageBlock)  ## Went through an announce table (or a crate backstage).
@@ -42,12 +45,18 @@ signal escaped_cage          ## Steel Cage: over the top (or out the door) and d
 signal cage_climb_started    ## Steel Cage: started climbing the wall.
 signal dragged_off_cage      ## Steel Cage: someone grabbed our leg and pulled us down.
 signal sprayed               ## Let off a fire extinguisher (the 3D view puffs a cloud).
+signal shed_climb_started    ## Satan's Shed: started climbing the outside wall.
+signal reached_shed_roof     ## Satan's Shed: up and over, standing on the roof.
+signal through_shed_door     ## Satan's Shed: in or out of the door.
+signal fell_from_shed(thrown: bool, through_roof: bool)  ## Satan's Shed: came down from the roof, the hard way (or not).
 # For the HUD, the crowd and sound effects:
 signal meter_changed(meter: float)          ## 0 to METER_MAX.
 signal signature_landed(move_name: String)  ## Our finisher is now ready for a few seconds.
 signal finisher_ready_changed(ready: bool)
 signal finisher_started(move_name: String)
 signal finisher_impact(move_name: String)   ## The moment it lands.
+signal finisher_beat(power: float)           ## A smaller hit along the way (finishers.gd "beats").
+signal finisher_call(text: String)           ## Something to shout on screen ("UNO!").
 # Pins and submissions. The attacker emits these:
 signal pin_started
 signal pin_count(count: int)                ## The referee's 1, 2 (and 3).
@@ -103,6 +112,7 @@ enum State {
 @export var sprite_sheet: Texture2D             ## Pixel art shown in the 3D arena (see art/).
 @export var infinite_stocks: bool = false       ## Training bag: KOs never run out.
 @export var sprite_scale: float = 1.0           ## How big the sprite looks (hitboxes stay the same).
+@export var body_scale: float = 1.0             ## How tall the standing hurtbox is (giants and tiny wrestlers).
 
 @export_group("Movement")
 @export var run_speed: float = 340.0            ## Pixels per second.
@@ -288,6 +298,7 @@ const THROWS := {
 
 const BODY_SIZE := Vector2(44, 100)   ## Feet are at the origin (0, 0).
 const HITLAG := 0.06                  ## Tiny freeze on hit. Makes hits feel heavy.
+const HITLAG_PER_DAMAGE := 0.006      ## ...plus this much per 1% it does: a lariat freezes ~0.15s.
 const SHIELD_DRAIN := 12.0            ## Shield points lost per second held.
 const SHIELD_REGEN := 8.0             ## Shield points regained per second.
 const HOLD_DISTANCE := 46.0           ## How far in front a held opponent is.
@@ -325,6 +336,15 @@ const CAGE_PULL_RANGE := 55.0         ## Grab a climber this close (sideways and
 const CAGE_PULL_HEIGHT := 140.0       ## ...while their feet are still this low (any higher: climb after them, or jump).
 const DOOR_TIME := 2.6                ## Seconds of holding grab at the door to crawl out.
 const DOOR_WIDTH := 70.0              ## The door, in the middle of the right-hand wall.
+# Satan's Shed: a roofed steel shed over the ring and ringside (see main.gd).
+const SHED_CLIMB_SPEED := 210.0       ## Up the outside of the shed.
+const SHED_OVER_TIME := 0.6           ## Seconds at the top, hauling yourself onto the roof.
+const SHED_DOOR_TIME := 1.0           ## Seconds of holding grab at the door to go through it.
+const SHED_DOOR_WIDTH := 90.0
+const SHED_FALL_HEIGHT := 300.0       ## Fall further than this (off the roof, or through it) and it hurts:
+const SHED_FALL_DAMAGE := 22.0        ## ...thrown off or through...
+const SHED_DROP_DAMAGE := 6.0         ## ...or a lot less if you jumped like an idiot on purpose.
+const ROOF_BREAK_PERCENT := 70.0      ## Slammed on the roof at this % or more: straight through it.
 const APRON_DEPTH := -260.0           ## Tag partners wait by the back post.
 const TUMBLE_KNOCKBACK := 600.0       ## Launched harder than this? You land in a knockdown.
 const SLAM_BOUNCE := 380.0            ## How high a slam pops you off the canvas...
@@ -394,6 +414,17 @@ var cage: bool = false                  ## Steel Cage: the ring is walled in. Se
 var cage_wall := Vector2.ZERO           ## Climbing the cage: which wall, as the way out ((1, 0) = right).
 var cage_over: float = 0.0              ## Seconds spent swinging over the top.
 var door_time: float = 0.0              ## Seconds spent crawling out the door.
+## Satan's Shed: its walls (x left to right, y depth back to front; empty when
+## there's no shed), the roof's y and where the door is in the front wall.
+## Set by main.gd.
+var shed := Rect2()
+var shed_top: float = 0.0
+var shed_door_x: float = 0.0
+var shed_wall := Vector2.ZERO           ## Climbing the shed: which way the wall is from us ((1, 0) = to our right).
+var shed_over: float = 0.0              ## Seconds spent hauling ourselves onto the roof.
+var _shed_inside: bool = true           ## In the shed (or on its roof), not outside it.
+var _through_roof: bool = false         ## Falling through a hole we just made in the roof.
+var _slammed_down: bool = false         ## In the middle of being slammed (only slams break the roof).
 var _escaping: bool = false             ## Over the cage (or out the door), dropping to the floor.
 var _rope_push_time: float = 0.0        ## How long we've been walking into the ropes (long enough = roll under).
 var _rope_pushed: bool = false          ## Pushed into the ropes this frame.
@@ -459,6 +490,9 @@ var _cinematic_anchor := Vector2.ZERO
 var _cinematic_facing: int = 1
 var _cinematic_partner: Wrestler = null
 var _cinematic_hit: bool = false
+var _cinematic_from: Array = [Vector2.ZERO, Vector2.ZERO]  ## Where we both were when it started.
+var _cinematic_from_depth: Array = [0.0, 0.0]
+var _cinematic_depth: float = 0.0     ## The line the finisher plays out on.
 var _hold_target: Wrestler = null      ## Who we're pinning or submitting.
 var last_victim: Wrestler = null       ## Who we just pinned (or made tap), for main.gd.
 var _hold_timer: float = 0.0
@@ -489,6 +523,7 @@ func _ready() -> void:
 	# shape resource. Make our own copy so resizing ours doesn't resize theirs.
 	hitbox_shape.shape = hitbox_shape.shape.duplicate()
 	hurtbox_shape.shape = hurtbox_shape.shape.duplicate()  # Same story: it shrinks when lying down.
+	_set_lying(false)  # Sized for this wrestler (body_scale).
 	add_to_group("wrestlers")  # Thrown chairs look for us here.
 	_air_peak_y = global_position.y
 	_last_x = global_position.x
@@ -530,6 +565,7 @@ func _physics_process(delta: float) -> void:
 		_apply_gravity(delta)
 
 	var previous_x := global_position.x
+	var previous_depth := depth
 	_rope_pushed = false
 	match state:
 		State.NORMAL: _state_normal(delta)
@@ -550,6 +586,7 @@ func _physics_process(delta: float) -> void:
 		var before_slide := velocity
 		move_and_slide()
 		_check_side_walls(before_slide)
+		var fall_from := _air_peak_y
 		# Remember where each fall starts (kept through an air attack's landing).
 		if (is_on_floor() and state != State.ATTACK) or state == State.CLIMBING:
 			_air_peak_y = global_position.y
@@ -564,6 +601,8 @@ func _physics_process(delta: float) -> void:
 		# Launched hard and didn't do anything before landing? Splat.
 		var landed := is_on_floor() and not _was_on_floor
 		_was_on_floor = is_on_floor()
+		if landed and in_shed() and fall_from <= shed_top + 10.0 and global_position.y - fall_from > SHED_FALL_HEIGHT:
+			_fell_from_shed()
 		if landed and _tumbling and (state == State.HITSTUN or state == State.NORMAL):
 			_land_hard()
 		if _escaping and is_on_floor() and global_position.y > ring.global_position.y + 20.0:
@@ -574,6 +613,8 @@ func _physics_process(delta: float) -> void:
 	_check_ropes(previous_x)
 	if state != State.GRABBED and state != State.CLIMBING:
 		_move_in_depth(delta)
+	if in_shed() and state != State.GRABBED:
+		_update_shed_side(previous_x, previous_depth)
 	if not _rope_pushed:
 		_rope_push_time = 0.0
 	_track_ring_exit()
@@ -623,6 +664,9 @@ func _state_normal(delta: float) -> void:
 	if climbable and _just_pressed("jump"):  # (Reading jump uses it up, so check the rest first.)
 		_start_climbing(climbable)
 		return
+	elif in_shed() and is_on_floor() and _shed_wall_ahead() != Vector2.ZERO and _just_pressed("jump"):
+		_start_shed_climb(_shed_wall_ahead())  # Satan's Shed: jump at the outside wall to climb it.
+		return
 	elif cage and is_on_floor() and rope != Vector2.ZERO and _just_pressed("jump"):
 		_start_cage_climb(rope)  # Steel Cage: jump at the wall to climb it.
 		return
@@ -654,6 +698,12 @@ func _state_normal(delta: float) -> void:
 		state = State.SHIELD
 		return
 
+	# Satan's Shed: hold grab at the door to go through it.
+	if in_shed() and _at_shed_door() and _pressed("grab") and item == null:
+		door_time += delta
+		if door_time >= SHED_DOOR_TIME:
+			_go_through_shed_door()
+		return
 	# Steel Cage: hold grab at the door to crawl out of it.
 	if cage and _at_door() and _pressed("grab") and item == null:
 		door_time += delta
@@ -888,6 +938,9 @@ func _state_climbing() -> void:
 	if cage_wall != Vector2.ZERO:
 		_state_cage_climb()
 		return
+	if shed_wall != Vector2.ZERO:
+		_state_shed_climb()
+		return
 	if ladder == null or not is_instance_valid(ladder) or not ladder.is_standing():
 		_leave_ladder(0.0)
 		return
@@ -932,6 +985,9 @@ func _leave_ladder(jump: float) -> void:
 	var off_cage := cage_wall
 	cage_wall = Vector2.ZERO
 	cage_over = 0.0
+	var off_shed := shed_wall
+	shed_wall = Vector2.ZERO
+	shed_over = 0.0
 	ladder = null
 	_reaching = false
 	briefcase_pull = 0.0
@@ -943,6 +999,12 @@ func _leave_ladder(jump: float) -> void:
 		depth_velocity = -off_cage.y * (220.0 if jump != 0.0 else 40.0)
 		if off_cage.x != 0.0:
 			facing = -int(off_cage.x)
+	if off_shed != Vector2.ZERO:
+		# Off the shed wall, away from it.
+		velocity.x = -off_shed.x * (220.0 if jump != 0.0 else 40.0)
+		depth_velocity = -off_shed.y * (220.0 if jump != 0.0 else 40.0)
+		if off_shed.x != 0.0:
+			facing = -int(off_shed.x)
 	_jumps_left = 1  # Still have the double jump.
 	_air_peak_y = global_position.y
 	_ladder_dive = jump != 0.0
@@ -1047,10 +1109,10 @@ func _go_through_door() -> void:
 
 ## A foe on the cage wall right above us, close enough to grab by the leg.
 func _cage_climber_in_reach() -> Wrestler:
-	if not cage:
+	if not cage and not in_shed():
 		return null
 	for w in foes():
-		if w.state == State.CLIMBING and w.cage_wall != Vector2.ZERO \
+		if w.state == State.CLIMBING and (w.cage_wall != Vector2.ZERO or w.shed_wall != Vector2.ZERO) \
 				and absf(w.global_position.x - global_position.x) < CAGE_PULL_RANGE \
 				and absf(w.depth - depth) < CAGE_PULL_RANGE and w.global_position.y < global_position.y - 10.0 \
 				and w.global_position.y > global_position.y - CAGE_PULL_HEIGHT:
@@ -1060,6 +1122,9 @@ func _cage_climber_in_reach() -> Wrestler:
 
 ## Somebody grabbed our leg: down off the cage and onto the mat, hard.
 func drag_off_cage(by: Wrestler) -> void:
+	if shed_wall != Vector2.ZERO:
+		_drag_off_shed(by)
+		return
 	var wall := cage_wall
 	var height := clampf((ring.global_position.y - global_position.y) / CAGE_HEIGHT, 0.0, 1.0)
 	cage_wall = Vector2.ZERO
@@ -1087,6 +1152,205 @@ func _rival_on_cage() -> Wrestler:
 ## Climbing over (or crawling out) right now: the HUD shows how close they are.
 func is_escaping_cage() -> bool:
 	return (cage_wall != Vector2.ZERO and cage_over > 0.0) or door_time > 0.0
+
+
+# ------------------------------------------------------------ Satan's Shed
+# A steel shed with a roof over the ring and ringside. Inside, its walls are
+# the walls. Go out the door (front wall, hold grab), climb the outside
+# (jump at it, push into it), and fight on the roof: get thrown off it, or
+# slammed through it once you're beaten up enough. Pins count anywhere.
+
+func in_shed() -> bool:
+	return shed.has_area()
+
+
+## On top of the shed roof (or in the air above it).
+func on_shed_roof() -> bool:
+	return in_shed() and global_position.y <= shed_top + 2.0 and _shed_inside
+
+
+## Inside the shed, under the roof.
+func inside_shed() -> bool:
+	return in_shed() and _shed_inside and not on_shed_roof()
+
+
+## Outside the shed (between its walls and the barricades), on the floor or climbing.
+func outside_shed() -> bool:
+	return in_shed() and not _shed_inside
+
+
+## What keeps us in: the shed's walls when we're inside it, otherwise the barricades.
+func _bounds() -> Rect2:
+	if inside_shed():
+		return shed
+	return walls
+
+
+## Which side of the shed walls we're on. Up on the roof you can walk off any
+## edge; below it the walls keep you on your side (bang into them hard enough
+## and it hurts, like the barricade).
+func _update_shed_side(previous_x: float, previous_depth: float) -> void:
+	if global_position.y <= shed_top + 2.0:
+		_shed_inside = shed.has_point(Vector2(global_position.x, depth))
+		return
+	if _shed_inside:
+		return  # _bounds() keeps us in.
+	var half := Vector2(BODY_SIZE.x / 2.0, BODY_DEPTH / 2.0)
+	var block := shed.grow_individual(half.x, half.y, half.x, half.y)
+	var p := Vector2(global_position.x, depth)
+	if not block.has_point(p):
+		return
+	var speed := Vector3(velocity.x, velocity.y, depth_velocity).length()
+	var crash := _crash_into_wall(speed)
+	if previous_x <= block.position.x or previous_x >= block.end.x:
+		global_position.x = block.position.x if previous_x <= block.position.x else block.end.x
+		velocity.x = -velocity.x * WALL_BOUNCE if crash else 0.0
+	else:
+		depth = block.position.y if previous_depth <= block.position.y else block.end.y
+		depth_velocity = -depth_velocity * WALL_BOUNCE if crash else 0.0
+
+
+## Outside, right up against a shed wall and pushing into it: which way it is.
+func _shed_wall_ahead() -> Vector2:
+	if not outside_shed():
+		return Vector2.ZERO
+	var reach := 14.0
+	var x := global_position.x
+	var in_depth := depth > shed.position.y and depth < shed.end.y
+	var in_x := x > shed.position.x and x < shed.end.x
+	if in_depth and _input_dir() > 0.0 and absf(shed.position.x - BODY_SIZE.x / 2.0 - x) < reach:
+		return Vector2(1, 0)
+	if in_depth and _input_dir() < 0.0 and absf(x - shed.end.x - BODY_SIZE.x / 2.0) < reach:
+		return Vector2(-1, 0)
+	if in_x and _depth_dir() > 0.0 and absf(shed.position.y - BODY_DEPTH / 2.0 - depth) < reach:
+		return Vector2(0, 1)
+	if in_x and _depth_dir() < 0.0 and absf(depth - shed.end.y - BODY_DEPTH / 2.0) < reach:
+		return Vector2(0, -1)
+	return Vector2.ZERO
+
+
+func _start_shed_climb(wall: Vector2) -> void:
+	state = State.CLIMBING
+	shed_wall = wall
+	shed_over = 0.0
+	ladder = null
+	velocity = Vector2.ZERO
+	depth_velocity = 0.0
+	if wall.x != 0.0:
+		facing = int(wall.x)
+	global_position.y -= 2.0  # Off the floor.
+	shed_climb_started.emit()
+
+
+## Push into the wall (or up) to climb, the other way to climb down, jump to
+## let go. At the top, keep pushing to haul yourself onto the roof.
+func _state_shed_climb() -> void:
+	if not can_act:
+		return
+	var dt := get_physics_process_delta_time()
+	var push := _input_dir() * shed_wall.x + _depth_dir() * shed_wall.y  # Into the wall is +.
+	var side_wall := shed_wall.y == 0.0
+	var up := push > 0.0 or (side_wall and _pressed("up"))
+	var down := push < 0.0 or (side_wall and _pressed("down"))
+	var rival := _rival_on_shed()
+	if rival and (_just_pressed("attack") or _just_pressed("heavy")):
+		if rival.receive_hit(_scaled(LADDER_PUNCH, 1.0), self):
+			_hitlag_left = HITLAG
+		return
+	if _just_pressed("jump") or _just_pressed("attack") or _just_pressed("heavy"):
+		_leave_ladder(jump_velocity * 0.6)
+		return
+	var floor_y := ringside.global_position.y if ringside else global_position.y
+	var y := global_position.y + ((1.0 if down else 0.0) - (1.0 if up else 0.0)) * SHED_CLIMB_SPEED * dt
+	global_position.y = clampf(y, shed_top, floor_y - 2.0)
+	if up and global_position.y <= shed_top + 1.0:
+		shed_over += dt
+		if shed_over >= SHED_OVER_TIME:
+			_onto_shed_roof()
+	elif down and global_position.y >= floor_y - 2.5:
+		_leave_ladder(0.0)
+
+
+## How far through hauling ourselves onto the roof (0 to 1), or through the door.
+func shed_progress() -> float:
+	if shed_wall != Vector2.ZERO:
+		return shed_over / SHED_OVER_TIME
+	return door_time / SHED_DOOR_TIME
+
+
+func _onto_shed_roof() -> void:
+	var wall := shed_wall
+	shed_wall = Vector2.ZERO
+	shed_over = 0.0
+	state = State.NORMAL
+	global_position.x += wall.x * (BODY_SIZE.x + 60.0)
+	depth += wall.y * (BODY_DEPTH + 60.0)
+	global_position.y = shed_top - 4.0
+	_shed_inside = true
+	velocity = Vector2(wall.x * 60.0, -120.0)
+	depth_velocity = wall.y * 60.0
+	_air_peak_y = global_position.y
+	reached_shed_roof.emit()
+
+
+## Pulled off the outside of the shed by the leg: down onto the floor.
+func _drag_off_shed(by: Wrestler) -> void:
+	var wall := shed_wall
+	shed_wall = Vector2.ZERO
+	shed_over = 0.0
+	global_position.y = by.global_position.y - 4.0
+	percent += 6.0
+	percent_changed.emit(percent)
+	got_hit.emit(6.0)
+	facing = int(wall.x) if wall.x != 0.0 else -by.facing
+	_knock_down(false, Vector2(-wall.x * 90.0, -220.0))
+	depth_velocity = -wall.y * 90.0
+	dragged_off_cage.emit()
+
+
+## Another climber on the shed close enough to punch.
+func _rival_on_shed() -> Wrestler:
+	for w in foes():
+		if w.state == State.CLIMBING and w.shed_wall == shed_wall \
+				and absf(w.global_position.y - global_position.y) < 80.0 \
+				and absf(w.global_position.x - global_position.x) + absf(w.depth - depth) < 90.0:
+			return w
+	return null
+
+
+## At the door in the front wall (from either side), pushing into it?
+func _at_shed_door() -> bool:
+	if not is_on_floor() or on_shed_roof() or absf(global_position.x - shed_door_x) > SHED_DOOR_WIDTH / 2.0:
+		return false
+	var gap := BODY_DEPTH / 2.0 + 12.0
+	if inside_shed():
+		return shed.end.y - depth < gap and _depth_dir() > 0.0
+	return depth - shed.end.y < gap and _depth_dir() < 0.0
+
+
+func _go_through_shed_door() -> void:
+	door_time = 0.0
+	_shed_inside = not _shed_inside
+	var out := 1.0 if not _shed_inside else -1.0
+	depth = shed.end.y + out * (BODY_DEPTH / 2.0 + 8.0)
+	depth_velocity = out * 80.0
+	_invincible_left = 0.3
+	through_shed_door.emit()
+
+
+## Came down a long way. Thrown off the roof (or through it) hurts a lot;
+## jumping off on purpose hurts a bit (and makes you look like an idiot).
+func _fell_from_shed() -> void:
+	var thrown := _tumbling or _through_roof or state in [State.HITSTUN, State.KNOCKDOWN]
+	var damage := SHED_FALL_DAMAGE if thrown else SHED_DROP_DAMAGE
+	percent += damage
+	percent_changed.emit(percent)
+	got_hit.emit(damage)
+	fell_from_shed.emit(thrown, _through_roof)
+	_through_roof = false
+	_air_peak_y = global_position.y
+	if thrown and state != State.KNOCKDOWN:
+		_tumbling = true  # So we land in a heap (see _land_hard()).
 
 
 ## Which way the stick is pushed, for picking moves. Up and down win over
@@ -1276,7 +1540,7 @@ func _check_hitbox() -> void:
 				move = move.duplicate()  # (_scaled hands back the table entry itself when nothing changes.)
 				move["base_knockback"] = float(_move["base_knockback"]) * (1.0 + bonus * 0.3)
 			if target.receive_hit(move, self):
-				_hitlag_left = HITLAG + float(move["damage"]) * 0.004
+				_hitlag_left = HITLAG + float(move["damage"]) * HITLAG_PER_DAMAGE
 				_move_connected = true
 				if SIGNATURES.has(current_move) and target.state != State.SHIELD:
 					_finisher_ready_left = FINISHER_WINDOW
@@ -1331,6 +1595,91 @@ const SIGNATURES := {
 		"type": "strike", "startup": 0.14, "active": 0.24, "recovery": 0.40,
 		"damage": 15.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 25.0,
 		"hitbox_offset": Vector2(40, -40), "hitbox_size": Vector2(60, 46), "lunge": 700.0,
+	},
+	"signature_knockout": {  # The giant's right hand: a long windup, then lights out.
+		"type": "strike", "startup": 0.30, "active": 0.12, "recovery": 0.45,
+		"damage": 18.0, "base_knockback": 470.0, "knockback_growth": 6.5, "angle": 30.0,
+		"hitbox_offset": Vector2(50, -70), "hitbox_size": Vector2(62, 38), "lunge": 220.0,
+	},
+	"signature_shin": {  # A quick kick to the shin that pops them up.
+		"type": "strike", "startup": 0.10, "active": 0.14, "recovery": 0.30,
+		"damage": 11.0, "base_knockback": 380.0, "knockback_growth": 6.0, "angle": 70.0,
+		"hitbox_offset": Vector2(34, -24), "hitbox_size": Vector2(52, 34), "lunge": 320.0,
+	},
+	"signature_clothesline": {  # Yanked back in by the wrist and turned inside out.
+		"type": "strike", "startup": 0.14, "active": 0.14, "recovery": 0.35,
+		"damage": 14.0, "base_knockback": 390.0, "knockback_growth": 6.0, "angle": 60.0,
+		"hitbox_offset": Vector2(44, -66), "hitbox_size": Vector2(58, 34), "lunge": 260.0,
+	},
+	"signature_press": {  # A flying tackle that takes them down, fists first.
+		"type": "strike", "startup": 0.14, "active": 0.22, "recovery": 0.40,
+		"damage": 14.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 25.0,
+		"hitbox_offset": Vector2(40, -50), "hitbox_size": Vector2(60, 46), "lunge": 560.0,
+		"vertical_boost": -300.0,
+	},
+	"signature_old_school": {  # Walk the top rope, leap, and bring both fists down.
+		"type": "strike", "startup": 0.20, "active": 0.20, "recovery": 0.40,
+		"damage": 15.0, "base_knockback": 420.0, "knockback_growth": 6.0, "angle": 45.0,
+		"hitbox_offset": Vector2(40, -56), "hitbox_size": Vector2(58, 48), "lunge": 300.0,
+		"vertical_boost": -560.0,
+	},
+	"signature_chop": {  # A knife-edge chop you hear in the back row. WOOO!
+		"type": "strike", "startup": 0.14, "active": 0.12, "recovery": 0.32,
+		"damage": 14.0, "base_knockback": 380.0, "knockback_growth": 6.0, "angle": 35.0,
+		"hitbox_offset": Vector2(44, -62), "hitbox_size": Vector2(56, 36), "lunge": 240.0,
+	},
+	"signature_giant_headbutt": {  # A giant leans down and headbutts the life out of you.
+		"type": "strike", "startup": 0.26, "active": 0.14, "recovery": 0.45,
+		"damage": 18.0, "base_knockback": 460.0, "knockback_growth": 6.5, "angle": 40.0,
+		"hitbox_offset": Vector2(44, -72), "hitbox_size": Vector2(56, 42), "lunge": 160.0,
+	},
+	"signature_running_knee": {  # A running knee to the face.
+		"type": "strike", "startup": 0.14, "active": 0.18, "recovery": 0.38,
+		"damage": 14.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 45.0,
+		"hitbox_offset": Vector2(38, -50), "hitbox_size": Vector2(56, 44), "lunge": 520.0,
+		"vertical_boost": -220.0,
+	},
+	"signature_backhand": {  # A big swinging backhand.
+		"type": "strike", "startup": 0.14, "active": 0.14, "recovery": 0.34,
+		"damage": 14.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 35.0,
+		"hitbox_offset": Vector2(46, -66), "hitbox_size": Vector2(60, 34), "lunge": 300.0,
+	},
+	"signature_shoulder": {  # A running shoulder block.
+		"type": "strike", "startup": 0.14, "active": 0.22, "recovery": 0.38,
+		"damage": 13.0, "base_knockback": 420.0, "knockback_growth": 6.0, "angle": 30.0,
+		"hitbox_offset": Vector2(38, -54), "hitbox_size": Vector2(56, 50), "lunge": 620.0,
+	},
+	"signature_superman": {  # A leap off one foot into a punch.
+		"type": "strike", "startup": 0.18, "active": 0.16, "recovery": 0.38,
+		"damage": 15.0, "base_knockback": 430.0, "knockback_growth": 6.2, "angle": 35.0,
+		"hitbox_offset": Vector2(46, -64), "hitbox_size": Vector2(60, 40), "lunge": 480.0,
+		"vertical_boost": -340.0,
+	},
+	"signature_superkick": {  # A superkick, straight to the chin.
+		"type": "strike", "startup": 0.12, "active": 0.12, "recovery": 0.36,
+		"damage": 15.0, "base_knockback": 450.0, "knockback_growth": 6.5, "angle": 32.0,
+		"hitbox_offset": Vector2(48, -66), "hitbox_size": Vector2(60, 34), "lunge": 260.0,
+	},
+	"signature_slap": {  # The boss slaps you across the face. You're fired.
+		"type": "strike", "startup": 0.12, "active": 0.12, "recovery": 0.3,
+		"damage": 12.0, "base_knockback": 380.0, "knockback_growth": 6.0, "angle": 40.0,
+		"hitbox_offset": Vector2(42, -70), "hitbox_size": Vector2(54, 32), "lunge": 200.0,
+	},
+	"signature_shuffle": {  # Hopping, shuffling punches.
+		"type": "strike", "startup": 0.12, "active": 0.2, "recovery": 0.32,
+		"damage": 12.0, "base_knockback": 380.0, "knockback_growth": 6.0, "angle": 35.0,
+		"hitbox_offset": Vector2(42, -64), "hitbox_size": Vector2(60, 40), "lunge": 360.0,
+		"vertical_boost": -200.0,
+	},
+	"signature_legsweep": {  # Side by side, then down you go: a Russian legsweep.
+		"type": "strike", "startup": 0.14, "active": 0.16, "recovery": 0.36,
+		"damage": 13.0, "base_knockback": 390.0, "knockback_growth": 6.0, "angle": 60.0,
+		"hitbox_offset": Vector2(36, -30), "hitbox_size": Vector2(62, 44), "lunge": 260.0,
+	},
+	"signature_hip_attack": {  # A shimmy, then the hips, right into them.
+		"type": "strike", "startup": 0.14, "active": 0.18, "recovery": 0.36,
+		"damage": 13.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 35.0,
+		"hitbox_offset": Vector2(36, -46), "hitbox_size": Vector2(54, 44), "lunge": 420.0,
 	},
 }
 const METER_MAX := 100.0
@@ -1399,11 +1748,23 @@ func _start_finisher(target: Wrestler) -> void:
 	_cinematic_hit = false
 	_cinematic_partner = target
 	facing = 1 if target.global_position.x >= global_position.x else -1
+	var in_ring := ring != null and absf(global_position.y - ring.global_position.y) < 5.0 \
+			and ring.inside_ropes(global_position.x, depth)
+	var rope_at := float(_cinematic.get("rope", 0.0))
+	if in_ring and rope_at != 0.0:
+		# This one uses the ropes: work toward whichever side is nearer, so a
+		# rope ends up `rope_at` in front of us (or behind, if it's negative).
+		var nearer := -1 if global_position.x - ring.rope_left() < ring.rope_right() - global_position.x else 1
+		facing = nearer if rope_at > 0.0 else -nearer
 	_cinematic_facing = facing
+	_cinematic_from = [global_position, target.global_position]
 	# Keep the whole show inside the ring: leave room in front (and behind,
 	# for run-ups off the ropes).
 	_cinematic_anchor = global_position
-	if ring and absf(global_position.y - ring.global_position.y) < 5.0:
+	if in_ring and rope_at != 0.0:
+		var rope_x := ring.rope_right() if facing * signf(rope_at) > 0.0 else ring.rope_left()
+		_cinematic_anchor.x = rope_x - rope_at * facing
+	elif ring and absf(global_position.y - ring.global_position.y) < 5.0:
 		var front := 0.0
 		var back := 0.0
 		for track in [_cinematic["attacker"], _cinematic["victim"]]:
@@ -1415,6 +1776,10 @@ func _start_finisher(target: Wrestler) -> void:
 		_cinematic_anchor.x = clampf(_cinematic_anchor.x, lo, hi)
 	if ring and ring.inside_ropes(global_position.x, depth):
 		depth = clampf(depth, ring.rope_back() + 40.0, ring.rope_front() - 40.0)
+		if _cinematic.get("corner", false):
+			depth = ring.rope_back() + 30.0  # Up by the back turnbuckle, where everyone can see.
+	_cinematic_from_depth = [depth, target.depth]
+	_cinematic_depth = depth
 	target.depth = depth  # The whole show happens on our line.
 	for w in [self, target]:
 		w.velocity = Vector2.ZERO
@@ -1435,8 +1800,15 @@ func _state_finisher(delta: float) -> void:
 	if target == null or not is_instance_valid(target):
 		_end_finisher()
 		return
+	var before := _cinematic_time
 	_cinematic_time += delta
 	_place_cinematic()
+	for beat in _cinematic.get("beats", []):
+		if before < float(beat[0]) and _cinematic_time >= float(beat[0]):
+			_finisher_beat(target, float(beat[1]), beat[2] if beat.size() > 2 else "victim")
+	for call in _cinematic.get("calls", []):
+		if before < float(call[0]) and _cinematic_time >= float(call[0]):
+			finisher_call.emit(call[1])
 	if not _cinematic_hit and _cinematic_time >= float(_cinematic["impact"]):
 		_cinematic_hit = true
 		var damage := float(_cinematic["damage"]) * power
@@ -1453,14 +1825,46 @@ func _state_finisher(delta: float) -> void:
 		_end_finisher()
 
 
-## Put both of us where the timeline says.
+## Something happens along the way (finishers.gd "beats"): all show, no damage.
+func _finisher_beat(target: Wrestler, power: float, kind: String) -> void:
+	match kind:
+		"victim", "attacker":
+			# A strike: a flash on whoever got hit, at head height on the hitter's side.
+			var hit := target if kind == "victim" else self
+			var dir := _cinematic_facing if kind == "victim" else -_cinematic_facing
+			hit._flash_left = 0.1
+			hit.struck.emit(hit._contact_point(hit) + Vector2(-dir * 14.0, -18.0), power, dir, false)
+		"slam":
+			target.slammed.emit(power * 40.0)  # Hit the canvas.
+		"ropes":
+			if ring:
+				ring.shake_ropes()
+	finisher_beat.emit(power if kind != "ropes" else power * 0.3)
+
+
+## How far into our finisher we are (seconds), or -1 when not doing one.
+func finisher_time() -> float:
+	return _cinematic_time if state == State.FINISHER else -1.0
+
+
+## Who's on the receiving end of our finisher.
+func finisher_target() -> Wrestler:
+	return _cinematic_partner if state == State.FINISHER else null
+
+
+## Put both of us where the timeline says. For the first moment we slide
+## over from wherever we really were, so nobody pops into place.
 func _place_cinematic() -> void:
 	var t := _cinematic_time
-	for pair in [[self, "attacker"], [_cinematic_partner, "victim"]]:
+	var blend := smoothstep(0.0, float(_cinematic.get("blend", 0.3)), t)
+	for i in 2:
+		var pair: Array = [[self, "attacker"], [_cinematic_partner, "victim"]][i]
 		var w: Wrestler = pair[0]
 		var k := Finishers.sample(_cinematic[pair[1]], t)
-		var offset: Vector2 = k[0]
-		w.global_position = _cinematic_anchor + Vector2(offset.x * _cinematic_facing, offset.y)
+		var offset: Vector2 = k[0] + Finishers.tremble(_cinematic, pair[1], t)
+		var spot := _cinematic_anchor + Vector2(offset.x * _cinematic_facing, offset.y)
+		w.global_position = _cinematic_from[i].lerp(spot, blend)
+		w.depth = lerpf(_cinematic_from_depth[i], _cinematic_depth + float(k[4]), blend)
 		w.pose_override = k[1]
 		w.carry_rotation = float(k[2]) * TAU * _cinematic_facing
 		var faces := _cinematic_facing if pair[1] == "attacker" else -_cinematic_facing
@@ -1792,7 +2196,7 @@ func _state_throwing(delta: float) -> void:
 			if _held:
 				var target := _held
 				_held = null
-				var thrown := _scaled(_throw, float(favorites.get("throws", 1.0)))
+				var thrown := _scaled(_throw, float(favorites.get(current_throw, favorites.get("throws", 1.0))))
 				if _throw.has("whip"):
 					target.get_whipped(thrown, facing)
 				elif _throw.has("knockdown"):
@@ -1907,6 +2311,7 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 		_shield_hp -= damage * 1.5
 		velocity.x = signf(global_position.x - attacker.global_position.x) * 220.0
 		_hitlag_left = HITLAG
+		struck.emit(_contact_point(attacker), damage, attacker.facing, true)
 		if _shield_hp <= 0.0:
 			_break_shield()
 		return true
@@ -1914,13 +2319,16 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 	percent += damage
 	percent_changed.emit(percent)
 	got_hit.emit(damage)
+	struck.emit(_contact_point(attacker), damage, attacker.facing if attacker != self else facing, false)
 	set_meter(meter + damage * METER_PER_DAMAGE_TAKEN)
 	if attacker != self:
 		attacker.set_meter(attacker.meter + damage * METER_PER_DAMAGE_DEALT)
 	lose_item()  # Getting hit makes you drop your chair.
 	ladder = null
-	cage_wall = Vector2.ZERO  # Knocked off the cage...
+	cage_wall = Vector2.ZERO  # Knocked off the cage (or the shed)...
 	cage_over = 0.0
+	shed_wall = Vector2.ZERO
+	shed_over = 0.0
 	door_time = 0.0           # ...or away from the door.
 	_reaching = false
 	briefcase_pull = 0.0  # Knocked off: start pulling again from scratch.
@@ -1955,13 +2363,30 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 	_set_lying(false)
 	_tumbling = knockback >= TUMBLE_KNOCKBACK
 	_stun_left = 0.1 + knockback * 0.0005  # Bigger hits stun longer.
-	_hitlag_left = HITLAG + damage * 0.004
+	_hitlag_left = HITLAG + damage * HITLAG_PER_DAMAGE
 	_flash_left = 0.12
 	_fast_falling = false
 	_whipped = false
 	_holder = null
 	carry_rotation = 0.0
 	return true
+
+
+## Where `attacker`'s hitbox meets our body: the middle of the overlap (or
+## the closest point on us, for throws and anything without a live hitbox).
+func _contact_point(attacker: Wrestler) -> Vector2:
+	var body := Rect2(hurtbox_shape.position - (hurtbox_shape.shape as RectangleShape2D).size / 2.0,
+			(hurtbox_shape.shape as RectangleShape2D).size)
+	body.position += global_position
+	if attacker != self and attacker.state == State.ATTACK and not attacker._move.is_empty():
+		var hit := attacker.hitbox_rect()
+		hit.position += attacker.global_position
+		var overlap := body.intersection(hit)
+		if overlap.has_area():
+			return overlap.get_center()
+		return Vector2(clampf(hit.get_center().x, body.position.x, body.end.x),
+				clampf(hit.get_center().y, body.position.y, body.end.y))
+	return body.get_center()
 
 
 ## A slam (suplex, DDT, press): bounce off the canvas and stay down.
@@ -1980,7 +2405,9 @@ func get_slammed(throw: Dictionary, attacker: Wrestler) -> void:
 		away = -attacker.facing
 	facing = -int(away)
 	var pop := SLAM_BOUNCE + percent * SLAM_BOUNCE_PER_PERCENT
+	_slammed_down = true
 	_knock_down(throw["knockdown"] == "face_up", Vector2(away * 60.0, -pop))
+	_slammed_down = false
 	_down_left += float(throw.get("extra_down_time", 0.0))
 
 
@@ -2005,6 +2432,7 @@ func _knock_down(face_up: bool, bounce: Vector2) -> void:
 	lose_item()
 	ladder = null
 	cage_wall = Vector2.ZERO
+	shed_wall = Vector2.ZERO
 	# Landed on a table? Straight through it.
 	for node in get_tree().get_nodes_in_group("items"):
 		var table := node as Item
@@ -2022,6 +2450,10 @@ func _knock_down(face_up: bool, bounce: Vector2) -> void:
 	for block in _props():
 		if block.breakable and block.covers(global_position.x, depth) \
 				and absf(global_position.y - block.global_position.y) < 30.0:
+			if block.kind == "roof" and (percent < ROOF_BREAK_PERCENT or not _slammed_down):
+				continue  # The shed roof holds... for now.
+			if block.kind == "roof":
+				_through_roof = true
 			block.break_apart()
 			percent += PROP_DAMAGE
 			percent_changed.emit(percent)
@@ -2072,13 +2504,25 @@ func _state_getup(delta: float) -> void:
 ## Lying down shrinks the hurtbox, so only low attacks connect.
 func _set_lying(lying: bool) -> void:
 	_lying = lying
-	var r := LYING_HURTBOX if lying else STAND_HURTBOX
+	var r := LYING_HURTBOX if lying else stand_hurtbox()
 	(hurtbox_shape.shape as RectangleShape2D).size = r.size
 	hurtbox_shape.position = r.get_center()
 
 
+## Standing hurtbox, taller for giants and shorter for tiny wrestlers.
+func stand_hurtbox() -> Rect2:
+	var h := STAND_HURTBOX.size.y * body_scale
+	var w := STAND_HURTBOX.size.x * (1.0 + (body_scale - 1.0) * 0.5)
+	return Rect2(-w / 2.0, -h, w, h)
+
+
 func is_lying() -> bool:
 	return _lying
+
+
+## Launched hard and flying (lands in a knockdown unless we act first).
+func is_tumbling() -> bool:
+	return _tumbling and state == State.HITSTUN
 
 
 func is_bouncing() -> bool:
@@ -2233,7 +2677,8 @@ func _update_stage_collision() -> void:
 	if ringside:
 		set_collision_mask_value(1, absf(depth) <= ringside.depth / 2.0)
 	for block in _props():
-		set_collision_mask_value(block.prop_layer, not block.broken and block.covers_depth(depth))
+		var falling_through := _through_roof and block.kind == "roof"  # Don't catch on the panel next to the hole.
+		set_collision_mask_value(block.prop_layer, not block.broken and block.covers_depth(depth) and not falling_through)
 
 
 ## The announce tables (backstage: crates and road cases). See main.gd.
@@ -2262,6 +2707,8 @@ func _move_in_depth(delta: float) -> void:
 	for block in blocks:
 		if block.broken or global_position.y <= block.global_position.y + 2.0:
 			continue
+		if global_position.y - BODY_SIZE.y >= block.global_position.y + block.thickness:
+			continue  # It's over our head (the shed roof).
 		if absf(global_position.x - block.global_position.x) >= block.width / 2.0 + BODY_SIZE.x / 2.0:
 			continue
 		if not block.covers_depth(before) and block.covers_depth(depth):
@@ -2274,12 +2721,13 @@ func _move_in_depth(delta: float) -> void:
 			depth = block.depth_center + signf(depth - block.depth_center + 0.01) * (block.depth / 2.0 + 1.0)
 			depth_velocity = 0.0
 	# The barricades (or walls) in front and behind.
+	var bounds := _bounds()
 	var half := BODY_DEPTH / 2.0
-	if depth - half < walls.position.y or depth + half > walls.end.y:
-		var side := 1.0 if depth + half > walls.end.y else -1.0
-		depth = (walls.end.y - half) if side > 0.0 else (walls.position.y + half)
+	if depth - half < bounds.position.y or depth + half > bounds.end.y:
+		var side := 1.0 if depth + half > bounds.end.y else -1.0
+		depth = (bounds.end.y - half) if side > 0.0 else (bounds.position.y + half)
 		var speed := Vector3(velocity.x, velocity.y, depth_velocity).length()
-		depth_velocity = -depth_velocity * WALL_BOUNCE if _crash_into_wall(speed) else 0.0
+		depth_velocity = -depth_velocity * WALL_BOUNCE if _crash_into_wall(speed) and not outside_shed() else 0.0
 	if ring:
 		_check_depth_ropes(before)
 
@@ -2291,14 +2739,17 @@ func _check_side_walls(before_slide: Vector2) -> void:
 		return
 	var half := BODY_SIZE.x / 2.0
 	var x := global_position.x
-	if x - half >= walls.position.x and x + half <= walls.end.x:
+	var bounds := _bounds()
+	if x - half >= bounds.position.x and x + half <= bounds.end.x:
 		return
-	global_position.x = clampf(x, walls.position.x + half, walls.end.x - half)
+	global_position.x = clampf(x, bounds.position.x + half, bounds.end.x - half)
 	if state == State.RUNNING and _whipped:
 		_whipped_into_wall()
 		return
 	var speed := Vector3(before_slide.x, before_slide.y, depth_velocity).length()
 	velocity.x = -before_slide.x * WALL_BOUNCE if _crash_into_wall(speed) else 0.0
+	if outside_shed():
+		velocity.x = 0.0  # Off the shed roof and into the barricade: drop down beside it, not back up top.
 
 
 ## Irish whipped into a wall (or the barricade, or a crate) instead of the ropes: there's
@@ -2387,6 +2838,8 @@ func _lose_stock() -> void:
 	lose_item()
 	ladder = null
 	cage_wall = Vector2.ZERO
+	shed_wall = Vector2.ZERO
+	_through_roof = false
 	_escaping = false
 	_reaching = false
 	if partner and partner.state == State.APRON:
@@ -2714,7 +3167,7 @@ func _draw_overlays() -> void:
 			HORIZONTAL_ALIGNMENT_CENTER, 60, 16, body_color.lightened(0.3))
 
 	if show_hitboxes:
-		draw_rect(LYING_HURTBOX if _lying else STAND_HURTBOX, Color(0.2, 1, 0.3, 0.6), false, 1.0)
+		draw_rect(LYING_HURTBOX if _lying else stand_hurtbox(), Color(0.2, 1, 0.3, 0.6), false, 1.0)
 		if is_hitbox_active():
 			var hit_color := Color(0.8, 0.3, 1.0) if _move["type"] == "grab" else Color(1, 0.2, 0.2)
 			draw_rect(hitbox_rect(), hit_color, false, 2.0)

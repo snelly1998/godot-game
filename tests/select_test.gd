@@ -39,7 +39,7 @@ func _run() -> void:
 	await tap("p1_jump")
 	check(select._ready_flags[0] and select._cursor[0] == 2, "P1 moves right twice and picks El Rayo")
 	await tap("p2_left")
-	check(select._cursor[1] == 3, "P2's cursor wraps around to The Boulder")
+	check(select._cursor[1] == Roster.ORDER.size() - 1, "P2's cursor wraps around to the last wrestler")
 	check(not select._starting, "P2 hasn't picked yet, so no match")
 	await tap("p1_grab")
 	check(not select._ready_flags[0], "grab un-picks")

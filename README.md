@@ -140,12 +140,30 @@ always CPUs (there are two sets of controls), and can be switched **Off**.
   crate** (or the catering table) and they go through it. The **road cases**
   are solid: climb the tall stack and dive off it. There are no ropes back
   here, so an **Irish whip** sends them crashing into the wall (or a crate):
-  10% and they go down. The same goes for the barricades at ringside. Pins, submissions and KOs
-  (getting launched into a wall) all count.
+  10% and they go down. The same goes for the barricades at ringside. Pins
+  and submissions count anywhere.
+- **Satan's Shed:** our own (very unlicensed) take on a cell match. A steel
+  shed with a **roof** goes over the ring and the ringside floor, with a
+  walkway round the outside. Inside, its walls are the walls. To get out,
+  walk to the **door** (front wall, on the right), push into it and **hold
+  grab** for a second. Outside, **jump at the wall** and keep pushing into it
+  to climb; at the top keep pushing and you haul yourself onto the roof.
+  Grab someone's leg from below to pull them off the wall. Up top you can
+  fight, pin and submit like anywhere else, but: knock someone **off the
+  roof** and they fall to the floor outside for **22%** (walk off on purpose
+  and it's only 6%, plus the commentators laughing at you). **Slam** someone
+  on the roof once they're at **70%** or more and they go **through it**,
+  down into the ring, leaving a hole anyone can drop through. Before the bell
+  you get a "previously on..." from the commentary team, Gord and Dennis,
+  explaining (badly) why these two hate each other, and they keep talking
+  through the match. They swear. Any button skips the story. Stocks, pins
+  and submissions work like a standard match, and CPUs will follow you
+  anywhere: out the door, up the wall, onto the roof.
 
 ## Character select
 After Training or **FIGHT!** comes the character select screen. Each human
-player moves their cursor with **left/right** and picks with **jump** or
+player moves their cursor with **left/right** (**up/down** jumps between the
+two rows) and picks with **jump** or
 **strike**; **grab** un-picks (or goes back to the menu). You can also click or
 tap a wrestler. CPUs pick at random. When everyone's picked, the match starts.
 If both players pick the same wrestler, Player 2 wears the other colors.
@@ -156,7 +174,24 @@ If both players pick the same wrestler, Player 2 wears the other colors.
 | Dazzlin' Duke | All-rounder | Elbow Drop (much harder), Flying Elbow |
 | El Rayo | Light and fast, with a triple jump, but flies further | Dropkick, Rising Knee |
 | The Boulder | Strong and solid | Every throw, Spear |
+| The Colossus | A giant: slowest, heaviest, biggest hurtbox | Jab, Lariat, Headbutt |
+| Jacques the Giant | Even bigger, one jump only, huge power | Headbutt, every throw |
+| Wee Clover | Tiny, light and fast, triple jump, small hurtbox | Leg Sweep, Dropkick, Headbutt |
+| Silas the Serpent | Steady, a bit heavy | DDT, Lariat |
+| Ice Cold Clint | Mean all-rounder | Stomp, Big Boot, Jab |
+| The Gravedigger | Big and heavy | Uppercut, every throw |
+| Dandy Rex Royal | All-rounder | Lariat (the chop), Jab |
+| The Mangler | Heavy and tough | DDT, Rising Knee, Elbow Drop |
+| Switchblade Santos | Strong | Powerbomb, Jab |
+| Heartthrob Hayden | Light and quick | Big Boot (the superkick), Flying Elbow |
+| Brent Hartley | Technician | Leg Sweep, Elbow Drop, every throw |
+| Big Jon Hustle | Strong all-rounder | Spear (the shoulder), Elbow Drop |
+| Ronan the Ruler | Strong and fast | Spear, Jab |
+| Mr. McMann | The boss: weak, slow, fights in a suit | Jab (the slap), Chair Shot |
+| Shay McMann | Light, jumps high | Dropkick, Elbow Drop |
+| Jukebox Johnny | All-rounder, guitar in hand | Chair Shot, Jab, DDT |
 
+All original parody characters, loosely inspired by wrestling legends.
 Their "best at" moves do extra damage. The stats live in `scripts/roster.gd`.
 
 ## How you win
@@ -318,20 +353,49 @@ Each player has a **meter** under their stocks. It fills as you deal damage
 3. **Finisher button** (Y on a pad, R / Numpad 5 for the keyboards) next to
    them, or while holding them: the finisher. It can't be blocked or escaped,
    works on someone shielding, dizzy or lying down, and plays as its own
-   close-up scene with letterbox bars and a split second of slow motion when
-   it lands.
+   show: a freeze-frame and flash as it starts, the house lights go down
+   with one spotlight on the ring, cameras flash in the crowd, the camera
+   swings round to a low angle, slow motion at the top of every leap, and a
+   white flash, shockwave and freeze when it lands.
 
 | Wrestler | Finisher |
 |---|---|
-| Hurricane Hank | **Hurricane Leg Drop**: boot to the face, cup an ear to the crowd, leap and drop the leg (26%) |
-| Dazzlin' Duke | **Diamond Elbow from the Sky**: uppercut, point to the sky, leap off-screen and come down elbow first (25%) |
-| El Rayo | **Lightning Springboard**: two jabs, run at the ropes, springboard, flip and dropkick (22%) |
-| The Boulder | **The Boulder Slam**: scoop them up, hold them overhead, slam them down (24%) |
+| Hurricane Hank | **Hurricane Leg Drop**: shrugs off three punches while powering up, wags a finger, three big right hands, Irish whip, big boot on the rebound, cups an ear to both sides of the crowd, runs the ropes and drops the leg (26%) |
+| Dazzlin' Duke | **Diamond Elbow from the Sky**: uppercut lays them out, struts to the corner, climbs to the top rope, points to the sky, and comes down elbow first from way up high (25%) |
+| El Rayo | **Relampago Swing**: whips them into the ropes, kicks them in the gut so they double over by the ropes, throws up the hand signs ("UNO... DOS..."), slides out to the apron, swings all the way round the top rope to kick them in the face, then springboards back in with a flipping splash (22%) |
+| The Boulder | **The Boulder Slam**: ducks their lariat, raises the eyebrow, two jabs, scoops them up across his chest, hoists them high and drives them down, then flexes for the people (24%) |
+| The Colossus | **Colossal Chokeslam**: their punches bounce off him, "shhh", a chest chop, then by the throat, up to his full height and down (26%) |
+| Jacques the Giant | **The Giant Sit-Down**: headbutt, two-handed choke, body slam, then sits right down on them (28%) |
+| Wee Clover | **Shamrock Splash**: kicks their shin, dances a jig while they hop, chop-blocks them, climbs the corner and frog-splashes them (21%) |
+| Silas the Serpent | **The Serpent DDT**: short-arm clothesline, front facelock, DDT, then fetches the bag from the corner and lays the snake on them (24%) |
+| Ice Cold Clint | **Ice Cold Stunner**: kick to the gut, the Stunner, then two cans smashed together and a long drink (25%) |
+| The Gravedigger | **The Tombstone**: gets knocked flat, sits straight up, throat slash, Tombstone piledriver, arms crossed on their chest (27%) |
+| Dandy Rex Royal | **Royal Figure Four**: two chops (WOOO!), a strut, begs off, flops on his face, chop block, figure four (24%) |
+| The Mangler | **The Mangler Claw**: double-arm DDT, out comes the sock, claw until they pass out (25%) |
+| Switchblade Santos | **The Switchblade Edge**: jab, backhand, flicks the toothpick, crucifix lift, parades them round, powerbomb (25%) |
+| Heartthrob Hayden | **Sweet Chin Serenade**: forearm, top-rope elbow, kip-up, tunes up the band, superkick (25%) |
+| Brent Hartley | **The Sharpshooter**: backbreaker, second-rope elbow, then the Sharpshooter (25%) |
+| Big Jon Hustle | **The Hustle Adjustment**: two shoulder blocks, "now you see him...", the five-finger shuffle, then up on the shoulders and down (26%) |
+| Ronan the Ruler | **The Ruler's Spear**: Superman punch, pounds the mat, roars, spear (26%) |
+| Mr. McMann | **The Pink Slip**: the power walk, a slap that spins them round, "YOU'RE FIRED!", and a cheap elbow (22%) |
+| Shay McMann | **Coast to Coast**: shuffle punches, whips them into the corner, climbs the far corner and dropkicks them from across the ring (24%) |
+| Jukebox Johnny | **Shimmy, Rattle and Roll**: shakes his hips, serenades the crowd on his guitar, smashes it over their head, then a swinging neckbreaker (23%) |
 
 Each finisher is a timeline of poses and positions in `scripts/finishers.gd`,
-so they're easy to tweak or add to. Signals for sound and the crowd (on each
-Wrestler): `meter_changed`, `signature_landed`, `finisher_ready_changed`,
-`finisher_started` and `finisher_impact`.
+with "beats" (smaller hits, rope rattles, bumps on the canvas), on-screen
+"calls", slow-motion windows and a "rope" setting for ones that use the
+ropes. They're easy to tweak or add to. Signals for sound and the crowd (on
+each Wrestler): `meter_changed`, `signature_landed`, `finisher_ready_changed`,
+`finisher_started`, `finisher_beat`, `finisher_call` and `finisher_impact`.
+
+## Hit effects
+Every strike flashes where it connects (`scripts/impact_fx.gd`): a pixel
+starburst and shockwave ring, sparks, and a pop of light, all bigger for
+heavier hits, with a blue spark on a block. Slams send a shockwave across
+the canvas. Hitstop grows with damage (a lariat freezes about 0.15s), the
+camera kicks in on big hits, the one getting hit snaps back, big launches
+spin, and spears, dives and launches leave afterimages. The `struck` signal
+on Wrestler says where a hit landed.
 
 ## Items: chairs, tables and ladders
 Every 7 to 12 seconds an item drops into the ring (or out on the floor).
@@ -449,6 +513,7 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `scenes/main.tscn` + `scripts/main.gd` | The match: ring and floor layout, HUD, countdown, KOs, the winner screen, and the Training mode bag and combo counter. |
 | `scripts/pause_menu.gd` | The pause menu: move list with animated hitbox previews (drawn straight from the move data in `wrestler.gd`), the hitbox toggle, and Training's weapon drops. |
 | `scripts/item.gd` + `scripts/item_view.gd` | Chairs, tables, ladders and the backstage weapons (`WEAPONS` holds each one's damage and how many shots it lasts): how they fall, get carried and thrown, and break, plus their 3D sprite. `main.gd` drops them in. |
+| `scripts/shed_story.gd` | Satan's Shed's "previously on..." stories and the commentary lines (one picked at random per event). Add your own. |
 | `scripts/cpu_brain.gd` | The computer player. It "presses buttons" for a wrestler, so CPUs use exactly the same moves as people. The `SETTINGS` table at the top holds each difficulty's reaction time, shield and mash chance and mistake rate. It also knows the match types: tagging out when tired, throwing people toward the nearest ropes in Over the Top, and going for the ladder in the Cash Grab. |
 | `scenes/wrestler.tscn` + `scripts/wrestler.gd` | One wrestler: movement, every move, grabs, throws, rope bounces, knockback, stocks and respawning. Both players use this scene. |
 | `scripts/stage_block.gd` | The 2D ring (with ropes) and ringside floor, plus the solid props you can stand on (announce tables; backstage, crates and road cases). `main.gd` places the props (`_build_venue()`), and breakable ones give way when someone's slammed on them. Each prop gets its own physics layer, so standing on one doesn't bump you into another behind it. |
@@ -477,8 +542,10 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `tests/pause_showcase.gd` | Screenshots (or a clip) of the pause menu and move list. |
 | `tests/depth_test.gd` | Tests moving around the ring: walking in depth, the front and back ropes, rolling out the back, the apron and barricades, lining up hits, knocking someone over the front ropes, and the four turnbuckles. |
 | `tests/depth_showcase.gd` | Records a clip of moving around the ring, then a CPU match. |
-| `tests/arena_test.gd` | Tests the barricades and wall KOs, the announce tables, the Steel Cage (climbing, being knocked off and dragged down, climbing over, the door) and the Backstage Brawl (weapons, the extinguisher, crates, road cases), and has CPUs finish a cage match and a backstage brawl. Run it with `--fixed-fps 60`. |
+| `tests/arena_test.gd` | Tests the barricades and wall crashes, the announce tables, the Steel Cage (climbing, being knocked off and dragged down, climbing over, the door) and the Backstage Brawl (weapons, the extinguisher, crates, road cases), and has CPUs finish a cage match and a backstage brawl. Run it with `--fixed-fps 60`. |
 | `tests/arena_showcase.gd` | Records a clip of the arena, the Steel Cage and the Backstage Brawl. |
+| `tests/shed_test.gd` | Tests Satan's Shed: the walls, the door, climbing onto the roof, getting thrown off it and slammed through it (and the roof holding at low %), jumping off on purpose, a pin on the roof, the story, and a CPU match to a finish. Run it with `--fixed-fps 60`. |
+| `tests/shed_showcase.gd` | Records a clip of Satan's Shed. |
 | `tests/match_types_test.gd` | Tests Tag Team, Over the Top, Cash Grab and 4-way matches, and has CPUs play each to a finish. Run it with `--fixed-fps 60` so the CPU matches go fast. |
 | `tests/match_types_showcase.gd` | Records a clip of the three match types. |
 | `tests/demo_match.gd` | A scripted demo match. Record a video of it with `godot --write-movie demo.avi --fixed-fps 60 -s tests/demo_match.gd`. |
@@ -526,8 +593,9 @@ From this folder, with Godot on your PATH:
 godot --headless -s tests/sim_test.gd
 godot --headless -s tests/mode_test.gd
 godot --headless -s tests/items_test.gd
-godot --headless -s tests/depth_test.gd
 godot --headless -s tests/audio_test.gd
+godot --headless -s tests/depth_test.gd
+godot --headless -s tests/finisher_test.gd
 godot --headless --fixed-fps 60 -s tests/match_types_test.gd
 godot --headless --fixed-fps 60 -s tests/arena_test.gd
 godot --headless --fixed-fps 60 -s tests/story_test.gd

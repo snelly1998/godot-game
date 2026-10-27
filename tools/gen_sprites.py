@@ -208,6 +208,115 @@ POSES += [
                     bel=(16, 17), bha=(12, 13), fkn=(32, 26), fft=(29, 33), bkn=(31, 29), bft=(28, 36))),
     ("legdrop_wind", P(head=(20, 12), neck=(21, 19), hip=(23, 31), fsh=(22, 20), bsh=(20, 20), fel=(16, 21), fha=(11, 18),
                     bel=(15, 23), bha=(10, 21), bkn=(22, 38), bft=(21, 45), fkn=(30, 24), fft=(35, 16))),
+    # Finisher poses (finishers.gd).
+    # Hanging from a rope by both hands, body straight: the game swings it round (the 619).
+    ("swing",     P(head=(24, 11), neck=(24, 17), hip=(24, 31), fsh=(26, 19), fel=(26, 11), fha=(26, 3),
+                    bsh=(22, 19), bel=(23, 11), bha=(24, 3), bhip=(23, 31), bkn=(23, 38), bft=(23, 45),
+                    fhip=(25, 31), fkn=(25, 38), fft=(25, 45))),
+    # ...and snapping one leg out at the bottom of the swing.
+    ("swing_kick", P(head=(24, 11), neck=(24, 17), hip=(24, 31), fsh=(26, 19), fel=(26, 11), fha=(26, 3),
+                    bsh=(22, 19), bel=(23, 11), bha=(24, 3), bhip=(23, 31), bkn=(22, 38), bft=(21, 45),
+                    fhip=(25, 31), fkn=(31, 36), fft=(38, 40))),
+    # Doubled over, dazed, arms hanging (caught in the ropes).
+    ("doubled",   P(head=(35, 28), neck=(31, 24), hip=(21, 31), fsh=(31, 25), bsh=(29, 24), fel=(32, 32), fha=(33, 38),
+                    bel=(30, 31), bha=(31, 37), bhip=(20, 31), bkn=(19, 38), bft=(18, 45), fhip=(22, 31), fkn=(25, 38),
+                    fft=(25, 45), eye=(1, 2))),
+    # Flying flat, belly down, arms and legs out: a splash.
+    ("splash",    P(head=(40, 25), neck=(34, 26), hip=(19, 27), bsh=(33, 25), fsh=(34, 27), fel=(38, 20), fha=(43, 16),
+                    bel=(37, 31), bha=(42, 35), bhip=(19, 27), bkn=(12, 23), bft=(5, 20), fhip=(19, 28), fkn=(12, 31),
+                    fft=(5, 34), eye=None, hair="right")),
+    # Hand signs up at the face for the crowd.
+    ("sign",      P(head=(24, 10), fel=(30, 18), fha=(29, 11), bel=(27, 21), bha=(30, 15),
+                    bkn=(19, 38), bft=(16, 45), fkn=(29, 38), fft=(32, 45))),
+    # Double biceps.
+    ("flex",      P(head=(24, 10), fsh=(27, 19), fel=(32, 18), fha=(32, 11), bsh=(21, 19), bel=(16, 18), bha=(16, 11),
+                    bkn=(19, 38), bft=(16, 45), fkn=(29, 38), fft=(32, 45))),
+    # Pointing (or wagging a finger) straight at someone.
+    ("point",     P(head=(25, 10), fel=(32, 16), fha=(39, 13), bel=(19, 24), bha=(22, 29),
+                    bkn=(20, 38), bft=(18, 45), fkn=(28, 38), fft=(31, 45))),
+    # Pointing up at the sky.
+    ("point_up",  P(head=(24, 10), fel=(27, 11), fha=(28, 2), bel=(19, 24), bha=(21, 29))),
+    # Crouched on the top rope, arms out for balance.
+    ("perch",     P(head=(26, 15), neck=(25, 22), hip=(23, 35), fsh=(27, 23), bsh=(23, 23), fel=(33, 21), fha=(39, 18),
+                    bel=(18, 22), bha=(12, 19), fhip=(24, 36), bhip=(22, 36), fkn=(30, 39), fft=(28, 45),
+                    bkn=(17, 40), bft=(19, 45))),
+    # Powering up: fists clenched in front, knees bent, shaking with it.
+    ("hulk",      P(head=(25, 12), neck=(24, 19), hip=(24, 32), fsh=(27, 21), bsh=(21, 21), fel=(31, 26), fha=(28, 21),
+                    bel=(17, 26), bha=(21, 22), fhip=(25, 33), bhip=(23, 33), bkn=(18, 39), bft=(15, 45),
+                    fkn=(30, 39), fft=(33, 45))),
+    # Arms wrapped round someone held sideways across the chest, leaning back.
+    ("cradle",    P(head=(22, 11), neck=(22, 18), hip=(24, 31), fsh=(24, 20), bsh=(21, 20), fel=(31, 25), fha=(36, 20),
+                    bel=(29, 27), bha=(35, 24), bkn=(19, 38), bft=(16, 45), fkn=(29, 38), fft=(32, 45))),
+    # Down on one knee, arms driven into the mat: the end of a slam.
+    ("slam_kneel", P(head=(33, 22), neck=(29, 26), hip=(22, 36), fsh=(30, 27), bsh=(28, 27), fel=(36, 32), fha=(41, 37),
+                    bel=(34, 34), bha=(39, 39), fhip=(23, 37), fkn=(30, 38), fft=(30, 45), bhip=(21, 37),
+                    bkn=(17, 45), bft=(9, 45))),
+    # More finisher poses (the legends update).
+    # Chokeslam: one hand up high round their throat, the other at their belt.
+    ("choke_lift", P(head=(23, 10), neck=(23, 17), fsh=(25, 19), fel=(31, 13), fha=(36, 5), bsh=(22, 19),
+                    bel=(27, 25), bha=(33, 26), bkn=(18, 38), bft=(15, 45), fkn=(29, 38), fft=(32, 45))),
+    # A finger to the lips: "shhh".
+    ("shush",     P(fel=(31, 21), fha=(28, 13), bel=(19, 25), bha=(20, 31))),
+    # Sat down hard on the mat, legs out in front (the end of a stunner).
+    ("sit_drop",  P(head=(21, 20), neck=(21, 27), hip=(20, 39), fsh=(23, 29), bsh=(19, 29), fel=(17, 23), fha=(16, 16),
+                    bel=(15, 34), bha=(13, 39), fhip=(21, 40), fkn=(29, 40), fft=(37, 43), bhip=(19, 40),
+                    bkn=(27, 42), bft=(35, 45))),
+    # Reaching back over the shoulder for someone's head (a stunner, turned away).
+    ("stunner_grab", P(head=(26, 11), fel=(23, 13), fha=(18, 9), bel=(19, 14), bha=(16, 9),
+                    bkn=(19, 38), bft=(16, 45), fkn=(28, 38), fft=(31, 45))),
+    # Both fists up by the head (a toast, with cans if they've got them).
+    ("toast",     P(fel=(32, 15), fha=(31, 7), bel=(16, 15), bha=(17, 7), prop="cans",
+                    bkn=(20, 38), bft=(17, 45), fkn=(28, 38), fft=(31, 45))),
+    # Sitting bolt upright from flat on your back, arms out in front.
+    ("sit_up",    P(head=(21, 20), neck=(21, 27), hip=(20, 39), fsh=(23, 29), bsh=(19, 29), fel=(28, 31), fha=(35, 32),
+                    bel=(26, 32), bha=(33, 33), fhip=(21, 40), fkn=(29, 40), fft=(37, 43), bhip=(19, 40),
+                    bkn=(27, 42), bft=(35, 45))),
+    # A thumb drawn across the throat.
+    ("throat_slash", P(fsh=(26, 19), fel=(32, 18), fha=(23, 17), bel=(19, 25), bha=(20, 31))),
+    # Down on both knees, upright, arms locked round someone held upside down.
+    ("kneel_both", P(head=(25, 18), neck=(24, 25), hip=(24, 37), fsh=(26, 27), bsh=(22, 27), fel=(31, 30), fha=(29, 24),
+                    bel=(29, 32), bha=(27, 26), fhip=(25, 38), fkn=(26, 45), fft=(18, 46), bhip=(23, 38),
+                    bkn=(23, 45), bft=(15, 46))),
+    # On one knee, leaning over someone on the mat, hands out over them.
+    ("kneel_over", P(head=(32, 24), neck=(29, 28), hip=(22, 37), fsh=(30, 29), bsh=(28, 29), fel=(35, 34), fha=(40, 38),
+                    bel=(33, 35), bha=(38, 40), fhip=(23, 38), fkn=(30, 39), fft=(30, 45), bhip=(21, 38),
+                    bkn=(17, 45), bft=(9, 45), prop="snake_drape")),
+    # Holding something out in both hands at chest height.
+    ("present",   P(fel=(31, 22), fha=(37, 20), bel=(29, 24), bha=(35, 22), prop="snake_held")),
+    # A little jig: hands on hips, one knee up.
+    ("jig",       P(fel=(31, 24), fha=(27, 29), bel=(17, 24), bha=(21, 29), fkn=(31, 32), fft=(29, 39),
+                    bkn=(23, 38), bft=(23, 45))),
+    # Flat on the back, propped on the elbows, legs up and bent (a figure four).
+    ("leg_lock",  P(head=(10, 33), neck=(15, 36), hip=(27, 41), bsh=(15, 36), fsh=(16, 37), bel=(12, 41), bha=(17, 44),
+                    fel=(14, 42), fha=(19, 45), bhip=(27, 41), bkn=(33, 34), bft=(40, 38), fhip=(28, 42), fkn=(35, 36),
+                    fft=(42, 41), eye=(0, -3), hair="right")),
+    # A hand waved in front of the face.
+    ("wave",      P(fel=(31, 15), fha=(29, 9), bel=(19, 25), bha=(20, 31))),
+    # Standing over someone face down, legs hooked, sitting back: a sharpshooter.
+    ("sharpshoot", P(head=(19, 15), neck=(20, 22), hip=(24, 34), fsh=(22, 24), bsh=(19, 24), fel=(27, 30), fha=(32, 34),
+                    bel=(25, 31), bha=(31, 35), fhip=(25, 35), fkn=(32, 38), fft=(31, 45), bhip=(23, 35),
+                    bkn=(17, 40), bft=(16, 45))),
+    # A hand clamped forward at face height (a claw), with a sock on it if they've got one.
+    ("claw",      P(head=(26, 11), neck=(25, 18), fel=(32, 17), fha=(38, 13), bel=(19, 25), bha=(21, 31), prop="sock",
+                    bkn=(19, 38), bft=(16, 45), fkn=(29, 38), fft=(32, 45))),
+    # A big, swaggering power walk: arms swinging wide.
+    ("strut",     P(head=(26, 10), neck=(25, 17), fel=(32, 22), fha=(37, 25), bel=(16, 22), bha=(11, 25),
+                    bkn=(19, 38), bft=(15, 45), fkn=(30, 37), fft=(33, 45))),
+    # On one knee with the other knee up: a backbreaker.
+    ("knee_up",   P(head=(24, 15), neck=(24, 22), hip=(24, 34), fsh=(26, 24), bsh=(22, 24), fel=(31, 23), fha=(33, 18),
+                    bel=(19, 24), bha=(17, 19), fhip=(25, 35), fkn=(33, 35), fft=(33, 45), bhip=(23, 35),
+                    bkn=(21, 44), bft=(13, 45))),
+    # Playing a guitar slung across the hips.
+    ("strum",     P(fel=(30, 25), fha=(31, 31), bel=(28, 22), bha=(34, 21), prop="guitar",
+                    bkn=(19, 38), bft=(16, 45), fkn=(29, 38), fft=(32, 45))),
+    # A guitar wound up behind the head...
+    ("guitar_up", P(head=(22, 11), neck=(23, 18), hip=(24, 31), fsh=(24, 19), fel=(21, 11), fha=(17, 12),
+                    bsh=(22, 19), bel=(20, 12), bha=(17, 14), bkn=(21, 38), bft=(19, 45), fkn=(28, 38), fft=(30, 45),
+                    prop="guitar_back")),
+    # ...and smashed to bits.
+    ("guitar_smash", P(head=(29, 14), neck=(27, 20), hip=(23, 31), fsh=(27, 21), fel=(31, 23), fha=(36, 25),
+                    bsh=(25, 21), bel=(29, 25), bha=(35, 26), bkn=(17, 38), bft=(13, 45), fkn=(31, 38), fft=(35, 45),
+                    prop="guitar_broken")),
 ]
 
 def draw(pose, trunks, boots, mask, look=None):
@@ -221,13 +330,28 @@ def draw(pose, trunks, boots, mask, look=None):
     # Back limbs (darker), torso, front limbs.
     seg(img, p["bsh"], p["bel"], 4, skin_d); seg(img, p["bel"], p["bha"], 4, skin_d)
     seg(img, p["bhip"], p["bkn"], 5, skin_d); seg(img, p["bkn"], p["bft"], 5, skin_d); seg(img, ((p["bkn"][0]+p["bft"][0])/2, (p["bkn"][1]+p["bft"][1])/2), p["bft"], 5, boots)
-    seg(img, p["neck"], p["hip"], torso, skin)
+    if look.get("jacket"):  # Sleeves.
+        seg(img, p["bsh"], p["bel"], 4, tuple(int(c * 0.78) for c in look["jacket"][:3]) + (255,))
+        seg(img, p["bel"], ((p["bel"][0] * 2 + p["bha"][0]) / 3, (p["bel"][1] * 2 + p["bha"][1]) / 3), 4,
+            tuple(int(c * 0.78) for c in look["jacket"][:3]) + (255,))
+    if look.get("pants"):
+        seg(img, p["bhip"], p["bkn"], 5, tuple(int(c * 0.75) for c in trunks[:3]) + (255,))
+        seg(img, p["bkn"], ((p["bkn"][0]+p["bft"][0])/2, (p["bkn"][1]+p["bft"][1])/2), 5, tuple(int(c * 0.75) for c in trunks[:3]) + (255,))
+    seg(img, p["neck"], p["hip"], torso, look.get("jacket", skin))
+    if look.get("jacket"):  # Shirt and tie down the front.
+        nx0, ny0 = p["neck"]; hx0, hy0 = p["hip"]
+        for i in range(8):
+            t = i / 10
+            x, y = int(nx0 + (hx0 - nx0) * t + 2), int(ny0 + (hy0 - ny0) * t)
+            if 0 <= x < S and 0 <= y < S:
+                img.putpixel((x, y), look.get("tie", (240, 240, 240, 255)) if i > 1 else (240, 240, 240, 255))
     # trunks: lower part of torso + top of legs
     hx, hy = p["hip"]; nx, ny = p["neck"]
     L = math.hypot(nx - hx, ny - hy) or 1.0
     seg(img, (hx + (nx - hx) * 3 / L, hy + (ny - hy) * 3 / L), (hx, hy), torso, trunks)
     seg(img, p["bhip"], (p["bhip"][0] + (p["bkn"][0] - p["bhip"][0]) * 0.3, p["bhip"][1] + (p["bkn"][1] - p["bhip"][1]) * 0.3), 5, tr_d)
-    seg(img, p["fhip"], p["fkn"], 5, skin); seg(img, p["fkn"], p["fft"], 5, skin); seg(img, ((p["fkn"][0]+p["fft"][0])/2, (p["fkn"][1]+p["fft"][1])/2), p["fft"], 5, boots)
+    leg = trunks if look.get("pants") else skin
+    seg(img, p["fhip"], p["fkn"], 5, leg); seg(img, p["fkn"], p["fft"], 5, leg); seg(img, ((p["fkn"][0]+p["fft"][0])/2, (p["fkn"][1]+p["fft"][1])/2), p["fft"], 5, boots)
     seg(img, p["fhip"], (p["fhip"][0] + (p["fkn"][0] - p["fhip"][0]) * 0.3, p["fhip"][1] + (p["fkn"][1] - p["fhip"][1]) * 0.3), 5, trunks)
     disc(img, p["head"][0], p["head"][1], 4.6, mask if mask else skin)
     hx, hy = p["head"]
@@ -250,15 +374,19 @@ def draw(pose, trunks, boots, mask, look=None):
         style = look.get("hair", "top")
         if style != "none":
             if pose_hair == "top":
-                cells = [(dx, dy) for dx in range(-4, 3) for dy in (-4, -3)] if style == "top" else \
-                        [(dx, dy) for dx in (-5, -4, -3) for dy in range(-1, 5)]  # "sides": bald on top, long at the back
+                top = [(dx, dy) for dx in range(-4, 3) for dy in (-4, -3)]
+                back = [(dx, dy) for dx in (-5, -4, -3) for dy in range(-1, 5)]  # "sides": bald on top, long at the back
+                pomp = top + [(dx, -5) for dx in range(-3, 4)] + [(3, -4), (4, -4), (-4, -1), (-4, 0), (-4, 1), (0, 0), (0, 1), (0, 2)]
+                cells = top if style == "top" else back if style == "sides" else pomp if style == "pompadour" \
+                    else top + back + [(-5, 5), (-4, 6)]
             elif pose_hair == "right":
-                cells = [(dx, dy) for dx in (3, 4) for dy in range(-3, 4)] if style == "top" else \
-                        [(dx, dy) for dx in range(-1, 6) for dy in (3, 4, 5)]
+                top = [(dx, dy) for dx in (3, 4) for dy in range(-3, 4)]
+                back = [(dx, dy) for dx in range(-1, 6) for dy in (3, 4, 5)]
+                cells = top if style == "top" else back if style == "sides" else top + back
             else:
                 cells = []
             for dx, dy in cells:
-                px(dx, dy, hair_col, style == "top")
+                px(dx, dy, hair_col, style not in ("sides", "pompadour") or dy > -5)
         if eye:
             px(eye[0], eye[1], OUTLINE)
         if upright and eye:
@@ -286,6 +414,46 @@ def draw(pose, trunks, boots, mask, look=None):
                 for dx in range(-3, 4):
                     px(dx, -5, look.get("hat_band", look["hat"]))
     seg(img, p["fsh"], p["fel"], 4, skin); seg(img, p["fel"], p["fha"], 4, skin)
+    if look.get("jacket"):
+        seg(img, p["fsh"], p["fel"], 4, look["jacket"])
+        seg(img, p["fel"], ((p["fel"][0] * 2 + p["fha"][0]) / 3, (p["fel"][1] * 2 + p["fha"][1]) / 3), 4, look["jacket"])
+    prop = p.get("prop")
+    if prop == "cans" and look.get("cans"):  # A can in each fist.
+        for h in (p["fha"], p["bha"]):
+            for dy in (-3, -2, -1, 0):
+                for dx in (-1, 0, 1):
+                    img.putpixel((int(h[0] + dx), int(h[1] + dy)), look["cans"] if dy > -3 else (225, 228, 235, 255))
+    if prop in ("snake_held", "snake_drape") and look.get("snake"):
+        # A big snake: held up between the hands, or laid out over the mat in front.
+        a, b = (p["bha"], p["fha"])
+        pts = [(a[0] - 2, a[1] + 6), (a[0], a[1]), ((a[0] + b[0]) / 2, min(a[1], b[1]) - 3), (b[0], b[1]), (b[0] + 4, b[1] - 3)] \
+            if prop == "snake_held" else [(a[0], a[1]), (b[0] + 1, b[1] + 3), (b[0] + 5, b[1] + 6), (b[0] - 2, 46), (S - 2, 45)]
+        for i in range(len(pts) - 1):
+            seg(img, pts[i], pts[i + 1], 3, look["snake"])
+        for i in range(len(pts) - 1):  # Diamond markings down its back.
+            m = ((pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2)
+            if 0 <= m[0] < S and 0 <= m[1] < S:
+                img.putpixel((int(m[0]), int(m[1])), look.get("snake_mark", (240, 210, 70, 255)))
+        tip = pts[-1]
+        disc(img, tip[0], tip[1], 2.0, look["snake"])
+        if 0 <= tip[0] + 1 < S and 0 <= tip[1] - 1 < S:
+            img.putpixel((int(tip[0] + 1), int(tip[1] - 1)), OUTLINE)
+    if prop and prop.startswith("guitar") and look.get("guitar"):
+        body, wood = look["guitar"], (70, 45, 30, 255)
+        if prop == "guitar":       # Body at the hip, neck up and forward.
+            seg(img, (30, 29), (42, 19), 2, wood)
+            disc(img, 27, 31, 4.2, body); disc(img, 27, 31, 1.2, OUTLINE)
+        elif prop == "guitar_back":  # Raised behind the head.
+            seg(img, (17, 13), (25, 21), 2, wood)
+            disc(img, 11, 8, 4.5, body); disc(img, 11, 8, 1.2, OUTLINE)
+        else:                      # Smashed: a broken neck and flying splinters.
+            seg(img, p["fha"], (42, 20), 2, wood)
+            for x, y in ((43, 15), (45, 18), (41, 13), (46, 22), (44, 25), (40, 17), (47, 16)):
+                img.putpixel((x, y), body)
+    if prop == "sock" and look.get("sock"):  # A grubby sock puppet on the hand.
+        h = p["fha"]
+        disc(img, h[0] + 1, h[1], 2.8, look["sock"])
+        img.putpixel((int(h[0] + 2), int(h[1] - 1)), OUTLINE)
     if look.get("cuffs"):  # Fringed arm bands / wrist tape.
         for a, b in ((p["fel"], p["fha"]), (p["bel"], p["bha"])):
             disc(img, a[0] + (b[0] - a[0]) * 0.75, a[1] + (b[1] - a[1]) * 0.75, 2.2, look["cuffs"])
@@ -321,6 +489,74 @@ BOULDER = {"skin": (176, 116, 80, 255), "skin_d": (135, 86, 58, 255), "hair": "n
            "cuffs": (30, 30, 35, 255)}
 sheet("boulder_a", (35, 35, 40, 255), (35, 35, 40, 255), look=BOULDER)
 sheet("boulder_b", (120, 30, 40, 255), (60, 60, 70, 255), look=dict(BOULDER, cuffs=(120, 30, 40, 255)))
+# The legends update: five more, each a loose parody of a real legend.
+COLOSSUS = {"skin": (236, 186, 150, 255), "skin_d": (190, 140, 108, 255), "hair": "none", "beard": (50, 40, 36, 255),
+            "torso": 14}
+sheet("colossus_a", (30, 30, 36, 255), (30, 30, 36, 255), look=COLOSSUS)
+sheet("colossus_b", (170, 30, 40, 255), (40, 40, 46, 255), look=COLOSSUS)
+CLOVER = {"skin": (240, 190, 150, 255), "skin_d": (196, 146, 110, 255), "hair": "none", "beard": (210, 90, 40, 255),
+          "hat": (40, 150, 70, 255), "hat_band": (30, 30, 30, 255), "torso": 9}
+sheet("clover_a", (40, 150, 70, 255), (30, 30, 30, 255), look=CLOVER)
+sheet("clover_b", (240, 200, 40, 255), (40, 150, 70, 255), look=dict(CLOVER, hat=(240, 200, 40, 255), hat_band=(40, 150, 70, 255)))
+SILAS = {"skin": (224, 170, 130, 255), "skin_d": (180, 126, 92, 255), "hair": "sides", "hair_color": (110, 78, 50, 255),
+         "beard": (110, 78, 50, 255), "snake": (70, 130, 60, 255), "snake_mark": (235, 205, 80, 255)}
+sheet("silas_a", (40, 110, 60, 255), (225, 225, 225, 255), look=SILAS)
+sheet("silas_b", (90, 50, 130, 255), (30, 30, 36, 255), look=dict(SILAS, snake=(170, 120, 60, 255), snake_mark=(60, 40, 30, 255)))
+CLINT = {"skin": (230, 172, 130, 255), "skin_d": (186, 128, 92, 255), "hair": "none", "beard": (120, 86, 60, 255),
+         "cans": (70, 110, 200, 255), "torso": 11}
+sheet("clint_a", (25, 25, 28, 255), (25, 25, 28, 255), look=CLINT)
+sheet("clint_b", (235, 235, 235, 255), (30, 30, 36, 255), look=dict(CLINT, cans=(200, 40, 40, 255)))
+DIGGER = {"skin": (206, 178, 160, 255), "skin_d": (160, 132, 118, 255), "hair": "long", "hair_color": (22, 18, 24, 255),
+          "cuffs": (110, 50, 140, 255), "torso": 12}
+sheet("digger_a", (28, 24, 32, 255), (28, 24, 32, 255), look=DIGGER)
+sheet("digger_b", (90, 40, 120, 255), (28, 24, 32, 255), look=dict(DIGGER, cuffs=(30, 30, 36, 255), hair_color=(90, 40, 30, 255)))
+# ...and ten more.
+PLATINUM = (240, 238, 225, 255)
+REX = {"skin": (236, 170, 130, 255), "skin_d": (190, 126, 92, 255), "hair": "top", "hair_color": PLATINUM,
+       "cuffs": (240, 200, 60, 255)}
+sheet("rex_a", (130, 40, 160, 255), (240, 200, 60, 255), look=REX)
+sheet("rex_b", (30, 80, 170, 255), (240, 240, 240, 255), look=dict(REX, cuffs=(240, 240, 240, 255)))
+JACQUES = {"skin": (226, 168, 128, 255), "skin_d": (180, 124, 90, 255), "hair": "top", "hair_color": (45, 32, 26, 255),
+           "beard": (45, 32, 26, 255), "torso": 15}
+sheet("jacques_a", (30, 30, 36, 255), (30, 30, 36, 255), look=JACQUES)
+sheet("jacques_b", (40, 80, 60, 255), (30, 30, 36, 255), look=JACQUES)
+MANGLER = {"skin": (230, 176, 136, 255), "skin_d": (186, 130, 96, 255), "torso": 12, "hair": "sides",
+           "hair_color": (90, 60, 40, 255), "sock": (235, 230, 215, 255)}
+sheet("mangler_a", (110, 80, 55, 255), (35, 30, 28, 255), mask=(120, 85, 55, 255), look=MANGLER)
+sheet("mangler_b", (60, 60, 66, 255), (35, 30, 28, 255), mask=(70, 70, 76, 255), look=dict(MANGLER, sock=(200, 60, 60, 255)))
+SANTOS = {"skin": (210, 150, 106, 255), "skin_d": (166, 112, 76, 255), "hair": "top", "hair_color": (20, 16, 18, 255),
+          "beard": (40, 30, 28, 255), "cuffs": (245, 200, 60, 255), "torso": 11}
+sheet("santos_a", (30, 140, 140, 255), (30, 30, 36, 255), look=SANTOS)
+sheet("santos_b", (240, 240, 240, 255), (30, 30, 36, 255), look=dict(SANTOS, cuffs=(200, 200, 210, 255)))
+HUSTLE = {"skin": (234, 180, 140, 255), "skin_d": (190, 134, 98, 255), "hair": "top", "hair_color": (95, 65, 40, 255),
+          "cuffs": (90, 200, 90, 255), "torso": 11}
+sheet("hustle_a", (70, 110, 180, 255), (240, 240, 240, 255), look=HUSTLE)
+sheet("hustle_b", (70, 110, 180, 255), (240, 140, 40, 255), look=dict(HUSTLE, cuffs=(240, 140, 40, 255)))
+RONAN = {"skin": (200, 140, 100, 255), "skin_d": (156, 104, 72, 255), "hair": "long", "hair_color": (20, 16, 18, 255),
+         "beard": (30, 24, 22, 255), "cuffs": (30, 30, 36, 255), "torso": 12}
+sheet("ronan_a", (30, 30, 36, 255), (30, 30, 36, 255), look=RONAN)
+sheet("ronan_b", (60, 90, 70, 255), (30, 30, 36, 255), look=RONAN)
+HAYDEN = {"skin": (238, 178, 136, 255), "skin_d": (192, 132, 96, 255), "hair": "long", "hair_color": (230, 200, 110, 255),
+          "torso": 10}
+sheet("hayden_a", (230, 90, 160, 255), (240, 240, 240, 255), look=HAYDEN)
+sheet("hayden_b", (30, 30, 36, 255), (200, 40, 50, 255), look=dict(HAYDEN, hair_color=(120, 80, 50, 255)))
+MCMANN = {"skin": (232, 176, 136, 255), "skin_d": (186, 130, 96, 255), "hair": "top", "hair_color": (150, 140, 135, 255),
+          "jacket": (44, 52, 92, 255), "tie": (180, 30, 40, 255), "pants": True, "torso": 12}
+sheet("mcmann_a", (44, 52, 92, 255), (20, 18, 20, 255), look=MCMANN)
+sheet("mcmann_b", (70, 50, 90, 255), (20, 18, 20, 255), look=dict(MCMANN, jacket=(70, 50, 90, 255), tie=(240, 200, 60, 255)))
+SHAY = {"skin": (234, 178, 136, 255), "skin_d": (190, 132, 96, 255), "hair": "top", "hair_color": (90, 60, 40, 255),
+        "jacket": (30, 90, 180, 255), "tie": (30, 90, 180, 255), "pants": True}
+sheet("shay_a", (40, 40, 48, 255), (240, 240, 240, 255), look=SHAY)
+sheet("shay_b", (160, 30, 40, 255), (30, 30, 36, 255), look=dict(SHAY, jacket=(240, 240, 240, 255), tie=(240, 240, 240, 255)))
+BRENT = {"skin": (232, 172, 130, 255), "skin_d": (186, 128, 92, 255), "hair": "long", "hair_color": (40, 28, 22, 255),
+         "glasses": (240, 110, 180, 255), "torso": 10}
+sheet("brent_a", (240, 110, 180, 255), (30, 30, 36, 255), look=BRENT)
+sheet("brent_b", (30, 30, 36, 255), (240, 110, 180, 255), look=dict(BRENT, glasses=(25, 20, 35, 255)))
+# ...and one more, by request.
+JOHNNY = {"skin": (234, 180, 140, 255), "skin_d": (190, 134, 98, 255), "hair": "pompadour", "hair_color": (20, 16, 22, 255),
+          "jacket": (240, 238, 230, 255), "tie": (240, 190, 50, 255), "pants": True, "guitar": (200, 50, 40, 255)}
+sheet("johnny_a", (240, 238, 230, 255), (30, 30, 36, 255), look=JOHNNY)
+sheet("johnny_b", (40, 40, 48, 255), (240, 238, 230, 255), look=dict(JOHNNY, jacket=(40, 40, 48, 255), guitar=(240, 200, 60, 255)))
 print("poses:", ", ".join(f"{i}={n}" for i, (n, _) in enumerate(POSES)))
 
 # Crowd: a strip of little pixel fans (heads and shoulders).

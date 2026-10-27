@@ -12,6 +12,8 @@ signal briefcase_reach_started(w: Wrestler)          ## Cash Grab: someone's pul
 signal briefcase_won(w: Wrestler)                    ## Cash Grab: they got it.
 signal match_ended(winner: Wrestler, how: String)    ## how: "", "PINFALL", "SUBMISSION", "OVER THE TOP", "BRIEFCASE", "ESCAPE".
 signal cage_escaped(w: Wrestler)                     ## Steel Cage: they got out.
+signal commentary(text: String)                      ## Satan's Shed: what the commentators just said.
+signal story_shown(lines: Array)                     ## Satan's Shed: the "previously on..." before the bell.
 
 ## The arena's bounds: its top is the roof (launch someone into it and they
 ## bump off and fall). The barricades keep everyone in at the sides.
@@ -58,7 +60,12 @@ var _case_holder: Wrestler = null
 var _last_fall: String = "PINFALL"      ## How the last stock was lost ("PINFALL" or "SUBMISSION"), for the winner screen.
 ## The barricades around ringside: x left to right, y is depth back to front.
 var walls := Rect2(640.0 - Wrestler.BARRICADE_X, Wrestler.BARRICADE_DEPTH, Wrestler.BARRICADE_X * 2.0, -Wrestler.BARRICADE_DEPTH * 2.0)
-var props: Array[StageBlock] = []      ## Announce tables (backstage: crates, road cases).
+var props: Array[StageBlock] = []      ## Announce tables (backstage: crates, road cases; the shed's roof panels).
+## Satan's Shed: its walls (x, and depth as y), the roof's y and the door's x.
+var shed := Rect2()
+const SHED_TOP := 90.0
+const SHED_DOOR_X := 1000.0
+@export var show_story: bool = true    ## Satan's Shed: the "previously on..." before the bell (tests turn it off).
 
 @onready var p1: Wrestler = $Gameplay/Player1
 @onready var p2: Wrestler = $Gameplay/Player2
@@ -86,6 +93,8 @@ func _ready() -> void:
 
 	if _no_ring():
 		_clear_out_ring()
+	elif match_type == "shed":
+		_prepare_shed()
 	if story and story.walls() != null:
 		walls = story.walls()
 
@@ -109,6 +118,8 @@ func _ready() -> void:
 	arena.street = match_type == "street"
 	# The 2D gameplay is hidden; players see the 3D arena built from it.
 	arena.setup(ring, $Gameplay/Floor, wrestlers, walls)
+	if match_type == "shed":
+		arena.add_shed(shed, SHED_TOP, SHED_DOOR_X, $Gameplay/Floor.global_position.y)
 	gameplay.visible = false
 	_build_cinematic_overlay()
 	_build_struggle_bar()
@@ -127,6 +138,7 @@ func _ready() -> void:
 		"rumble": _setup_rumble()
 		"cash": _setup_cash()
 		"cage": _setup_cage()
+		"shed": _setup_shed()
 
 	# Sound: hits, the crowd and the announcer (see scripts/match_audio.gd).
 	var match_audio := MatchAudio.new()
@@ -192,7 +204,13 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 	w.team = info["team"]
 	w.set_meta("entry", i + 1)
 	w.body_color = TEAM_COLORS[w.team] if match_type == "tag" else PLAYER_COLORS[i % PLAYER_COLORS.size()]
-	w.pins_allowed = match_type in ["standard", "tag", "backstage"]
+	w.pins_allowed = match_type in ["standard", "tag", "backstage", "shed"]
+	if match_type == "shed":
+		w.shed = shed
+		w.shed_top = SHED_TOP
+		w.shed_door_x = SHED_DOOR_X
+		w.respawn_position = Vector2(640.0, 300.0)  # Under the roof.
+		w.wall_name = "STEEL"
 	w.cage = match_type == "cage"
 	if match_type == "rumble":
 		w.rope_break_speed = rumble_rope_break
@@ -223,7 +241,13 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 		w.slammed.connect(func(strength: float):
 			if w.brain == null: settings.rumble(i, 0.2, minf(strength / 500.0, 1.0), 0.25))
 	w.got_hit.connect(func(damage: float): arena.camera.add_shake(damage * 0.035))
-	w.slammed.connect(func(strength: float): arena.camera.add_shake(strength / 1200.0))
+	w.slammed.connect(func(strength: float):
+		arena.camera.add_shake(strength / 1200.0)
+		if strength >= 300.0:
+			arena.camera.punch(strength / 1500.0))
+	w.struck.connect(func(_at: Vector2, power: float, _dir: int, blocked: bool):
+		if not blocked and power >= 9.0:
+			arena.camera.punch(power / 50.0))
 	w.high_flying.connect(func(_bonus: float):
 		arena.cheer()
 		_show_message("HIGH FLYER!", 0.7))
@@ -284,6 +308,8 @@ func _build_venue() -> void:
 	if match_type == "backstage":
 		_build_backstage(floor_y)
 		return
+	if match_type == "shed":
+		_build_shed_roof()
 	_add_prop("announce_table", Vector2(640.0, floor_y - 80.0), Vector2(300.0, 80.0), 445.0, 80.0, true)
 	_add_prop("announce_table", Vector2(140.0, floor_y - 80.0), Vector2(90.0, 80.0), -150.0, 220.0, true)
 
@@ -501,6 +527,168 @@ func _on_escaped(w: Wrestler) -> void:
 	_end_match(w, "ESCAPE")
 
 
+# --- Satan's Shed (a roofed cell over the ring and ringside) ---
+
+const COMMENTARY_GAP := 2.5  ## Seconds between commentary lines (unless it's something big).
+var _commentary: Label
+var _commentary_id: int = 0
+var _last_commentary: float = -100.0
+
+
+## The shed's walls go where the barricades usually are, and the barricades
+## move further out to make room for a walkway round the outside.
+func _prepare_shed() -> void:
+	shed = Rect2(80.0, -540.0, 1120.0, 1080.0)
+	walls = Rect2(20.0, -640.0, 1240.0, 1280.0)
+	max_items = 3
+
+
+## The roof: a 4 x 3 grid of panels you can stand on, and break.
+func _build_shed_roof() -> void:
+	var cols := 4
+	var rows := 3
+	var w := shed.size.x / cols
+	var d := shed.size.y / rows
+	for c in cols:
+		for r in rows:
+			var panel := _add_prop("roof", Vector2(shed.position.x + w * (c + 0.5), SHED_TOP), Vector2(w, 16.0),
+					shed.position.y + d * (r + 0.5), d, true)
+			panel.top_color = Color(0.5, 0.5, 0.55)
+
+
+func _setup_shed() -> void:
+	_commentary = Label.new()
+	_commentary.add_theme_font_size_override("font_size", 22)
+	_commentary.add_theme_color_override("font_color", Color(1.0, 0.92, 0.75))
+	_commentary.add_theme_color_override("font_outline_color", Color.BLACK)
+	_commentary.add_theme_constant_override("outline_size", 8)
+	_commentary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_commentary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_commentary.position = Vector2(140.0, 540.0)
+	_commentary.size = Vector2(1000.0, 80.0)
+	_commentary.hide()
+	$HUD.add_child(_commentary)
+	for w in wrestlers:
+		w.shed_climb_started.connect(func():
+			_show_message("%s IS CLIMBING THE SHED!" % _display_name(w), 0.8)
+			_commentate(ShedStory.line("climb", _display_name(w))))
+		w.reached_shed_roof.connect(func():
+			arena.cheer()
+			_show_message("ON TOP OF THE SHED!", 0.9)
+			_commentate(ShedStory.line("roof", _display_name(w)), true))
+		w.through_shed_door.connect(func():
+			_commentate(ShedStory.line("door", _display_name(w))))
+		w.fell_from_shed.connect(func(thrown: bool, through_roof: bool):
+			arena.camera.add_shake(1.0 if thrown else 0.5)
+			if not thrown:
+				_commentate(ShedStory.line("jumped", _display_name(w)), true)
+				return
+			arena.cheer()
+			if through_roof:
+				_commentate(ShedStory.line("through", _display_name(w)), true)
+			else:
+				_show_message("OFF THE TOP OF THE SHED!", 1.2)
+				_commentate(ShedStory.line("thrown_off", _display_name(w)), true))
+		w.prop_broken.connect(func(block: StageBlock):
+			if block.kind == "roof":
+				_show_message("THROUGH THE ROOF!", 1.2))
+		w.dragged_off_cage.connect(func():
+			arena.cheer()
+			_show_message("DRAGGED DOWN!", 0.8)
+			_commentate(ShedStory.line("dragged", _display_name(w))))
+		w.wall_crash.connect(func(hard: bool):
+			if hard:
+				_commentate(ShedStory.line("steel", _display_name(w))))
+		w.stock_lost.connect(func():
+			if w.stocks > 0:
+				_commentate(ShedStory.line("stock", _display_name(w)), true))
+	match_ended.connect(func(winner: Wrestler, _how: String):
+		_commentate(ShedStory.line("winner", _display_name(winner)), true))
+	# Something to hit people with: inside by the ring, and up on the roof
+	# (where somebody has helpfully left a table).
+	var floor_y: float = $Gameplay/Floor.global_position.y
+	spawn_item(Item.Kind.CHAIR, Vector2(180.0, floor_y - 5.0), 360.0)
+	spawn_item(Item.Kind.TABLE, Vector2(1110.0, floor_y - 5.0), -380.0)
+	spawn_item(Item.Kind.TABLE, Vector2(440.0, SHED_TOP - 30.0), -120.0)
+	spawn_item(Item.Kind.CHAIR, Vector2(860.0, SHED_TOP - 30.0), 160.0)
+
+
+## A line from the commentary team along the bottom of the screen. Small
+## stuff waits its turn; `big` moments always get said.
+func _commentate(text: String, big: bool = false) -> void:
+	if _commentary == null or text == "":
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	if not big and now - _last_commentary < COMMENTARY_GAP:
+		return
+	_last_commentary = now
+	_commentary_id += 1
+	var my_id := _commentary_id
+	_commentary.text = text
+	_commentary.show()
+	commentary.emit(text)
+	await get_tree().create_timer(4.0, false).timeout
+	if my_id == _commentary_id:
+		_commentary.hide()
+
+
+## "Previously on...": why these idiots are about to fight in a shed. Any
+## button skips it.
+func _tell_story() -> void:
+	var a := _display_name(wrestlers[0])
+	var b := _display_name(wrestlers[1]) if wrestlers.size() > 1 else "SOMEBODY"
+	var lines := ShedStory.story(a, b)
+	message.hide()
+	var panel := ColorRect.new()
+	panel.color = Color(0, 0, 0, 0.78)
+	panel.position = Vector2(140, 110)
+	panel.size = Vector2(1000, 420)
+	$HUD.add_child(panel)
+	var title := Label.new()
+	title.text = "PREVIOUSLY, ON THE ROAD TO SATAN'S SHED..."
+	title.add_theme_font_size_override("font_size", 30)
+	title.add_theme_color_override("font_color", Color(1.0, 0.3, 0.15))
+	title.position = Vector2(30, 18)
+	panel.add_child(title)
+	var body := Label.new()
+	body.add_theme_font_size_override("font_size", 22)
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.position = Vector2(30, 70)
+	body.size = Vector2(940, 300)
+	panel.add_child(body)
+	var hint := Label.new()
+	hint.text = "any button: skip"
+	hint.add_theme_font_size_override("font_size", 16)
+	hint.modulate = Color(1, 1, 1, 0.6)
+	hint.position = Vector2(830, 385)
+	panel.add_child(hint)
+	story_shown.emit(lines)
+	var skip := false
+	for line in lines:
+		body.text += ("\n" if body.text != "" else "") + line
+		var t := 0.0
+		var wait := 1.2 + line.length() * 0.035
+		while t < wait and not skip:
+			await get_tree().process_frame
+			t += get_process_delta_time()
+			skip = _skip_pressed()
+		if skip:
+			break
+	if not skip:
+		var t := 0.0
+		while t < 1.5 and not _skip_pressed():
+			await get_tree().process_frame
+			t += get_process_delta_time()
+	panel.queue_free()
+
+
+func _skip_pressed() -> bool:
+	for action in ["ui_accept", "p1_jump", "p1_attack", "p2_jump", "p2_attack", "restart"]:
+		if InputMap.has_action(action) and Input.is_action_just_pressed(action):
+			return true
+	return false
+
+
 # --- HUD ---
 
 ## Spread the HUD panels across the top: two like before, up to eight for
@@ -634,6 +822,10 @@ func _update_controls_label() -> void:
 		return
 	if match_type == "cage" or match_type == "backstage":
 		label.offset_top = 640.0  # Room for one more line.
+	if match_type == "shed":
+		label.offset_top = 640.0
+		label.text += "\nSATAN'S SHED: hold Down + Grab at the door (front right) to get out. Outside, jump at the wall to climb it, " + \
+				"keep pushing to get on the roof. Beat them up enough and slam them through it."
 	if match_type == "cage":
 		label.text += "\nSTEEL CAGE: jump at a wall to climb it, keep pushing (or Up) to go over the top, " + \
 				"or hold Right + Grab at the door. Grab someone climbing above you to drag them down."
@@ -648,6 +840,13 @@ var _meters: Array[Control] = []
 var _bars_top: ColorRect
 var _bars_bottom: ColorRect
 var _banner: Label
+var _flash: ColorRect                 ## Full-screen white flash (finisher impacts).
+var _finishing: Wrestler              ## Whoever's doing a finisher right now.
+var _slow: Array = []                 ## Slow-motion requests: [speed, real seconds left].
+var _flash_fade: float = 1.0          ## How fast the white flash fades (alpha per real second).
+var _call: Label                      ## Finisher callouts ("UNO...", "TO THE TOP!").
+var _call_left: float = 0.0
+var _slowed: bool = false             ## We set Engine.time_scale, so we put it back.
 
 
 ## A meter bar under each player's stocks, and a "FINISHER!" prompt when
@@ -700,14 +899,31 @@ func _connect_finisher(w: Wrestler, i: int) -> void:
 		arena.cheer()
 		_show_message(move_name + "!", 0.8))
 	w.finisher_started.connect(func(move_name: String):
+		_finishing = w
+		# Freeze-frame on the setup, a flash, and the name slams in.
+		_slow_motion(0.04, 0.4)
+		_screen_flash(0.55, 0.3)
+		arena.camera.punch(0.6)
+		arena.camera.add_shake(0.3)
+		arena.spotlight_on(Arena.to_3d(w.global_position, w.depth), 99.0)
 		_play_cinematic(move_name, float(Finishers.TIMELINES[w.finisher]["duration"])))
+	w.finisher_call.connect(_callout)
+	w.finisher_beat.connect(func(power: float):
+		arena.camera.add_shake(power * 0.03)
+		arena.camera.punch(0.35)
+		_slow_motion(0.15, 0.1))
 	w.finisher_impact.connect(func(_move_name: String):
 		arena.camera.add_shake(1.0)
+		arena.camera.punch(1.0)
 		arena.cheer()
-		# A split second of slow motion on the impact.
-		Engine.time_scale = 0.3
-		await get_tree().create_timer(0.3, false, false, true).timeout
-		Engine.time_scale = 1.0)
+		_screen_flash(0.85, 0.45)
+		var victim := w.finisher_target()
+		if victim:
+			arena.fx.finisher(Arena.to_3d(victim.global_position, victim.depth))
+		_shake_banner()
+		# Freeze on the impact for a heartbeat, then slow motion.
+		_slow_motion(0.02, 0.14)
+		_slow_motion(0.3, 0.6))
 
 
 func _build_cinematic_overlay() -> void:
@@ -728,6 +944,99 @@ func _build_cinematic_overlay() -> void:
 	_banner.add_theme_constant_override("outline_size", 12)
 	_banner.hide()
 	$HUD.add_child(_banner)
+	_banner.pivot_offset = _banner.size / 2.0
+	_call = Label.new()
+	_call.position = Vector2(0, 250)
+	_call.size = Vector2(1280, 90)
+	_call.pivot_offset = _call.size / 2.0
+	_call.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_call.add_theme_font_size_override("font_size", 58)
+	_call.add_theme_color_override("font_color", Color(1, 1, 1))
+	_call.add_theme_color_override("font_outline_color", Color(0.6, 0.05, 0.1))
+	_call.add_theme_constant_override("outline_size", 16)
+	_call.hide()
+	$HUD.add_child(_call)
+	_flash = ColorRect.new()
+	_flash.color = Color(1, 1, 1, 0)
+	_flash.size = Vector2(1280, 720)
+	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	$HUD.add_child(_flash)
+
+
+## Slow the whole game to `speed` for `seconds` of real time. Several can
+## overlap: they play one after another, slowest first.
+func _slow_motion(speed: float, seconds: float) -> void:
+	_slow.append([speed, seconds])
+
+
+## Real-time slow motion, plus a finisher's own slow-mo windows (hang time).
+func _update_time_scale(delta: float) -> void:
+	var real := delta / maxf(Engine.time_scale, 0.001) if _slowed else delta
+	_update_flash(real)
+	var speed := 1.0
+	if not _slow.is_empty():
+		_slow[0][1] -= real
+		if _slow[0][1] <= 0.0:
+			_slow.pop_front()
+	if not _slow.is_empty():
+		speed = _slow[0][0]
+	elif _finishing and is_instance_valid(_finishing):
+		var t := _finishing.finisher_time()
+		if t < 0.0:
+			_finishing = null
+		else:
+			for window in Finishers.TIMELINES[_finishing.finisher].get("slow", []):
+				if t >= window[0] and t < window[1]:
+					speed = window[2]
+	# Only touch the clock while we're slowing it (so scripts can set their own).
+	if speed < 1.0:
+		Engine.time_scale = speed
+		_slowed = true
+	elif _slowed:
+		Engine.time_scale = 1.0
+		_slowed = false
+
+
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
+
+
+func _screen_flash(strength: float, seconds: float) -> void:
+	_flash.color.a = maxf(_flash.color.a, strength)
+	_flash_fade = strength / maxf(seconds, 0.01)
+
+
+## The move's name punches onto the screen.
+func _slam_banner() -> void:
+	_banner.scale = Vector2.ONE * 2.6
+	_banner.modulate.a = 0.0
+
+
+## Shout something mid-finisher. It punches in and fades on real time.
+func _callout(text: String) -> void:
+	_call.text = text
+	_call.show()
+	_call.scale = Vector2.ONE * 1.8
+	_call.modulate.a = 1.0
+	_call.rotation = randf_range(-0.06, 0.06)
+	_call_left = 0.9
+
+
+func _shake_banner() -> void:
+	_banner.scale = Vector2.ONE * 1.35
+
+
+## The flash and the banner run on real time, so slow motion doesn't drag them out.
+func _update_flash(real: float) -> void:
+	_flash.color.a = maxf(_flash.color.a - _flash_fade * real, 0.0)
+	if _call.visible:
+		_call_left -= real
+		_call.scale = _call.scale.lerp(Vector2.ONE, 1.0 - exp(-16.0 * real))
+		_call.modulate.a = clampf(_call_left / 0.3, 0.0, 1.0)
+		_call.visible = _call_left > 0.0
+	if _banner.visible:
+		_banner.scale = _banner.scale.lerp(Vector2.ONE, 1.0 - exp(-14.0 * real))
+		_banner.modulate.a = minf(_banner.modulate.a + real * 7.0, 1.0)
 
 
 ## Letterbox bars, the move's name and a close camera for the finisher.
@@ -735,6 +1044,7 @@ func _play_cinematic(move_name: String, duration: float) -> void:
 	arena.camera.cinematic = true
 	_banner.text = move_name + "!"
 	_banner.show()
+	_slam_banner()
 	message.hide()
 	var tween := create_tween().set_parallel()
 	tween.tween_property(_bars_top, "size:y", 90.0, 0.25)
@@ -744,6 +1054,7 @@ func _play_cinematic(move_name: String, duration: float) -> void:
 		node.modulate.a = 0.3
 	await get_tree().create_timer(duration, false).timeout
 	arena.camera.cinematic = false
+	arena.lights_up()
 	_banner.hide()
 	tween = create_tween().set_parallel()
 	tween.tween_property(_bars_top, "size:y", 0.0, 0.3)
@@ -766,6 +1077,8 @@ func _connect_hud(w: Wrestler, percent_label: Label, stocks_label: Label) -> voi
 
 
 func _countdown() -> void:
+	if match_type == "shed" and show_story:
+		await _tell_story()
 	for text in ["3", "2", "1"]:
 		_show_message(text)
 		await get_tree().create_timer(0.6, false).timeout
@@ -778,6 +1091,7 @@ func _countdown() -> void:
 
 
 func _process(delta: float) -> void:
+	_update_time_scale(delta)
 	_update_item_spawns(delta)
 	if _started and not _game_over:
 		if match_type == "rumble":
@@ -823,6 +1137,11 @@ func _update_item_spawns(delta: float) -> void:
 		# Somebody on the crew tosses one in.
 		spawn_item(kinds.pick_random(), Vector2(randf_range(walls.position.x + 80.0, walls.end.x - 80.0), 300.0),
 				randf_range(walls.position.y + 60.0, walls.end.y - 60.0))
+		return
+	if match_type == "shed":
+		# Thrown in through a gap under the roof, onto the ring.
+		spawn_item(kinds.pick_random(), Vector2(randf_range(ring.rope_left() + 60.0, ring.rope_right() - 60.0), SHED_TOP + 60.0),
+				randf_range(ring.rope_back() + 50.0, ring.rope_front() - 50.0))
 		return
 	var x := randf_range(ring.global_position.x - ring.width / 2.0 + 60.0, ring.global_position.x + ring.width / 2.0 - 60.0)
 	var z := randf_range(ring.rope_back() + 50.0, ring.rope_front() - 50.0)
@@ -1003,6 +1322,12 @@ func _build_struggle_bar() -> void:
 
 func _update_struggle_bar() -> void:
 	for top in wrestlers:
+		if top.in_shed() and (top.shed_over > 0.0 or top.door_time > 0.0) and not _game_over:
+			_struggle.show()
+			_struggle_label.text = "%s IS %s!" % [_display_name(top), "GETTING ON THE ROOF" if top.shed_over > 0.0 else "GOING THROUGH THE DOOR"]
+			_struggle_escape.size.x = 0.0
+			_struggle_hold.size.x = 316.0 * top.shed_progress()
+			return
 		if top.is_escaping_cage() and not _game_over:
 			_struggle.show()
 			var how := "CLIMBING OVER" if top.cage_wall != Vector2.ZERO else "CRAWLING OUT THE DOOR"

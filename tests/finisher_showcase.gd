@@ -18,7 +18,11 @@ func _run() -> void:
 	gs.mode = gs.Mode.VS
 	gs.slots[0] = "Human"; gs.slots[1] = "Human"
 	gs.items = false
-	var foes := {"hank": "duke", "duke": "boulder", "rayo": "hank", "boulder": "rayo"}
+	var foes := {"hank": "duke", "duke": "boulder", "rayo": "hank", "boulder": "rayo",
+			"colossus": "rayo", "clover": "boulder", "silas": "duke", "clint": "hank", "digger": "clint",
+			"rex": "hayden", "jacques": "hustle", "mangler": "santos", "santos": "brent", "hustle": "ronan",
+			"ronan": "rex", "hayden": "brent", "mcmann": "shay", "shay": "mcmann", "brent": "hayden",
+			"johnny": "clint"}
 	for id in Roster.ORDER:
 		gs.characters[0] = id; gs.characters[1] = foes[id]
 		var main = load("res://scenes/main.tscn").instantiate()

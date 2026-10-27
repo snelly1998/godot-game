@@ -28,12 +28,19 @@ var _cheer: float = 0.0
 var _briefcase: Node2D
 var _briefcase_view: Node3D
 var _cable: MeshInstance3D
+var _flash_left: float = 0.0          ## Finisher: crowd camera flashes keep going off this long.
+var _next_flash: float = 0.0
+var _spotlight_energy: float = 3.0
+var _dim: float = 0.0                 ## 0 = normal lights, 1 = dark arena with one spotlight (finishers).
+var _fill_energy: Dictionary = {}
 var _walls := Rect2()                 ## The barricades, in 2D: x, and depth as y.
 var _prop_views := {}                 ## StageBlock -> [whole Node3D, broken Node3D].
 var backstage: bool = false           ## Backstage Brawl: a corridor, no ring or crowd. Set by main.gd.
 var street: bool = false              ## Story mode: a back street at night (see street_set.gd). Set by main.gd.
 
 @onready var camera: RingCamera = $Camera3D
+@onready var fx: ImpactFx = ImpactFx.new()
+@onready var spotlight: SpotLight3D = $RingSpotlight
 
 
 ## Turn a 2D gameplay position (plus a depth in pixels, + toward the camera,
@@ -44,6 +51,10 @@ static func to_3d(p: Vector2, depth: float = 0.0) -> Vector3:
 
 ## Called by main.gd once the 2D gameplay nodes exist.
 func setup(ring: StageBlock, ringside_floor: StageBlock, wrestlers: Array, walls: Rect2) -> void:
+	add_child(fx)
+	_spotlight_energy = spotlight.light_energy
+	for light in [$WarmFill, $CoolFill, $CrowdLight]:
+		_fill_energy[light] = light.light_energy
 	_ring = ring
 	_walls = walls
 	if street:
@@ -140,6 +151,92 @@ func add_cage(ring: StageBlock) -> void:
 	_box(Vector3(0.08, 0.08, door * 2.0 + 0.08), mat_top + Vector3(half_w + 0.02, door_h, 0), Color(0.6, 0.15, 0.15), cage)
 
 
+## Satan's Shed: chain-link walls round the ring and ringside, up to the
+## roof (the roof itself is panels, see _build_prop()), red girders, a door
+## in the front wall and a sign. `shed` is x and depth, `top_y` the roof (2D).
+func add_shed(shed: Rect2, top_y: float, door_x: float, floor_y: float) -> void:
+	var node := Node3D.new()
+	node.name = "Shed"
+	add_child(node)
+	var bottom := to_3d(Vector2(0, floor_y)).y
+	var roof := to_3d(Vector2(0, top_y)).y
+	var h := roof - bottom
+	var x0 := (shed.position.x - ORIGIN_2D.x) / PIXELS_PER_METER
+	var x1 := (shed.end.x - ORIGIN_2D.x) / PIXELS_PER_METER
+	var z0 := shed.position.y / PIXELS_PER_METER
+	var z1 := shed.end.y / PIXELS_PER_METER
+	var mid := Vector3((x0 + x1) / 2.0, bottom + h / 2.0, (z0 + z1) / 2.0)
+	_mesh_panel(Vector2(x1 - x0, h), Vector3(mid.x, mid.y, z0), Vector3.ZERO, 0.95, node)          # Back.
+	_mesh_panel(Vector2(x1 - x0, h), Vector3(mid.x, mid.y, z1), Vector3.ZERO, 0.22, node)          # Front (see-through).
+	_mesh_panel(Vector2(z1 - z0, h), Vector3(x0, mid.y, mid.z), Vector3(0, PI / 2.0, 0), 0.8, node)  # Left.
+	_mesh_panel(Vector2(z1 - z0, h), Vector3(x1, mid.y, mid.z), Vector3(0, PI / 2.0, 0), 0.8, node)  # Right.
+	var red := Color(0.45, 0.08, 0.07)
+	for x in [x0, x1]:
+		for z in [z0, z1]:
+			var post := _box(Vector3(0.14, h, 0.14), Vector3(x, mid.y, z), red, node)
+			if z == z1:
+				_see_through(post, 0.6)
+	for z in [z0, z1]:
+		var beam := _box(Vector3(x1 - x0, 0.16, 0.16), Vector3(mid.x, roof, z), red, node)
+		if z == z1:
+			_see_through(beam, 0.25)
+	for x in [x0, x1]:
+		_box(Vector3(0.16, 0.16, z1 - z0), Vector3(x, roof, mid.z), red, node)
+	# The door: a frame in the front wall.
+	var dx := (door_x - ORIGIN_2D.x) / PIXELS_PER_METER
+	var half_door := Wrestler.SHED_DOOR_WIDTH / 2.0 / PIXELS_PER_METER
+	var door_h := 2.0
+	for x in [dx - half_door, dx + half_door]:
+		_box(Vector3(0.08, door_h, 0.08), Vector3(x, bottom + door_h / 2.0, z1 + 0.02), Color(0.9, 0.75, 0.2), node)
+	_box(Vector3(half_door * 2.0 + 0.08, 0.08, 0.08), Vector3(dx, bottom + door_h, z1 + 0.02), Color(0.9, 0.75, 0.2), node)
+	var door_sign := Label3D.new()
+	door_sign.text = "STAFF ONLY\n(SATAN)"
+	door_sign.font_size = 36
+	door_sign.pixel_size = 0.005
+	door_sign.modulate = Color(1.0, 0.85, 0.3)
+	door_sign.position = Vector3(dx, bottom + door_h + 0.22, z1 + 0.05)
+	node.add_child(door_sign)
+	# A sign on the back wall, up by the roof.
+	var shed_sign := Label3D.new()
+	shed_sign.text = "SATAN'S SHED"
+	shed_sign.font_size = 80
+	shed_sign.pixel_size = 0.01
+	shed_sign.outline_size = 24
+	shed_sign.modulate = Color(1.0, 0.25, 0.1)
+	shed_sign.position = Vector3(mid.x, 2.0, z0 + 0.05)
+	node.add_child(shed_sign)
+	var small := Label3D.new()
+	small.text = "no refunds. no exits. no idea why we built this."
+	small.font_size = 32
+	small.pixel_size = 0.01
+	small.modulate = Color(1.0, 0.8, 0.6)
+	small.position = Vector3(mid.x, 1.35, z0 + 0.05)
+	node.add_child(small)
+	camera.max_height = roof + 0.8
+	camera.max_z = z1 + 0.6  # Round the front of the shed too.
+
+
+## A sheet of chain link (see _chain_link_texture()), `size` in meters.
+func _mesh_panel(size: Vector2, pos: Vector3, rot: Vector3, alpha: float, parent: Node) -> MeshInstance3D:
+	var quad := QuadMesh.new()
+	quad.size = size
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = _chain_link_texture()
+	m.albedo_color = Color(0.7, 0.72, 0.78, alpha)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.uv1_scale = Vector3(size.x / 0.25, size.y / 0.25, 1)
+	m.metallic = 0.6
+	m.roughness = 0.4
+	quad.material = m
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = quad
+	mesh.position = pos
+	mesh.rotation = rot
+	parent.add_child(mesh)
+	return mesh
+
+
 ## A diamond chain-link pattern that tiles (wire on clear).
 func _chain_link_texture() -> ImageTexture:
 	var size := 32
@@ -165,6 +262,20 @@ func cheer() -> void:
 	_cheer = 1.0
 
 
+## Finisher: drop the house lights, put one hot spotlight on `where` and set
+## off the crowd's cameras for `seconds`. Call lights_up() when it's over.
+func spotlight_on(where: Vector3, seconds: float) -> void:
+	_flash_left = seconds
+	var tween := create_tween()
+	tween.tween_property(self, "_dim", 1.0, 0.25)
+	spotlight.position = Vector3(where.x, 7, where.z + 1.5)
+
+
+func lights_up() -> void:
+	_flash_left = 0.0
+	create_tween().tween_property(self, "_dim", 0.0, 0.5)
+
+
 func _process(delta: float) -> void:
 	# Side ropes wobble after someone bounces off them.
 	if _ring and not _side_ropes.is_empty():
@@ -173,6 +284,20 @@ func _process(delta: float) -> void:
 		_side_ropes[1].position.x = wobble
 		_depth_ropes[0].position.z = -wobble
 		_depth_ropes[1].position.z = wobble
+	# Finishers: dim the house lights and pop camera flashes in the stands.
+	for light in _fill_energy:
+		light.light_energy = _fill_energy[light] * (1.0 - 0.75 * _dim)
+	spotlight.light_energy = _spotlight_energy * (1.0 + 0.6 * _dim)
+	spotlight.spot_angle = lerpf(40.0, 24.0, _dim)
+	if _dim < 0.01:
+		spotlight.position = spotlight.position.lerp(Vector3(0, 7, 1.5), 1.0 - exp(-4.0 * delta))
+	if _flash_left > 0.0 and not _crowd.is_empty():
+		_flash_left -= delta
+		_next_flash -= delta
+		while _next_flash <= 0.0:
+			_next_flash += randf_range(0.03, 0.12)
+			var fans: Sprite3D = _crowd[randi() % _crowd.size()]
+			fx.camera_flash(fans.global_position + Vector3(randf_range(-0.6, 0.6), randf_range(-0.1, 0.3), 0.1))
 	# Crowd bobs a little all the time, and jumps when someone gets KO'd.
 	_cheer = maxf(_cheer - delta * 0.6, 0.0)
 	var t := Time.get_ticks_msec() / 1000.0
@@ -347,6 +472,17 @@ func _build_prop(block: StageBlock) -> void:
 					_box(Vector3(0.06, h - 0.02, size.z + 0.02), Vector3(top.x + x * (size.x - i * 0.08) / 2.0, y, top.z),
 							Color(0.6, 0.62, 0.66), whole)
 				_box(Vector3(0.2, 0.05, 0.02), Vector3(top.x, y, top.z + size.z / 2.0 + 0.01), Color(0.6, 0.62, 0.66), whole)
+		"roof":
+			# A panel of the shed roof: chain link on a steel frame. Broken:
+			# a ragged hole with a flap of mesh hanging down into it.
+			var steel := Color(0.3, 0.32, 0.36)
+			_mesh_panel(Vector2(size.x, size.z), top, Vector3(-PI / 2.0, 0, 0), 0.6, whole)
+			_see_through(_box(Vector3(size.x, 0.02, size.z), top + Vector3(0, -0.015, 0), Color(0.4, 0.4, 0.46), whole), 0.2)
+			for x in [-size.x / 2.0, size.x / 2.0]:
+				_see_through(_box(Vector3(0.04, 0.04, size.z), top + Vector3(x, -0.02, 0), steel, whole), 0.5)
+			var flap := _mesh_panel(Vector2(size.x * 0.8, size.z * 0.35), top + Vector3(0, -size.z * 0.17, -size.z / 2.0 + 0.05),
+					Vector3(-0.3, 0, 0), 0.6, broken)
+			flap.rotation.z = 0.15
 		_:
 			if not StreetSet.build_prop(block.kind, top, size, whole):
 				_box(size, top + Vector3(0, -size.y / 2.0, 0), block.side_color, whole)
@@ -458,7 +594,7 @@ func _build_crowd(ringside_floor: StageBlock) -> void:
 	var top := to_3d(ringside_floor.global_position)
 	var strip_width := crowd_texture.get_width() * 0.02
 	for row in crowd_rows:
-		var z := Wrestler.BARRICADE_DEPTH / PIXELS_PER_METER - 0.6 - row * 0.9
+		var z := _walls.position.y / PIXELS_PER_METER - 0.6 - row * 0.9
 		var y := top.y + 0.4 + row * 0.45
 		var x := -9.0 + (row % 2) * 0.7
 		while x < 9.0:

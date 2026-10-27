@@ -120,6 +120,7 @@ func open() -> void:
 		return
 	visible = true
 	get_tree().paused = true
+	Engine.time_scale = 1.0  # Out of any slow motion (main.gd puts it back when we unpause).
 	main.get_node("HUD").hide()
 	_hitbox_button.text = "Hitboxes: " + ("On" if _settings().show_hitboxes else "Off")
 	_status.text = ""
@@ -464,7 +465,7 @@ func _stats(e: Array, w: Wrestler) -> String:
 			return "     ".join(parts)
 		"throw", "air_throw":
 			var t: Dictionary = Wrestler.THROWS[e[3]]
-			var mult: float = w.power * float(w.favorites.get("throws", 1.0))
+			var mult: float = w.power * float(w.favorites.get(e[3], w.favorites.get("throws", 1.0)))
 			var how := "Knockdown" if t.has("knockdown") else ("Into the ropes" if t.has("whip") else "Launches")
 			return "Damage %d%%     %s     Recovery %df" % [roundi(float(t["damage"]) * mult), how,
 					f.call(float(t.get("recovery", Wrestler.THROW_RECOVERY)))]

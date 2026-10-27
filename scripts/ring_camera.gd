@@ -13,6 +13,8 @@ extends Camera3D
 var wrestlers: Array = []                 ## Set by arena.gd.
 var cinematic: bool = false               ## Move in close for a finisher (main.gd).
 var extra_points: Array = []              ## More things to keep in shot (the Cash Grab briefcase).
+var max_height: float = 3.0               ## Highest the camera follows anyone up (more on top of Satan's Shed)...
+var max_z: float = 3.0                    ## ...and how far toward it.
 ## A cut-scene shot (story.gd): {"focus": Vector3, "distance": float}, plus
 ## optional "tilt", "side" (sideways offset, for an angle), "speed" and
 ## "cut" (true: jump straight there).
@@ -23,10 +25,22 @@ var _tilt: float = -1.0
 var _focus := Vector3(0, 0.6, 0)
 var _distance: float = 8.0
 var _trauma: float = 0.0                  ## 0 to 1. Shake strength, fades out.
+var _punch: float = 0.0                   ## 0 to 1. A quick zoom-in on a big hit, snaps back.
+var _yaw: float = 0.0                     ## Swings round to a low side angle for finishers.
+var _base_fov: float = 45.0
+
+
+func _ready() -> void:
+	_base_fov = fov
 
 
 func add_shake(amount: float) -> void:
 	_trauma = minf(_trauma + amount, 1.0)
+
+
+## Kick the zoom in for a moment (0.2 for a lariat, 1 for a finisher).
+func punch(amount: float) -> void:
+	_punch = minf(maxf(_punch, amount), 1.0)
 
 
 func _process(delta: float) -> void:
@@ -46,14 +60,15 @@ func _process(delta: float) -> void:
 		high = high.max(p)
 	var center := (low + high) / 2.0
 	center.x = clampf(center.x, -4.5, 4.5)   # Don't chase people off into the void.
-	center.y = clampf(center.y, -1.0, 3.0)
-	center.z = clampf(center.z, -2.5, 3.0)
+	center.y = clampf(center.y, -1.0, max_height)
+	center.z = clampf(center.z, -2.5, max_z)
 	var spread := maxf(maxf(high.x - low.x, (high.y - low.y) * 1.6), (high.z - low.z) * 1.4)
 	var target_distance := clampf(min_distance + spread * 0.5, min_distance, max_distance)
 	if cinematic:
-		target_distance = min_distance * 0.62 + spread * 0.55
+		# Close in, but pull back enough to keep a high flyer in the shot.
+		target_distance = min_distance * 0.62 + spread * 0.55 + maxf(high.y - low.y - 1.0, 0.0) * 0.9
 
-	var speed := follow_speed * (2.0 if cinematic else 1.0)
+	var speed := follow_speed * (2.6 if cinematic else 1.0)
 	var target_side := 0.0
 	var target_tilt := tilt
 	if not shot.is_empty():
@@ -75,8 +90,13 @@ func _process(delta: float) -> void:
 	_side = lerpf(_side, target_side, t)
 	_tilt = lerpf(_tilt, target_tilt, t)
 
-	position = _focus + Vector3(_side, height + _distance * _tilt, _distance)
+	# Finishers: swing round to a lower, more dramatic angle.
+	_yaw = lerpf(_yaw, 0.38 if cinematic else 0.0, 1.0 - exp(-2.5 * delta))
+	var lift := (height + _distance * _tilt) * (1.0 - 0.45 * _yaw / 0.38)
+	position = _focus + Vector3(sin(_yaw) * _distance + _side, lift, cos(_yaw) * _distance)
 	look_at(_focus + Vector3(0, 0.1, 0))
+	_punch = maxf(_punch - delta * 4.0, 0.0)
+	fov = _base_fov * (1.0 - 0.14 * _punch * _punch)
 
 	# Screen shake. Squaring the trauma makes small hits subtle, big ones wild.
 	_trauma = maxf(_trauma - delta * 1.5, 0.0)

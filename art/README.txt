@@ -1,7 +1,7 @@
 Placeholder pixel art (made by tools/gen_sprites.py). Swap in your own!
 
 wrestler_p1.png / wrestler_p2.png
-  One row of 71 frames, each 48x48 pixels, facing RIGHT, feet on the bottom row.
+  One row of 103 frames, each 48x48 pixels, facing RIGHT, feet on the bottom row.
   Frame order (left to right):
     0 idle       1 walk A      2 walk B     3 run        4 in the air
     5 jab        6 lariat      7 uppercut   8 dropkick   9 elbow drop
@@ -20,6 +20,16 @@ wrestler_p1.png / wrestler_p2.png
    Windups (held before the hit comes out): 59 jab  60 lariat  61 uppercut
              62 big boot  63 headbutt  64 leg sweep  65 spear  66 stomp  67 grab
              68 elbow drop  69 dropkick  70 leg drop
+   Finishers: 71 hanging from a rope (straight, the game swings it)  72 the same, kicking
+             73 doubled over  74 flying splash (belly down, head right)  75 hand signs
+             76 double biceps  77 pointing  78 pointing at the sky  79 crouched on the top rope
+             80 powering up  81 holding someone across the chest  82 one knee, slammed down
+   Legends: 83 choke lift  84 "shhh"  85 sat down hard (stunner)  86 reaching back over the shoulder
+             87 toast (with cans, if the look has them)  88 sitting up from flat  89 throat slash
+             90 kneeling upright  91 kneeling over someone (laying a snake, if they have one)
+             92 holding something out (a snake)  93 jig  94 figure four  95 hand wave
+             96 sharpshooter  97 claw (with a sock)  98 power walk  99 one knee up (backbreaker)
+             100 playing a guitar  101 guitar wound up  102 guitar smashed (if they have one)
    (1 and 2, the old walk frames, and 3/4, the old run and air frames, are
    no longer used but stay so the numbering doesn't shift.)
   Keep the same size and order and the game picks them up automatically.
@@ -27,7 +37,7 @@ wrestler_p1.png / wrestler_p2.png
   add a name to the Frame list in scripts/wrestler_view.gd.
 
 wrestler_bag.png
-  The Training mode punching bag. Same 71-frame layout as the wrestlers.
+  The Training mode punching bag. Same 103-frame layout as the wrestlers.
 
 item_chair.png / item_table.png / item_ladder.png
   Two frames each: in one piece, then broken (a bent chair, a snapped table).
