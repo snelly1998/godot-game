@@ -14,6 +14,10 @@ extends Node2D
 @export var item_spawn_time := Vector2(7.0, 12.0)  ## Seconds between drops (random in this range).
 @export var max_items: int = 2
 
+## Every message shown in the middle of the screen ("3", "GO!", "K.O.!"...).
+## MatchAudio listens to this for the announcer.
+signal message_shown(text: String)
+
 var _game_over: bool = false
 var _message_id: int = 0  # Lets an old message timer know it's been replaced.
 var _training: bool = false
@@ -60,6 +64,11 @@ func _ready() -> void:
 	_connect_hud(p2, $HUD/P2Percent, $HUD/P2Stocks)
 	p1.eliminated.connect(_on_eliminated.bind(p2))
 	p2.eliminated.connect(_on_eliminated.bind(p1))
+
+	# Sound: hits, the crowd and the announcer (see scripts/match_audio.gd).
+	var match_audio := MatchAudio.new()
+	match_audio.setup([p1, p2], ring, _training)
+	add_child(match_audio)
 
 	_update_controls_label()
 	_countdown()
@@ -281,6 +290,7 @@ func _show_message(text: String, duration: float = 0.0) -> void:
 	_message_id += 1
 	var my_id := _message_id
 	message.text = text
+	message_shown.emit(text)
 	message.show()
 	if duration > 0.0:
 		await get_tree().create_timer(duration).timeout

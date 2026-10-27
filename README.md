@@ -205,6 +205,42 @@ constants near the top of `wrestler.gd`.
 breaks, that wrestler is dizzy for 2 seconds. So the rock-paper-scissors is:
 strikes beat grabs (they're faster), shields beat strikes, grabs beat shields.
 
+## Sound
+Everything you hear was made for this game by the scripts in `tools/audio/`,
+so it's all original and free to change.
+
+- **Hits and moves:** every strike whooshes when you swing and lands with a
+  light, medium or heavy smack (picked by its damage). Slams boom off the
+  canvas and rattle the ring's springs, ropes twang, shields thud and shatter,
+  and steel chairs CLANG. Effects pan left/right with where they happen.
+- **The crowd** murmurs between moves, cheers big hits, "ooohs" at nasty
+  slams and erupts on KOs. It gets louder the fuller either wrestler's meter
+  is (or, without the meter, the more action there's been), and when someone's
+  close to a full meter the whole arena claps and stomps in time.
+- **The ring announcer** counts the match in ("Three! Two! One! Go!"), reacts
+  to slams, chair shots, tables and KOs, warns of the last stock, and calls
+  the winner: "That's the match! And your winner... Hurricane Hank!"
+- **Music:** a menu theme, and an entrance theme for each wrestler that plays
+  on character select while your cursor's on them. The winner's theme plays
+  them out after the match.
+
+Volumes are on four buses (Music, SFX, Crowd, Voice): `Audio.set_volume("Music", 0.5)`
+turns the music down, and it's saved. The defaults are in `BUSES` at the top of
+`scripts/audio.gd`.
+
+To change a sound, edit its function in `tools/audio/` and run the script
+(needs Python with numpy, scipy and soundfile, plus ffmpeg):
+
+```
+python3 tools/audio/sfx.py     # effects   -> audio/sfx/*.wav
+python3 tools/audio/crowd.py   # the crowd -> audio/crowd/*.ogg
+python3 tools/audio/music.py   # themes    -> audio/music/*.ogg
+python3 tools/audio/voice.py   # announcer -> audio/voice/*.ogg (see the top of the file)
+```
+
+Or just drop your own file in with the same name. Sounds with `_1`, `_2`...
+on the end are variants; the game picks one at random each time.
+
 ## How it's put together
 
 **The big idea:** the game runs in 2D and is shown in 3D.
@@ -234,6 +270,9 @@ the fight only ever happens on one plane, and 2D physics is simpler and more pre
 | `scripts/ring_camera.gd` | Follows both wrestlers, zooms out when they're apart, shakes on big hits. |
 | `art/` | Placeholder sprite sheets and crowd. See `art/README.txt` to swap in your own pixel art. |
 | `tools/gen_sprites.py` | The Python script that drew the placeholder art (optional). |
+| `scripts/audio.gd` | All the sound: effects, crowd, announcer, music and volume buses. It's an autoload called `Audio`. Menu buttons click on their own. |
+| `scripts/match_audio.gd` | Listens to a match (wrestler signals, plus watching their states) and decides what to play and how excited the crowd is. `main.gd` adds one. |
+| `audio/` + `tools/audio/` | The sound files, and the Python scripts that generated them. |
 | `tests/sim_test.gd` | An automated test that plays a few moves and checks the results (see below). |
 | `tests/mode_test.gd` | Tests the menu, CPU vs CPU matches, CPUs getting back to the ring, controller mapping and Training mode. |
 | `tests/throw_showcase.gd` | Every throw once, in slow motion. Record it the same way as the demo match. |
@@ -269,6 +308,7 @@ From this folder, with Godot on your PATH:
 godot --headless -s tests/sim_test.gd
 godot --headless -s tests/mode_test.gd
 godot --headless -s tests/items_test.gd
+godot --headless -s tests/audio_test.gd
 ```
 
 It plays through walking, double jumps, a jab, a blocked lariat, a grab
@@ -284,4 +324,5 @@ getting knocked over the top rope, and the winner screen, and prints PASS or FAI
 3. **Top-rope moves:** let wrestlers climb the turnbuckles and dive off with a splash or a flying elbow.
 4. **Camera moves on finishers:** have `ring_camera.gd` swing in close during a suplex or powerbomb.
 5. **Signature moves** like a powerbomb, a Stunner or a spinebuster to catch someone coming off the ropes.
-6. **Sound and hit sparks:** play a sound and spawn a particle burst in `receive_hit()`.
+6. **Hit sparks:** spawn a particle burst in `receive_hit()` (the sounds are in, see Sound above).
+7. **Volume sliders:** a Settings screen calling `Audio.set_volume()` for each bus.

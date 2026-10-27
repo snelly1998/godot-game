@@ -13,3 +13,4 @@ Thumbs.db
 __pycache__/
 # Godot movie maker output (tests/demo_match.gd etc.).
 *.avi
+tools/audio/models/
