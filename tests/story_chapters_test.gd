@@ -146,6 +146,15 @@ func _init() -> void:
 	await until(func(): return story.phase == StoryMode.Phase.LOST, 18.0)
 	check(story.phase == StoryMode.Phase.LOST, "...and shoots you if you just stand there")
 
+	# --- Hank's on the floor and the gun's in the ring: he climbs back in for it.
+	await fight_ch2()
+	gun = story.gun
+	story.hero.can_act = false
+	story._place(story.hero, Vector2(300, -200), 1)
+	story._place(story.hank, Vector2(1150, 100), -1, StoryChapter2.FLOOR_Y)
+	took = await until(func(): return gun.holder != null, 15.0)
+	check(gun.holder == story.hank, "From the floor, Hank climbs back in and gets the gun (%.1fs)" % took)
+
 	# --- Chapter 3: the vacant title.
 	await start_story(3)
 	check(story is StoryChapter3 and story.coffin != null, "Chapter 3: the coffin's still ringside")

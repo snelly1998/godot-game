@@ -236,7 +236,7 @@ func _run_outro() -> void:
 	await _wait(0.9)
 	digger.pose("idle")
 	digger.position = StoryChapter2.COFFIN_AT + Vector3(0, 0.06, 0.05)
-	case.position = digger.position + Vector3(-0.32, 0.72, 0.08)
+	case.position = digger.position + Vector3(-0.3, 0.5, 0.08)
 	case.show()
 	_shot(digger.position + Vector3(0, 1.3, 0), 3.0, {"side": 0.3, "tilt": 0.12})
 	await _say("DIGGER", "Carter... you put a man... in MY coffin.")
@@ -245,7 +245,7 @@ func _run_outro() -> void:
 	await _say("COLE", "Wait, you were IN there?! The whole week?! With HANK?!")
 	_shot(digger.position + Vector3(0, 1.3, 0), 3.0, {"side": 0.3, "tilt": 0.12})
 	await _say("DIGGER", "He talks in his sleep, brother. Constantly. About his pythons.")
-	case.position = digger.position + Vector3(-0.15, 2.1, 0.08)  # Up over his head.
+	case.position = digger.position + Vector3(0.0, 1.45, 0.08)  # Up over his head.
 	digger.pose("press_up")
 	await _say("DIGGER", "And this... is my Cash Grab briefcase. REFEREE. I'm cashing in.")
 	_shot(_at(hero) + Vector3(0, 0.9, 0), 2.6, {"side": -0.3, "speed": 5.0})

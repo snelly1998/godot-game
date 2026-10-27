@@ -47,6 +47,7 @@ func setup(main: Node) -> void:
 	hero.sprite_sheet = load(RING_SHEET)
 	hank = main.wrestlers[1]
 	hank.tag = "HANK"
+	(main._panels[1]["name"] as Label).text = "HANK"
 	_floor_y = RING_Y
 
 
@@ -199,7 +200,7 @@ func _run_intro() -> void:
 	_bpm = 165.0  # He's not taking it well.
 	await _say("COLE", "That son of a bitch. That's MY belt! He SHOT me, and they gave him MY title shot?!")
 	var boss := _puppet(BOSS_SHEET, _hospital["door"], -1)
-	_shot(room + Vector3(0.6, 1.7, -0.9), 5.6, {"tilt": 0.18})
+	_shot(room + Vector3(0.0, 1.55, -0.7), 4.3, {"tilt": 0.15, "side": 0.4})
 	await _walk_puppet(boss, room + Vector3(0.5, 0.0, -0.4), 2.6)  # Power-walking.
 	boss.facing = -1
 	await _say("MCMANN", "Carter! You look like shit.")
@@ -258,7 +259,7 @@ func _show_mic(w: Wrestler) -> void:
 	if _mic == null:
 		_mic = Sprite3D.new()
 		_mic.texture = load("res://art/story_mic.png")
-		_mic.pixel_size = 0.025
+		_mic.pixel_size = 0.018
 		_mic.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 		_mic.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		_main.arena.add_child(_mic)
@@ -270,7 +271,7 @@ func _process(delta: float) -> void:
 	super(delta)
 	if _mic and _mic.visible and _mic.has_meta("holder"):
 		var w: Wrestler = _mic.get_meta("holder")
-		_mic.global_position = _at(w) + Vector3(w.facing * 0.2, 1.28 * w.sprite_scale, 0.06)
+		_mic.global_position = _at(w) + Vector3(w.facing * 0.16, 0.82 * w.sprite_scale, 0.06)
 	# The heart monitor's beat.
 	if _hospital.has("monitor"):
 		_beat_time += delta * _bpm / 60.0
@@ -368,7 +369,7 @@ func _run_outro() -> void:
 	_bench(hank)
 	_unbench(hero, Vector2(640.0 + (COFFIN_AT.x - 1.7) * Arena.PIXELS_PER_METER, COFFIN_AT.z * Arena.PIXELS_PER_METER), 1, FLOOR_Y)
 	hero.pose_override = "press_up"
-	var body := _puppet(Roster.WRESTLERS["hank"]["sheets"][0], _at(hero) + Vector3(0.05, 1.55, 0.02), 1, "carried", 1.08)
+	var body := _puppet(Roster.WRESTLERS["hank"]["sheets"][0], _at(hero) + Vector3(0.05, 0.8, 0.02), 1, "carried", 1.08)
 	_shot(COFFIN_AT + Vector3(-0.7, 1.4, 0), 5.0, {"cut": true, "side": 0.6, "tilt": 0.25})
 	await _fade_to(0.0, 0.8)
 	_pop()
@@ -378,7 +379,7 @@ func _run_outro() -> void:
 	hero.pose_override = "press_throw"
 	if not _skipping:
 		var tween := create_tween()
-		tween.tween_property(body, "position", COFFIN_AT + Vector3(0, 1.3, 0.05), 0.35)
+		tween.tween_property(body, "position", COFFIN_AT + Vector3(0, 0.9, 0.05), 0.35)
 		tween.tween_property(body, "position", COFFIN_AT + Vector3(0, 0.08, 0.05), 0.25)
 		await _wait(0.6)
 	body.position = COFFIN_AT + Vector3(0, 0.08, 0.05)
@@ -447,6 +448,20 @@ class GunBrain extends CpuBrain:
 			_advance_buttons()
 			if me.item:
 				_tap("grab")  # Drop the chair: there's a gun.
+				return
+			var ring := me.ring
+			var gun_in := ring.covers(gun.global_position.x, gun.depth) and gun.global_position.y <= ring.global_position.y + 20.0
+			if gun_in and not _on_ring(me):
+				# It's in the ring and we're on the floor: climb back in.
+				var out_x := absf(me.global_position.x - ring.global_position.x) - ring.width / 2.0
+				var out_z := absf(me.depth) - ring.depth / 2.0
+				if out_x > -20.0:
+					_hold("right" if ring.global_position.x > me.global_position.x else "left", 3)
+				if out_z > -20.0:
+					_hold("up" if me.depth > 0.0 else "down", 3)
+				if maxf(out_x, out_z) < 70.0:
+					_tap("jump")
+					_plan(14, "jump", 2)
 				return
 			if absf(gdx) < Wrestler.PICKUP_RANGE - 12.0 and absf(gdz) < Wrestler.HIT_DEPTH - 8.0 \
 					and absf(gun.global_position.y - me.global_position.y) < 30.0:

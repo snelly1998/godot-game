@@ -572,11 +572,11 @@ func _update_belt() -> void:
 	var who: Node = _belt.get_meta("holder")
 	var feet := Vector3.ZERO
 	if who is Wrestler:
-		feet = _at(who) + Vector3(0, 0.1 * ((who as Wrestler).sprite_scale - 1.0), 0)
+		feet = _at(who) + Vector3(0, 1.2 * ((who as Wrestler).sprite_scale - 1.0), 0)
 		(who as Wrestler).pose_override = "press_up"
 	elif who is Node3D:
 		feet = (who as Node3D).global_position
-	_belt.global_position = feet + Vector3(0, 2.0, 0.05)
+	_belt.global_position = feet + Vector3(0, 1.28, 0.05)
 
 
 ## Cut to the TV: scanlines, a LIVE bug and a caption along the bottom.
