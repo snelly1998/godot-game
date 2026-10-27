@@ -121,6 +121,8 @@ func _run() -> void:
 	p1 = main.get_node("Gameplay/Player1"); p2 = main.get_node("Gameplay/Player2")
 	check(p2.tag == "BAG" and p2.infinite_stocks and p2.brain.difficulty == "bag", "training swaps in the bag")
 	while not p1.can_act: await wait(1)
+	check(await pad_jumps(3, p1), "one player: any controller works (pad 4 makes Player 1 jump)")
+	await wait(60)
 	var x0 := p2.global_position.x
 	await wait(60)
 	check(absf(p2.global_position.x - x0) < 1.0, "bag stands still")
