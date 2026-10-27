@@ -105,7 +105,34 @@ const MOVES := {
 		"damage": 15.0, "base_knockback": 420.0, "knockback_growth": 9.0, "angle": 38.0,
 		"hitbox_offset": Vector2(46, -66), "hitbox_size": Vector2(66, 28),
 	},
-	"spear": {  # Strike while running: low tackle that keeps them grounded-ish.
+	"big_boot": {  # Side + Strike: a boot to the face. Longer reach than the jab.
+		"type": "strike", "startup": 0.09, "active": 0.08, "recovery": 0.22,
+		"damage": 7.0, "base_knockback": 250.0, "knockback_growth": 4.5, "angle": 30.0,
+		"hitbox_offset": Vector2(44, -62), "hitbox_size": Vector2(50, 30),
+	},
+	"headbutt": {  # Up + Strike: pops them up. Good for starting combos and anti-air.
+		"type": "strike", "startup": 0.06, "active": 0.08, "recovery": 0.18,
+		"damage": 5.0, "base_knockback": 200.0, "knockback_growth": 2.5, "angle": 80.0,
+		"hitbox_offset": Vector2(22, -104), "hitbox_size": Vector2(38, 32),
+	},
+	"leg_sweep": {  # Down + Strike: kicks their legs out, so they land on their back.
+		"type": "strike", "startup": 0.07, "active": 0.10, "recovery": 0.25,
+		"damage": 5.0, "base_knockback": 120.0, "knockback_growth": 1.0, "angle": 10.0,
+		"hitbox_offset": Vector2(40, -12), "hitbox_size": Vector2(58, 24),
+		"trip": true,
+	},
+	"spear": {  # Side + Heavy: a charging tackle across the ring.
+		"type": "strike", "startup": 0.12, "active": 0.20, "recovery": 0.40,
+		"damage": 11.0, "base_knockback": 330.0, "knockback_growth": 6.5, "angle": 25.0,
+		"hitbox_offset": Vector2(38, -40), "hitbox_size": Vector2(54, 44),
+		"lunge": 560.0,
+	},
+	"stomp": {  # Down + Heavy: stomp on whoever is at your feet. Hits downed wrestlers.
+		"type": "strike", "startup": 0.12, "active": 0.08, "recovery": 0.30,
+		"damage": 8.0, "base_knockback": 150.0, "knockback_growth": 1.5, "angle": 10.0,
+		"hitbox_offset": Vector2(34, -8), "hitbox_size": Vector2(42, 18),
+	},
+	"running_spear": {  # Strike while running: low tackle that keeps them grounded-ish.
 		"type": "strike", "startup": 0.06, "active": 0.18, "recovery": 0.35,
 		"damage": 9.0, "base_knockback": 300.0, "knockback_growth": 5.0, "angle": 20.0,
 		"hitbox_offset": Vector2(36, -36), "hitbox_size": Vector2(50, 40),
@@ -140,6 +167,12 @@ const MOVES := {
 		"hitbox_offset": Vector2(18, -92), "hitbox_size": Vector2(40, 50),
 		"vertical_boost": -800.0,
 	},
+	"leg_drop": {  # Down + Heavy in the air: a slower, harder elbow drop.
+		"type": "strike", "startup": 0.16, "active": 0.25, "recovery": 0.35,
+		"damage": 12.0, "base_knockback": 280.0, "knockback_growth": 5.5, "angle": -70.0,
+		"hitbox_offset": Vector2(16, -10), "hitbox_size": Vector2(66, 30),
+		"vertical_boost": 650.0,
+	},
 }
 
 ## Throws work like strikes (damage, knockback, angle), plus:
@@ -170,6 +203,24 @@ const THROWS := {
 	"ddt": {  # Down: spike them head first. Big damage, longest time down.
 		"duration": 0.50, "arc": "slam", "knockdown": "face_down", "recovery": 0.45,
 		"damage": 13.0, "extra_down_time": 0.4,
+	},
+	# --- In the air: jump while holding someone, then pick one of these ---
+	"falling_powerbomb": {  # Down (or just land): hoist them up and drive them
+		# into the canvas when you land. The biggest slam in the game.
+		"duration": 0.35, "arc": "powerbomb", "until_landing": true, "knockdown": "face_up",
+		"recovery": 0.4, "damage": 14.0, "extra_down_time": 0.3,
+	},
+	"sky_toss": {  # Up: throw them straight up. Chase them with a rising knee.
+		"duration": 0.20, "arc": "up", "recovery": 0.15,
+		"damage": 6.0, "base_knockback": 380.0, "knockback_growth": 6.0, "angle": 90.0,
+	},
+	"air_toss": {  # Forward (or any attack button): hurl them across the ring. Great for ring-outs.
+		"duration": 0.25, "arc": "toss", "recovery": 0.15,
+		"damage": 8.0, "base_knockback": 360.0, "knockback_growth": 6.5, "angle": 25.0,
+	},
+	"air_suplex": {  # Back: flip them over your head and spike them into the mat behind you.
+		"duration": 0.35, "arc": "over", "recovery": 0.25,
+		"damage": 9.0, "base_knockback": 560.0, "knockback_growth": 4.0, "angle": -135.0,
 	},
 }
 
@@ -238,6 +289,7 @@ var _hold_left: float = 0.0
 var _throw: Dictionary = {}
 var _throw_time: float = 0.0
 var _throw_released: bool = false
+var _hold_jumped: bool = false        ## Jumped while holding someone: air throws.
 var carry_rotation: float = 0.0       ## Spins us while being suplexed.
 var current_move: String = ""         ## Name of the move in ATTACK, for picking a sprite.
 var current_throw: String = ""        ## Name of the throw in THROWING, same reason.
@@ -341,26 +393,38 @@ func _state_normal(delta: float) -> void:
 		state = State.SHIELD
 		return
 
-	# Pick a move from the button and the direction being held.
-	var holding_up := _pressed("up")
-	var holding_down := _pressed("down")
+	# Pick a move from the button and the direction being held, like Smash:
+	# neutral, side, up or down each give a different move.
+	var aim := _aim()
 	if _just_pressed("attack"):
 		if is_on_floor():
-			_start_move("jab")
-		elif holding_down:
+			_start_move({"neutral": "jab", "side": "big_boot", "up": "headbutt", "down": "leg_sweep"}[aim])
+		elif aim == "down":
 			_start_move("elbow_drop")
 		else:
 			_start_move("flying_elbow")
 	elif _just_pressed("heavy"):
 		if is_on_floor():
-			_start_move("uppercut" if holding_up else "lariat")
-		elif holding_up and not _rising_knee_used:
+			_start_move({"neutral": "lariat", "side": "spear", "up": "uppercut", "down": "stomp"}[aim])
+		elif aim == "up" and not _rising_knee_used:
 			_rising_knee_used = true
 			_start_move("rising_knee")
+		elif aim == "down":
+			_start_move("leg_drop")
 		else:
 			_start_move("dropkick")
 	elif _just_pressed("grab") and is_on_floor():
 		_start_move("grab")
+
+
+## Which way the stick is pushed, for picking moves. Up and down win over
+## sideways, so a diagonal counts as up or down.
+func _aim() -> String:
+	if _pressed("up"):
+		return "up"
+	if _pressed("down"):
+		return "down"
+	return "side" if _input_dir() != 0.0 else "neutral"
 
 
 func _state_running(delta: float) -> void:
@@ -384,7 +448,7 @@ func _state_running(delta: float) -> void:
 	elif _just_pressed("heavy"):
 		_start_move("running_lariat")
 	elif _just_pressed("attack"):
-		_start_move("spear")
+		_start_move("running_spear")
 	elif _just_pressed("grab"):
 		_start_move("grab")
 
@@ -481,12 +545,18 @@ func _state_stunned(delta: float) -> void:
 
 
 func _state_holding(delta: float) -> void:
-	velocity.x = 0.0
+	var airborne := not is_on_floor()
+	if not airborne:
+		velocity.x = 0.0
 	if _held == null or _held.state != State.GRABBED:
 		_held = null
 		state = State.NORMAL
 		return
-	_held.global_position = global_position + Vector2(HOLD_DISTANCE * facing, 0)
+	# Jumped with them and landed without picking a throw: powerbomb.
+	if _hold_jumped and not airborne:
+		_start_throw("falling_powerbomb")
+		return
+	_held.global_position = global_position + Vector2(HOLD_DISTANCE * facing, -8.0 if airborne else 0.0)
 
 	# Hold too long (or get mashed out of) and they break free.
 	_hold_left -= delta
@@ -499,6 +569,22 @@ func _state_holding(delta: float) -> void:
 	# Pick a throw with a direction (or forward if you press a button).
 	var forward := "right" if facing == 1 else "left"
 	var back := "left" if facing == 1 else "right"
+	if _hold_jumped:
+		if _just_pressed("up"):
+			_start_throw("sky_toss")
+		elif _just_pressed("down"):
+			_start_throw("falling_powerbomb")
+		elif _just_pressed(back):
+			_start_throw("air_suplex")
+		elif _just_pressed(forward) or _just_pressed("attack") or _just_pressed("heavy") or _just_pressed("grab"):
+			_start_throw("air_toss")
+		return
+	if _just_pressed("jump") and not airborne:
+		# Leap into the air with them. Pick an air throw on the way up.
+		_hold_jumped = true
+		velocity = Vector2(facing * 120.0, jump_velocity * 0.9)
+		_hold_left += 0.3
+		return
 	if _just_pressed("up"):
 		_start_throw("gorilla_press")
 	elif _just_pressed("down"):
@@ -514,6 +600,7 @@ func _state_holding(delta: float) -> void:
 func _start_holding(target: Wrestler) -> void:
 	_held = target
 	state = State.HOLDING
+	_hold_jumped = false
 	velocity = Vector2.ZERO
 	# Higher percent = harder to escape, like in Smash.
 	_hold_left = 0.9 + target.percent * 0.01
@@ -535,7 +622,10 @@ func _start_throw(throw_name: String) -> void:
 	current_throw = throw_name
 	_throw_time = 0.0
 	_throw_released = false
+	_hold_jumped = false
 	state = State.THROWING
+	if _throw.has("until_landing"):
+		velocity.y = maxf(velocity.y, 150.0)  # Drive them down.
 
 
 func _state_throwing(delta: float) -> void:
@@ -544,12 +634,21 @@ func _state_throwing(delta: float) -> void:
 	var duration: float = _throw["duration"]
 
 	if not _throw_released:
+		var until_landing: bool = _throw.get("until_landing", false)
 		if _held:
 			var t := clampf(_throw_time / duration, 0.0, 1.0)
 			_held.global_position = global_position + _carry_offset(t)
-		if _throw_time >= duration:
+		var done := _throw_time >= duration
+		if until_landing:
+			# Air slams land when we do (or after a while, if we never land).
+			done = (is_on_floor() and _throw_time >= 0.15) or _throw_time >= 1.5
+		if done:
 			# Slam done: launch them using the same rules as a strike.
 			_throw_released = true
+			if until_landing:
+				_throw_time = duration  # So the recovery and poses line up.
+				if _held:
+					_held.global_position = global_position + Vector2(HOLD_DISTANCE * facing, 0)
 			if _held:
 				var target := _held
 				_held = null
@@ -590,6 +689,13 @@ func _carry_offset(t: float) -> Vector2:
 			var w := _ease((t - 0.4) / 0.6)
 			_held.carry_rotation = lerpf(0.35, 1.0, w) * PI * facing
 			return Vector2(lerpf(40.0, HOLD_DISTANCE, w) * facing, -sin(w * PI) * 45.0)
+		"powerbomb":  # Lift them onto our shoulders, upside down, for the drop.
+			var p := _ease(t)
+			_held.carry_rotation = lerpf(0.0, 0.8, p) * PI * facing
+			return Vector2(lerpf(HOLD_DISTANCE, 12.0, p) * facing, lerpf(-8.0, -80.0, p))
+		"up":  # Sky toss: raise them overhead and shove them skyward.
+			var q := _ease(t)
+			return Vector2(lerpf(HOLD_DISTANCE, 10.0, q) * facing, lerpf(-8.0, -95.0, q))
 		"whip":  # Irish whip: a quick spin to line them up with the ropes.
 			_held.carry_rotation = 0.0
 			return Vector2(HOLD_DISTANCE * facing * (1.0 + t * 0.4), 0)
@@ -609,7 +715,10 @@ func _ease(x: float) -> float:
 ## How far through the current throw we are: 0 to 1 during the throw,
 ## over 1 during the recovery. The 3D view uses this to pick poses.
 func throw_progress() -> float:
-	return _throw_time / float(_throw["duration"]) if state == State.THROWING else 0.0
+	if state != State.THROWING:
+		return 0.0
+	var t := _throw_time / float(_throw["duration"])
+	return minf(t, 0.99) if not _throw_released else t
 
 
 func is_being_thrown() -> bool:
@@ -661,6 +770,16 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 	velocity = Vector2(cos(angle) * attacker.facing, -sin(angle)) * knockback
 	if is_on_floor() and velocity.y > 0.0:
 		velocity.y *= -0.6  # Spiked into the floor: bounce off it.
+
+	if move.get("trip", false) and not is_lying():
+		# Swept off your feet: straight onto your back.
+		facing = -attacker.facing
+		_holder = null
+		_whipped = false
+		_flash_left = 0.12
+		_hitlag_left = HITLAG
+		_knock_down(true, Vector2(attacker.facing * 60.0, -180.0))
+		return true
 
 	state = State.HITSTUN
 	_set_lying(false)

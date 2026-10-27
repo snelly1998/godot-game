@@ -8,11 +8,12 @@ extends RefCounted
 ## smart its choices are. "bag" never presses anything (training dummy).
 
 const SETTINGS := {
-	#            think every N frames, shield chance, mash per frame, mistakes, smart throws, recovers with knee
-	"easy":   {"think": 24, "shield": 0.0,  "mash": 0.04, "mistakes": 0.45, "smart": false, "knee": false},
-	"normal": {"think": 12, "shield": 0.25, "mash": 0.12, "mistakes": 0.2,  "smart": false, "knee": true},
-	"hard":   {"think": 5,  "shield": 0.55, "mash": 0.3,  "mistakes": 0.05, "smart": true,  "knee": true},
-	"bag":    {"think": 9999, "shield": 0.0, "mash": 0.0, "mistakes": 1.0,  "smart": false, "knee": false},
+	#  think every N frames, shield chance, mash per frame, mistakes, smart throws,
+	#  recovers with knee, chance to jump with a grabbed opponent for an air throw
+	"easy":   {"think": 24, "shield": 0.0,  "mash": 0.04, "mistakes": 0.45, "smart": false, "knee": false, "air_throw": 0.1},
+	"normal": {"think": 12, "shield": 0.25, "mash": 0.12, "mistakes": 0.2,  "smart": false, "knee": true,  "air_throw": 0.25},
+	"hard":   {"think": 5,  "shield": 0.55, "mash": 0.3,  "mistakes": 0.05, "smart": true,  "knee": true,  "air_throw": 0.4},
+	"bag":    {"think": 9999, "shield": 0.0, "mash": 0.0, "mistakes": 1.0,  "smart": false, "knee": false, "air_throw": 0.0},
 }
 const ATTACK_RANGE := 70.0
 
@@ -58,9 +59,14 @@ func think(me: Wrestler, _delta: float) -> void:
 			if randf() < float(_cfg["mash"]):  # Mash to escape / get up.
 				_tap(["attack", "jump", "grab"].pick_random())
 		Wrestler.State.HOLDING:
-			if _cooldown <= 0:
-				_tap(_pick_throw(me, foe))
-				_cooldown = _cfg["think"]
+			if _cooldown <= 0 and me.is_on_floor():
+				if randf() < float(_cfg["air_throw"]):
+					_tap("jump")  # Leap with them, then throw on the way up.
+					_plan(14, _pick_air_throw(me, foe), 2)
+					_cooldown = 40
+				else:
+					_tap(_pick_throw(me, foe))
+					_cooldown = _cfg["think"]
 		Wrestler.State.NORMAL, Wrestler.State.RUNNING:
 			_neutral(me, foe)
 
@@ -128,26 +134,41 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 		_hold(away, 8)  # Hesitate. Easy CPUs do this a lot.
 		return
 
-	# 5. Pick an attack.
-	_hold(toward, 2)  # Face them.
+	# 5. Pick an attack. Holding a direction changes the move, so only hold
+	# "toward" when we want a side move (or need to turn around).
+	if signf(dx) != me.facing:
+		_hold(toward, 2)
 	if foe.is_lying():
-		_tap("jump")
-		_hold("down", 18)
-		_plan(14, "attack", 2)  # Elbow drop!
+		if absf(dx) < 60.0 and randf() < 0.5:
+			_hold("down", 3)
+			_tap("heavy")  # Stomp!
+		else:
+			_tap("jump")
+			_hold("down", 18)
+			_plan(14, "attack", 2)  # Elbow drop!
 	elif foe.global_position.y < me.global_position.y - 60.0:
 		_hold("up", 3)
-		_tap("heavy")  # Uppercut someone above us.
+		_tap(["heavy", "attack"].pick_random())  # Uppercut or headbutt someone above us.
 	else:
 		var r := randf()
-		if r < 0.35 and foe.is_on_floor():
+		if r < 0.3 and foe.is_on_floor():
 			_tap("grab")
-		elif r < 0.6:
-			_tap("attack")
-		elif r < 0.85:
-			_tap("heavy")
+		elif r < 0.42:
+			_tap("attack")  # Jab
+		elif r < 0.54:
+			_hold(toward, 3)
+			_tap("attack")  # Big boot
+		elif r < 0.62:
+			_hold("down", 3)
+			_tap("attack")  # Leg sweep
+		elif r < 0.76:
+			_tap("heavy")  # Lariat
+		elif r < 0.88:
+			_hold(toward, 3)
+			_tap("heavy")  # Spear
 		else:
 			_hold("up", 3)
-			_tap("heavy")
+			_tap("heavy")  # Uppercut
 
 
 func _pick_throw(me: Wrestler, foe: Wrestler) -> String:
@@ -156,6 +177,14 @@ func _pick_throw(me: Wrestler, foe: Wrestler) -> String:
 	if _cfg["smart"] and foe.percent >= 110.0:
 		return "attack"  # Hip toss: the throw that can win a ring-out.
 	return [forward, back, "up", "down", "attack"].pick_random()
+
+
+func _pick_air_throw(me: Wrestler, foe: Wrestler) -> String:
+	var forward := "right" if me.facing == 1 else "left"
+	var back := "left" if me.facing == 1 else "right"
+	if _cfg["smart"] and foe.percent >= 100.0:
+		return forward  # Air toss: hurl them out of the ring.
+	return [forward, back, "up", "down"].pick_random()
 
 
 func _recover(me: Wrestler) -> void:

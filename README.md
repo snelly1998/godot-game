@@ -78,18 +78,33 @@ flat 2D debug view that shows the real hitboxes.
   into them to roll under.
 
 ## Move list
-| Input | Move | What it does |
+Like Smash, the direction you hold when you press a button picks the move.
+"Side" means left or right (you turn to face that way).
+
+| Input (on the ground) | Move | What it does |
 |---|---|---|
-| Strike (ground) | Jab | Fast, weak poke. |
-| Heavy (ground) | Lariat | Charges forward with a clothesline. Your best finisher. |
-| Up + Heavy (ground) | Uppercut | Launches straight up. |
-| Strike (air) | Flying Elbow | Quick air hit. |
-| Down + Strike (air) | Elbow Drop | Dives down and spikes anyone underneath. |
-| Heavy (air) | Dropkick | Strong flying kick. |
-| Up + Heavy (air) | Rising Knee | Big upward boost, once per jump. Use it to get back to the ring. |
+| Strike | Jab | Fast, weak poke. |
+| Side + Strike | Big Boot | A kick to the face with more reach than the jab. |
+| Up + Strike | Headbutt | Pops them up a little. Good for starting combos and hitting jumpers. |
+| Down + Strike | Leg Sweep | Kicks their legs out, so they land flat on their back. |
+| Heavy | Lariat | Charges forward with a clothesline. Your best finisher. |
+| Side + Heavy | Spear | A long charging tackle across the ring. |
+| Up + Heavy | Uppercut | Launches straight up. |
+| Down + Heavy | Stomp | Stomps whoever is at your feet. Hits downed wrestlers. |
 | Grab | Grab | Short reach, but goes straight through a shield. |
-| Heavy (while running) | Running Lariat | The hardest hit in the game. |
-| Strike (while running) | Spear | Fast low tackle. |
+
+| Input (in the air) | Move | What it does |
+|---|---|---|
+| Strike | Flying Elbow | Quick air hit. |
+| Down + Strike | Elbow Drop | Dives down and spikes anyone underneath. |
+| Heavy | Dropkick | Strong flying kick. |
+| Up + Heavy | Rising Knee | Big upward boost, once per jump. Use it to get back to the ring. |
+| Down + Heavy | Leg Drop | A slower, harder elbow drop. |
+
+| Input (while running off the ropes) | Move | What it does |
+|---|---|---|
+| Heavy | Running Lariat | The hardest hit in the game. |
+| Strike | Running Spear | Fast low tackle. |
 
 Once you're holding someone, pick a throw with a direction:
 
@@ -100,6 +115,16 @@ Once you're holding someone, pick a throw with a direction:
 | Back | German Suplex: over your head, they land on their back behind you. |
 | Up | Gorilla Press: lift them overhead, then drop them face first. |
 | Down | DDT: spikes them head first. Biggest damage and the longest time down. |
+
+**Jump while holding someone** to leap into the air with them, then pick an
+air throw on the way up:
+
+| Input in the air | Throw |
+|---|---|
+| Down, or just land | Falling Powerbomb: drive them into the canvas when you land. The biggest slam in the game. |
+| Up | Sky Toss: throw them straight up. Chase them with a rising knee. |
+| Forward (or any attack button) | Air Toss: hurl them across the ring. Great for ring-outs. |
+| Back | Air Suplex: flip them over your head and spike them into the mat behind you. |
 
 The wrestler being held can **mash any button** to break free before the
 throw starts. The higher their %, the longer it takes.
@@ -119,8 +144,8 @@ lands without jumping or attacking first.
 
 - **The higher your %, the longer you stay down** (about 0.5s at 0%, up to 2.5s).
 - **Mash any button** to get up sooner.
-- While someone is down, only **low attacks** reach them: the **elbow drop**
-  (down + strike in the air), dropkick or spear. Jabs and lariats go right over them.
+- While someone is down, only **low attacks** reach them: the **stomp**,
+  **elbow drop**, **leg drop**, dropkick or spear. Jabs and lariats go right over them.
 - Getting up gives a moment of safety, but at **100% or more** you get up
   **groggy** (dizzy) for almost a second.
 
@@ -162,6 +187,7 @@ the fight only ever happens on one plane, and 2D physics is simpler and more pre
 | `tests/sim_test.gd` | An automated test that plays a few moves and checks the results (see below). |
 | `tests/mode_test.gd` | Tests the menu, CPU vs CPU matches, CPUs getting back to the ring, controller mapping and Training mode. |
 | `tests/throw_showcase.gd` | Every throw once, in slow motion. Record it the same way as the demo match. |
+| `tests/moves_showcase.gd` | Every directional move and air throw, with its input on screen. |
 | `tests/demo_match.gd` | A scripted demo match. Record a video of it with `godot --write-movie demo.avi --fixed-fps 60 -s tests/demo_match.gd`. |
 
 ### The ideas worth knowing

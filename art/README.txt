@@ -1,7 +1,7 @@
 Placeholder pixel art (made by tools/gen_sprites.py). Swap in your own!
 
 wrestler_p1.png / wrestler_p2.png
-  One row of 29 frames, each 48x48 pixels, facing RIGHT, feet on the bottom row.
+  One row of 34 frames, each 48x48 pixels, facing RIGHT, feet on the bottom row.
   Frame order (left to right):
     0 idle       1 walk A      2 walk B     3 run        4 in the air
     5 jab        6 lariat      7 uppercut   8 dropkick   9 elbow drop
@@ -11,12 +11,13 @@ wrestler_p1.png / wrestler_p2.png
    Throwing: 19 clinch  20 suplex lift  21 bridge  22 press overhead
              23 press toss  24 headlock  25 DDT fall back  26 hip toss  27 whip
    28 being thrown (stiff and straight; the game spins it)
+   Directional moves: 29 big boot  30 headbutt  31 leg sweep  32 stomp  33 leg drop
   Keep the same size and order and the game picks them up automatically.
   To add more frames (a separate suplex pose, say), add them at the end and
   add a name to the Frame list in scripts/wrestler_view.gd.
 
 wrestler_bag.png
-  The Training mode punching bag. Same 29-frame layout as the wrestlers.
+  The Training mode punching bag. Same 34-frame layout as the wrestlers.
 
 crowd.png
   A strip of fans that gets repeated to fill the stands.
