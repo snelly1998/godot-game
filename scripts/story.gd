@@ -15,8 +15,15 @@ extends Node
 ##  - decides when the fight is won or lost.
 
 const HERO := {"tag": "COLE", "name": "Cole Carter", "sheet": "res://art/story_hero.png", "power": 1.1, "stocks": 3}
-const CHAPTERS := ["res://scripts/story_chapter_1.gd", "res://scripts/story_chapter_2.gd", "res://scripts/story_chapter_3.gd"]
-const CHAPTER_NAMES := ["Ambushed", "Hardcore Gun Match", "The Vacant Title"]
+## The Road to Rasslemadness: one chapter per script (4 on extend StoryBout).
+const CHAPTERS := ["res://scripts/story_chapter_1.gd", "res://scripts/story_chapter_2.gd", "res://scripts/story_chapter_3.gd",
+		"res://scripts/story_chapter_4.gd", "res://scripts/story_chapter_5.gd", "res://scripts/story_chapter_6.gd",
+		"res://scripts/story_chapter_7.gd", "res://scripts/story_chapter_8.gd", "res://scripts/story_chapter_9.gd",
+		"res://scripts/story_chapter_10.gd", "res://scripts/story_chapter_11.gd", "res://scripts/story_chapter_12.gd",
+		"res://scripts/story_chapter_13.gd"]
+const CHAPTER_NAMES := ["Ambushed", "Hardcore Gun Match", "The Vacant Title", "Rest in Pieces",
+		"Wee Problem", "The Big Turn", "Snake Eyes", "Robes and Regrets", "The Bodyslam Challenge",
+		"Sock It to Me", "Hey, Yo, Ladder", "One Hit Wonder", "Back Alley Beer Bash"]
 const BOSS_SHEET := "res://art/mcmann_a.png"       ## Mr. McMann, who runs the place.
 const REF_SHEET := "res://art/story_ref.png"
 const TYPE_SPEED := 45.0       ## Letters per second in the dialogue box.

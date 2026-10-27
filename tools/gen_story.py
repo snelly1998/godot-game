@@ -240,4 +240,68 @@ item.paste(held, (24 + 7, 14), held)       # Grip over the middle, barrel forwar
 item.paste(lying, (48 + 4, 14), lying)
 item.paste(held, (72 + 7, 14), held)
 item.save(f"{OUT}/item_gun.png")
+# Chapters 11 and 12: Jukebox Johnny's acoustic guitar (art/item_guitar.png),
+# 4 44x44 frames like the kendo stick: lying on the mat, held by the neck
+# (body at the top), then the same two smashed (neck snapped, strings loose).
+WOOD = (196, 120, 50, 255); WOOD_D = (140, 80, 30, 255); NECK = (90, 55, 30, 255)
+HOLE = (35, 22, 14, 255); STRING = (225, 225, 210, 255)
+
+
+def guitar(broken):
+    """Upright, 44x44: neck from the bottom up, body on top."""
+    im = Image.new("RGBA", (44, 44), (0, 0, 0, 0))
+    def body_px(x, y):
+        # Two overlapping circles: the lower bout and the smaller upper one.
+        return ((x - 22) ** 2 + (y - 12) ** 2 <= 49) or ((x - 22) ** 2 + (y - 5) ** 2 <= 20)
+    for y in range(0, 20):
+        for x in range(14, 31):
+            if body_px(x, y):
+                im.putpixel((x, y), WOOD if (x + y) % 7 else WOOD_D)
+    for y in range(10, 14):
+        for x in range(21, 24):
+            im.putpixel((x, y), HOLE)
+    neck_top = 19 if not broken else 30
+    for y in range(neck_top, 44):
+        for x in (21, 22):
+            im.putpixel((x, y), NECK)
+    for y in range(40, 44):  # The headstock.
+        for x in range(20, 24):
+            im.putpixel((x, y), WOOD_D)
+    if broken:
+        for y in range(19, 27):  # A splintered stub, and a string flapping.
+            im.putpixel((21 + (y % 2), y), NECK if y < 23 else (0, 0, 0, 0))
+        for y in range(16, 30):
+            im.putpixel((25 + (y // 4) % 2, y), STRING)
+        for x, y in ((16, 6), (17, 7), (27, 14), (28, 15)):  # Cracks.
+            im.putpixel((x, y), HOLE)
+    else:
+        for y in range(4, 40):
+            im.putpixel((22, y), STRING) if y % 3 == 0 and not (10 <= y <= 13) else None
+    out = im.copy()
+    for y in range(44):
+        for x in range(44):
+            if im.getpixel((x, y))[3] == 0:
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    nx, ny = x + dx, y + dy
+                    if 0 <= nx < 44 and 0 <= ny < 44 and im.getpixel((nx, ny))[3] > 0:
+                        out.putpixel((x, y), g.OUTLINE); break
+    return out
+
+
+def lying(upright):
+    """Tipped over to lie along the bottom of the frame."""
+    flat = upright.rotate(90, expand=False)
+    box = flat.getbbox()
+    piece = flat.crop(box)
+    im = Image.new("RGBA", (44, 44), (0, 0, 0, 0))
+    im.paste(piece, ((44 - piece.width) // 2, 44 - piece.height), piece)
+    return im
+
+
+whole, smashed = guitar(False), guitar(True)
+item = Image.new("RGBA", (176, 44), (0, 0, 0, 0))
+for i, frame in enumerate((lying(whole), whole, smashed, lying(smashed))):
+    item.paste(frame, (i * 44, 0), frame)
+item.save(f"{OUT}/item_guitar.png")
+
 print("story sprites written to", OUT)

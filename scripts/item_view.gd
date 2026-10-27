@@ -14,6 +14,7 @@ const TEXTURES := {
 	Item.Kind.TRASH_CAN: preload("res://art/item_trash_can.png"),
 	Item.Kind.EXTINGUISHER: preload("res://art/item_extinguisher.png"),
 	Item.Kind.GUN: preload("res://art/item_gun.png"),
+	Item.Kind.GUITAR: preload("res://art/item_guitar.png"),
 }
 
 var item: Item

@@ -1,15 +1,17 @@
 extends SceneTree
 # Record it with:
 #   godot --write-movie /full/path/story.avi --fixed-fps 30 -s tests/story_showcase.gd -- 2
-# Story mode from the start of a chapter (1, 2 or 3; 1 if left out), with
+# Story mode from the start of a chapter (1 if left out), with
 # a CPU playing Cole in the fight, through to the end card.
 # Add "shots=/full/path/folder" after the chapter to also save a screenshot
-# every 3 seconds (for checking the scenes without watching the video).
+# every 3 seconds (for checking the scenes without watching the video), and
+# "fight=seconds" to set how long chapters 4 and up fight before the win.
 var settings
 var main
 var story: StoryMode
 var shots_dir := ""
 var frame := 0
+var fight_frames := 20 * 30    ## Chapters 4 and up: how long the CPU Cole fights before the win.
 
 func wait(n: int) -> void:
 	for i in n:
@@ -23,6 +25,8 @@ func _init() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("shots="):
 			shots_dir = a.trim_prefix("shots=")
+		elif a.begins_with("fight="):
+			fight_frames = int(a.trim_prefix("fight=").to_float() * 30.0)
 		elif a.is_valid_int():
 			chapter = a.to_int()
 	await process_frame
@@ -69,6 +73,14 @@ func _init() -> void:
 			while story.phase == StoryMode.Phase.FIGHT:
 				await wait(30)
 				story.hustle.percent = maxf(story.hustle.percent, 90.0)
+		_:
+			# The Road to Rasslemadness: a CPU Cole brawls for a bit, then the
+			# match is won for him (playing every scene in the middle on the way).
+			story.hero.brain = CpuBrain.new("hard")
+			story.hero.brain.match_type = story.match_type()
+			await wait(fight_frames)
+			if story.phase == StoryMode.Phase.FIGHT:
+				story.cheat_to_win()
 	while story.phase == StoryMode.Phase.FIGHT:
 		await wait(1)
 	while story.phase != StoryMode.Phase.DONE:
