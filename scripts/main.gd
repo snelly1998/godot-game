@@ -60,6 +60,7 @@ func _ready() -> void:
 	p1.eliminated.connect(_on_eliminated.bind(p2))
 	p2.eliminated.connect(_on_eliminated.bind(p1))
 
+	_update_controls_label()
 	_countdown()
 
 
@@ -113,6 +114,40 @@ func _on_bag_hit(damage: float) -> void:
 		_combo_damage = damage
 	_best_combo = maxi(_best_combo, _combo)
 	_update_training_info()
+
+
+## The button reminder along the bottom. Training spells out every move,
+## with the player's own buttons (controller ones if a pad is plugged in).
+func _update_controls_label() -> void:
+	var gs := get_node_or_null("/root/GameSettings")
+	var label: Label = $HUD/Controls
+	if gs == null:
+		return
+	var pad := not Input.get_connected_joypads().is_empty()
+	var b := func(control: String) -> String:
+		return gs.pad_names(0, control) if pad else gs.key_names(0, control)
+	if _training:
+		label.offset_top = 616.0
+		label.add_theme_font_size_override("font_size", 16)
+		label.text = ("Strike [%s]: jab, side = big boot, up = headbutt, down = leg sweep      " +
+				"Heavy [%s]: lariat, side = spear, up = uppercut, down = stomp\n" +
+				"Jump [%s or Up]      Shield [%s]      Grab [%s], then:  Strike suplex,  Heavy DDT,  Grab whip,  " +
+				"Finisher [%s] press,  Shield hip toss,  Jump to leap with them\n" +
+				"In the air: Strike flying elbow, down = elbow drop      Heavy dropkick, up = rising knee, down = leg drop      " +
+				"Holding a chair: Strike swings it, Heavy throws it") % [
+				b.call("attack"), b.call("heavy"), b.call("jump"), b.call("shield"), b.call("grab"), b.call("finisher")]
+		return
+	var parts: Array[String] = []
+	for slot in 2:
+		var names: Array[String] = []
+		for c in ["jump", "attack", "heavy", "grab", "shield", "finisher"]:
+			names.append("%s %s" % [gs.CONTROLS[c], gs.key_names(slot, c)])
+		parts.append("P%d: %s" % [slot + 1, ", ".join(names)])
+	var pad_names: Array[String] = []
+	for c in ["jump", "attack", "heavy", "grab", "shield", "finisher"]:
+		pad_names.append("%s %s" % [gs.CONTROLS[c], gs.pad_names(0, c)])
+	parts.append("Pad: " + ", ".join(pad_names))
+	label.text = "     ".join(parts) + "     Up also jumps     Esc: menu"
 
 
 func _update_training_info() -> void:

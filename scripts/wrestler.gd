@@ -148,9 +148,9 @@ const MOVES := {
 		"damage": 13.0, "base_knockback": 330.0, "knockback_growth": 7.0, "angle": 35.0,
 		"hitbox_offset": Vector2(40, -90), "hitbox_size": Vector2(50, 50),
 	},
-	"grab": {  # Grab: short reach, but beats shields.
-		"type": "grab", "startup": 0.08, "active": 0.10, "recovery": 0.35,
-		"hitbox_offset": Vector2(38, -56), "hitbox_size": Vector2(40, 40),
+	"grab": {  # Grab: beats shields. Stays out a while, so walking into them works.
+		"type": "grab", "startup": 0.08, "active": 0.16, "recovery": 0.35,
+		"hitbox_offset": Vector2(44, -56), "hitbox_size": Vector2(56, 48),
 	},
 	# --- In the air ---
 	"flying_elbow": {  # Attack in the air.
@@ -242,7 +242,9 @@ const SHIELD_REGEN := 8.0             ## Shield points regained per second.
 const HOLD_DISTANCE := 46.0           ## How far in front a held opponent is.
 const MASH_POWER := 0.08              ## Seconds each button press shaves off a hold.
 const THROW_RECOVERY := 0.15
-const HELD_THROW_DELAY := 0.2         ## Keep holding a direction this long after a grab and it throws.
+const INPUT_BUFFER := 0.1             ## A button pressed this early (say, while landing) still counts.
+const TAP_JUMP_WAIT := 0.05           ## Up jumps after this long, unless strike or heavy comes first (an up attack).
+const BUFFERED := ["jump", "attack", "heavy", "grab", "finisher"]
 const RESPAWN_DELAY := 1.0
 const RESPAWN_INVINCIBILITY := 1.5
 const PUSH_WIDTH := 40.0              ## Wrestlers can't stand closer than this.
@@ -320,7 +322,8 @@ var _throw: Dictionary = {}
 var _throw_time: float = 0.0
 var _throw_released: bool = false
 var _hold_jumped: bool = false        ## Jumped while holding someone: air throws.
-var _hold_time: float = 0.0           ## Time since the grab (or the jump with them).
+var _buffer := {}                      ## Buffered button -> seconds it's still good for.
+var _tap_jump_left: float = 0.0        ## Up was just pressed: jump when this runs out.
 var carry_rotation: float = 0.0       ## Spins us while being suplexed.
 var current_move: String = ""         ## Name of the move in ATTACK, for picking a sprite.
 var current_throw: String = ""        ## Name of the throw in THROWING, same reason.
@@ -363,6 +366,7 @@ func _physics_process(delta: float) -> void:
 
 	if brain:
 		brain.think(self, delta)  # The CPU decides which "buttons" to hold this frame.
+	_read_buttons(delta)
 
 	if state != State.GRABBED and state != State.CLIMBING:
 		_apply_gravity(delta)
@@ -770,57 +774,45 @@ func _state_holding(delta: float) -> void:
 
 	# Hold too long (or get mashed out of) and they break free.
 	_hold_left -= delta
-	_hold_time += delta
 	if _hold_left <= 0.0:
 		_break_hold()
 		return
 	if not can_act:
 		return
 
-	# Pick a throw with a direction (or forward if you press a button).
-	var forward := "right" if facing == 1 else "left"
-	var back := "left" if facing == 1 else "right"
+	# Pick a throw with a button. In the air (after jumping with them):
 	if _hold_jumped:
-		if _throw_input("up"):
-			_start_throw("sky_toss")
-		elif _throw_input("down"):
-			_start_throw("falling_powerbomb")
-		elif _throw_input(back):
+		if _just_pressed("attack"):
 			_start_throw("air_suplex")
-		elif _throw_input(forward) or _just_pressed("attack") or _just_pressed("heavy") or _just_pressed("grab"):
+		elif _just_pressed("heavy"):
+			_start_throw("falling_powerbomb")
+		elif _just_pressed("grab"):
 			_start_throw("air_toss")
+		elif _just_pressed("finisher"):
+			_start_throw("sky_toss")
 		return
 	if _just_pressed("jump") and not airborne:
 		# Leap into the air with them. Pick an air throw on the way up.
 		_hold_jumped = true
-		_hold_time = 0.0
 		velocity = Vector2(facing * 120.0, jump_velocity * 0.9)
 		_hold_left += 0.3
 		return
-	if _throw_input("up"):
-		_start_throw("gorilla_press")
-	elif _throw_input("down"):
-		_start_throw("ddt")
-	elif _throw_input(back):
+	if _just_pressed("attack"):
 		_start_throw("german_suplex")
-	elif _throw_input(forward):
+	elif _just_pressed("heavy"):
+		_start_throw("ddt")
+	elif _just_pressed("grab"):
 		_start_throw("irish_whip")
-	elif _just_pressed("attack") or _just_pressed("heavy") or _just_pressed("grab"):
+	elif _just_pressed("finisher"):
+		_start_throw("gorilla_press")
+	elif _just_pressed("shield"):
 		_start_throw("hip_toss")
-
-
-## A throw direction counts if you tap it, or if you were already holding it
-## (say, from walking in) for a moment after the grab. The short wait leaves
-## time to press jump first.
-func _throw_input(action: String) -> bool:
-	return _just_pressed(action) or (_pressed(action) and _hold_time >= HELD_THROW_DELAY)
 
 
 func _start_holding(target: Wrestler) -> void:
 	_held = target
 	state = State.HOLDING
 	_hold_jumped = false
-	_hold_time = 0.0
 	velocity = Vector2.ZERO
 	# Higher percent = harder to escape, like in Smash.
 	_hold_left = 0.9 + target.percent * 0.01
@@ -984,6 +976,7 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 	got_hit.emit(damage)
 	lose_item()  # Getting hit makes you drop your chair.
 	ladder = null
+	_clear_buttons()  # Don't fire something you pressed before you got hit.
 
 	# The core Smash formula: more percent = more knockback.
 	var knockback: float = (float(move["base_knockback"])
@@ -1310,10 +1303,46 @@ func _pressed(action: String) -> bool:
 	return Input.is_action_pressed(player_prefix + action)
 
 
+## A new press this frame. Buttons in BUFFERED also count if they were
+## pressed a moment ago and nothing has used them yet, and pushing up counts
+## as jump (tap-jump, like Smash). Reading a buffered press uses it up.
 func _just_pressed(action: String) -> bool:
+	if action in BUFFERED:
+		return _buffer.erase(action)
+	return _raw_just_pressed(action)
+
+
+func _raw_just_pressed(action: String) -> bool:
 	if brain:
 		return brain.is_just_pressed(action)
 	return Input.is_action_just_pressed(player_prefix + action)
+
+
+## Once a frame, before anything reads the buttons.
+func _read_buttons(delta: float) -> void:
+	for action in _buffer.keys():
+		_buffer[action] -= delta
+		if _buffer[action] <= 0.0:
+			_buffer.erase(action)
+	for action in BUFFERED:
+		if _raw_just_pressed(action):
+			_buffer[action] = INPUT_BUFFER
+	# Tap-jump: up jumps, unless strike or heavy comes right after it (that's
+	# an up attack) or up was for climbing a ladder.
+	if _raw_just_pressed("up"):
+		_tap_jump_left = TAP_JUMP_WAIT
+	elif _tap_jump_left > 0.0:
+		_tap_jump_left -= delta
+		if _buffer.has("attack") or _buffer.has("heavy") or state == State.CLIMBING:
+			_tap_jump_left = 0.0
+		elif _tap_jump_left <= 0.0:
+			_buffer["jump"] = INPUT_BUFFER
+
+
+## Forget buffered presses (after a hit, say, so nothing old fires later).
+func _clear_buttons() -> void:
+	_buffer.clear()
+	_tap_jump_left = 0.0
 
 
 # -------------------------------------------------------------- drawing

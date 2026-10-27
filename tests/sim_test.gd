@@ -27,7 +27,7 @@ func time_down(start_percent: float, mash: bool) -> float:
 	await place(Vector2(600, 470), Vector2(650, 470))
 	p2.percent = start_percent
 	await tap("p1_grab"); await wait(8)
-	await tap("p1_down")
+	await tap("p1_heavy")  # DDT
 	var n := 0
 	while p2.state != Wrestler.State.KNOCKDOWN and n < 60:
 		await wait(1); n += 1
@@ -98,8 +98,8 @@ func _run() -> void:
 	await tap("p1_grab"); await wait(8)
 	check(p1.state == Wrestler.State.HOLDING and p2.state == Wrestler.State.GRABBED, "grab beats shield (p1=%s p2=%s)" % [p1.state, p2.state])
 	Input.action_release("p2_shield")
-	# Suplex (back = left while facing right)
-	await tap("p1_left"); await wait(5)
+	# Suplex: strike while holding them
+	await tap("p1_attack"); await wait(5)
 	check(p1.state == Wrestler.State.THROWING, "suplex started")
 	var peak := 1000.0
 	for i in 30:
@@ -117,7 +117,7 @@ func _run() -> void:
 	await place(Vector2(600, 470), Vector2(650, 470))
 	p2.percent = 0.0
 	await tap("p1_grab"); await wait(8)
-	await tap("p1_up")
+	await tap("p1_finisher")
 	peak = 1000.0
 	var bounced := false
 	for i in 70:
@@ -192,8 +192,8 @@ func _run() -> void:
 	await place(Vector2(600, 470), Vector2(650, 470))
 	p2.percent = 0.0
 	await tap("p1_grab"); await wait(8)
-	await tap("p1_right"); await wait(14)
-	check(p2.state == Wrestler.State.RUNNING and p2.velocity.x > 0, "Irish whip sends P2 running at the ropes")
+	await tap("p1_grab"); await wait(14)
+	check(p2.state == Wrestler.State.RUNNING and p2.velocity.x > 0, "grab again = Irish whip, sends P2 running at the ropes")
 	await wait(40)
 	check(p2.state == Wrestler.State.RUNNING and p2.velocity.x < 0, "P2 rebounds off the ropes (vx %.0f)" % p2.velocity.x)
 	var hit := false
@@ -253,17 +253,39 @@ func _run() -> void:
 	check(p1.current_move == "leg_drop", "down + heavy in the air = leg drop (got %s)" % p1.current_move)
 	await wait(60)
 
-	# Walking in holding a direction and grabbing: keep holding it to throw
+	# Throws are on buttons now: holding a direction after a grab does nothing
 	await place(Vector2(600, 470), Vector2(650, 470))
 	p2.percent = 0.0
 	Input.action_press("p1_right")
-	await tap("p1_grab")
-	var held_n := 0
-	while p1.state != Wrestler.State.THROWING and held_n < 40: await wait(1); held_n += 1
+	await tap("p1_grab"); await wait(30)
 	Input.action_release("p1_right")
-	check(p1.state == Wrestler.State.THROWING and p1.current_throw == "irish_whip" and held_n >= 8,
-			"holding forward through the grab still throws (%s after %d frames)" % [p1.current_throw, held_n])
+	check(p1.state == Wrestler.State.HOLDING, "holding a direction through the grab doesn't throw (state %s)" % p1.state)
+	await tap("p1_shield"); await wait(4)
+	check(p1.current_throw == "hip_toss", "shield while holding = hip toss (%s)" % p1.current_throw)
 	await wait(150)
+
+	# Tap-jump: pushing up jumps, up + strike is still an up attack
+	await place(Vector2(400, 470), Vector2(800, 470))
+	await tap("p1_up"); await wait(6)
+	check(p1.velocity.y < -100.0 and not p1.is_on_floor(), "push up to jump (vy %.0f)" % p1.velocity.y)
+	await wait(60)
+	Input.action_press("p1_up"); await tap("p1_attack"); await wait(4); Input.action_release("p1_up")
+	check(p1.current_move == "headbutt" and p1.is_on_floor(), "up + strike is still the headbutt, no jump (%s)" % p1.current_move)
+	await wait(40)
+
+	# Input buffer: press strike just before the jab ends and it still comes out
+	await place(Vector2(400, 470), Vector2(800, 470))
+	await tap("p1_attack")
+	var jab_len := Wrestler.MOVES["jab"]["startup"] + Wrestler.MOVES["jab"]["active"] + Wrestler.MOVES["jab"]["recovery"]
+	await wait(int(jab_len * 60.0) - 6)
+	check(p1.state == Wrestler.State.ATTACK, "still in the jab")
+	await tap("p1_heavy")
+	var buffered := false
+	for i in 12:
+		await wait(1)
+		if p1.current_move == "lariat": buffered = true
+	check(buffered, "heavy pressed during the jab's recovery comes out right after (input buffer)")
+	await wait(40)
 
 	# Air throws: jump while holding, then throw in the air
 	await place(Vector2(600, 470), Vector2(650, 470))
@@ -283,26 +305,26 @@ func _run() -> void:
 	p2.percent = 50.0
 	await tap("p1_grab"); await wait(8)
 	await tap("p1_jump"); await wait(6)
-	await tap("p1_up"); await wait(20)
+	await tap("p1_finisher"); await wait(20)
 	check(p1.current_throw == "sky_toss" and p2.velocity.y < -200.0 and p2.global_position.y < 380,
-			"up in the air = sky toss, launches them up (y %.0f, vy %.0f)" % [p2.global_position.y, p2.velocity.y])
+			"finisher button in the air = sky toss, launches them up (y %.0f, vy %.0f)" % [p2.global_position.y, p2.velocity.y])
 	await wait(120)
 	await place(Vector2(500, 470), Vector2(550, 470))
 	p2.percent = 50.0
 	await tap("p1_grab"); await wait(8)
 	await tap("p1_jump"); await wait(6)
-	await tap("p1_right"); await wait(20)
-	check(p1.current_throw == "air_toss" and p2.velocity.x > 200.0, "forward in the air = air toss (vx %.0f)" % p2.velocity.x)
+	await tap("p1_grab"); await wait(20)
+	check(p1.current_throw == "air_toss" and p2.velocity.x > 200.0, "grab in the air = air toss (vx %.0f)" % p2.velocity.x)
 	await wait(120)
 	await place(Vector2(600, 470), Vector2(650, 470))
 	p2.percent = 30.0
 	await tap("p1_grab"); await wait(8)
 	await tap("p1_jump"); await wait(6)
-	await tap("p1_left")
+	await tap("p1_attack")
 	n = 0
 	while p2.state != Wrestler.State.KNOCKDOWN and n < 120: await wait(1); n += 1
 	check(p1.current_throw == "air_suplex" and p2.state == Wrestler.State.KNOCKDOWN and p2.global_position.x < p1.global_position.x,
-			"back in the air = air suplex, spikes them down behind (state %s)" % p2.state)
+			"strike in the air = air suplex, spikes them down behind (state %s)" % p2.state)
 	await wait(150)
 
 	# Elimination
