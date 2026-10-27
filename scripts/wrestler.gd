@@ -62,6 +62,8 @@ signal pin_started
 signal pin_count(count: int)                ## The referee's 1, 2 (and 3).
 signal pin_won                              ## Three! They lose a stock (see last_victim).
 signal submission_started
+signal ground_hold_started                 ## Grabbed someone who's down: holding them on the mat.
+signal pulled_up                            ## Dragged a downed opponent up into a standing hold.
 signal submission_won                       ## They tapped: they lose a stock.
 # ...and whoever is pinned or in the hold emits these:
 signal springboarded                        ## Jumped off the ropes.
@@ -101,6 +103,8 @@ enum State {
 	SUBMITTING,  ## Cranking a submission hold on a downed opponent.
 	SUBMITTED,   ## Stuck in one. Mash to escape (and reverse it), or tap out.
 	APRON,       ## Tag team: waiting outside the ropes in our corner for a tag.
+	GROUND_HOLD, ## Kneeling over a downed opponent, holding them on the mat.
+	GROUND_HELD, ## Held down on the mat. Mash to wriggle free.
 }
 
 # @export variables show up in the Inspector, so you can tweak each wrestler
@@ -496,6 +500,7 @@ var _cinematic_depth: float = 0.0     ## The line the finisher plays out on.
 var _hold_target: Wrestler = null      ## Who we're pinning or submitting.
 var last_victim: Wrestler = null       ## Who we just pinned (or made tap), for main.gd.
 var _hold_timer: float = 0.0
+var _ground_hold_left: float = 0.0     ## How long this ground hold can last.
 var _hold_count: int = 0
 var _escape: float = 0.0               ## Presses so far, escaping a pin or a hold.
 var _escape_needed: float = 1.0
@@ -553,10 +558,11 @@ func _physics_process(delta: float) -> void:
 			_state_finisher(delta)  # Moves both of us.
 		queue_redraw()
 		return
-	if state in [State.PINNING, State.PINNED, State.SUBMITTING, State.SUBMITTED]:
+	if state in [State.PINNING, State.PINNED, State.SUBMITTING, State.SUBMITTED, State.GROUND_HOLD, State.GROUND_HELD]:
 		match state:
 			State.PINNING: _state_pinning(delta)
 			State.SUBMITTING: _state_submitting(delta)
+			State.GROUND_HOLD: _state_ground_hold(delta)
 			_: _mash_out()
 		queue_redraw()
 		return
@@ -762,11 +768,12 @@ func _state_normal(delta: float) -> void:
 		if climber:
 			climber.drag_off_cage(self)  # Grab their leg and yank them down.
 		elif downed:
-			# Grab someone who's down: a submission. Hold down too for a pin.
+			# Grab someone who's down: hold them on the mat (then pick what
+			# to do with them). Hold down too to go straight for the pin.
 			if _pressed("down"):
 				_start_pin(downed)
 			else:
-				_start_submission(downed)
+				_start_ground_hold(downed)
 		elif can_tag() and not _foe_within(PICKUP_RANGE + 20.0):
 			tag_partner()  # Reach out and slap our partner's hand.
 		elif chair and chair.pick_up(self):
@@ -1695,6 +1702,11 @@ const SUB_TIME := 4.0                 ## Seconds in a submission before you tap.
 const SUB_ESCAPE := 7.0               ## Presses to escape a submission at 0%...
 const SUB_ESCAPE_PER_PERCENT := 0.1   ## ...plus this many per %.
 const SUB_DAMAGE_PER_SECOND := 2.0
+const GROUND_HOLD_TIME := 2.0         ## Seconds we can keep someone held on the mat at 0%...
+const GROUND_HOLD_PER_PERCENT := 0.01 ## ...plus this many per %.
+const GROUND_ESCAPE := 5.0            ## Presses to wriggle out of a ground hold at 0%...
+const GROUND_ESCAPE_PER_PERCENT := 0.06  ## ...plus this many per %.
+const GROUND_HOLD_LOCK := 0.15        ## Seconds after taking the hold before we can pick what's next.
 
 
 # ------------------------------------------------------ meter and finisher
@@ -1924,6 +1936,56 @@ func _start_submission(target: Wrestler) -> void:
 	submission_started.emit()
 
 
+## Grab someone who's down: kneel over them and keep them on the mat.
+## From here, grab again pulls them up into a normal hold (for a throw),
+## down + grab covers them, and heavy cranks a submission.
+func _start_ground_hold(target: Wrestler) -> void:
+	_begin_hold(target, State.GROUND_HOLD, State.GROUND_HELD,
+			GROUND_ESCAPE + target.percent * GROUND_ESCAPE_PER_PERCENT)
+	_ground_hold_left = GROUND_HOLD_TIME + target.percent * GROUND_HOLD_PER_PERCENT
+	global_position = target.global_position + Vector2(-34.0 * facing, 0)
+	pose_override = "kneel_over"
+	target.pose_override = "lie_up" if target.down_face_up else "lie_down"
+	ground_hold_started.emit()
+
+
+func _state_ground_hold(delta: float) -> void:
+	var t := _hold_target
+	if t == null or t.state != State.GROUND_HELD:
+		_release_hold()
+		return
+	_hold_timer += delta
+	if t._escape >= t._escape_needed or _hold_timer >= _ground_hold_left:
+		# They wriggle free (or we held on too long): they're getting up.
+		_release_hold()
+		t._set_lying(false)
+		t.state = State.GETUP
+		t._getup_left = GETUP_TIME
+		t._invincible_left = GETUP_TIME
+		_stun(0.2, Vector2(-facing * 120.0, 0.0))
+		return
+	if _hold_timer < GROUND_HOLD_LOCK or not can_act:
+		return
+	if _just_pressed("grab"):
+		_release_hold()
+		if _pressed("down"):
+			_start_pin(t)
+		else:
+			_pull_up(t)
+	elif _just_pressed("heavy"):
+		_release_hold()
+		_start_submission(t)
+
+
+## Drag them up off the mat into a normal standing hold.
+func _pull_up(target: Wrestler) -> void:
+	target._set_lying(false)
+	target._down_on_mat = false
+	target.global_position = global_position + Vector2(HOLD_DISTANCE * facing, 0)
+	_start_holding(target)
+	pulled_up.emit()
+
+
 func _begin_hold(target: Wrestler, my_state: State, their_state: State, needed: float) -> void:
 	_hold_target = target
 	_hold_timer = 0.0
@@ -1962,6 +2024,8 @@ func hold_progress() -> float:
 		return clampf(_hold_timer / (PIN_COUNT_TIME * 3.0), 0.0, 1.0)
 	if state == State.SUBMITTING:
 		return clampf(_hold_timer / SUB_TIME, 0.0, 1.0)
+	if state == State.GROUND_HOLD:
+		return clampf(_hold_timer / _ground_hold_left, 0.0, 1.0)
 	return 0.0
 
 
@@ -2301,7 +2365,8 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 		return false
 	if state == State.GRABBED and not is_throw:
 		return false
-	if state in [State.FINISHER, State.FINISHED, State.PINNING, State.PINNED, State.SUBMITTING, State.SUBMITTED]:
+	if state in [State.FINISHER, State.FINISHED, State.PINNING, State.PINNED, State.SUBMITTING, State.SUBMITTED,
+			State.GROUND_HOLD, State.GROUND_HELD]:
 		return false  # Nothing interrupts a finisher (or a pin, or a hold).
 
 	var damage: float = move["damage"]

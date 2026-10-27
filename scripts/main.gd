@@ -1263,6 +1263,7 @@ func _connect_pins(w: Wrestler) -> void:
 	w.kicked_out.connect(func():
 		arena.cheer()
 		_show_message("KICK OUT!", 0.8))
+	w.ground_hold_started.connect(func(): _show_message("HELD DOWN!", 0.5))
 	w.submission_started.connect(func(): _show_message("SUBMISSION!", 0.8))
 	w.reversal.connect(func():
 		arena.cheer()
@@ -1342,7 +1343,7 @@ func _update_struggle_bar() -> void:
 			_struggle_hold.size.x = 316.0 * top.briefcase_pull / Wrestler.BRIEFCASE_PULL_TIME
 			return
 		var bottom: Wrestler = top._hold_target
-		if bottom and (top.state == Wrestler.State.PINNING or top.state == Wrestler.State.SUBMITTING):
+		if bottom and top.state in [Wrestler.State.PINNING, Wrestler.State.SUBMITTING, Wrestler.State.GROUND_HOLD]:
 			_struggle.show()
 			var pin := top.state == Wrestler.State.PINNING
 			_struggle_label.text = "%s: MASH TO %s!" % [_display_name(bottom), "KICK OUT" if pin else "ESCAPE"]

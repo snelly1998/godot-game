@@ -69,7 +69,8 @@ func think(me: Wrestler, _delta: float) -> void:
 	_cooldown -= 1
 
 	match me.state:
-		Wrestler.State.GRABBED, Wrestler.State.KNOCKDOWN, Wrestler.State.PINNED, Wrestler.State.SUBMITTED:
+		Wrestler.State.GRABBED, Wrestler.State.KNOCKDOWN, Wrestler.State.PINNED, Wrestler.State.SUBMITTED, \
+				Wrestler.State.GROUND_HELD:
 			if randf() < float(_cfg["mash"]):  # Mash to escape / get up.
 				_tap(["attack", "jump", "grab"].pick_random())
 		Wrestler.State.HOLDING:
@@ -83,6 +84,18 @@ func think(me: Wrestler, _delta: float) -> void:
 				else:
 					_tap(_pick_throw(me, foe))
 					_cooldown = _cfg["think"]
+		Wrestler.State.GROUND_HOLD:
+			# Holding them on the mat: cover, crank a submission, or drag them up for a throw.
+			if _cooldown <= 0:
+				var roll := randf()
+				if foe.percent > 60.0 and roll < 0.6:
+					_hold("down", 3)
+					_tap("grab")
+				elif roll < 0.6:
+					_tap("heavy")
+				else:
+					_tap("grab")
+				_cooldown = _cfg["think"]
 		Wrestler.State.NORMAL, Wrestler.State.RUNNING:
 			_neutral(me, foe)
 		Wrestler.State.CLIMBING:
@@ -147,7 +160,8 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	if match_type == "cage" and _cage_plan(me, foe):
 		return
 
-	# They're down and we're next to them: go for the pin or a submission.
+	# They're down and we're next to them: go for the pin, or grab them
+	# (a ground hold, then a submission or pulling them up).
 	if me.pins_allowed and foe.state == Wrestler.State.KNOCKDOWN and foe._down_on_mat and absf(dx) < Wrestler.PIN_RANGE - 10.0 \
 			and absf(dz) < Wrestler.HIT_DEPTH and me.is_on_floor() and _cooldown <= 0 and randf() < 0.5:
 		if foe.percent > 60.0 and randf() < 0.75:

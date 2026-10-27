@@ -427,12 +427,19 @@ Both work on an opponent who is down on the mat after a knockdown.
   being pinned mashes any button to kick out; the more damage they've taken,
   the more presses it needs. Kick out and the pinner gets shoved back. At 3,
   the pinned wrestler loses a **stock** (in Training the bag just resets).
-- **Grab** puts them in a **submission**. It keeps adding damage while they
-  mash to escape. Escape and it's a **reversal**: the attacker gets knocked
-  down. Hold on long enough and they **tap out** and lose a stock.
+- **Grab** puts them in a **ground hold**: you kneel over them and keep them
+  on the mat while they mash to wriggle free (it lasts longer at high %).
+  From the hold:
+  - **Grab** again **pulls them up** into a normal standing hold, ready for
+    any throw (suplex, DDT, Irish whip...).
+  - **Heavy** cranks a **submission**. It keeps adding damage while they
+    mash to escape. Escape and it's a **reversal**: the attacker gets knocked
+    down. Hold on long enough and they **tap out** and lose a stock.
+  - **Down + grab** goes for the pin.
+  Wait too long and they get free and stand up.
 - A bar under the wrestlers shows how close the escape is.
 - The CPU walks over to pin or submit anyone who's down, and mashes out of them.
-- Tune it with the `PIN_...` and `SUB_...` constants in `wrestler.gd`.
+- Tune it with the `PIN_...`, `SUB_...` and `GROUND_...` constants in `wrestler.gd`.
 
 ## Knockdowns
 Slams (suplex, press, DDT) bounce the other wrestler off the canvas, and they

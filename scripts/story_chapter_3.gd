@@ -46,7 +46,7 @@ func setup(main: Node) -> void:
 
 
 func controls_hint(p1_keys: String) -> String:
-	return p1_keys + "     Title match: pin him (down + grab on him while he's down) or make him tap (grab). Twice."
+	return p1_keys + "     Title match: pin him (down + grab on him while he's down) or make him tap (grab him while he's down, then heavy). Twice."
 
 
 func _begin() -> void:
