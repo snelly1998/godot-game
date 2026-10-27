@@ -111,8 +111,8 @@ func _refresh() -> void:
 		_pads_label.text = "No controllers connected. Keyboard works for both players."
 	else:
 		var names: Array[String] = []
-		for id in pads:
-			names.append("Pad %d: %s" % [id + 1, Input.get_joy_name(id)])
+		for i in pads.size():
+			names.append("Pad %d: %s" % [i + 1, Input.get_joy_name(pads[i])])
 		_pads_label.text = "   ".join(names)
 
 
