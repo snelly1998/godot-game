@@ -17,7 +17,24 @@ var items: bool = true  ## Chairs, tables and ladders drop into the match.
 var pads: Array[int] = [0, 1]
 
 
+## Everything a player can rebind on the Controls screen, with the names shown.
+const CONTROLS := {
+	"left": "Left", "right": "Right", "up": "Up / Jump", "down": "Down",
+	"jump": "Jump", "attack": "Strike", "heavy": "Heavy", "grab": "Grab",
+	"shield": "Shield", "finisher": "Finisher",
+}
+const CONTROLS_FILE := "user://controls.cfg"
+const PAD_NAMES := {
+	JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
+	JOY_BUTTON_BACK: "Back", JOY_BUTTON_START: "Start", JOY_BUTTON_LEFT_STICK: "L3",
+	JOY_BUTTON_RIGHT_STICK: "R3", JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB",
+	JOY_BUTTON_DPAD_UP: "D-pad Up", JOY_BUTTON_DPAD_DOWN: "D-pad Down",
+	JOY_BUTTON_DPAD_LEFT: "D-pad Left", JOY_BUTTON_DPAD_RIGHT: "D-pad Right",
+}
+
+
 func _ready() -> void:
+	load_controls()
 	# Plugging a controller in (or out) changes the device numbers, so re-map.
 	Input.joy_connection_changed.connect(func(_id, _connected): apply_pad_mapping())
 	apply_pad_mapping()
@@ -71,3 +88,92 @@ func rumble(slot: int, weak: float, strong: float, seconds: float) -> void:
 func cpu_difficulty(slot: int) -> String:
 	var t := slots[slot]
 	return t.trim_prefix("CPU ").to_lower() if t.begins_with("CPU") else ""
+
+
+# --- Controls (rebinding) ---
+# The defaults live in Project Settings > Input Map. Rebinding swaps an
+# action's keyboard key (or its controller button) for a new one, and the
+# changes are saved to user://controls.cfg so they stick.
+
+## Bind `event` (a key or a controller button) to player `slot`'s `control`
+## ("attack", ...). It replaces that action's key, or its button.
+func rebind(slot: int, control: String, event: InputEvent) -> void:
+	var action := "p%d_%s" % [slot + 1, control]
+	var is_key := event is InputEventKey
+	for old in InputMap.action_get_events(action):
+		if (is_key and old is InputEventKey) or (not is_key and old is InputEventJoypadButton):
+			InputMap.action_erase_event(action, old)
+	var e: InputEvent
+	if is_key:
+		e = InputEventKey.new()
+		e.physical_keycode = (event as InputEventKey).physical_keycode
+	else:
+		e = InputEventJoypadButton.new()
+		e.button_index = (event as InputEventJoypadButton).button_index
+	InputMap.action_add_event(action, e)
+	apply_pad_mapping()
+	save_controls()
+
+
+func reset_controls() -> void:
+	InputMap.load_from_project_settings()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(CONTROLS_FILE))
+	apply_pad_mapping()
+
+
+func save_controls() -> void:
+	var cfg := ConfigFile.new()
+	for slot in 2:
+		for control in CONTROLS:
+			var action := "p%d_%s" % [slot + 1, control]
+			var keys: Array[int] = []
+			var buttons: Array[int] = []
+			for e in InputMap.action_get_events(action):
+				if e is InputEventKey:
+					keys.append(e.physical_keycode)
+				elif e is InputEventJoypadButton:
+					buttons.append(e.button_index)
+			cfg.set_value(action, "keys", keys)
+			cfg.set_value(action, "buttons", buttons)
+	cfg.save(CONTROLS_FILE)
+
+
+func load_controls() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(CONTROLS_FILE) != OK:
+		return
+	for action in cfg.get_sections():
+		if not InputMap.has_action(action):
+			continue
+		# Keep stick and trigger bindings; swap keys and buttons for the saved ones.
+		for e in InputMap.action_get_events(action):
+			if e is InputEventKey or e is InputEventJoypadButton:
+				InputMap.action_erase_event(action, e)
+		for code in cfg.get_value(action, "keys", []):
+			var k := InputEventKey.new()
+			k.physical_keycode = code
+			InputMap.action_add_event(action, k)
+		for index in cfg.get_value(action, "buttons", []):
+			var b := InputEventJoypadButton.new()
+			b.button_index = index
+			InputMap.action_add_event(action, b)
+
+
+## "F", "Space / M": the keys bound to player `slot`'s `control`.
+func key_names(slot: int, control: String) -> String:
+	var names: Array[String] = []
+	for e in InputMap.action_get_events("p%d_%s" % [slot + 1, control]):
+		if e is InputEventKey:
+			names.append(OS.get_keycode_string(e.physical_keycode).replace("Kp ", "Num"))
+	return " / ".join(names) if names else "-"
+
+
+## "A", "LB / LT / RT": the controller buttons (and triggers) for `control`.
+func pad_names(slot: int, control: String) -> String:
+	var names: Array[String] = []
+	for e in InputMap.action_get_events("p%d_%s" % [slot + 1, control]):
+		if e is InputEventJoypadButton:
+			names.append(PAD_NAMES.get(e.button_index, "Button %d" % e.button_index))
+		elif e is InputEventJoypadMotion and e.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+			names.append("LT" if e.axis == JOY_AXIS_TRIGGER_LEFT else "RT")
+	return " / ".join(names) if names else "-"

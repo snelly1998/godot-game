@@ -192,20 +192,19 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 			_tap("heavy")  # Uppercut
 
 
-func _pick_throw(me: Wrestler, foe: Wrestler) -> String:
-	var forward := "right" if me.facing == 1 else "left"
-	var back := "left" if me.facing == 1 else "right"
+## Ground throws are on buttons: strike German suplex, heavy DDT, grab Irish
+## whip, finisher gorilla press, shield hip toss.
+func _pick_throw(_me: Wrestler, foe: Wrestler) -> String:
 	if _cfg["smart"] and foe.percent >= 110.0:
-		return "attack"  # Hip toss: the throw that can win a ring-out.
-	return [forward, back, "up", "down", "attack"].pick_random()
+		return "shield"  # Hip toss: the throw that can win a ring-out.
+	return ["attack", "heavy", "grab", "finisher", "shield"].pick_random()
 
 
-func _pick_air_throw(me: Wrestler, foe: Wrestler) -> String:
-	var forward := "right" if me.facing == 1 else "left"
-	var back := "left" if me.facing == 1 else "right"
+## Air throws: strike air suplex, heavy powerbomb, grab air toss, finisher sky toss.
+func _pick_air_throw(_me: Wrestler, foe: Wrestler) -> String:
 	if _cfg["smart"] and foe.percent >= 100.0:
-		return forward  # Air toss: hurl them out of the ring.
-	return [forward, back, "up", "down"].pick_random()
+		return "grab"  # Air toss: hurl them out of the ring.
+	return ["attack", "heavy", "grab", "finisher"].pick_random()
 
 
 func _recover(me: Wrestler) -> void:

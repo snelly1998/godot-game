@@ -4,6 +4,7 @@ extends Control
 ## because Godot buttons handle focus for us.
 
 @export_file("*.tscn") var match_scene: String = "res://scenes/main.tscn"
+@export_file("*.tscn") var controls_scene: String = "res://scenes/controls_menu.tscn"
 @export var p1_sheet: Texture2D
 @export var p2_sheet: Texture2D
 
@@ -32,6 +33,7 @@ func _ready() -> void:
 	_main_page = _page()
 	_button(_main_page, "Training", _on_training)
 	_button(_main_page, "Vs", _show_vs)
+	_button(_main_page, "Controls", func(): get_tree().change_scene_to_file(controls_scene))
 	_button(_main_page, "Quit", func(): get_tree().quit())
 
 	_vs_page = _page()

@@ -94,7 +94,7 @@ func _run() -> void:
 	await wait(40)
 	check(table.mode == Item.Mode.RESTING, "a table drops in and stands")
 	await tap("p1_grab"); await wait(8)
-	await tap("p1_up")  # Gorilla press... onto the table.
+	await tap("p1_finisher")  # Gorilla press... onto the table.
 	n = 0
 	while p2.state != Wrestler.State.KNOCKDOWN and n < 90: await wait(1); n += 1
 	await wait(2)

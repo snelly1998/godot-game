@@ -43,17 +43,22 @@ Press **Esc** (or **Back** / **Select** on a controller) during a match to go ba
 | Action | Player 1 | Player 2 | Controller (Xbox / PlayStation) |
 |---|---|---|---|
 | Move | A / D | ← / → | Left stick or d-pad |
-| Up / down (aim moves and throws) | W / S | ↑ / ↓ | Left stick or d-pad |
-| Jump (press again in the air to double jump) | Space | Numpad 0 or M | A / Cross |
-| Strike | F | Numpad 1 or , | X / Square |
-| Heavy | G | Numpad 2 or . | Y / Triangle |
-| Grab | H | Numpad 3 or / | B / Circle, LB / L1 or LT / L2 |
-| Shield (hold) | Left Shift | Numpad Enter or Right Shift | RB / R1 or RT / R2 |
+| Up / down (aim moves) | W / S | ↑ / ↓ | Left stick or d-pad |
+| Jump (press again in the air to double jump). Pushing **up** jumps too. | Space or W | Numpad 0, M or ↑ | X / Square, or stick up |
+| Strike | F | Numpad 1 or , | A / Cross |
+| Heavy | G | Numpad 2 or . | B / Circle |
+| Grab | H | Numpad 3 or / | RB / R1 |
+| Shield (hold) | Shift | Numpad - | LB / L1, LT / L2 or RT / R2 |
+| Finisher (throws now, finishers later) | R | Numpad 5 or L | Y / Triangle |
 | Play again (or reset the bag in Training) | R / Enter | R / Enter | Start / Options |
 | Back to the menu | Esc | Esc | Back / Share |
 
 Switch Pro and other controllers work too, using the same button positions
-(the bottom face button is jump).
+(the bottom face button is strike, like Smash).
+
+Up then strike or heavy straight away still gives the up attack, and up next
+to a ladder climbs it. A button pressed a moment early (while landing, or at
+the end of another move) still comes out.
 
 With one person playing (Training, or Vs against a CPU), any controller
 works. With two people, the first controller plugged in is Player 1 and the
@@ -61,7 +66,10 @@ second is Player 2. If
 they're the wrong way round, press **Swap controllers** on the Vs screen. The
 menu also lists which controllers it can see. Controllers rumble when your
 wrestler gets hit (harder for slams).
-Change any key in **Project > Project Settings > Input Map**.
+Change any key or button on the **Controls** screen in the menu. Changes are
+saved (to `user://controls.cfg`); **Reset to defaults** puts them back. The
+defaults live in **Project > Project Settings > Input Map**. Training mode
+shows your buttons at the bottom of the screen.
 
 Also: tap **down** in the air to fast fall, and press **F1** to swap to a
 flat 2D debug view that shows the real hitboxes.
@@ -91,7 +99,7 @@ Like Smash, the direction you hold when you press a button picks the move.
 | Side + Heavy | Spear | A long charging tackle across the ring. |
 | Up + Heavy | Uppercut | Launches straight up. |
 | Down + Heavy | Stomp | Stomps whoever is at your feet. Hits downed wrestlers. |
-| Grab | Grab | Short reach, but goes straight through a shield. |
+| Grab | Grab | Goes straight through a shield, and stays out long enough to walk into them. |
 
 | Input (in the air) | Move | What it does |
 |---|---|---|
@@ -106,26 +114,26 @@ Like Smash, the direction you hold when you press a button picks the move.
 | Heavy | Running Lariat | The hardest hit in the game. |
 | Strike | Running Spear | Fast low tackle. |
 
-Once you're holding someone, pick a throw with a direction. Tap it, or just
-keep holding the direction you walked in with and the throw comes out a moment later:
+Once you're holding someone, pick a throw with a **button** (directions do
+nothing, so walking in doesn't throw by accident):
 
-| Input while holding | Throw |
+| Button while holding | Throw |
 |---|---|
-| Forward | Irish Whip: sends them running into the ropes, and they rebound back at you, helpless. Meet them with a lariat or grab them again. |
-| Any attack button | Hip Toss: the one throw that launches, so it can win a ring-out at high %. |
-| Back | German Suplex: over your head, they land on their back behind you. |
-| Up | Gorilla Press: lift them overhead, then drop them face first. |
-| Down | DDT: spikes them head first. Biggest damage and the longest time down. |
+| Strike | German Suplex: over your head, they land on their back behind you. |
+| Heavy | DDT: spikes them head first. Biggest damage and the longest time down. |
+| Grab (again) | Irish Whip: sends them running into the ropes, and they rebound back at you, helpless. Meet them with a lariat or grab them again. |
+| Finisher | Gorilla Press: lift them overhead, then drop them face first. |
+| Shield | Hip Toss: the one throw that launches, so it can win a ring-out at high %. |
 
-**Jump while holding someone** to leap into the air with them, then pick an
-air throw on the way up:
+**Jump (or push up) while holding someone** to leap into the air with them,
+then pick an air throw on the way up:
 
-| Input in the air | Throw |
+| Button in the air | Throw |
 |---|---|
-| Down, or just land | Falling Powerbomb: drive them into the canvas when you land. The biggest slam in the game. |
-| Up | Sky Toss: throw them straight up. Chase them with a rising knee. |
-| Forward (or any attack button) | Air Toss: hurl them across the ring. Great for ring-outs. |
-| Back | Air Suplex: flip them over your head and spike them into the mat behind you. |
+| Heavy, or just land | Falling Powerbomb: drive them into the canvas when you land. The biggest slam in the game. |
+| Finisher | Sky Toss: throw them straight up. Chase them with a rising knee. |
+| Grab | Air Toss: hurl them across the ring. Great for ring-outs. |
+| Strike | Air Suplex: flip them over your head and spike them into the mat behind you. |
 
 The wrestler being held can **mash any button** to break free before the
 throw starts. The higher their %, the longer it takes.

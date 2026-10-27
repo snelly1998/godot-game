@@ -15,7 +15,7 @@ func check(cond: bool, what: String) -> void:
 
 func pad_jumps(device: int, w: Wrestler) -> bool:
 	var e := InputEventJoypadButton.new()
-	e.device = device; e.button_index = JOY_BUTTON_A; e.pressed = true
+	e.device = device; e.button_index = JOY_BUTTON_X; e.pressed = true  # X jumps.
 	Input.parse_input_event(e)
 	await wait(4)
 	var jumped := w.velocity.y < -100.0
@@ -107,7 +107,7 @@ func _run() -> void:
 	p1 = main.get_node("Gameplay/Player1"); p2 = main.get_node("Gameplay/Player2")
 	while not p2.can_act: await wait(1)
 	await wait(5)
-	check(await pad_jumps(1, p2) and not p1.velocity.y < -100, "pad 2's A button makes Player 2 jump")
+	check(await pad_jumps(1, p2) and not p1.velocity.y < -100, "pad 2's jump button makes Player 2 jump")
 	settings.swap_pads()
 	settings.apply_pad_mapping()
 	await wait(60)
@@ -128,10 +128,13 @@ func _run() -> void:
 	await wait(60)
 	check(absf(p2.global_position.x - x0) < 1.0, "bag stands still")
 	p1.brain = CpuBrain.new("hard")  # Let a CPU beat on it.
+	var most := 0.0  # The bag can get thrown out and reset to 0%, so keep the high mark.
 	for k in 6:
-		await wait(120)
+		for f in 120:
+			await wait(1)
+			most = maxf(most, p2.percent)
 		print("   bag: p1 ", p1.global_position.round(), " st ", p1.state, " ", p1.current_move, " | bag ", p2.global_position.round(), " ", p2.percent, "% st ", p2.state)
-	check(p2.percent > 20.0, "bag takes damage (%d%%)" % p2.percent)
+	check(most > 20.0, "bag takes damage (up to %d%%)" % most)
 	check(main._best_combo >= 1, "combo counter counts (best %d)" % main._best_combo)
 	p2.global_position = Vector2(640, 1200)
 	await wait(120)
