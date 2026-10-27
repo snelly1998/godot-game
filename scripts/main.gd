@@ -61,6 +61,14 @@ func _ready() -> void:
 	_build_cinematic_overlay()
 	for w in [p1, p2]:
 		_connect_finisher(w)
+		_connect_pins(w)
+	_build_struggle_bar()
+	# The ring's corners: climb the turnbuckle and dive off the top.
+	for x in [ring.rope_left() + 10.0, ring.rope_right() - 10.0]:
+		var t := Item.new()
+		t.kind = Item.Kind.TURNBUCKLE
+		t.position = Vector2(x, ring.global_position.y)
+		gameplay.add_child(t)
 	if _training:
 		_meters[1].hide()  # The bag doesn't need one.
 	p1.eliminated.connect(_on_eliminated.bind(p2))
@@ -307,6 +315,8 @@ func _countdown() -> void:
 
 func _process(delta: float) -> void:
 	_update_item_spawns(delta)
+	if _struggle:
+		_update_struggle_bar()
 	if Input.is_action_just_pressed("menu"):
 		get_tree().change_scene_to_file(menu_scene)
 		return
@@ -385,10 +395,99 @@ func _on_stock_lost() -> void:
 
 
 func _on_eliminated(winner: Wrestler) -> void:
+	_end_match(winner, "")
+
+
+## `how` is "" for running them out of stocks, or "PINFALL" / "SUBMISSION".
+func _end_match(winner: Wrestler, how: String) -> void:
 	if _game_over:
 		return
 	_game_over = true
-	_show_message("%s WINS!\nR: play again     Esc: menu" % _display_name(winner))
+	var wins := "WINS" if how == "" else "WINS BY " + how
+	_show_message("%s %s!\nR: play again     Esc: menu" % [_display_name(winner), wins])
+
+
+# --- Pins and submissions ---
+
+var _struggle: Control
+var _struggle_label: Label
+var _struggle_escape: ColorRect
+var _struggle_hold: ColorRect
+
+
+func _connect_pins(w: Wrestler) -> void:
+	w.pin_started.connect(func(): _show_message("COVER!", 0.6))
+	w.pin_count.connect(func(count: int):
+		arena.camera.add_shake(0.15)
+		_show_message("%d!" % count, 0.7 if count < 3 else 0.0))
+	w.kicked_out.connect(func():
+		arena.cheer()
+		_show_message("KICK OUT!", 0.8))
+	w.submission_started.connect(func(): _show_message("SUBMISSION!", 0.8))
+	w.reversal.connect(func():
+		arena.cheer()
+		arena.camera.add_shake(0.4)
+		_show_message("REVERSAL!", 0.9))
+	w.pin_won.connect(_on_hold_won.bind(w, "PINFALL"))
+	w.submission_won.connect(_on_hold_won.bind(w, "SUBMISSION"))
+
+
+func _on_hold_won(w: Wrestler, how: String) -> void:
+	arena.cheer()
+	if _training:
+		_show_message("3! PINFALL!" if how == "PINFALL" else "TAP OUT!", 1.2)
+		await get_tree().create_timer(1.2).timeout
+		_reset_bag()
+		return
+	if how == "SUBMISSION":
+		_show_message("TAP OUT!", 0.8)
+		await get_tree().create_timer(0.8).timeout
+	_end_match(w, how)
+
+
+## "MASH TO KICK OUT!": how close the one on the bottom is to escaping, and
+## how close the count (or the hold) is to finishing them.
+func _build_struggle_bar() -> void:
+	_struggle = Control.new()
+	_struggle.position = Vector2(440, 470)
+	_struggle.hide()
+	$HUD.add_child(_struggle)
+	_struggle_label = Label.new()
+	_struggle_label.size = Vector2(400, 30)
+	_struggle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_struggle_label.add_theme_font_size_override("font_size", 22)
+	_struggle_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_struggle_label.add_theme_constant_override("outline_size", 8)
+	_struggle.add_child(_struggle_label)
+	for i in 2:
+		var back := ColorRect.new()
+		back.color = Color(0, 0, 0, 0.6)
+		back.position = Vector2(40, 34 + i * 18)
+		back.size = Vector2(320, 14)
+		_struggle.add_child(back)
+		var fill := ColorRect.new()
+		fill.position = back.position + Vector2(2, 2)
+		fill.size = Vector2(0, 10)
+		fill.color = Color(0.4, 0.9, 0.4) if i == 0 else Color(1.0, 0.35, 0.3)
+		_struggle.add_child(fill)
+		if i == 0:
+			_struggle_escape = fill
+		else:
+			_struggle_hold = fill
+
+
+func _update_struggle_bar() -> void:
+	for pair in [[p1, p2], [p2, p1]]:
+		var top: Wrestler = pair[0]
+		var bottom: Wrestler = pair[1]
+		if top.state == Wrestler.State.PINNING or top.state == Wrestler.State.SUBMITTING:
+			_struggle.show()
+			var pin := top.state == Wrestler.State.PINNING
+			_struggle_label.text = "%s: MASH TO %s!" % [_display_name(bottom), "KICK OUT" if pin else "ESCAPE"]
+			_struggle_escape.size.x = 316.0 * bottom.escape_ratio()
+			_struggle_hold.size.x = 316.0 * top.hold_progress()
+			return
+	_struggle.hide()
 
 
 ## Show text in the middle of the screen. With a duration, it hides itself.

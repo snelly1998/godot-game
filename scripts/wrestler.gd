@@ -34,6 +34,17 @@ signal signature_landed(move_name: String)  ## Our finisher is now ready for a f
 signal finisher_ready_changed(ready: bool)
 signal finisher_started(move_name: String)
 signal finisher_impact(move_name: String)   ## The moment it lands.
+# Pins and submissions. The attacker emits these:
+signal pin_started
+signal pin_count(count: int)                ## The referee's 1, 2 (and 3).
+signal pin_won                              ## Three! Match over.
+signal submission_started
+signal submission_won                       ## They tapped. Match over.
+# ...and whoever is pinned or in the hold emits these:
+signal springboarded                        ## Jumped off the ropes.
+signal kicked_out
+signal tapped_out
+signal reversal                             ## Escaped a submission and turned it around.
 
 ## Everything a wrestler can be doing. Only one at a time, which keeps the
 ## logic easy to follow: each state has its own _state_*() function below.
@@ -54,6 +65,10 @@ enum State {
 	CLIMBING,    ## On a ladder. Up/down to climb, jump to dive off.
 	FINISHER,    ## Doing our finisher (a little cut-scene, see finishers.gd).
 	FINISHED,    ## On the wrong end of one.
+	PINNING,     ## Covering a downed opponent for the 3-count.
+	PINNED,      ## Being pinned. Mash to kick out.
+	SUBMITTING,  ## Cranking a submission hold on a downed opponent.
+	SUBMITTED,   ## Stuck in one. Mash to escape (and reverse it), or tap out.
 }
 
 # @export variables show up in the Inspector, so you can tweak each wrestler
@@ -280,6 +295,8 @@ const ROPE_BREAK_SPEED := 750.0       ## Launched faster than this? You fly over
 const RUN_TIME := 2.0                 ## Running gives out after this long.
 const WHIP_RECOVER_TIME := 0.7        ## Whipped wrestlers regain control this long after the rebound.
 const PICKUP_RANGE := 48.0            ## How close you need to be to pick up a chair.
+const TURNBUCKLE_RANGE := 35.0        ## How close to a corner to climb the turnbuckle.
+const SPRINGBOARD_RANGE := 40.0       ## How close to the ropes to springboard off them.
 const LADDER_RANGE := 80.0            ## How close to a ladder's middle you need to be to climb it.
 const CLIMB_SPEED := 170.0
 const CHAIR_ARM := 27.0               ## Shoulder to hands, when swinging a chair.
@@ -351,6 +368,11 @@ var _cinematic_anchor := Vector2.ZERO
 var _cinematic_facing: int = 1
 var _cinematic_partner: Wrestler = null
 var _cinematic_hit: bool = false
+var _hold_target: Wrestler = null      ## Who we're pinning or submitting.
+var _hold_timer: float = 0.0
+var _hold_count: int = 0
+var _escape: float = 0.0               ## Presses so far, escaping a pin or a hold.
+var _escape_needed: float = 1.0
 var current_move: String = ""         ## Name of the move in ATTACK, for picking a sprite.
 var current_throw: String = ""        ## Name of the throw in THROWING, same reason.
 var down_face_up: bool = true         ## Which way up we're lying in KNOCKDOWN.
@@ -397,6 +419,13 @@ func _physics_process(delta: float) -> void:
 	if state == State.FINISHER or state == State.FINISHED:
 		if state == State.FINISHER:
 			_state_finisher(delta)  # Moves both of us.
+		queue_redraw()
+		return
+	if state in [State.PINNING, State.PINNED, State.SUBMITTING, State.SUBMITTED]:
+		match state:
+			State.PINNING: _state_pinning(delta)
+			State.SUBMITTING: _state_submitting(delta)
+			_: _mash_out()
 		queue_redraw()
 		return
 
@@ -457,7 +486,19 @@ func _state_normal(delta: float) -> void:
 	if not can_act:
 		return
 
-	if _just_pressed("jump") and _jumps_left > 0:
+	if is_on_floor() and _rope_behind_push() != 0 and _just_pressed("jump"):  # (Reading jump uses it up, so check it last.)
+		# Jump while pushing into the ropes: springboard off them, back into
+		# the ring, high enough for a dive.
+		var away := -_rope_behind_push()
+		facing = away
+		velocity = Vector2(away * 360.0, jump_velocity * 1.3)
+		_jumps_left = 1
+		_ladder_dive = true
+		_air_peak_y = global_position.y
+		springboarded.emit()
+		if ring:
+			ring.shake_ropes()
+	elif _just_pressed("jump") and _jumps_left > 0:
 		_tumbling = false
 		velocity.y = jump_velocity if is_on_floor() else double_jump_velocity
 		_jumps_left -= 1
@@ -481,9 +522,11 @@ func _state_normal(delta: float) -> void:
 			lose_item()
 		return
 
-	# Next to a ladder: press up to climb it.
+	# Next to a ladder (or in a corner): press up to climb it.
 	if is_on_floor() and _just_pressed("up") and not _pressed("attack") and not _pressed("heavy"):
 		var l := _nearest_item(Item.Kind.LADDER, LADDER_RANGE)
+		if l == null:
+			l = _nearest_turnbuckle()
 		if l:
 			_start_climbing(l)
 			return
@@ -515,7 +558,13 @@ func _state_normal(delta: float) -> void:
 			_start_move("dropkick")
 	elif _just_pressed("grab") and is_on_floor():
 		var chair := _nearest_item(Item.Kind.CHAIR, PICKUP_RANGE)
-		if chair and chair.pick_up(self):
+		if _can_pin():
+			# Grab someone who's down: a submission. Hold down too for a pin.
+			if _pressed("down"):
+				_start_pin(opponent)
+			else:
+				_start_submission(opponent)
+		elif chair and chair.pick_up(self):
 			item = chair  # Grab next to a chair picks it up.
 		else:
 			_start_move("grab")
@@ -546,6 +595,28 @@ func lose_item() -> void:
 		it.drop()
 
 
+## The corner we're standing in, if any.
+func _nearest_turnbuckle() -> Item:
+	for node in get_tree().get_nodes_in_group("turnbuckles"):
+		var t := node as Item
+		if absf(t.global_position.x - global_position.x) < TURNBUCKLE_RANGE \
+				and absf(t.global_position.y - global_position.y) < 10.0:
+			return t
+	return null
+
+
+## 1 or -1 if we're right by the ropes on that side and pushing into them.
+func _rope_behind_push() -> int:
+	if ring == null or absf(global_position.y - ring.global_position.y) > 5.0:
+		return 0
+	var dir := _input_dir()
+	if dir > 0.0 and ring.rope_right() - global_position.x < SPRINGBOARD_RANGE:
+		return 1
+	if dir < 0.0 and global_position.x - ring.rope_left() < SPRINGBOARD_RANGE:
+		return -1
+	return 0
+
+
 func _start_climbing(l: Item) -> void:
 	ladder = l
 	state = State.CLIMBING
@@ -571,6 +642,8 @@ func _state_climbing() -> void:
 	var y := global_position.y + climb * CLIMB_SPEED * get_physics_process_delta_time()
 	y = clampf(y, ladder.top_y(), ladder.global_position.y)
 	global_position = Vector2(ladder.climb_x(_ladder_side, y), y)
+	if ladder.kind == Item.Kind.TURNBUCKLE and y <= ladder.top_y() + 1.0 and dir == 0.0:
+		facing = _ladder_side  # On top of the corner: turn to face the ring.
 	if _just_pressed("jump") or _just_pressed("attack") or _just_pressed("heavy"):
 		_leave_ladder(jump_velocity)  # Dive! Then pick an air attack.
 	elif climb > 0.0 and global_position.y >= ladder.global_position.y - 1.0:
@@ -796,6 +869,14 @@ const METER_PER_DAMAGE_DEALT := 1.0
 const METER_PER_DAMAGE_TAKEN := 0.6
 const FINISHER_WINDOW := 6.0          ## Seconds to use the finisher after landing the signature.
 const FINISHER_RANGE := 120.0         ## How close they need to be.
+const PIN_RANGE := 90.0               ## How close to a downed opponent to pin or submit them.
+const PIN_COUNT_TIME := 0.85          ## Seconds per count of the 3-count.
+const PIN_ESCAPE := 4.0               ## Presses to kick out at 0%...
+const PIN_ESCAPE_PER_PERCENT := 0.09  ## ...plus this many per % of damage.
+const SUB_TIME := 4.0                 ## Seconds in a submission before you tap.
+const SUB_ESCAPE := 7.0               ## Presses to escape a submission at 0%...
+const SUB_ESCAPE_PER_PERCENT := 0.1   ## ...plus this many per %.
+const SUB_DAMAGE_PER_SECOND := 2.0
 
 
 # ------------------------------------------------------ meter and finisher
@@ -922,6 +1003,149 @@ func _end_finisher() -> void:
 		target.state = State.NORMAL
 		target._knock_down(true, Vector2(_cinematic_facing * 60.0, -120.0))
 		target._down_left += 1.0
+
+
+# ------------------------------------------------------ pins and submissions
+
+## Standing next to an opponent who's flat on the mat?
+func _can_pin() -> bool:
+	var o := opponent
+	return o != null and o.state == State.KNOCKDOWN and o._down_on_mat \
+			and absf(o.global_position.x - global_position.x) < PIN_RANGE \
+			and absf(o.global_position.y - global_position.y) < 20.0
+
+
+func _start_pin(target: Wrestler) -> void:
+	_begin_hold(target, State.PINNING, State.PINNED,
+			PIN_ESCAPE + target.percent * PIN_ESCAPE_PER_PERCENT)
+	# Lie across them for the cover.
+	global_position = target.global_position + Vector2(0, -10)
+	pose_override = "lie_down"
+	target.pose_override = "lie_up"
+	pin_started.emit()
+
+
+func _start_submission(target: Wrestler) -> void:
+	_begin_hold(target, State.SUBMITTING, State.SUBMITTED,
+			SUB_ESCAPE + target.percent * SUB_ESCAPE_PER_PERCENT)
+	# Sit on their back and crank the neck back.
+	global_position = target.global_position + Vector2(-12.0 * facing, -14)
+	pose_override = "headlock"
+	target.pose_override = "lie_down"
+	submission_started.emit()
+
+
+func _begin_hold(target: Wrestler, my_state: State, their_state: State, needed: float) -> void:
+	_hold_target = target
+	_hold_timer = 0.0
+	_hold_count = 0
+	facing = 1 if target.global_position.x >= global_position.x else -1
+	velocity = Vector2.ZERO
+	target.velocity = Vector2.ZERO
+	target.state = their_state
+	target._escape = 0.0
+	target._escape_needed = needed
+	target._clear_buttons()
+	target.facing = facing
+	state = my_state
+
+
+## Being pinned or held: every button press counts toward getting out.
+func _mash_out() -> void:
+	if not can_act:
+		return
+	for action in MASH_ACTIONS:
+		if _raw_just_pressed(action):
+			_escape += 1.0
+
+
+## 0 to 1: how close they are to kicking out or escaping.
+func escape_ratio() -> float:
+	return clampf(_escape / _escape_needed, 0.0, 1.0)
+
+
+## 0 to 1: how far along the pin count or the submission is.
+func hold_progress() -> float:
+	if state == State.PINNING:
+		return clampf(_hold_timer / (PIN_COUNT_TIME * 3.0), 0.0, 1.0)
+	if state == State.SUBMITTING:
+		return clampf(_hold_timer / SUB_TIME, 0.0, 1.0)
+	return 0.0
+
+
+func _state_pinning(delta: float) -> void:
+	var t := _hold_target
+	if t == null or t.state != State.PINNED:
+		_release_hold()
+		return
+	if t._escape >= t._escape_needed:
+		# Kick out! They throw us off.
+		_release_hold()
+		t._set_lying(false)
+		t.state = State.GETUP
+		t._getup_left = GETUP_TIME
+		t._invincible_left = GETUP_TIME
+		t.kicked_out.emit()
+		_stun(0.35, Vector2(-facing * 160.0, -220.0))
+		return
+	_hold_timer += delta
+	var count := int(_hold_timer / PIN_COUNT_TIME)
+	if count > _hold_count:
+		_hold_count = count
+		pin_count.emit(count)
+		if count >= 3:
+			_release_hold()
+			t.state = State.KNOCKDOWN
+			t._down_left = 3.0
+			pin_won.emit()
+
+
+func _state_submitting(delta: float) -> void:
+	var t := _hold_target
+	if t == null or t.state != State.SUBMITTED:
+		_release_hold()
+		return
+	_hold_timer += delta
+	# It hurts the whole time.
+	var before := int(t.percent)
+	t.percent += SUB_DAMAGE_PER_SECOND * delta
+	if int(t.percent) != before:
+		t.percent_changed.emit(t.percent)
+	if t._escape >= t._escape_needed:
+		# They fight out of it and turn it around: we're the one on the mat.
+		_release_hold()
+		t._set_lying(false)
+		t.state = State.NORMAL
+		t._invincible_left = 0.4
+		t.facing = -facing
+		t.reversal.emit()
+		percent += 6.0
+		percent_changed.emit(percent)
+		got_hit.emit(6.0)
+		_knock_down(true, Vector2(-facing * 180.0, -260.0))
+		return
+	if _hold_timer >= SUB_TIME:
+		_release_hold()
+		t.state = State.KNOCKDOWN
+		t._down_left = 3.0
+		t.tapped_out.emit()
+		submission_won.emit()
+
+
+func _release_hold() -> void:
+	var t := _hold_target
+	_hold_target = null
+	pose_override = ""
+	state = State.NORMAL
+	if t and is_instance_valid(t):
+		t.pose_override = ""
+
+
+## Knocked back a little and briefly helpless (thrown off a pin).
+func _stun(seconds: float, push: Vector2) -> void:
+	state = State.HITSTUN
+	_stun_left = seconds
+	velocity = push
 
 
 ## A copy of a move or throw with its damage multiplied by our power and `extra`.
@@ -1171,8 +1395,8 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 		return false
 	if state == State.GRABBED and not is_throw:
 		return false
-	if state == State.FINISHER or state == State.FINISHED:
-		return false  # Nothing interrupts a finisher.
+	if state in [State.FINISHER, State.FINISHED, State.PINNING, State.PINNED, State.SUBMITTING, State.SUBMITTED]:
+		return false  # Nothing interrupts a finisher (or a pin, or a hold).
 
 	var damage: float = move["damage"]
 	last_hit_was_combo = state == State.HITSTUN or state == State.KNOCKDOWN or state == State.DIZZY
