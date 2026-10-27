@@ -191,7 +191,13 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 		w.slammed.connect(func(strength: float):
 			if w.brain == null: settings.rumble(i, 0.2, minf(strength / 500.0, 1.0), 0.25))
 	w.got_hit.connect(func(damage: float): arena.camera.add_shake(damage * 0.035))
-	w.slammed.connect(func(strength: float): arena.camera.add_shake(strength / 1200.0))
+	w.slammed.connect(func(strength: float):
+		arena.camera.add_shake(strength / 1200.0)
+		if strength >= 300.0:
+			arena.camera.punch(strength / 1500.0))
+	w.struck.connect(func(_at: Vector2, power: float, _dir: int, blocked: bool):
+		if not blocked and power >= 9.0:
+			arena.camera.punch(power / 50.0))
 	w.high_flying.connect(func(_bonus: float):
 		arena.cheer()
 		_show_message("HIGH FLYER!", 0.7))
@@ -494,6 +500,13 @@ var _meters: Array[Control] = []
 var _bars_top: ColorRect
 var _bars_bottom: ColorRect
 var _banner: Label
+var _flash: ColorRect                 ## Full-screen white flash (finisher impacts).
+var _finishing: Wrestler              ## Whoever's doing a finisher right now.
+var _slow: Array = []                 ## Slow-motion requests: [speed, real seconds left].
+var _flash_fade: float = 1.0          ## How fast the white flash fades (alpha per real second).
+var _call: Label                      ## Finisher callouts ("UNO...", "TO THE TOP!").
+var _call_left: float = 0.0
+var _slowed: bool = false             ## We set Engine.time_scale, so we put it back.
 
 
 ## A meter bar under each player's stocks, and a "FINISHER!" prompt when
@@ -546,14 +559,31 @@ func _connect_finisher(w: Wrestler, i: int) -> void:
 		arena.cheer()
 		_show_message(move_name + "!", 0.8))
 	w.finisher_started.connect(func(move_name: String):
+		_finishing = w
+		# Freeze-frame on the setup, a flash, and the name slams in.
+		_slow_motion(0.04, 0.4)
+		_screen_flash(0.55, 0.3)
+		arena.camera.punch(0.6)
+		arena.camera.add_shake(0.3)
+		arena.spotlight_on(Arena.to_3d(w.global_position, w.depth), 99.0)
 		_play_cinematic(move_name, float(Finishers.TIMELINES[w.finisher]["duration"])))
+	w.finisher_call.connect(_callout)
+	w.finisher_beat.connect(func(power: float):
+		arena.camera.add_shake(power * 0.03)
+		arena.camera.punch(0.35)
+		_slow_motion(0.15, 0.1))
 	w.finisher_impact.connect(func(_move_name: String):
 		arena.camera.add_shake(1.0)
+		arena.camera.punch(1.0)
 		arena.cheer()
-		# A split second of slow motion on the impact.
-		Engine.time_scale = 0.3
-		await get_tree().create_timer(0.3, false, false, true).timeout
-		Engine.time_scale = 1.0)
+		_screen_flash(0.85, 0.45)
+		var victim := w.finisher_target()
+		if victim:
+			arena.fx.finisher(Arena.to_3d(victim.global_position, victim.depth))
+		_shake_banner()
+		# Freeze on the impact for a heartbeat, then slow motion.
+		_slow_motion(0.02, 0.14)
+		_slow_motion(0.3, 0.6))
 
 
 func _build_cinematic_overlay() -> void:
@@ -574,6 +604,99 @@ func _build_cinematic_overlay() -> void:
 	_banner.add_theme_constant_override("outline_size", 12)
 	_banner.hide()
 	$HUD.add_child(_banner)
+	_banner.pivot_offset = _banner.size / 2.0
+	_call = Label.new()
+	_call.position = Vector2(0, 250)
+	_call.size = Vector2(1280, 90)
+	_call.pivot_offset = _call.size / 2.0
+	_call.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_call.add_theme_font_size_override("font_size", 58)
+	_call.add_theme_color_override("font_color", Color(1, 1, 1))
+	_call.add_theme_color_override("font_outline_color", Color(0.6, 0.05, 0.1))
+	_call.add_theme_constant_override("outline_size", 16)
+	_call.hide()
+	$HUD.add_child(_call)
+	_flash = ColorRect.new()
+	_flash.color = Color(1, 1, 1, 0)
+	_flash.size = Vector2(1280, 720)
+	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	$HUD.add_child(_flash)
+
+
+## Slow the whole game to `speed` for `seconds` of real time. Several can
+## overlap: they play one after another, slowest first.
+func _slow_motion(speed: float, seconds: float) -> void:
+	_slow.append([speed, seconds])
+
+
+## Real-time slow motion, plus a finisher's own slow-mo windows (hang time).
+func _update_time_scale(delta: float) -> void:
+	var real := delta / maxf(Engine.time_scale, 0.001) if _slowed else delta
+	_update_flash(real)
+	var speed := 1.0
+	if not _slow.is_empty():
+		_slow[0][1] -= real
+		if _slow[0][1] <= 0.0:
+			_slow.pop_front()
+	if not _slow.is_empty():
+		speed = _slow[0][0]
+	elif _finishing and is_instance_valid(_finishing):
+		var t := _finishing.finisher_time()
+		if t < 0.0:
+			_finishing = null
+		else:
+			for window in Finishers.TIMELINES[_finishing.finisher].get("slow", []):
+				if t >= window[0] and t < window[1]:
+					speed = window[2]
+	# Only touch the clock while we're slowing it (so scripts can set their own).
+	if speed < 1.0:
+		Engine.time_scale = speed
+		_slowed = true
+	elif _slowed:
+		Engine.time_scale = 1.0
+		_slowed = false
+
+
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
+
+
+func _screen_flash(strength: float, seconds: float) -> void:
+	_flash.color.a = maxf(_flash.color.a, strength)
+	_flash_fade = strength / maxf(seconds, 0.01)
+
+
+## The move's name punches onto the screen.
+func _slam_banner() -> void:
+	_banner.scale = Vector2.ONE * 2.6
+	_banner.modulate.a = 0.0
+
+
+## Shout something mid-finisher. It punches in and fades on real time.
+func _callout(text: String) -> void:
+	_call.text = text
+	_call.show()
+	_call.scale = Vector2.ONE * 1.8
+	_call.modulate.a = 1.0
+	_call.rotation = randf_range(-0.06, 0.06)
+	_call_left = 0.9
+
+
+func _shake_banner() -> void:
+	_banner.scale = Vector2.ONE * 1.35
+
+
+## The flash and the banner run on real time, so slow motion doesn't drag them out.
+func _update_flash(real: float) -> void:
+	_flash.color.a = maxf(_flash.color.a - _flash_fade * real, 0.0)
+	if _call.visible:
+		_call_left -= real
+		_call.scale = _call.scale.lerp(Vector2.ONE, 1.0 - exp(-16.0 * real))
+		_call.modulate.a = clampf(_call_left / 0.3, 0.0, 1.0)
+		_call.visible = _call_left > 0.0
+	if _banner.visible:
+		_banner.scale = _banner.scale.lerp(Vector2.ONE, 1.0 - exp(-14.0 * real))
+		_banner.modulate.a = minf(_banner.modulate.a + real * 7.0, 1.0)
 
 
 ## Letterbox bars, the move's name and a close camera for the finisher.
@@ -581,6 +704,7 @@ func _play_cinematic(move_name: String, duration: float) -> void:
 	arena.camera.cinematic = true
 	_banner.text = move_name + "!"
 	_banner.show()
+	_slam_banner()
 	message.hide()
 	var tween := create_tween().set_parallel()
 	tween.tween_property(_bars_top, "size:y", 90.0, 0.25)
@@ -590,6 +714,7 @@ func _play_cinematic(move_name: String, duration: float) -> void:
 		node.modulate.a = 0.3
 	await get_tree().create_timer(duration, false).timeout
 	arena.camera.cinematic = false
+	arena.lights_up()
 	_banner.hide()
 	tween = create_tween().set_parallel()
 	tween.tween_property(_bars_top, "size:y", 0.0, 0.3)
@@ -624,6 +749,7 @@ func _countdown() -> void:
 
 
 func _process(delta: float) -> void:
+	_update_time_scale(delta)
 	_update_item_spawns(delta)
 	if _started and not _game_over:
 		if match_type == "rumble":

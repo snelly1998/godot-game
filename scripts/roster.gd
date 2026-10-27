@@ -2,7 +2,7 @@ class_name Roster
 extends RefCounted
 ## The wrestlers you can pick on the character select screen. Each one is
 ## plain data: the sprite sheets, a few stats, and the moves they're best at.
-## To add a wrestler, draw a sheet (same 71-frame layout as art/wrestler_p1.png)
+## To add a wrestler, draw a sheet (same 83-frame layout as art/wrestler_p1.png)
 ## and add an entry here.
 ##
 ##  sheets      - main look, then an alternate color used in mirror matches
@@ -43,7 +43,7 @@ const WRESTLERS := {
 		"weight": 0.8, "speed": 1.15, "jump": 1.08, "jumps": 3, "power": 0.9,
 		"favorites": {"dropkick": 1.3, "rising_knee": 1.25},
 		"best": "Dropkick, Rising Knee", "scale": 0.9,
-		"signature": "signature_rocket", "signature_name": "RAYO ROCKET", "finisher": "lightning_springboard",
+		"signature": "signature_rocket", "signature_name": "RAYO ROCKET", "finisher": "relampago_swing",
 	},
 	"boulder": {
 		"name": "The Boulder", "tag": "BOULDER",
