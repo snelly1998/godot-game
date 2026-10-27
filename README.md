@@ -262,11 +262,12 @@ so it's all original and free to change.
   and steel chairs CLANG. Effects pan left/right with where they happen.
 - **The crowd** murmurs between moves, cheers big hits, "ooohs" at nasty
   slams and erupts on KOs. It gets louder the fuller either wrestler's meter
-  is (or, without the meter, the more action there's been), and when someone's
-  close to a full meter the whole arena claps and stomps in time.
+  is (and the more action there's been), and when someone's close to a full
+  meter the whole arena claps and stomps in time.
 - **The ring announcer** counts the match in ("Three! Two! One! Go!"), reacts
-  to slams, chair shots, tables and KOs, warns of the last stock, and calls
-  the winner: "That's the match! And your winner... Hurricane Hank!"
+  to slams, chair shots, tables, KOs, signatures and finishers, calls the
+  pin count along with the referee's hand on the mat, kick outs, submissions,
+  tap outs and reversals, warns of the last stock, and calls the winner: "That's the match! And your winner... Hurricane Hank!"
 - **Music:** a menu theme, and an entrance theme for each wrestler that plays
   on character select while your cursor's on them. The winner's theme plays
   them out after the match.

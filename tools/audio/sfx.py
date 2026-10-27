@@ -180,6 +180,16 @@ def rope(v):
     return fade(reverb(x, arena_ir(), 0.1), 0, 0.1)
 
 
+def mat_slap(v):
+    """The referee's hand slapping the canvas for the count."""
+    seed(630 + v)
+    dur = 0.8
+    x = mix(slap(dur, 500, 4000, 0.02) * 1.6,
+            thump(170, 70, dur, 0.06, 2.0) * 0.9,
+            ring_springs(dur, 0.3))
+    return fade(reverb(x, arena_ir(), 0.2), 0, 0.1)
+
+
 def jump(double):
     seed(600 + double)
     dur = 0.22
@@ -388,6 +398,7 @@ def main():
     for v in range(2):
         sounds[f"slam_{v+1}"] = slam(1, v)
         sounds[f"slam_small_{v+1}"] = slam(0, v)
+        sounds[f"mat_slap_{v+1}"] = mat_slap(v)
         sounds[f"chair_hit_{v+1}"] = chair_hit(v)
     sounds["block"] = block()
     sounds["shield_break"] = shield_break()

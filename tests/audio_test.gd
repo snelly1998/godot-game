@@ -53,7 +53,8 @@ func _names_in_scripts() -> Dictionary:
 	for id in Roster.ORDER:
 		found["voice"]["name_" + id] = "roster"
 		found["music"]["theme_" + id] = "roster"
-	for line in ["game", "winner", "ko", "last_stock", "meter_full", "signature", "finisher", "finisher_hit"]:
+	for line in ["game", "winner", "ko", "last_stock", "meter_full", "signature", "finisher", "finisher_hit",
+			"cover", "kick_out", "submission", "tapped", "reversal", "one", "two", "three"]:
 		found["voice"][line] = "match_audio.gd"
 	return found
 
@@ -154,6 +155,15 @@ func _run() -> void:
 	var heat_before: float = ma._action_heat
 	main.p2.receive_hit(main.p1.MOVES["lariat"], main.p1)
 	check(ma._action_heat > heat_before, "a big hit gets the crowd going (%.2f -> %.2f)" % [heat_before, ma._action_heat])
+	audio._voice.stop(); audio._voice_queue.clear()
+	main.p1.pin_count.emit(2)
+	check(audio._voice.playing and audio._voice.stream == load("res://audio/voice/two.ogg"), "the pin count is called out")
+	main.p2.kicked_out.emit()
+	check(audio._voice.stream == load("res://audio/voice/kick_out.ogg"), "a kick out cuts in")
+	main.p1.pin_won.emit()
+	await seconds(1.2)
+	check(ma._game_over and audio._voice.stream in [load("res://audio/voice/game.ogg"), load("res://audio/voice/winner.ogg")],
+			"a 3-count gets the winner announcement")
 	main.queue_free()
 	await wait(2)
 

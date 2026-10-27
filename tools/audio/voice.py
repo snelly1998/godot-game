@@ -56,6 +56,12 @@ LINES = {
     "signature": ("The signature! The finisher is ready!", 0.9),
     "finisher": ("Here it comes!", 0.85),
     "finisher_hit": ("What a finisher!", 0.85),
+    # Pins and submissions.
+    "cover": ("The cover!", 0.85),
+    "kick_out": ("Kicked out!", 0.85),
+    "submission": ("Submission hold! Will they tap?", 0.9),
+    "tapped": ("They tapped out!", 0.85),
+    "reversal": ("Reversal!", 0.85),
 }
 
 

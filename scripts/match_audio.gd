@@ -56,11 +56,22 @@ func _ready() -> void:
 		w.table_broken.connect(func(): _play("table_break", w))
 		w.stock_lost.connect(_on_stock_lost.bind(w))
 		w.eliminated.connect(_on_eliminated.bind(w))
-		# The meter update's signals, when they're there.
-		if w.has_signal("signature_landed"):
-			w.signature_landed.connect(_on_signature.bind(w))
-			w.finisher_started.connect(_on_finisher_started.bind(w))
-			w.finisher_impact.connect(_on_finisher_impact.bind(w))
+		w.signature_landed.connect(_on_signature.bind(w))
+		w.finisher_started.connect(_on_finisher_started.bind(w))
+		w.finisher_impact.connect(_on_finisher_impact.bind(w))
+		# Pins and submissions: the attacker's signals...
+		w.pin_started.connect(_on_pin_started.bind(w))
+		w.pin_count.connect(_on_pin_count.bind(w))
+		w.pin_won.connect(_on_hold_won.bind(w, true))
+		w.submission_started.connect(_on_submission_started.bind(w))
+		w.submission_won.connect(_on_hold_won.bind(w, false))
+		# ...and the one underneath.
+		w.kicked_out.connect(_on_kicked_out.bind(w))
+		w.tapped_out.connect(_on_tapped_out.bind(w))
+		w.reversal.connect(_on_reversal.bind(w))
+		w.springboarded.connect(func():
+			_play("rope", w, -2.0, 1.15)
+			_play("whoosh_medium", w))
 		_was[w] = _snapshot(w)
 	var main := get_parent()
 	if main.has_signal("message_shown"):
@@ -253,10 +264,14 @@ func _on_stock_lost(w: Wrestler) -> void:
 
 
 func _on_eliminated(loser: Wrestler) -> void:
+	_on_match_won(loser.opponent)
+
+
+## The match is over (out of stocks, a 3-count or a tap out).
+func _on_match_won(winner: Wrestler) -> void:
 	if _game_over:
 		return
 	_game_over = true
-	var winner: Wrestler = loser.opponent
 	var lines := ["game", "winner"]
 	if winner and winner.character != "":
 		lines.append("name_" + winner.character)
@@ -271,6 +286,67 @@ func _on_eliminated(loser: Wrestler) -> void:
 		await get_tree().create_timer(2.6).timeout
 		if is_inside_tree():
 			_audio.play_music("theme_" + winner.character)
+
+
+# ------------------------------------------------- pins and submissions
+
+func _on_pin_started(w: Wrestler) -> void:
+	_play("grab", w)
+	_play("land", w, 0.0, 0.8)
+	_audio.announce("cover", 2)
+	_add_heat(0.15)
+
+
+## The referee's hand hits the mat. The crowd counts along, louder each time.
+func _on_pin_count(count: int, w: Wrestler) -> void:
+	_play("mat_slap", w, -3.0 + count * 1.5)
+	_audio.announce(["one", "two", "three"][clampi(count, 1, 3) - 1], 4)
+	_add_heat(0.12 * count)
+	if count == 2:
+		_audio.crowd("gasp", -2.0)
+
+
+func _on_kicked_out(w: Wrestler) -> void:
+	_play("whoosh_heavy", w)
+	_audio.crowd("pop")
+	_audio.announce("kick_out", 5)
+	_add_heat(0.25)
+
+
+func _on_submission_started(w: Wrestler) -> void:
+	_play("grab", w)
+	_play("lift", w, -4.0, 0.7)
+	_audio.crowd("ooh", -2.0)
+	_audio.announce("submission", 2)
+	_add_heat(0.15)
+
+
+func _on_tapped_out(w: Wrestler) -> void:
+	for i in 3:  # Tap, tap, tap.
+		_play("mat_slap", w, -6.0, 1.2)
+		await get_tree().create_timer(0.16).timeout
+		if not is_inside_tree():
+			return
+	_audio.announce("tapped", 5)
+
+
+func _on_reversal(w: Wrestler) -> void:
+	_play("hit_heavy", w)
+	_audio.crowd("pop")
+	_audio.announce("reversal", 5)
+	_add_heat(0.25)
+
+
+func _on_hold_won(w: Wrestler, pinfall: bool) -> void:
+	_audio.crowd("pop", 2.0)
+	if training:
+		_audio.play("bell_end")
+		return
+	if not pinfall:  # main.gd waits a moment on a tap out before ending it.
+		await get_tree().create_timer(0.8).timeout
+		if not is_inside_tree():
+			return
+	_on_match_won(w)
 
 
 func _on_signature(_move_name: String, w: Wrestler) -> void:
