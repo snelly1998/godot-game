@@ -9,7 +9,16 @@ enum Frame { IDLE, WALK_A, WALK_B, RUN, AIR, JAB, LARIAT, UPPERCUT, KICK,
 		ELBOW_DROP, GRAB, HURT, BLOCK, DIZZY, KNEE, BOUNCE, LIE_UP, LIE_DOWN, GETUP,
 		CLINCH, SUPLEX_LIFT, BRIDGE, PRESS_UP, PRESS_THROW, HEADLOCK, DDT_FALL, TOSS, WHIP, CARRIED,
 		BIG_BOOT, HEADBUTT, LEG_SWEEP, STOMP, LEG_DROP, CHAIR_SWING, CLIMB,
-		CHAIR_WINDUP, CHAIR_FOLLOW }
+		CHAIR_WINDUP, CHAIR_FOLLOW, TAUNT,
+		WALK_0, WALK_1, WALK_2, WALK_3, WALK_4, WALK_5, WALK_6, WALK_7,
+		RUN_0, RUN_1, RUN_2, RUN_3, RUN_4, RUN_5, BREATHE,
+		CROUCH, RISE, APEX, FALL, TUCK,
+		JAB_WIND, LARIAT_WIND, UPPERCUT_WIND, BOOT_WIND, HEADBUTT_WIND, SWEEP_WIND,
+		SPEAR_WIND, STOMP_WIND, GRAB_WIND, ELBOW_WIND, KICK_WIND, LEGDROP_WIND }
+
+const WALK_CYCLE := [Frame.WALK_0, Frame.WALK_1, Frame.WALK_2, Frame.WALK_3,
+		Frame.WALK_4, Frame.WALK_5, Frame.WALK_6, Frame.WALK_7]
+const RUN_CYCLE := [Frame.RUN_0, Frame.RUN_1, Frame.RUN_2, Frame.RUN_3, Frame.RUN_4, Frame.RUN_5]
 
 ## The thrower's poses for each throw, as [pose, until this far through].
 ## Past 1.0 is the recovery after the throw lands, which keeps the last pose.
@@ -34,10 +43,31 @@ const MOVE_FRAMES := {
 	"big_boot": Frame.BIG_BOOT, "headbutt": Frame.HEADBUTT, "leg_sweep": Frame.LEG_SWEEP,
 	"stomp": Frame.STOMP, "leg_drop": Frame.LEG_DROP, "chair_shot": Frame.CHAIR_SWING,
 }
-const WALK_FRAME_TIME := 0.12
+## The pose held during each move's startup, before it can hit.
+const WINDUP_FRAMES := {
+	"jab": Frame.JAB_WIND, "flying_elbow": Frame.JAB_WIND,
+	"lariat": Frame.LARIAT_WIND, "running_lariat": Frame.LARIAT_WIND,
+	"uppercut": Frame.UPPERCUT_WIND, "big_boot": Frame.BOOT_WIND, "headbutt": Frame.HEADBUTT_WIND,
+	"leg_sweep": Frame.SWEEP_WIND, "spear": Frame.SPEAR_WIND, "running_spear": Frame.SPEAR_WIND,
+	"stomp": Frame.STOMP_WIND, "grab": Frame.GRAB_WIND, "elbow_drop": Frame.ELBOW_WIND,
+	"dropkick": Frame.KICK_WIND, "rising_knee": Frame.TUCK, "leg_drop": Frame.LEGDROP_WIND,
+}
+const WALK_CYCLE_TIME := 0.64          ## One full walk cycle (both steps) at top speed.
+const RUN_CYCLE_TIME := 0.42           ## One full stride running off the ropes.
+const BREATHE_TIME := 0.7              ## Idle breathing: in, then out.
+const LAND_TIME := 0.09                ## Crouch this long after landing.
+const FLIP_TIME := 0.38                ## A double jump is a front flip this long.
+const APEX_SPEED := 220.0              ## Slower than this up or down = top of the jump.
 
 var wrestler: Wrestler                ## Set by arena.gd.
-var _walk_time: float = 0.0
+var _cycle: float = 0.0               ## 0..1 through the walk or run cycle.
+var _idle_time: float = 0.0
+var _land_left: float = 0.0
+var _flip_left: float = 0.0
+var _was_on_floor: bool = true
+var _last_vy: float = 0.0
+var _last_facing: int = 1
+var _sprite_y: float = 0.0            ## Sprite height that keeps the feet on the mat.
 
 @onready var pivot: Node3D = $Pivot
 @onready var sprite: Sprite3D = $Pivot/Sprite3D
@@ -52,7 +82,9 @@ var _walk_time: float = 0.0
 func _ready() -> void:
 	sprite.texture = wrestler.sprite_sheet
 	sprite.pixel_size *= wrestler.sprite_scale
-	sprite.position.y = 24.0 * sprite.pixel_size - pivot.position.y  # Keep the feet on the mat.
+	_sprite_y = 24.0 * sprite.pixel_size
+	sprite.position.y = _sprite_y - pivot.position.y  # Keep the feet on the mat.
+	_last_facing = wrestler.facing
 	sprite.hframes = Frame.size()
 	tag.text = wrestler.tag
 	tag.modulate = wrestler.body_color.lightened(0.3)
@@ -75,9 +107,15 @@ func _process(delta: float) -> void:
 	position = Arena.to_3d(wrestler.global_position)
 
 	# 2D's y axis points down and 3D's points up, so rotations flip sign.
+	_update_motion(delta)
 	pivot.rotation.z = -wrestler.carry_rotation
+	if _flip_left > 0.0:
+		pivot.rotation.z -= wrestler.facing * TAU * (1.0 - _flip_left / FLIP_TIME)
 	sprite.flip_h = wrestler.facing < 0
 	sprite.frame = _pick_frame(delta)
+	# Squash and stretch ease back to normal, scaled from the feet.
+	sprite.scale = sprite.scale.lerp(Vector3.ONE, 1.0 - exp(-16.0 * delta))
+	sprite.position.y = _sprite_y * sprite.scale.y - pivot.position.y
 
 	var color := Color.WHITE
 	if wrestler.is_flashing():
@@ -108,6 +146,8 @@ func _pick_frame(delta: float) -> int:
 				# Wind up, swing, follow through (matches the chair's arc).
 				var t := wrestler.move_time()
 				return Frame.CHAIR_WINDUP if t < 0.12 else (Frame.CHAIR_SWING if t < 0.24 else Frame.CHAIR_FOLLOW)
+			if wrestler.move_time() < float(Wrestler.MOVES[wrestler.current_move]["startup"]):
+				return WINDUP_FRAMES.get(wrestler.current_move, MOVE_FRAMES.get(wrestler.current_move, Frame.JAB))
 			return MOVE_FRAMES.get(wrestler.current_move, Frame.JAB)
 		Wrestler.State.SHIELD:
 			return Frame.BLOCK
@@ -126,7 +166,10 @@ func _pick_frame(delta: float) -> int:
 					return step[0]
 			return Frame.GRAB
 		Wrestler.State.RUNNING:
-			return Frame.RUN
+			if not wrestler.is_on_floor():
+				return Frame.RISE if wrestler.velocity.y < 0.0 else Frame.FALL
+			_cycle = fposmod(_cycle + delta / RUN_CYCLE_TIME, 1.0)
+			return RUN_CYCLE[int(_cycle * RUN_CYCLE.size()) % RUN_CYCLE.size()]
 		Wrestler.State.KNOCKDOWN:
 			if wrestler.is_bouncing():
 				return Frame.BOUNCE
@@ -136,13 +179,54 @@ func _pick_frame(delta: float) -> int:
 		Wrestler.State.CLIMBING:
 			return Frame.CLIMB
 	if not wrestler.is_on_floor():
-		return Frame.AIR
-	if absf(wrestler.velocity.x) > 20.0:
-		_walk_time += delta
-		var step := int(_walk_time / WALK_FRAME_TIME) % 4
-		return [Frame.WALK_A, Frame.IDLE, Frame.WALK_B, Frame.IDLE][step]
-	_walk_time = 0.0
-	return Frame.IDLE
+		if _flip_left > 0.0:
+			return Frame.TUCK
+		var vy := wrestler.velocity.y
+		if vy < -APEX_SPEED:
+			return Frame.RISE
+		return Frame.APEX if vy < APEX_SPEED else Frame.FALL
+	if _land_left > 0.0:
+		return Frame.CROUCH
+	var speed := absf(wrestler.velocity.x)
+	if speed > 20.0:
+		# Step faster the faster we move, so the feet don't skate.
+		_cycle = fposmod(_cycle + delta / WALK_CYCLE_TIME * clampf(speed / wrestler.run_speed, 0.4, 1.3), 1.0)
+		_idle_time = 0.0
+		return WALK_CYCLE[int(_cycle * WALK_CYCLE.size()) % WALK_CYCLE.size()]
+	# Stopping: finish the current step (to a planted-feet frame) before standing still.
+	var step := int(_cycle * WALK_CYCLE.size()) % 4
+	if step != 0:
+		_cycle = fposmod(_cycle + delta / WALK_CYCLE_TIME, 1.0)
+		return WALK_CYCLE[int(_cycle * WALK_CYCLE.size()) % WALK_CYCLE.size()]
+	_idle_time += delta
+	return Frame.BREATHE if fmod(_idle_time, BREATHE_TIME * 2.0) > BREATHE_TIME else Frame.IDLE
+
+
+## Takeoffs, landings, double-jump flips and turning around. These only
+## change how the sprite looks; the gameplay never waits on them.
+func _update_motion(delta: float) -> void:
+	_land_left = maxf(_land_left - delta, 0.0)
+	_flip_left = maxf(_flip_left - delta, 0.0)
+	var on_floor := wrestler.is_on_floor()
+	var free := wrestler.state == Wrestler.State.NORMAL or wrestler.state == Wrestler.State.RUNNING
+	var vy := wrestler.velocity.y
+	if free and on_floor and not _was_on_floor:
+		_land_left = LAND_TIME
+		_flip_left = 0.0
+		var impact := clampf(_last_vy / wrestler.max_fall_speed, 0.3, 1.0)
+		sprite.scale = Vector3(1.0 + 0.22 * impact, 1.0 - 0.22 * impact, 1.0)
+	elif free and not on_floor and vy < -400.0 and vy < _last_vy - 120.0:
+		# Just jumped: stretch up. A jump that starts in the air is a flip.
+		sprite.scale = Vector3(0.85, 1.18, 1.0)
+		if not _was_on_floor:
+			_flip_left = FLIP_TIME
+	if wrestler.state != Wrestler.State.NORMAL:
+		_flip_left = 0.0
+	if wrestler.facing != _last_facing and free and on_floor:
+		sprite.scale.x = 0.6  # Pivot on the spot instead of snapping round.
+	_last_facing = wrestler.facing
+	_was_on_floor = on_floor
+	_last_vy = vy
 
 
 ## A soft dark blob on whatever is under the wrestler (ring or floor).
