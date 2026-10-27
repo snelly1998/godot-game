@@ -31,7 +31,16 @@ controller (stick/d-pad to move, **A** to pick, **B** to go back).
   - Normal CPUs shield sometimes, mash out of grabs and use the rising knee to get back.
   - Hard CPUs react fast, shield often, mash hard and save the hip toss for when you're at a high %.
 
-Press **Esc** (or **Back** / **Select** on a controller) during a match to go back to the menu.
+Press **Esc** or **P** (or **Start** / **Back** on a controller) during a match to pause. The pause menu has:
+- **Move List**: every move your wrestler has, with your own buttons (the
+  controller's if one is plugged in) and a looping preview of the move with its
+  hitbox drawn in red (grabs in purple, hurtboxes in green, ranges in yellow),
+  plus its startup, active and recovery frames and its damage. In Vs, switch
+  to Player 2's list with the button at the top.
+- **Hitboxes: On/Off** for the match itself.
+- **Restart Match** and **Quit to Menu**.
+- In **Training**: drop a steel chair, table or ladder in front of you, clear
+  them away, turn the random drops off, or reset the bag.
 
 ## Character select
 After Training or **FIGHT!** comes the character select screen. Each human
@@ -67,8 +76,8 @@ Their "best at" moves do extra damage. The stats live in `scripts/roster.gd`.
 | Grab | H | Numpad 3 or / | RB / R1 |
 | Shield (hold) | Shift | Numpad - | LB / L1, LT / L2 or RT / R2 |
 | Finisher (when it's ready; see below) | R | Numpad 5 or L | Y / Triangle |
-| Play again (or reset the bag in Training) | R / Enter | R / Enter | Start / Options |
-| Back to the menu | Esc | Esc | Back / Share |
+| Play again (or reset the bag in Training) | R / Enter | R / Enter | Pause, then Restart Match (or Reset Bag) |
+| Pause (move list, hitboxes, quit) | Esc or P | Esc or P | Start / Options or Back / Share |
 
 Switch Pro and other controllers work too, using the same button positions
 (the bottom face button is strike, like Smash).
@@ -272,6 +281,7 @@ the fight only ever happens on one plane, and 2D physics is simpler and more pre
 | `scenes/menu.tscn` + `scripts/menu.gd` | The main menu and the Vs setup screen. |
 | `scripts/game_settings.gd` | Remembers the menu choices (mode, Human/CPU slots, stocks, which controller is which) between scenes. It's an autoload called `GameSettings`. |
 | `scenes/main.tscn` + `scripts/main.gd` | The match: ring and floor layout, HUD, countdown, KOs, the winner screen, and the Training mode bag and combo counter. |
+| `scripts/pause_menu.gd` | The pause menu: move list with animated hitbox previews (drawn straight from the move data in `wrestler.gd`), the hitbox toggle, and Training's weapon drops. |
 | `scripts/item.gd` + `scripts/item_view.gd` | Chairs, tables and ladders: how they fall, get carried and thrown, and break, plus their 3D sprite. `main.gd` drops them in. |
 | `scripts/cpu_brain.gd` | The computer player. It "presses buttons" for a wrestler, so CPUs use exactly the same moves as people. The `SETTINGS` table at the top holds each difficulty's reaction time, shield and mash chance and mistake rate. |
 | `scenes/wrestler.tscn` + `scripts/wrestler.gd` | One wrestler: movement, every move, grabs, throws, rope bounces, knockback, stocks and respawning. Both players use this scene. |
@@ -287,6 +297,8 @@ the fight only ever happens on one plane, and 2D physics is simpler and more pre
 | `tests/items_test.gd` | Tests chairs (pick up, swing, throw, drop when hit), tables (slammed through) and ladders (climb, dive, height bonus). |
 | `tests/items_showcase.gd` | Records a clip of the items. |
 | `tests/moves_showcase.gd` | Every directional move and air throw, with its input on screen. |
+| `tests/pause_test.gd` | Tests the pause menu: pausing, every move list preview, the hitbox toggle and dropping weapons in Training. |
+| `tests/pause_showcase.gd` | Screenshots (or a clip) of the pause menu and move list. |
 | `tests/demo_match.gd` | A scripted demo match. Record a video of it with `godot --write-movie demo.avi --fixed-fps 60 -s tests/demo_match.gd`. |
 
 ### The ideas worth knowing
