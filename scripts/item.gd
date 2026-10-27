@@ -1,0 +1,255 @@
+class_name Item
+extends Node2D
+## A weapon that drops into the match: a steel chair, a table or a ladder.
+## Like the wrestlers, it lives on the flat 2D plane, and the 3D arena shows
+## it as a pixel sprite (see Arena.add_item_view()).
+##
+##  Chair  - lies folded flat on the mat. Walk up and press grab to pick it
+##           up. Strike swings it (the chair itself is the hitbox), heavy
+##           throws it, grab drops it. It bends out of shape after a few shots.
+##  Table  - stands where it lands. Slam someone (or knock them flat) on top
+##           of it and they go straight through it, which hurts a lot.
+##  Ladder - an A-frame that stands where it lands. Press up next to either
+##           side to climb that leg, then jump off the top. The higher you
+##           dive from, the harder you hit. Hit it enough (a few jabs, or one
+##           dropkick) and it topples over, throwing off whoever's on it.
+
+enum Kind { CHAIR, TABLE, LADDER }
+enum Mode { FALLING, RESTING, CARRIED, THROWN, BROKEN, TOPPLING }
+
+signal toppled                         ## A ladder hit the mat.
+
+## Size on the 2D plane (feet at the bottom middle, like a wrestler).
+## A folding chair, a full-size wrestling table, and an A-frame ladder well over a wrestler's height.
+const SIZES := {Kind.CHAIR: Vector2(55, 55), Kind.TABLE: Vector2(150, 58), Kind.LADDER: Vector2(130, 240)}
+const LADDER_FOOT := 65.0              ## Where a climber starts, out from the middle, on either side.
+const GRAVITY := 1900.0
+const CHAIR_HITS := 4                  ## Chair shots before the chair is wrecked.
+const THROWN_CHAIR := {                ## A thrown chair hits like this.
+	"type": "strike", "damage": 10.0, "base_knockback": 300.0, "knockback_growth": 6.0, "angle": 30.0,
+}
+const TABLE_DAMAGE := 8.0              ## Extra damage for going through a table...
+const TABLE_DOWN_TIME := 0.6           ## ...and extra time lying in the wreckage.
+const LADDER_TOPPLE_DAMAGE := 9.0      ## Damage that knocks a ladder over: three jabs, or one dropkick.
+const LADDER_FALL := {                 ## Thrown off a toppling ladder. More the higher you were.
+	"type": "strike", "damage": 6.0, "base_knockback": 380.0, "knockback_growth": 3.0, "angle": 55.0,
+}
+const LADDER_CRASH := {                ## Standing where a ladder comes down.
+	"type": "strike", "damage": 8.0, "base_knockback": 250.0, "knockback_growth": 4.0, "angle": 60.0,
+}
+
+var kind: Kind = Kind.CHAIR
+var mode: Mode = Mode.FALLING
+var velocity := Vector2.ZERO
+var holder: Wrestler = null            ## Who's carrying it (chairs only).
+var thrower: Wrestler = null           ## Who threw it, so it can't hit them.
+var hits_left: int = CHAIR_HITS
+var spin: float = 0.0                  ## Rotation while flying, for the 3D view.
+var hold_angle: float = 0.0            ## Carried: 0 points straight up, more tips it toward where the holder faces.
+var stages: Array = []                 ## The ring and the floor, to land on. Set by main.gd.
+var _broken_time: float = 0.0
+var shake: float = 0.0                 ## A ladder wobbles for this long after a hit.
+var topple_dir: int = 1                ## Which way a ladder is falling.
+var _ladder_damage: float = 0.0
+var _topple_speed: float = 0.0
+var _toppled_by: Wrestler = null
+
+
+func _ready() -> void:
+	add_to_group("items")
+
+
+func size() -> Vector2:
+	return SIZES[kind]
+
+
+## The top of the ladder, where a climber's feet end up.
+func top_y() -> float:
+	return global_position.y - size().y
+
+
+## Where someone climbing the ladder's leg on `side` (-1 left, 1 right)
+## stands at height `y`. The legs lean in and meet at the top.
+func climb_x(side: int, y: float) -> float:
+	var up := clampf((global_position.y - y) / size().y, 0.0, 1.0)
+	return global_position.x + side * LADDER_FOOT * (1.0 - up)
+
+
+func can_pick_up() -> bool:
+	return kind == Kind.CHAIR and mode == Mode.RESTING
+
+
+func is_standing() -> bool:
+	return mode == Mode.RESTING
+
+
+func _physics_process(delta: float) -> void:
+	match mode:
+		Mode.FALLING, Mode.THROWN:
+			velocity.y += GRAVITY * (0.5 if mode == Mode.THROWN else 1.0) * delta
+			var before := global_position
+			global_position += velocity * delta
+			spin += delta * 12.0 * signf(velocity.x) if mode == Mode.THROWN else 0.0
+			if mode == Mode.THROWN:
+				_check_thrown_hit()
+			var ground := _ground_below(before.y)
+			if velocity.y > 0.0 and not is_nan(ground) and global_position.y >= ground:
+				global_position.y = ground
+				_land()
+			elif global_position.y > 1400.0:
+				queue_free()  # Fell off the edge of the world.
+		Mode.CARRIED:
+			if holder == null or not is_instance_valid(holder):
+				drop()
+				return
+			# In the holder's hands. The grip is the chair's bottom end (the legs).
+			var hold: Array = holder.chair_hold()
+			global_position = holder.global_position + hold[0]
+			hold_angle = hold[1]
+		Mode.TOPPLING:
+			_topple_speed += 9.0 * delta  # Slow to tip, then faster and faster.
+			spin += _topple_speed * delta * topple_dir
+			if absf(spin) >= PI / 2.0:
+				spin = PI / 2.0 * topple_dir
+				_crash()
+		Mode.RESTING:
+			shake = maxf(shake - delta, 0.0)
+		Mode.BROKEN:
+			_broken_time += delta
+			if _broken_time > 0.8:
+				queue_free()
+
+
+## The highest stage surface under us that we were above last frame.
+func _ground_below(previous_y: float) -> float:
+	var best := NAN
+	for s in stages:
+		var block := s as StageBlock
+		if absf(global_position.x - block.global_position.x) > block.width / 2.0:
+			continue
+		var top := block.global_position.y
+		if previous_y <= top + 1.0 and (is_nan(best) or top < best):
+			best = top
+	return best
+
+
+func _land() -> void:
+	velocity = Vector2.ZERO
+	spin = 0.0
+	if mode == Mode.THROWN:
+		thrower = null
+	mode = Mode.RESTING
+
+
+func _check_thrown_hit() -> void:
+	for node in get_tree().get_nodes_in_group("wrestlers"):
+		var w := node as Wrestler
+		if w == thrower or not w.is_in_play():
+			continue
+		var r := Rect2(w.global_position - Vector2(22, 100), Vector2(44, 100))
+		if r.has_point(global_position + Vector2(0, -size().y / 2.0)):
+			var fake_attacker := thrower if thrower else w
+			if w.receive_hit(THROWN_CHAIR, fake_attacker):
+				_use_up_hit()
+				velocity = Vector2(-velocity.x * 0.2, -250.0)
+				mode = Mode.FALLING
+				thrower = null
+			return
+
+
+## Pick up (chairs). Returns true if it worked.
+func pick_up(by: Wrestler) -> bool:
+	if not can_pick_up():
+		return false
+	holder = by
+	mode = Mode.CARRIED
+	return true
+
+
+func drop() -> void:
+	holder = null
+	if mode == Mode.CARRIED:
+		mode = Mode.FALLING
+		velocity = Vector2(0, -100)
+
+
+func throw_from(by: Wrestler) -> void:
+	holder = null
+	thrower = by
+	mode = Mode.THROWN
+	global_position = by.global_position + Vector2(30.0 * by.facing, -60.0)
+	velocity = Vector2(1000.0 * by.facing, -120.0)  # Flat and fast, about half the ring.
+
+
+## A chair shot landed. Chairs only take so many.
+func _use_up_hit() -> void:
+	hits_left -= 1
+	if hits_left <= 0:
+		smash()
+
+
+func chair_shot_landed() -> void:
+	_use_up_hit()
+
+
+## Break apart (a table someone went through, or a wrecked chair).
+func smash() -> void:
+	if holder:
+		holder.lose_item()
+	holder = null
+	mode = Mode.BROKEN
+	_broken_time = 0.0
+	remove_from_group("items")
+
+
+## A strike hit this ladder. Enough of them and over it goes, away from
+## whoever hit it.
+func take_hit(damage: float, from: Wrestler) -> void:
+	if kind != Kind.LADDER or mode != Mode.RESTING:
+		return
+	_ladder_damage += damage
+	shake = 0.25
+	if _ladder_damage >= LADDER_TOPPLE_DAMAGE:
+		_topple(from)
+
+
+func _topple(from: Wrestler) -> void:
+	topple_dir = from.facing
+	_toppled_by = from
+	mode = Mode.TOPPLING
+	spin = 0.0
+	_topple_speed = 0.6
+	# Tip over the far foot: that's where it pivots.
+	global_position.x += topple_dir * LADDER_FOOT * 0.77
+	# Anyone climbing it gets thrown off. The higher up, the more it hurts.
+	for node in get_tree().get_nodes_in_group("wrestlers"):
+		var w := node as Wrestler
+		if w.ladder == self:
+			var height := clampf((global_position.y - w.global_position.y) / size().y, 0.0, 1.0)
+			var hit := LADDER_FALL.duplicate()
+			hit["damage"] = LADDER_FALL["damage"] + 10.0 * height
+			hit["base_knockback"] = LADDER_FALL["base_knockback"] + 250.0 * height
+			w.ladder = null
+			w.state = Wrestler.State.NORMAL
+			w.receive_hit(hit, from)
+
+
+## The ladder hits the mat: anyone standing where it lands gets flattened.
+func _crash() -> void:
+	for node in get_tree().get_nodes_in_group("wrestlers"):
+		var w := node as Wrestler
+		if w == _toppled_by or not w.is_in_play() or not w.is_on_floor():
+			continue
+		var along := (w.global_position.x - global_position.x) * topple_dir
+		if along > 0.0 and along < size().y and absf(w.global_position.y - global_position.y) < 30.0:
+			w.receive_hit(LADDER_CRASH, _toppled_by)
+	toppled.emit()
+	smash()
+	_broken_time = -1.2  # Lie there a moment before fading out.
+
+
+## Is `w` (lying down at their feet position) on top of this table?
+func is_under(w: Wrestler) -> bool:
+	return kind == Kind.TABLE and mode == Mode.RESTING \
+			and absf(w.global_position.x - global_position.x) < size().x / 2.0 + 10.0 \
+			and absf(w.global_position.y - global_position.y) < 40.0

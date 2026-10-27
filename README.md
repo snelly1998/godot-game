@@ -138,6 +138,30 @@ along a path and spun (`_carry_offset()` in `wrestler.gd`) so they stay in the
 thrower's hands. To change a throw's timing, edit its `duration` and
 `recovery` in the `THROWS` table.
 
+## Items: chairs, tables and ladders
+Every 7 to 12 seconds an item drops into the ring (or out on the floor).
+Turn them off with **Items** on the Vs screen.
+
+- **Steel chair:** lies folded flat on the mat. Walk up to it and press
+  **grab** to pick it up. **Strike** winds up and swings it over and down (a
+  big hit, wherever the chair actually lands), **heavy** throws it across the
+  ring, **grab** drops it. It bends after a few shots and then breaks. You
+  drop it if you get hit.
+- **Table:** stands where it lands. Slam someone onto it (suplex, press, DDT,
+  powerbomb, leg sweep, or any hit that knocks them flat) and they go
+  **through the table**: extra damage and extra time on the mat.
+- **Ladder:** an A-frame that stands where it lands. Walk up to either side
+  and press **up** to climb that leg, **up/down** to go up and down, **jump**
+  to dive off the top. **Hit the ladder** (three jabs, or one dropkick) and it
+  topples over: whoever's on it gets thrown off and hurt (worse the higher they
+  were), and anyone it lands on gets flattened.
+
+**The higher you dive from, the harder you hit.** An air attack that lands
+after a long fall does up to 2.5 times the damage, and a big one flattens the
+other wrestler. A normal double jump isn't high enough; you need a ladder.
+Tune it with the `HIGH_DROP_...` and `LADDER_DIVE_BONUS` constants in
+`wrestler.gd`, and the item numbers at the top of `item.gd`.
+
 ## Knockdowns
 Slams (suplex, press, DDT) bounce the other wrestler off the canvas, and they
 stay down **face up or face down**. So does anyone launched hard enough who
@@ -177,6 +201,7 @@ the fight only ever happens on one plane, and 2D physics is simpler and more pre
 | `scenes/menu.tscn` + `scripts/menu.gd` | The main menu and the Vs setup screen. |
 | `scripts/game_settings.gd` | Remembers the menu choices (mode, Human/CPU slots, stocks, which controller is which) between scenes. It's an autoload called `GameSettings`. |
 | `scenes/main.tscn` + `scripts/main.gd` | The match: ring and floor layout, HUD, countdown, KOs, the winner screen, and the Training mode bag and combo counter. |
+| `scripts/item.gd` + `scripts/item_view.gd` | Chairs, tables and ladders: how they fall, get carried and thrown, and break, plus their 3D sprite. `main.gd` drops them in. |
 | `scripts/cpu_brain.gd` | The computer player. It "presses buttons" for a wrestler, so CPUs use exactly the same moves as people. The `SETTINGS` table at the top holds each difficulty's reaction time, shield and mash chance and mistake rate. |
 | `scenes/wrestler.tscn` + `scripts/wrestler.gd` | One wrestler: movement, every move, grabs, throws, rope bounces, knockback, stocks and respawning. Both players use this scene. |
 | `scripts/stage_block.gd` | The 2D ring (with ropes) and ringside floor. Resize them in the Inspector and the 3D ring follows. |
@@ -188,6 +213,8 @@ the fight only ever happens on one plane, and 2D physics is simpler and more pre
 | `tests/sim_test.gd` | An automated test that plays a few moves and checks the results (see below). |
 | `tests/mode_test.gd` | Tests the menu, CPU vs CPU matches, CPUs getting back to the ring, controller mapping and Training mode. |
 | `tests/throw_showcase.gd` | Every throw once, in slow motion. Record it the same way as the demo match. |
+| `tests/items_test.gd` | Tests chairs (pick up, swing, throw, drop when hit), tables (slammed through) and ladders (climb, dive, height bonus). |
+| `tests/items_showcase.gd` | Records a clip of the items. |
 | `tests/moves_showcase.gd` | Every directional move and air throw, with its input on screen. |
 | `tests/demo_match.gd` | A scripted demo match. Record a video of it with `godot --write-movie demo.avi --fixed-fps 60 -s tests/demo_match.gd`. |
 
@@ -217,6 +244,7 @@ From this folder, with Godot on your PATH:
 ```
 godot --headless -s tests/sim_test.gd
 godot --headless -s tests/mode_test.gd
+godot --headless -s tests/items_test.gd
 ```
 
 It plays through walking, double jumps, a jab, a blocked lariat, a grab

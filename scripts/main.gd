@@ -9,6 +9,9 @@ extends Node2D
 @export var respawn_position := Vector2(640, 100)
 @export var bag_sprite_sheet: Texture2D   ## What the training punching bag looks like.
 @export_file("*.tscn") var menu_scene: String = "res://scenes/menu.tscn"
+@export var items_enabled: bool = true         ## Chairs, tables and ladders drop in (menu can turn this off).
+@export var item_spawn_time := Vector2(7.0, 12.0)  ## Seconds between drops (random in this range).
+@export var max_items: int = 2
 
 var _game_over: bool = false
 var _message_id: int = 0  # Lets an old message timer know it's been replaced.
@@ -16,6 +19,7 @@ var _training: bool = false
 var _combo: int = 0
 var _best_combo: int = 0
 var _combo_damage: float = 0.0
+var _item_timer: float = 5.0
 
 @onready var p1: Wrestler = $Gameplay/Player1
 @onready var p2: Wrestler = $Gameplay/Player2
@@ -41,6 +45,13 @@ func _ready() -> void:
 	for w in [p1, p2]:
 		w.got_hit.connect(func(damage: float): arena.camera.add_shake(damage * 0.035))
 		w.slammed.connect(func(strength: float): arena.camera.add_shake(strength / 1200.0))
+		w.high_flying.connect(func(_bonus: float):
+			arena.cheer()
+			_show_message("HIGH FLYER!", 0.7))
+		w.table_broken.connect(func():
+			arena.camera.add_shake(0.6)
+			arena.cheer()
+			_show_message("THROUGH THE TABLE!", 0.9))
 
 	# Hook each wrestler's signals up to its own HUD labels. bind() adds
 	# extra arguments, so one function can serve both players.
@@ -67,6 +78,7 @@ func _apply_settings() -> void:
 		w.slammed.connect(func(strength: float):
 			if w.brain == null: settings.rumble(i, 0.2, minf(strength / 500.0, 1.0), 0.25))
 	_training = settings.mode == settings.Mode.TRAINING
+	items_enabled = items_enabled and settings.items
 	if _training:
 		# Player 2 becomes a punching bag: never moves, never runs out of stocks.
 		p2.brain = CpuBrain.new("bag")
@@ -127,7 +139,8 @@ func _countdown() -> void:
 		$HUD/P2Name.text = "BAG"
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_update_item_spawns(delta)
 	if Input.is_action_just_pressed("menu"):
 		get_tree().change_scene_to_file(menu_scene)
 		return
@@ -139,6 +152,43 @@ func _process(_delta: float) -> void:
 	if Input.is_action_just_pressed("toggle_view"):
 		gameplay.visible = not gameplay.visible
 		arena.visible = not gameplay.visible
+
+
+## Every so often, drop a chair, table or ladder in from above.
+func _update_item_spawns(delta: float) -> void:
+	if not items_enabled or _game_over or not p1.can_act:
+		return
+	_item_timer -= delta
+	if _item_timer > 0.0:
+		return
+	_item_timer = randf_range(item_spawn_time.x, item_spawn_time.y)
+	var items := get_tree().get_nodes_in_group("items")
+	if items.size() >= max_items:
+		return
+	# Chairs are the most common. Only one table and one ladder at a time.
+	var kinds := [Item.Kind.CHAIR, Item.Kind.CHAIR, Item.Kind.TABLE, Item.Kind.LADDER]
+	for it in items:
+		if (it as Item).kind != Item.Kind.CHAIR:
+			kinds.erase((it as Item).kind)
+	var x := randf_range(ring.global_position.x - ring.width / 2.0 + 60.0, ring.global_position.x + ring.width / 2.0 - 60.0)
+	if randf() < 0.25:  # Sometimes it lands out on the ringside floor instead.
+		x = [randf_range(120.0, 260.0), randf_range(1020.0, 1160.0)].pick_random()
+	spawn_item(kinds.pick_random(), Vector2(x, -80.0))
+
+
+## Drop an item into the match at `where` (it falls until it lands).
+func spawn_item(kind: Item.Kind, where: Vector2) -> Item:
+	var it := Item.new()
+	it.kind = kind
+	it.stages = [ring, $Gameplay/Floor]
+	it.position = where
+	gameplay.add_child(it)
+	arena.add_item_view(it)
+	it.toppled.connect(func():
+		arena.camera.add_shake(0.5)
+		arena.cheer()
+		_show_message("TIMBER!", 0.7))
+	return it
 
 
 func _reset_bag() -> void:

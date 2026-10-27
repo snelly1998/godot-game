@@ -105,6 +105,15 @@ POSES = [
                     bkn=(20, 38), bft=(18, 45), fhip=(25, 31), fkn=(32, 34), fft=(35, 45))),
     ("leg_drop",  P(head=(15, 11), neck=(16, 18), hip=(18, 30), bsh=(15, 19), bel=(10, 22), bha=(6, 24), fsh=(17, 19),
                     fel=(12, 24), fha=(8, 28), bhip=(18, 31), bkn=(28, 33), bft=(39, 33), fhip=(19, 31), fkn=(29, 31), fft=(40, 31))),
+    # Weapons and ladders.
+    ("chair_swing", P(head=(26, 11), neck=(25, 18), fel=(30, 15), fha=(36, 16), bel=(29, 16), bha=(35, 17),
+                    bkn=(19, 38), bft=(16, 45), fkn=(29, 38), fft=(32, 45))),
+    ("climb",     P(head=(24, 10), fel=(29, 13), fha=(30, 6), bel=(19, 18), bha=(19, 12),
+                    bkn=(20, 36), bft=(20, 42), fkn=(28, 33), fft=(28, 40), eye=None)),
+    ("chair_windup", P(head=(22, 11), neck=(23, 18), hip=(24, 31), fsh=(24, 19), fel=(21, 11), fha=(16, 13),
+                    bsh=(22, 19), bel=(20, 12), bha=(16, 14), bkn=(21, 38), bft=(19, 45), fkn=(28, 38), fft=(30, 45))),
+    ("chair_follow", P(head=(29, 14), neck=(27, 20), hip=(23, 31), fsh=(27, 21), fel=(31, 23), fha=(36, 25),
+                    bsh=(25, 21), bel=(29, 25), bha=(35, 26), bkn=(17, 38), bft=(13, 45), fkn=(31, 38), fft=(35, 45))),
 ]
 
 def draw(pose, trunks, boots, mask):
@@ -173,3 +182,121 @@ while x < W - 10:
             crowd.putpixel((x + 9, yy), skin + (255,)); crowd.putpixel((x + 10 if x + 10 < W else x + 9, yy), skin + (255,))
     x += random.randint(9, 12)
 crowd.save(f"{OUT}/crowd.png")
+
+
+# Items: steel chair, table, ladder. Each sheet is 2 frames: whole, then broken.
+def item_outline(img):
+    out = img.copy(); px = img.load(); w, h = img.size
+    for y in range(h):
+        for x in range(w):
+            if px[x, y][3] == 0:
+                for dx, dy in ((1,0),(-1,0),(0,1),(0,-1)):
+                    nx, ny = x + dx, y + dy
+                    if 0 <= nx < w and 0 <= ny < h and px[nx, ny][3] > 0:
+                        out.putpixel((x, y), OUTLINE); break
+    return out
+
+def rect(img, x0, y0, x1, y1, col):
+    for y in range(max(0, y0), min(img.size[1], y1 + 1)):
+        for x in range(max(0, x0), min(img.size[0], x1 + 1)):
+            img.putpixel((x, y), col)
+
+def line(img, a, b, col):
+    n = int(max(abs(b[0] - a[0]), abs(b[1] - a[1]))) + 1
+    for i in range(n + 1):
+        t = i / n
+        x, y = int(round(a[0] + (b[0] - a[0]) * t)), int(round(a[1] + (b[1] - a[1]) * t))
+        if 0 <= x < img.size[0] and 0 <= y < img.size[1]:
+            img.putpixel((x, y), col)
+
+STEEL = (172, 178, 190, 255); STEEL_L = (215, 220, 230, 255); STEEL_D = (105, 110, 122, 255)
+TABLE_TOP = (120, 84, 52, 255); TABLE_EDGE = (35, 30, 30, 255); TABLE_D = (85, 58, 36, 255)
+LADDER = (200, 205, 215, 255); LADDER_D = (95, 100, 112, 255)
+
+def item_sheet(name, w, h, drawers, outlined=True):
+    sheet = Image.new("RGBA", (w * len(drawers), h), (0, 0, 0, 0))
+    for i, fn in enumerate(drawers):
+        img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        fn(img)
+        sheet.paste(item_outline(img) if outlined else img, (i * w, 0))
+    sheet.save(f"{OUT}/{name}.png")
+
+# Steel folding chair, the grey kind from every WWE show. 24x24 frames:
+# folded and lying flat on the mat, folded upright (carried, swung, thrown),
+# then the same two once it's been bent out of shape.
+CAP = (40, 40, 46, 255)
+def chair_upright(img, bend=0.0):
+    def dx(y): return int(round(bend * math.sin(y / 23 * math.pi)))
+    for y in range(1, 24):
+        o = dx(y)
+        rect(img, 7 + o, y, 7 + o, y, STEEL_D); rect(img, 16 + o, y, 16 + o, y, STEEL_D)   # leg tubes
+    for y in range(1, 9):                                     # backrest panel, rounded top
+        o = dx(y); x0, x1 = (8, 15) if y == 1 else (7, 16)
+        rect(img, x0 + o, y, x1 + o, y, STEEL_L if y <= 2 else STEEL)
+    for y in range(10, 17):                                   # seat panel, folded flush
+        o = dx(y); rect(img, 8 + o, y, 15 + o, y, STEEL if y > 10 else STEEL_L)
+    o = dx(5); rect(img, 9 + o, 5, 14 + o, 5, STEEL_D)         # stamped groove in the backrest
+    o = dx(20); rect(img, 8 + o, 20, 15 + o, 20, STEEL_D)      # cross bar
+    o = dx(23); img.putpixel((7 + o, 23), CAP); img.putpixel((16 + o, 23), CAP)   # rubber feet
+    if bend:
+        o = dx(12); rect(img, 10 + o, 12, 12 + o, 13, STEEL_D)  # big dent
+def chair_lying(img, bend=0.0):  # Folded, flat on the canvas, seen from just above.
+    def dy(x): return int(round(-bend * 0.6 * math.sin((x - 1) / 21 * math.pi)))
+    for x in range(1, 23):
+        o = dy(x)
+        top = STEEL_L if x < 10 else STEEL                    # backrest end catches the light
+        rect(img, x, 19 + o, x, 20 + o, top)
+        rect(img, x, 21 + o, x, 22 + o, STEEL_D)
+    rect(img, 10, 19 + dy(10), 10, 20 + dy(10), STEEL_D)      # seam between backrest and seat
+    img.putpixel((1, 23 + dy(1)), CAP); img.putpixel((22, 23 + dy(22)), CAP)
+def chair_flat(img): chair_lying(img)
+def chair_folded(img): chair_upright(img)
+def chair_dented(img): chair_upright(img, 2.2)
+def chair_flat_dented(img): chair_lying(img, 2.5)
+
+# Wrestling folding table (60x23): thick top with a black edge, folding metal legs.
+def table(img):
+    rect(img, 0, 2, 59, 5, TABLE_TOP); rect(img, 0, 2, 59, 2, (150, 110, 72, 255))
+    rect(img, 0, 6, 59, 7, TABLE_EDGE)
+    for x0 in (6, 49):
+        line(img, (x0, 8), (x0 - 2, 22), STEEL_D); line(img, (x0 + 4, 8), (x0 + 6, 22), STEEL_D)
+        line(img, (x0 - 1, 15), (x0 + 5, 15), STEEL_D)
+    line(img, (10, 8), (49, 8), STEEL_D)               # brace under the top
+def table_broken(img):  # Snapped in the middle, halves folded in, splinters.
+    line(img, (0, 21), (27, 13), TABLE_TOP); line(img, (0, 22), (27, 14), TABLE_EDGE)
+    line(img, (0, 20), (26, 12), TABLE_TOP)
+    line(img, (32, 13), (59, 21), TABLE_TOP); line(img, (32, 14), (59, 22), TABLE_EDGE)
+    line(img, (33, 12), (59, 20), TABLE_TOP)
+    for x, y in ((28, 11), (30, 9), (29, 13), (31, 12), (27, 10), (33, 10)):
+        img.putpixel((x, y), TABLE_D)
+    line(img, (6, 18), (4, 22), STEEL_D); line(img, (53, 18), (55, 22), STEEL_D)
+
+# Tall A-frame steel ladder (52x96), the kind from a ladder match, side on:
+# two legs, each a ladder you can climb, hinged together at the top.
+def ladder_leg(img, top, foot, rail, rung):
+    ax, ay = top; bx, by = foot
+    length = math.hypot(bx - ax, by - ay)
+    ux, uy = (bx - ax) / length, (by - ay) / length          # down the leg
+    px, py = -uy * 4.5, ux * 4.5                             # across it (half the leg's width)
+    for k in (1.22, -1.22):                                  # dark edge so it shows on a white mat
+        line(img, (ax + px * k, ay + py * k), (bx + px * k, by + py * k), OUTLINE)
+    for k in (1.0, 0.78):                                    # two-pixel-thick side rails
+        line(img, (ax + px * k, ay + py * k), (bx + px * k, by + py * k), rail)
+        line(img, (ax - px * k, ay - py * k), (bx - px * k, by - py * k), rail)
+    d = 8.0
+    while d < length - 3:                                    # rungs straight across the leg
+        cx, cy = ax + ux * d, ay + uy * d
+        line(img, (cx + px * 0.7, cy + py * 0.7), (cx - px * 0.7, cy - py * 0.7), rung)
+        line(img, (cx + px * 0.7 + ux, cy + py * 0.7 + uy), (cx - px * 0.7 + ux, cy - py * 0.7 + uy), OUTLINE)
+        d += 11.0
+def ladder(img):
+    ladder_leg(img, (23, 3), (6, 94), LADDER, LADDER_D)     # left leg
+    ladder_leg(img, (29, 3), (46, 94), LADDER, LADDER_D)    # right leg
+    line(img, (13, 64), (39, 64), LADDER_D)                  # spreader bar
+    rect(img, 18, 0, 34, 4, OUTLINE); rect(img, 19, 1, 33, 3, LADDER_D); rect(img, 19, 1, 33, 1, LADDER)  # top cap
+    for x in (3, 4, 5, 6, 7, 8, 9, 44, 45, 46, 47, 48, 49):  # rubber feet
+        img.putpixel((x, 95), OUTLINE)
+
+item_sheet("item_chair", 24, 24, [chair_flat, chair_folded, chair_dented, chair_flat_dented])
+item_sheet("item_table", 60, 23, [table, table_broken])
+item_sheet("item_ladder", 52, 96, [ladder, ladder], outlined=False)  # Outlines would clog the rungs.

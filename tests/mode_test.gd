@@ -29,6 +29,7 @@ func start_match():
 		if c.name != "GameSettings": c.queue_free()
 	await wait(2)
 	var main = load("res://scenes/main.tscn").instantiate()
+	main.items_enabled = false  # No random chairs falling into scripted tests.
 	root.add_child(main)
 	await wait(1)
 	return main

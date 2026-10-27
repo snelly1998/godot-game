@@ -47,6 +47,13 @@ func setup(ring: StageBlock, ringside_floor: StageBlock, wrestlers: Array) -> vo
 	camera.wrestlers = wrestlers
 
 
+## Show a chair, table or ladder that just dropped into the match.
+func add_item_view(item: Item) -> void:
+	var view := ItemView.new()
+	view.item = item
+	add_child(view)
+
+
 ## Make the crowd jump (on a KO).
 func cheer() -> void:
 	_cheer = 1.0
