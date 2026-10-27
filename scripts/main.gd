@@ -301,7 +301,7 @@ func _bring_out_entrant() -> void:
 	w.can_act = true
 	w._invincible_left = 1.5
 	arena.cheer()
-	_show_message("#%d  %s!" % [i + 1, _display_name(w)], 1.0)
+	_show_message("%s!" % _display_name(w), 1.0)  # The name starts with their number.
 	entrant_entered.emit(w, i + 1)
 
 
