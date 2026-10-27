@@ -11,6 +11,7 @@ const SLOT_TYPES := ["Human", "CPU Easy", "CPU Normal", "CPU Hard"]
 var mode: Mode = Mode.VS
 var slots: Array[String] = ["Human", "Human"]   ## Player 1, Player 2.
 var stocks: int = 3
+var items: bool = true  ## Chairs, tables and ladders drop into the match.
 ## Which controller each player uses: pads[0] is Player 1's. 0 means the
 ## first controller Godot sees, 1 the second, in the order they connected.
 var pads: Array[int] = [0, 1]

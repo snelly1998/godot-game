@@ -105,6 +105,11 @@ POSES = [
                     bkn=(20, 38), bft=(18, 45), fhip=(25, 31), fkn=(32, 34), fft=(35, 45))),
     ("leg_drop",  P(head=(15, 11), neck=(16, 18), hip=(18, 30), bsh=(15, 19), bel=(10, 22), bha=(6, 24), fsh=(17, 19),
                     fel=(12, 24), fha=(8, 28), bhip=(18, 31), bkn=(28, 33), bft=(39, 33), fhip=(19, 31), fkn=(29, 31), fft=(40, 31))),
+    # Weapons and ladders.
+    ("chair_swing", P(head=(24, 11), fsh=(26, 19), fel=(31, 13), fha=(37, 9), bsh=(23, 19), bel=(28, 12), bha=(35, 8),
+                    bkn=(19, 38), bft=(16, 45), fkn=(29, 38), fft=(32, 45))),
+    ("climb",     P(head=(24, 10), fel=(29, 13), fha=(30, 6), bel=(19, 18), bha=(19, 12),
+                    bkn=(20, 36), bft=(20, 42), fkn=(28, 33), fft=(28, 40), eye=None)),
 ]
 
 def draw(pose, trunks, boots, mask):
@@ -173,3 +178,67 @@ while x < W - 10:
             crowd.putpixel((x + 9, yy), skin + (255,)); crowd.putpixel((x + 10 if x + 10 < W else x + 9, yy), skin + (255,))
     x += random.randint(9, 12)
 crowd.save(f"{OUT}/crowd.png")
+
+
+# Items: steel chair, table, ladder. Each sheet is 2 frames: whole, then broken.
+def item_outline(img):
+    out = img.copy(); px = img.load(); w, h = img.size
+    for y in range(h):
+        for x in range(w):
+            if px[x, y][3] == 0:
+                for dx, dy in ((1,0),(-1,0),(0,1),(0,-1)):
+                    nx, ny = x + dx, y + dy
+                    if 0 <= nx < w and 0 <= ny < h and px[nx, ny][3] > 0:
+                        out.putpixel((x, y), OUTLINE); break
+    return out
+
+def rect(img, x0, y0, x1, y1, col):
+    for y in range(max(0, y0), min(img.size[1], y1 + 1)):
+        for x in range(max(0, x0), min(img.size[0], x1 + 1)):
+            img.putpixel((x, y), col)
+
+def line(img, a, b, col):
+    n = int(max(abs(b[0] - a[0]), abs(b[1] - a[1]))) + 1
+    for i in range(n + 1):
+        t = i / n
+        x, y = int(round(a[0] + (b[0] - a[0]) * t)), int(round(a[1] + (b[1] - a[1]) * t))
+        if 0 <= x < img.size[0] and 0 <= y < img.size[1]:
+            img.putpixel((x, y), col)
+
+STEEL = (170, 175, 185, 255); STEEL_D = (110, 115, 125, 255)
+WOOD = (150, 100, 60, 255); WOOD_D = (100, 65, 40, 255)
+YELLOW = (230, 190, 40, 255); YELLOW_D = (170, 130, 20, 255)
+
+def item_sheet(name, w, h, draw_whole, draw_broken):
+    sheet = Image.new("RGBA", (w * 2, h), (0, 0, 0, 0))
+    for i, fn in enumerate((draw_whole, draw_broken)):
+        img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        fn(img)
+        sheet.paste(item_outline(img), (i * w, 0))
+    sheet.save(f"{OUT}/{name}.png")
+
+def chair(img):  # Side view, facing right: backrest on the left.
+    rect(img, 2, 1, 4, 10, STEEL); rect(img, 2, 10, 12, 11, STEEL)  # back + seat
+    line(img, (3, 11), (2, 17), STEEL_D); line(img, (11, 11), (12, 17), STEEL_D)
+    line(img, (4, 11), (10, 17), STEEL_D)  # cross brace
+def chair_bent(img):
+    line(img, (2, 6), (6, 12), STEEL); line(img, (3, 6), (7, 12), STEEL)
+    rect(img, 6, 12, 12, 13, STEEL)
+    line(img, (6, 13), (4, 17), STEEL_D); line(img, (12, 13), (13, 17), STEEL_D)
+def table(img):
+    rect(img, 1, 3, 38, 5, WOOD); rect(img, 1, 6, 38, 6, WOOD_D)
+    for x in (4, 35):
+        line(img, (x, 7), (x, 15), STEEL_D)
+def table_broken(img):
+    line(img, (1, 14), (17, 9), WOOD); line(img, (1, 15), (17, 10), WOOD_D)
+    line(img, (22, 10), (38, 14), WOOD); line(img, (22, 11), (38, 15), WOOD_D)
+    line(img, (19, 12), (20, 13), WOOD_D)
+def ladder(img):
+    for x in (2, 15):
+        rect(img, x, 0, x + 1, 79, YELLOW)
+    for y in range(4, 79, 8):
+        rect(img, 4, y, 14, y + 1, YELLOW_D)
+
+item_sheet("item_chair", 14, 18, chair, chair_bent)
+item_sheet("item_table", 40, 16, table, table_broken)
+item_sheet("item_ladder", 18, 80, ladder, ladder)

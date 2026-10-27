@@ -8,7 +8,7 @@ extends Node3D
 enum Frame { IDLE, WALK_A, WALK_B, RUN, AIR, JAB, LARIAT, UPPERCUT, KICK,
 		ELBOW_DROP, GRAB, HURT, BLOCK, DIZZY, KNEE, BOUNCE, LIE_UP, LIE_DOWN, GETUP,
 		CLINCH, SUPLEX_LIFT, BRIDGE, PRESS_UP, PRESS_THROW, HEADLOCK, DDT_FALL, TOSS, WHIP, CARRIED,
-		BIG_BOOT, HEADBUTT, LEG_SWEEP, STOMP, LEG_DROP }
+		BIG_BOOT, HEADBUTT, LEG_SWEEP, STOMP, LEG_DROP, CHAIR_SWING, CLIMB }
 
 ## The thrower's poses for each throw, as [pose, until this far through].
 ## Past 1.0 is the recovery after the throw lands, which keeps the last pose.
@@ -31,7 +31,7 @@ const MOVE_FRAMES := {
 	"elbow_drop": Frame.ELBOW_DROP, "dropkick": Frame.KICK,
 	"rising_knee": Frame.KNEE, "spear": Frame.RUN, "running_spear": Frame.RUN,
 	"big_boot": Frame.BIG_BOOT, "headbutt": Frame.HEADBUTT, "leg_sweep": Frame.LEG_SWEEP,
-	"stomp": Frame.STOMP, "leg_drop": Frame.LEG_DROP,
+	"stomp": Frame.STOMP, "leg_drop": Frame.LEG_DROP, "chair_shot": Frame.CHAIR_SWING,
 }
 const WALK_FRAME_TIME := 0.12
 
@@ -126,6 +126,8 @@ func _pick_frame(delta: float) -> int:
 			return Frame.LIE_UP if wrestler.down_face_up else Frame.LIE_DOWN
 		Wrestler.State.GETUP:
 			return Frame.GETUP
+		Wrestler.State.CLIMBING:
+			return Frame.CLIMB
 	if not wrestler.is_on_floor():
 		return Frame.AIR
 	if absf(wrestler.velocity.x) > 20.0:

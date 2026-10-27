@@ -84,6 +84,7 @@ func elbow_drop(a: Wrestler, b: Wrestler) -> void:
 
 func _initialize() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
+	main.items_enabled = false  # No random chairs falling into scripted tests.
 	root.add_child(main)
 	p1 = main.get_node("Gameplay/Player1"); p2 = main.get_node("Gameplay/Player2")
 	p1.show_hitboxes = false; p2.show_hitboxes = false

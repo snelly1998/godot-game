@@ -69,6 +69,8 @@ func think(me: Wrestler, _delta: float) -> void:
 					_cooldown = _cfg["think"]
 		Wrestler.State.NORMAL, Wrestler.State.RUNNING:
 			_neutral(me, foe)
+		Wrestler.State.CLIMBING:
+			_tap("jump")  # CPUs don't do ladder dives (yet): hop off.
 
 
 func _neutral(me: Wrestler, foe: Wrestler) -> void:
@@ -119,6 +121,22 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	if not foe_striking:
 		_saw_attack = false
 
+	# Grab a chair lying nearby while they're far away.
+	if me.item == null and absf(dx) > 110.0 and me.is_on_floor():
+		var chair := me._nearest_item(Item.Kind.CHAIR, minf(absf(dx), 220.0))
+		if chair:
+			var cdx := chair.global_position.x - me.global_position.x
+			if absf(cdx) < Wrestler.PICKUP_RANGE - 10.0:
+				_tap("grab")
+			else:
+				_hold("right" if cdx > 0.0 else "left", 2)
+			return
+	# Carrying a chair and they're far off: throw it at them sometimes.
+	if me.item and absf(dx) > 220.0 and absf(dx) < 480.0 and absf(foe.global_position.y - me.global_position.y) < 30.0 \
+			and signf(dx) == me.facing and randf() < 0.03:
+		_tap("heavy")
+		return
+
 	# 4. Get in range.
 	if absf(dx) > ATTACK_RANGE:
 		_hold(toward, 2)
@@ -138,6 +156,9 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	# "toward" when we want a side move (or need to turn around).
 	if signf(dx) != me.facing:
 		_hold(toward, 2)
+	if me.item:
+		_tap("attack")  # Chair shot!
+		return
 	if foe.is_lying():
 		if absf(dx) < 60.0 and randf() < 0.5:
 			_hold("down", 3)

@@ -11,6 +11,7 @@ var _main_page: VBoxContainer
 var _vs_page: VBoxContainer
 var _slot_buttons: Array[Button] = []
 var _stocks_button: Button
+var _items_button: Button
 var _pads_button: Button
 var _pads_label: Label
 
@@ -34,10 +35,12 @@ func _ready() -> void:
 	_button(_main_page, "Quit", func(): get_tree().quit())
 
 	_vs_page = _page()
-	_vs_page.position.y = 230
+	_vs_page.position.y = 205
+	_vs_page.add_theme_constant_override("separation", 8)  # Seven buttons: pack them tighter.
 	for i in 2:
 		_slot_buttons.append(_button(_vs_page, "", _cycle_slot.bind(i)))
 	_stocks_button = _button(_vs_page, "", _cycle_stocks)
+	_items_button = _button(_vs_page, "", _toggle_items)
 	_pads_button = _button(_vs_page, "", _swap_pads)
 	_button(_vs_page, "FIGHT!", _on_fight)
 	_button(_vs_page, "Back", _show_main)
@@ -96,6 +99,11 @@ func _swap_pads() -> void:
 	_refresh()
 
 
+func _toggle_items() -> void:
+	GameSettings.items = not GameSettings.items
+	_refresh()
+
+
 func _cycle_stocks() -> void:
 	GameSettings.stocks = GameSettings.stocks % 5 + 1
 	_refresh()
@@ -105,6 +113,7 @@ func _refresh() -> void:
 	for i in 2:
 		_slot_buttons[i].text = "Player %d:  %s" % [i + 1, GameSettings.slots[i]]
 	_stocks_button.text = "Stocks:  %d" % GameSettings.stocks
+	_items_button.text = "Items:  %s" % ("On" if GameSettings.items else "Off")
 	_pads_button.text = "Controllers:  P1 = Pad %d,  P2 = Pad %d" % [GameSettings.pads[0] + 1, GameSettings.pads[1] + 1]
 	var pads := Input.get_connected_joypads()
 	if pads.is_empty():

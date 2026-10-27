@@ -26,6 +26,8 @@ signal stock_lost
 signal eliminated  ## Emitted when the last stock is gone.
 signal got_hit(damage: float)  ## The 3D camera shakes on this.
 signal slammed(strength: float)  ## Hit the canvas: dust, rope rattle, camera shake.
+signal high_flying(bonus: float)  ## Landed a dive from way up high (main.gd cheers).
+signal table_broken  ## Went through a table.
 
 ## Everything a wrestler can be doing. Only one at a time, which keeps the
 ## logic easy to follow: each state has its own _state_*() function below.
@@ -43,6 +45,7 @@ enum State {
 	GRABBED,     ## Being held or thrown by the opponent.
 	RESPAWNING,  ## Lost a stock, waiting to come back.
 	OUT,         ## No stocks left.
+	CLIMBING,    ## On a ladder. Up/down to climb, jump to dive off.
 }
 
 # @export variables show up in the Inspector, so you can tweak each wrestler
@@ -137,6 +140,11 @@ const MOVES := {
 		"damage": 9.0, "base_knockback": 300.0, "knockback_growth": 5.0, "angle": 20.0,
 		"hitbox_offset": Vector2(36, -36), "hitbox_size": Vector2(50, 40),
 		"lunge": 150.0,
+	},
+	"chair_shot": {  # Strike while carrying a steel chair. Ouch.
+		"type": "strike", "startup": 0.14, "active": 0.10, "recovery": 0.30,
+		"damage": 13.0, "base_knockback": 330.0, "knockback_growth": 7.0, "angle": 35.0,
+		"hitbox_offset": Vector2(44, -70), "hitbox_size": Vector2(56, 44),
 	},
 	"grab": {  # Grab: short reach, but beats shields.
 		"type": "grab", "startup": 0.08, "active": 0.10, "recovery": 0.35,
@@ -254,6 +262,16 @@ const ROPE_BOUNCE := 0.8              ## How much speed a knocked-back wrestler 
 const ROPE_BREAK_SPEED := 750.0       ## Launched faster than this? You fly over the ropes.
 const RUN_TIME := 2.0                 ## Running gives out after this long.
 const WHIP_RECOVER_TIME := 0.7        ## Whipped wrestlers regain control this long after the rebound.
+const PICKUP_RANGE := 48.0            ## How close you need to be to pick up a chair.
+const LADDER_RANGE := 30.0            ## How close to a ladder you need to be to climb it.
+const CLIMB_SPEED := 170.0
+## Dives from high up hit harder. Falling further than HIGH_DROP_START before
+## your air attack lands adds damage, up to HIGH_DROP_MAX_BONUS times more.
+## (A normal double jump never gets that high, so this is for ladder dives.)
+const HIGH_DROP_START := 150.0
+const HIGH_DROP_FULL := 150.0         ## Fall this much more for the full height bonus.
+const LADDER_DIVE_BONUS := 0.5        ## Extra for diving off a ladder at all.
+const HIGH_DROP_MAX_BONUS := 1.5
 
 var state: State = State.NORMAL
 var percent: float = 0.0
@@ -267,6 +285,10 @@ var ring: StageBlock                    ## The ring with the ropes. Set by main.
 ## or gamepad (see cpu_brain.gd). Set by main.gd from the menu choices.
 var brain: CpuBrain = null
 var last_hit_was_combo: bool = false    ## Were we already reeling when hit? (training combo counter)
+var item: Item = null                   ## The chair we're carrying, if any.
+var ladder: Item = null                 ## The ladder we're on (CLIMBING).
+var _air_peak_y: float = 0.0          ## Highest point of this trip into the air (smallest y).
+var _ladder_dive: bool = false        ## Jumped off a ladder and haven't landed yet.
 
 var _jumps_left: int = MAX_JUMPS
 var _fast_falling: bool = false
@@ -317,6 +339,8 @@ func _ready() -> void:
 	# shape resource. Make our own copy so resizing ours doesn't resize theirs.
 	hitbox_shape.shape = hitbox_shape.shape.duplicate()
 	hurtbox_shape.shape = hurtbox_shape.shape.duplicate()  # Same story: it shrinks when lying down.
+	add_to_group("wrestlers")  # Thrown chairs look for us here.
+	_air_peak_y = global_position.y
 
 
 func _physics_process(delta: float) -> void:
@@ -333,7 +357,7 @@ func _physics_process(delta: float) -> void:
 	if brain:
 		brain.think(self, delta)  # The CPU decides which "buttons" to hold this frame.
 
-	if state != State.GRABBED:
+	if state != State.GRABBED and state != State.CLIMBING:
 		_apply_gravity(delta)
 
 	var previous_x := global_position.x
@@ -348,14 +372,22 @@ func _physics_process(delta: float) -> void:
 		State.HOLDING: _state_holding(delta)
 		State.THROWING: _state_throwing(delta)
 		State.GRABBED: _state_grabbed()
+		State.CLIMBING: _state_climbing()
 
 	# The holder moves us around while we're grabbed, so skip physics then.
 	if state != State.GRABBED:
 		move_and_slide()
+		# Remember where each fall starts (kept through an air attack's landing).
+		if (is_on_floor() and state != State.ATTACK) or state == State.CLIMBING:
+			_air_peak_y = global_position.y
+		else:
+			_air_peak_y = minf(_air_peak_y, global_position.y)
 		if is_on_floor():
 			_jumps_left = MAX_JUMPS
 			_fast_falling = false
 			_rising_knee_used = false
+			if state != State.ATTACK:
+				_ladder_dive = false
 		# Launched hard and didn't do anything before landing? Splat.
 		var landed := is_on_floor() and not _was_on_floor
 		_was_on_floor = is_on_floor()
@@ -395,6 +427,24 @@ func _state_normal(delta: float) -> void:
 		state = State.SHIELD
 		return
 
+	# Carrying a chair: strike swings it, heavy throws it, grab drops it.
+	if item:
+		if _just_pressed("attack"):
+			_start_move("chair_shot")
+		elif _just_pressed("heavy"):
+			item.throw_from(self)
+			item = null
+		elif _just_pressed("grab"):
+			lose_item()
+		return
+
+	# Next to a ladder: press up to climb it.
+	if is_on_floor() and _just_pressed("up") and not _pressed("attack") and not _pressed("heavy"):
+		var l := _nearest_item(Item.Kind.LADDER, LADDER_RANGE)
+		if l:
+			_start_climbing(l)
+			return
+
 	# Pick a move from the button and the direction being held, like Smash:
 	# neutral, side, up or down each give a different move.
 	var aim := _aim()
@@ -416,7 +466,72 @@ func _state_normal(delta: float) -> void:
 		else:
 			_start_move("dropkick")
 	elif _just_pressed("grab") and is_on_floor():
-		_start_move("grab")
+		var chair := _nearest_item(Item.Kind.CHAIR, PICKUP_RANGE)
+		if chair and chair.pick_up(self):
+			item = chair  # Grab next to a chair picks it up.
+		else:
+			_start_move("grab")
+
+
+## The closest standing item of a kind within `reach` of our feet, or null.
+func _nearest_item(kind: Item.Kind, reach: float) -> Item:
+	var best: Item = null
+	var best_d := reach
+	for node in get_tree().get_nodes_in_group("items"):
+		var it := node as Item
+		if it.kind != kind or not it.is_standing():
+			continue
+		if absf(it.global_position.y - global_position.y) > 30.0:
+			continue
+		var d := absf(it.global_position.x - global_position.x)
+		if d <= best_d:
+			best = it
+			best_d = d
+	return best
+
+
+## Let go of the chair we're carrying (it drops where we are).
+func lose_item() -> void:
+	if item:
+		var it := item
+		item = null
+		it.drop()
+
+
+func _start_climbing(l: Item) -> void:
+	ladder = l
+	state = State.CLIMBING
+	velocity = Vector2.ZERO
+	global_position.x = l.global_position.x
+
+
+## On a ladder: climb with up/down, jump (or attack) to leap off the top.
+func _state_climbing() -> void:
+	velocity = Vector2.ZERO
+	if ladder == null or not is_instance_valid(ladder) or not ladder.is_standing():
+		_leave_ladder(0.0)
+		return
+	if not can_act:
+		return
+	var dir := _input_dir()
+	if dir != 0.0:
+		facing = 1 if dir > 0.0 else -1
+	var climb := (1.0 if _pressed("down") else 0.0) - (1.0 if _pressed("up") else 0.0)
+	var y := global_position.y + climb * CLIMB_SPEED * get_physics_process_delta_time()
+	global_position = Vector2(ladder.global_position.x, clampf(y, ladder.top_y(), ladder.global_position.y))
+	if _just_pressed("jump") or _just_pressed("attack") or _just_pressed("heavy"):
+		_leave_ladder(jump_velocity)  # Dive! Then pick an air attack.
+	elif climb > 0.0 and global_position.y >= ladder.global_position.y - 1.0:
+		_leave_ladder(0.0)  # Climbed back down.
+
+
+func _leave_ladder(jump: float) -> void:
+	ladder = null
+	state = State.NORMAL
+	velocity = Vector2(facing * 140.0 if jump != 0.0 else 0.0, jump)
+	_jumps_left = 1  # Still have the double jump.
+	_air_peak_y = global_position.y
+	_ladder_dive = jump != 0.0
 
 
 ## Which way the stick is pushed, for picking moves. Up and down win over
@@ -520,10 +635,37 @@ func _check_hitbox() -> void:
 			if target.can_be_grabbed():
 				_start_holding(target)
 				_move_connected = true
-		elif target.receive_hit(_move, self):
-			_hitlag_left = HITLAG + float(_move["damage"]) * 0.004
-			_move_connected = true
+		else:
+			var move := _move
+			var bonus := _high_drop_bonus()
+			if bonus > 0.0:
+				# Dove from way up high: hit much harder.
+				move = _move.duplicate()
+				move["damage"] = float(_move["damage"]) * (1.0 + bonus)
+				move["base_knockback"] = float(_move["base_knockback"]) * (1.0 + bonus * 0.3)
+			if target.receive_hit(move, self):
+				_hitlag_left = HITLAG + float(move["damage"]) * 0.004
+				_move_connected = true
+				if current_move == "chair_shot" and item:
+					item.chair_shot_landed()
+				if bonus > 0.0:
+					high_flying.emit(bonus)
+					if bonus >= 0.6 and target.state == State.HITSTUN:
+						# A big splash flattens them.
+						target._knock_down(true, Vector2(facing * 80.0, -300.0))
 		return
+
+
+## 0 for an ordinary hit, more the further we've fallen since the top of our
+## jump (off a ladder, say) before an air attack lands.
+func _high_drop_bonus() -> float:
+	if is_on_floor() and current_move != "elbow_drop" and current_move != "leg_drop":
+		return 0.0
+	var drop := global_position.y - _air_peak_y
+	var bonus := clampf((drop - HIGH_DROP_START) / HIGH_DROP_FULL, 0.0, 1.0) * HIGH_DROP_MAX_BONUS
+	if _ladder_dive:
+		bonus += LADDER_DIVE_BONUS
+	return minf(bonus, HIGH_DROP_MAX_BONUS)
 
 
 func _state_shield(delta: float) -> void:
@@ -774,6 +916,8 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 	percent += damage
 	percent_changed.emit(percent)
 	got_hit.emit(damage)
+	lose_item()  # Getting hit makes you drop your chair.
+	ladder = null
 
 	# The core Smash formula: more percent = more knockback.
 	var knockback: float = (float(move["base_knockback"])
@@ -844,6 +988,20 @@ func _knock_down(face_up: bool, bounce: Vector2) -> void:
 	# The core rule: the more damage you've taken, the longer you stay down.
 	_down_left = minf(DOWN_TIME + percent * DOWN_TIME_PER_PERCENT, DOWN_TIME_MAX)
 	_set_lying(true)
+	lose_item()
+	ladder = null
+	# Landed on a table? Straight through it.
+	for node in get_tree().get_nodes_in_group("items"):
+		var table := node as Item
+		if table.is_under(self):
+			table.smash()
+			percent += Item.TABLE_DAMAGE
+			percent_changed.emit(percent)
+			got_hit.emit(Item.TABLE_DAMAGE)
+			_down_left += Item.TABLE_DOWN_TIME
+			velocity.y = minf(velocity.y, -150.0)  # Less bounce: you're in the wreckage.
+			table_broken.emit()
+			break
 	slammed.emit(absf(bounce.y))
 	if ring:
 		ring.shake_ropes()
@@ -1025,6 +1183,8 @@ func _lose_stock() -> void:
 	stocks_changed.emit(stocks)
 	stock_lost.emit()
 	velocity = Vector2.ZERO
+	lose_item()
+	ladder = null
 	if stocks <= 0:
 		state = State.OUT
 		eliminated.emit()
