@@ -18,7 +18,9 @@ const SETTINGS := {
 const ATTACK_RANGE := 70.0
 
 var difficulty: String
+var match_type: String = "standard"  ## Set by main.gd: "tag", "rumble" and "cash" change the plan.
 var _cfg: Dictionary
+var _wants_tag: bool = false  ## Tag team: heading to our corner to tag out.
 var _held := {}            ## action -> frames left to hold it.
 var _was_held := {}        ## What was held last frame, for "just pressed".
 var _queue: Array = []     ## Planned presses: [frames_from_now, action, hold_frames].
@@ -72,7 +74,7 @@ func think(me: Wrestler, _delta: float) -> void:
 		Wrestler.State.NORMAL, Wrestler.State.RUNNING:
 			_neutral(me, foe)
 		Wrestler.State.CLIMBING:
-			_tap("jump")  # CPUs don't do ladder dives (yet): hop off.
+			_climb(me)
 
 
 func _neutral(me: Wrestler, foe: Wrestler) -> void:
@@ -97,14 +99,20 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 			_tap("jump")
 			_plan(14, "jump", 2)
 		return
-	# They went outside the ring: roll under the ropes after them.
-	if in_ring_x and not foe_in_ring_x and me.is_on_floor():
+	# They went outside the ring: roll under the ropes after them. (Not in
+	# Over the Top: whoever's outside is out, or still on their way in.)
+	if in_ring_x and not foe_in_ring_x and me.is_on_floor() and match_type != "rumble":
 		_hold(toward, 3)
 		_hold("down", 3)
 		return
 
+	if match_type == "tag" and _tag_plan(me):
+		return
+	if match_type == "cash" and _cash_plan(me, foe, dx):
+		return
+
 	# They're down and we're next to them: go for the pin or a submission.
-	if foe.state == Wrestler.State.KNOCKDOWN and foe._down_on_mat and absf(dx) < Wrestler.PIN_RANGE - 10.0 \
+	if me.pins_allowed and foe.state == Wrestler.State.KNOCKDOWN and foe._down_on_mat and absf(dx) < Wrestler.PIN_RANGE - 10.0 \
 			and me.is_on_floor() and _cooldown <= 0 and randf() < 0.5:
 		if foe.percent > 80.0 and randf() < 0.6:
 			_hold("down", 3)  # Pin: more likely to stick at high %.
@@ -213,17 +221,121 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 
 ## Ground throws are on buttons: strike German suplex, heavy DDT, grab Irish
 ## whip, finisher gorilla press, shield hip toss.
-func _pick_throw(_me: Wrestler, foe: Wrestler) -> String:
+func _pick_throw(me: Wrestler, foe: Wrestler) -> String:
+	if match_type == "rumble" and foe.percent >= 25.0 and randf() > float(_cfg["mistakes"]):
+		# Toss them toward the nearest ropes: the hip toss throws forward,
+		# the German suplex behind us.
+		return "shield" if _rope_ahead(me) else "attack"
 	if _cfg["smart"] and foe.percent >= 110.0:
 		return "shield"  # Hip toss: the throw that can win a ring-out.
 	return ["attack", "heavy", "grab", "finisher", "shield"].pick_random()
 
 
 ## Air throws: strike air suplex, heavy powerbomb, grab air toss, finisher sky toss.
-func _pick_air_throw(_me: Wrestler, foe: Wrestler) -> String:
+func _pick_air_throw(me: Wrestler, foe: Wrestler) -> String:
+	if match_type == "rumble" and _rope_ahead(me):
+		return "grab"  # Air toss, over the top rope.
 	if _cfg["smart"] and foe.percent >= 100.0:
 		return "grab"  # Air toss: hurl them out of the ring.
 	return ["attack", "heavy", "grab", "finisher"].pick_random()
+
+
+## Are the ropes we're facing nearer than the ones behind us?
+func _rope_ahead(me: Wrestler) -> bool:
+	var to_right := me.ring.rope_right() - me.global_position.x
+	var to_left := me.global_position.x - me.ring.rope_left()
+	return (to_right < to_left) == (me.facing == 1)
+
+
+## Tag team: tired (high %) with a fresher partner on the apron? Walk to our
+## corner and tag them in. Returns true while busy doing that.
+func _tag_plan(me: Wrestler) -> bool:
+	var p := me.partner
+	if p == null or p.state != Wrestler.State.APRON:
+		_wants_tag = false
+		return false
+	if not _wants_tag:
+		var tired := me.percent > 60.0 and me.percent > p.percent + 35.0
+		if not tired or randf() > 0.03:
+			return false
+		_wants_tag = true
+	if not me.is_on_floor():
+		return false
+	if me._foe_within(Wrestler.PICKUP_RANGE + 20.0):
+		return false  # They're on us: fight them off first.
+	if me.can_tag():
+		_tap("grab")
+		_wants_tag = false
+		return true
+	_hold("right" if me.apron_spot().x > me.global_position.x else "left", 2)
+	return true
+
+
+## Cash Grab: get to the ladder under the briefcase and climb it, or stop
+## whoever's climbing it. Returns true while busy with the ladder.
+func _cash_plan(me: Wrestler, foe: Wrestler, dx: float) -> bool:
+	var ladder := _briefcase_ladder(me)
+	if ladder == null or not me.is_on_floor() or me.item:
+		return false
+	# Anyone at all on the ladder comes first, not just whoever's nearest.
+	var climber: Wrestler = null
+	for w in me.foes():
+		if w.state == Wrestler.State.CLIMBING and w.ladder == ladder:
+			climber = w
+	var foe_climbing := climber != null
+	if climber:
+		foe = climber
+	var foe_busy := foe.is_lying() or foe.state in [Wrestler.State.HITSTUN, Wrestler.State.DIZZY,
+			Wrestler.State.RESPAWNING, Wrestler.State.GETUP]
+	if not foe_climbing and not foe_busy and absf(dx) < 160.0:
+		return false  # Deal with them first.
+	var lx := ladder.global_position.x - me.global_position.x
+	var on_ring := absf(me.global_position.y - ladder.global_position.y) < 10.0
+	if not on_ring:
+		return false  # Get back in the ring first (handled above).
+	if absf(lx) > Wrestler.LADDER_RANGE - 15.0:
+		_hold("right" if lx > 0.0 else "left", 2)
+		return true
+	if _cooldown > 0:
+		return true
+	_cooldown = _cfg["think"]
+	if foe_climbing and foe.global_position.y < ladder.global_position.y - 130.0 and randf() < 0.45:
+		# They're nearly at the top: knock the ladder over.
+		if signf(lx) != me.facing:
+			_hold("right" if lx > 0.0 else "left", 2)
+		_tap("attack")
+	else:
+		_tap("up")  # Climb!
+	return true
+
+
+## On a ladder (or a turnbuckle). In the Cash Grab: climb, punch anyone on
+## the other side, and pull the briefcase down. Otherwise hop off.
+func _climb(me: Wrestler) -> void:
+	var ladder := me.ladder
+	if me.briefcase == null or ladder == null or ladder.kind != Item.Kind.LADDER:
+		_tap("jump")  # CPUs don't do ladder dives (yet): hop off.
+		return
+	if me._rival_on_ladder() and _cooldown <= 0:
+		_cooldown = _cfg["think"]
+		_tap("attack")
+	elif me.can_reach_briefcase():
+		if randf() > float(_cfg["mistakes"]) * 0.3:
+			_hold("grab", 3)
+	elif me.global_position.y > ladder.top_y() + 1.0:
+		_hold("up", 3)
+	else:
+		_tap("jump")  # Up here but it's out of reach: get down.
+
+
+## The standing ladder the briefcase can be reached from, if there is one.
+func _briefcase_ladder(me: Wrestler) -> Item:
+	for node in me.get_tree().get_nodes_in_group("items"):
+		var it := node as Item
+		if it.kind == Item.Kind.LADDER and it.is_standing() \
+				and absf(it.global_position.x - me.briefcase.global_position.x) < Wrestler.BRIEFCASE_REACH:
+			return it
+	return null
 
 
 func _recover(me: Wrestler) -> void:
