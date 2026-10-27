@@ -20,8 +20,15 @@ extends Node2D
 ##  Trash can     - a big dented clang.
 ##  Extinguisher  - a heavy swing, and heavy sprays a cloud that leaves
 ##                  whoever's in front of you dazed.
+##
+## The Hardcore Gun Match (story mode) has one more:
+##  Pistol        - picked up like a chair, but it starts empty. Hold grab
+##                  (standing still) for GUN_LOAD_TIME to load it, then strike
+##                  fires it (Wrestler.gun_fired; story mode decides who's hit).
+##                  Unloaded, strike is a pistol-whip. Drop it, or get hit,
+##                  before it's loaded and the loading starts over.
 
-enum Kind { CHAIR, TABLE, LADDER, TURNBUCKLE, PIPE, KENDO, TRASH_CAN, EXTINGUISHER }  ## Turnbuckles are the ring's corners: always there, never drawn.
+enum Kind { CHAIR, TABLE, LADDER, TURNBUCKLE, PIPE, KENDO, TRASH_CAN, EXTINGUISHER, GUN }  ## Turnbuckles are the ring's corners: always there, never drawn.
 enum Mode { FALLING, RESTING, CARRIED, THROWN, BROKEN, TOPPLING }
 
 signal toppled                         ## A ladder hit the mat.
@@ -30,7 +37,7 @@ signal toppled                         ## A ladder hit the mat.
 ## A folding chair, a full-size wrestling table, and an A-frame ladder well over a wrestler's height.
 const SIZES := {Kind.CHAIR: Vector2(55, 55), Kind.TABLE: Vector2(150, 58), Kind.LADDER: Vector2(130, 240),
 		Kind.TURNBUCKLE: Vector2(20, 110), Kind.PIPE: Vector2(80, 10), Kind.KENDO: Vector2(100, 10),
-		Kind.TRASH_CAN: Vector2(40, 50), Kind.EXTINGUISHER: Vector2(24, 55)}
+		Kind.TRASH_CAN: Vector2(40, 50), Kind.EXTINGUISHER: Vector2(24, 55), Kind.GUN: Vector2(24, 12)}
 ## Everything you can pick up and swing. "swing" changes the chair shot's
 ## damage and knockback (Wrestler.MOVES["chair_shot"], same swing and timing);
 ## "hits" is how many shots it takes to wreck it.
@@ -44,10 +51,13 @@ const WEAPONS := {
 		"swing": {"damage": 12.0, "base_knockback": 320.0, "knockback_growth": 6.5}},
 	Kind.EXTINGUISHER: {"name": "FIRE EXTINGUISHER", "hits": 3,
 		"swing": {"damage": 14.0, "base_knockback": 330.0, "knockback_growth": 7.0}},
+	Kind.GUN: {"name": "PISTOL", "hits": 999,
+		"swing": {"damage": 7.0, "base_knockback": 240.0, "knockback_growth": 4.5}},
 }
 const SPRAY_RANGE := 170.0             ## The extinguisher's cloud reaches this far in front...
 const SPRAY_DAZE := 1.4                ## ...and leaves you seeing nothing for this long.
 const SPRAYS := 3                      ## Sprays in an extinguisher.
+const GUN_LOAD_TIME := 3.0             ## Seconds of holding grab to load the pistol.
 const LADDER_FOOT := 65.0              ## Where a climber starts, out from the middle, on either side.
 const GRAVITY := 1900.0
 const CHAIR_HITS := 4                  ## Chair shots before the chair is wrecked.
@@ -72,6 +82,8 @@ var holder: Wrestler = null            ## Who's carrying it (chairs only).
 var thrower: Wrestler = null           ## Who threw it, so it can't hit them.
 var hits_left: int = CHAIR_HITS
 var sprays_left: int = SPRAYS          ## Extinguishers.
+var load_time: float = 0.0             ## Pistol: seconds spent loading it so far...
+var loaded: bool = false               ## ...and whether it's ready to fire.
 var spin: float = 0.0                  ## Rotation while flying, for the 3D view.
 var hold_angle: float = 0.0            ## Carried: 0 points straight up, more tips it toward where the holder faces.
 var stages: Array = []                 ## The ring and the floor, to land on. Set by main.gd.
@@ -203,6 +215,11 @@ func _check_thrown_hit() -> void:
 			return
 
 
+## How far along loading the pistol is, 0 to 1.
+func load_ratio() -> float:
+	return 1.0 if loaded else clampf(load_time / GUN_LOAD_TIME, 0.0, 1.0)
+
+
 ## Pick up (chairs). Returns true if it worked.
 func pick_up(by: Wrestler) -> bool:
 	if not can_pick_up():
@@ -214,6 +231,8 @@ func pick_up(by: Wrestler) -> bool:
 
 func drop() -> void:
 	holder = null
+	if not loaded:
+		load_time = 0.0  # Half-loaded doesn't count.
 	if mode == Mode.CARRIED:
 		mode = Mode.FALLING
 		velocity = Vector2(0, -100)
@@ -221,6 +240,8 @@ func drop() -> void:
 
 func throw_from(by: Wrestler) -> void:
 	holder = null
+	if not loaded:
+		load_time = 0.0
 	thrower = by
 	mode = Mode.THROWN
 	global_position = by.global_position + Vector2(30.0 * by.facing, -60.0)

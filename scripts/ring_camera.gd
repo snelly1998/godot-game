@@ -15,6 +15,13 @@ var cinematic: bool = false               ## Move in close for a finisher (main.
 var extra_points: Array = []              ## More things to keep in shot (the Cash Grab briefcase).
 var max_height: float = 3.0               ## Highest the camera follows anyone up (more on top of Satan's Shed)...
 var max_z: float = 3.0                    ## ...and how far toward it.
+## A cut-scene shot (story.gd): {"focus": Vector3, "distance": float}, plus
+## optional "tilt", "side" (sideways offset, for an angle), "speed" and
+## "cut" (true: jump straight there).
+## Empty = follow the action as usual.
+var shot: Dictionary = {}
+var _side: float = 0.0
+var _tilt: float = -1.0
 var _focus := Vector3(0, 0.6, 0)
 var _distance: float = 8.0
 var _trauma: float = 0.0                  ## 0 to 1. Shake strength, fades out.
@@ -61,15 +68,32 @@ func _process(delta: float) -> void:
 		# Close in, but pull back enough to keep a high flyer in the shot.
 		target_distance = min_distance * 0.62 + spread * 0.55 + maxf(high.y - low.y - 1.0, 0.0) * 0.9
 
+	var speed := follow_speed * (2.6 if cinematic else 1.0)
+	var target_side := 0.0
+	var target_tilt := tilt
+	if not shot.is_empty():
+		center = shot["focus"]
+		target_distance = shot["distance"]
+		target_side = shot.get("side", 0.0)
+		target_tilt = shot.get("tilt", tilt)
+		speed = shot.get("speed", follow_speed)
+
 	# Ease toward the target instead of snapping (frame-rate independent).
-	var t := 1.0 - exp(-follow_speed * (2.6 if cinematic else 1.0) * delta)
+	var t := 1.0 - exp(-speed * delta)
+	if shot.get("cut", false):  # Jump straight there (a new scene).
+		t = 1.0
+		shot.erase("cut")
+	if _tilt < 0.0:
+		_tilt = tilt
 	_focus = _focus.lerp(center, t)
 	_distance = lerpf(_distance, target_distance, t)
+	_side = lerpf(_side, target_side, t)
+	_tilt = lerpf(_tilt, target_tilt, t)
 
 	# Finishers: swing round to a lower, more dramatic angle.
 	_yaw = lerpf(_yaw, 0.38 if cinematic else 0.0, 1.0 - exp(-2.5 * delta))
-	var lift := (height + _distance * tilt) * (1.0 - 0.45 * _yaw / 0.38)
-	position = _focus + Vector3(sin(_yaw) * _distance, lift, cos(_yaw) * _distance)
+	var lift := (height + _distance * _tilt) * (1.0 - 0.45 * _yaw / 0.38)
+	position = _focus + Vector3(sin(_yaw) * _distance + _side, lift, cos(_yaw) * _distance)
 	look_at(_focus + Vector3(0, 0.1, 0))
 	_punch = maxf(_punch - delta * 4.0, 0.0)
 	fov = _base_fov * (1.0 - 0.14 * _punch * _punch)

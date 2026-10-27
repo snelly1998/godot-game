@@ -3,7 +3,7 @@ extends Node
 ## "autoload" (Project Settings > Globals), so every scene can read
 ## GameSettings.mode and friends.
 
-enum Mode { VS, TRAINING }
+enum Mode { VS, TRAINING, STORY }
 
 ## What sits in each player slot. HUMAN reads that player's keys/gamepad.
 const SLOT_TYPES := ["Human", "CPU Easy", "CPU Normal", "CPU Hard"]
@@ -44,6 +44,10 @@ var characters: Array[String] = ["hank", "duke", "rayo", "boulder"]
 ## first controller Godot sees, 1 the second, in the order they connected.
 var pads: Array[int] = [0, 1]
 var show_hitboxes: bool = true  ## Hitbox outlines in the match (pause menu toggle).
+## Story mode (scripts/story.gd): which chapter, and whether to skip straight
+## to the fight (after losing it, "try again" doesn't replay the cut-scene).
+var story_chapter: int = 1
+var story_retry: bool = false
 
 
 ## Everything a player can rebind on the Controls screen, with the names shown.

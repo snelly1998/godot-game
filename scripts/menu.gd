@@ -1,5 +1,5 @@
 extends Control
-## Title menu: pick Training or Vs, set up the Vs slots, then on to
+## Title menu: pick Story, Training or Vs, set up the Vs slots, then on to
 ## character select.
 ## Works with mouse, keyboard (arrows + Enter) and gamepad (d-pad + A),
 ## because Godot buttons handle focus for us.
@@ -7,11 +7,14 @@ extends Control
 ## Training and Vs both go to character select, which then starts the match.
 @export_file("*.tscn") var select_scene: String = "res://scenes/character_select.tscn"
 @export_file("*.tscn") var controls_scene: String = "res://scenes/controls_menu.tscn"
+## Story mode skips character select: you play the story's hero.
+@export_file("*.tscn") var match_scene: String = "res://scenes/main.tscn"
 @export var p1_sheet: Texture2D
 @export var p2_sheet: Texture2D
 
 var _main_page: VBoxContainer
 var _vs_page: GridContainer
+var _story_page: VBoxContainer
 var _slot_buttons: Array[Button] = []
 var _match_button: Button
 var _entrants_button: Button
@@ -38,10 +41,17 @@ func _ready() -> void:
 	_add_portrait(p2_sheet, Vector2(870, 260), true)
 
 	_main_page = _page()
+	_button(_main_page, "Story", _show_story)
 	_button(_main_page, "Training", _on_training)
 	_button(_main_page, "Vs", _show_vs)
 	_button(_main_page, "Controls", func(): get_tree().change_scene_to_file(controls_scene))
 	_button(_main_page, "Quit", func(): get_tree().quit())
+
+	# Story: pick a chapter.
+	_story_page = _page()
+	for i in StoryMode.CHAPTER_NAMES.size():
+		_button(_story_page, "Chapter %d: %s" % [i + 1, StoryMode.CHAPTER_NAMES[i]], _on_story.bind(i + 1))
+	_button(_story_page, "Back", _show_main)
 
 	# Two columns of buttons. Ones that don't apply to the match type are hidden.
 	_vs_page = GridContainer.new()
@@ -77,7 +87,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel") and _vs_page.visible:
+	if event.is_action_pressed("ui_cancel") and (_vs_page.visible or _story_page.visible):
 		_show_main()
 
 
@@ -85,6 +95,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _show_main() -> void:
 	_vs_page.hide()
+	_story_page.hide()
 	for p in _portraits:
 		p.show()
 	_main_page.show()
@@ -97,6 +108,19 @@ func _show_vs() -> void:
 		p.hide()  # The two columns of buttons need the room.
 	_vs_page.show()
 	_slot_buttons[0].grab_focus()
+
+
+func _show_story() -> void:
+	_main_page.hide()
+	_story_page.show()
+	(_story_page.get_child(0) as Button).grab_focus()
+
+
+func _on_story(chapter: int) -> void:
+	GameSettings.mode = GameSettings.Mode.STORY
+	GameSettings.story_chapter = chapter
+	GameSettings.story_retry = false
+	get_tree().change_scene_to_file(match_scene)
 
 
 func _on_training() -> void:

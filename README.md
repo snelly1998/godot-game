@@ -20,6 +20,7 @@ still works, just without the blur.
 The game opens on a menu. Use the mouse, the arrow keys and Enter, or a
 controller (stick/d-pad to move, **A** to pick, **B** to go back).
 
+- **Story:** see "Story mode" below.
 - **Training:** you against a punching bag. It never fights back, never runs
   out of stocks and gets back up after every pin or submission. The screen shows your
   current combo (hits in a row before the bag recovers), the damage it did and
@@ -41,6 +42,56 @@ Press **Esc** or **P** (or **Start** / **Back** on a controller) during a match 
 - **Restart Match** and **Quit to Menu**.
 - In **Training**: drop a steel chair, table or ladder in front of you, clear
   them away, turn the random drops off, or reset the bag.
+
+## Story mode
+Wrestling is real in here: the story never winks at the camera.
+
+Pick a chapter from **Story** on the title screen. It's meant to be funny:
+over-the-top promos, and the language isn't family-friendly.
+
+**Chapter 1: Ambushed.** Cole Carter, a babyface on the rise, leaves the arena
+after a big main-event win, and the Wrecking Crew (Hurricane Hank and five more
+heels from the locker room) jump him in a back street. Hank cuts a promo and
+throws a cheap shot, and then it's you against all six. Only two of them come at
+you at a time; the rest circle and wait for their turn. Knock one down when he's
+taken a beating (or put him into a wall) and he stays down. Beat all six and...
+Hank gets back up, with a gun.
+
+**Chapter 2: Hardcore Gun Match.** Cole wakes up in hospital a week later just
+in time to watch Hank win the title that should have been his, on TV. The boss,
+Mr. McMann, drops by: he's got no time for losers, and one more loss means
+you're fired. Cole cuts a promo challenging Hank to a Hardcore Gun Match:
+- One pistol drops into the middle of the ring, empty. **Grab** picks it up.
+- **Hold grab**, standing still, to load it (3 seconds, like pulling down the
+  Cash Grab briefcase). Get hit and you drop it, and half-loaded doesn't count.
+- **Strike** fires it (before it's loaded, strike is a pistol-whip). Lined up
+  with Hank, you win; miss and you have to load it again. Hank's trying to do
+  the same to you. Chairs and tables drop in too: it's hardcore.
+- Shoot him and Cole stuffs him in a coffin at ringside.
+
+**Chapter 3: The Vacant Title.** With Hank in a box, the title's vacant: Cole
+vs. Big Jon Hustle, a proper title match (pins and submissions, two falls). The
+coffin's still sitting at ringside. Win, hold the belt up... and the lights go
+out, fire shoots off the turnbuckles, a gong sounds, and the Gravedigger sits up
+in the coffin holding a Cash Grab briefcase.
+
+- The cut-scenes are played in the engine with the same sprites, camera and
+  letterbox bars as the finishers. **Enter / A / Strike** moves the dialogue on
+  (it moves on by itself too), and **Esc / Start** skips the whole scene.
+- Lose a fight and you can try it again, without the opening scene. After a
+  chapter's end card, Enter goes straight on to the next one.
+- Chapter 1 has no referee, so no pins: get knocked down at 150% or more and
+  Cole loses a stock. Chapter 2 is decided by the gun.
+- The street is its own arena: no ring, a brick wall closing off one end and a
+  chain-link fence at the other, a dumpster to dive off and crates to slam
+  people through, trash cans and a pipe lying about. The hospital room is built
+  off to the side of the arena and the camera cuts to it.
+- Each chapter is its own script (`scripts/story_chapter_N.gd`) extending
+  `scripts/story.gd`, which has the tools: `_say()` for a line, `_walk()` to
+  move a wrestler, `_puppet()` / `_walk_puppet()` for someone who's only in
+  the cut-scenes, `_shot()` for the camera, `_wait()` for a pause, `_tv_on()`
+  for watching it on TV. Every one of them already handles being skipped. Add
+  the new script to `StoryMode.CHAPTERS`.
 
 ## Match types
 On the Vs screen, **Match** picks the kind of match. Players 3 and 4 are
@@ -468,6 +519,12 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `scripts/stage_block.gd` | The 2D ring (with ropes) and ringside floor, plus the solid props you can stand on (announce tables; backstage, crates and road cases). `main.gd` places the props (`_build_venue()`), and breakable ones give way when someone's slammed on them. Each prop gets its own physics layer, so standing on one doesn't bump you into another behind it. |
 | `scenes/arena.tscn` + `scripts/arena.gd` | The 3D arena: builds the ring, ropes, floor and crowd. Lights, fog and blur are nodes in the scene you can tweak. |
 | `scenes/wrestler_view.tscn` + `scripts/wrestler_view.gd` | One wrestler's pixel sprite, shadow, shield bubble and name tag. Picks the sprite frame from what the wrestler is doing. |
+| `scripts/story.gd` | Story mode's shared tools: dialogue box, camera shots, skipping, puppets, the TV overlay, the belt, the gunshot, end cards. |
+| `scripts/story_chapter_1.gd` / `_2.gd` / `_3.gd` | The chapters: the street ambush and the gang's "two at a time" fighting; the hospital, the Hardcore Gun Match (and Hank's CPU going for the gun) and the coffin; the vacant title and the Gravedigger. |
+| `scripts/story_puppet.gd` / `scripts/story_sets.gd` | Cut-scene-only characters (a sprite that poses and walks), and the hospital room, the coffin and the turnbuckle flames. |
+| `scripts/street_set.gd` | The story's night street: shop fronts, a parked car, streetlamps, the wall and the fence. |
+| `tools/gen_story.py` + `tools/audio/story_sfx.py` | Draw the story's sprites (Cole, the Wrecking Crew, the boss, the ref, Big Jon Hustle, the Gravedigger, the belt, the mic, the pistol), and make the gunshot and the gong. |
+| `tests/story_test.gd` / `tests/story_chapters_test.gd` / `tests/story_showcase.gd` | Test chapter 1, and chapters 2 and 3 (the scenes, loading and firing the gun, the CPU going for it, the title match, losing and trying again), and record a clip of any chapter. |
 | `scripts/ring_camera.gd` | Follows both wrestlers, zooms out when they're apart, shakes on big hits. |
 | `art/` | Placeholder sprite sheets and crowd. See `art/README.txt` to swap in your own pixel art. |
 | `tools/gen_sprites.py` | The Python script that drew the placeholder art (optional). |
@@ -541,6 +598,8 @@ godot --headless -s tests/depth_test.gd
 godot --headless -s tests/finisher_test.gd
 godot --headless --fixed-fps 60 -s tests/match_types_test.gd
 godot --headless --fixed-fps 60 -s tests/arena_test.gd
+godot --headless --fixed-fps 60 -s tests/story_test.gd
+godot --headless --fixed-fps 60 -s tests/story_chapters_test.gd
 ```
 
 It plays through walking, double jumps, a jab, a blocked lariat, a grab
