@@ -14,7 +14,7 @@ extends StoryMode
 
 const RING_Y := 470.0          ## The mat, in 2D.
 const FLOOR_Y := 620.0         ## Ringside.
-const COFFIN_AT := Vector3(0.6, -1.5, 4.4)  ## In front of the ring, on the floor.
+const COFFIN_AT := Vector3(3.8, -1.5, 4.3)  ## In front of the ring, on the floor, next to the announce table.
 const RING_SHEET := "res://art/story_hero_ring.png"
 const AIM_DEPTH := 70.0        ## A shot hits if you're lined up this close in depth...
 const AIM_RANGE := 1100.0      ## ...and they're no further away than this.

@@ -55,6 +55,14 @@ func _init() -> void:
 			story.hero.brain = b
 			story.hank.brain = CpuBrain.new("easy")
 			story.hank.brain.match_type = "standard"
+			# Once Cole has the gun, Hank gets dazed now and then, so Cole
+			# gets a few seconds to load it (a player would back off).
+			while story.phase == StoryMode.Phase.FIGHT:
+				await wait(30)
+				var gun: Item = story.gun
+				if gun.holder == story.hero and not gun.loaded and story.hank.can_be_dazed():
+					story.hank.state = Wrestler.State.DIZZY
+					story.hank._stun_left = 3.6
 		3:
 			story.hero.brain = CpuBrain.new("hard")
 			story.hero.brain.match_type = "standard"

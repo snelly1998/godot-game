@@ -221,6 +221,12 @@ func _run_outro() -> void:
 	# The coffin.
 	_shot(StoryChapter2.COFFIN_AT + Vector3(0, 0.9, 0), 3.6, {"side": 0.5, "tilt": 0.25, "speed": 3.0})
 	await _wait(1.2)
+	var glow := OmniLight3D.new()  # A cold light on the coffin, so you can see what climbs out.
+	glow.light_color = Color(0.55, 0.65, 1.0)
+	glow.light_energy = 2.5
+	glow.omni_range = 4.5
+	_main.arena.add_child(glow)
+	glow.global_position = StoryChapter2.COFFIN_AT + Vector3(0, 2.2, 1.0)
 	var lid: Node3D = coffin.get_node("Lid")
 	_sound("gong")
 	_main.arena.camera.add_shake(1.0)
