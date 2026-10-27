@@ -42,7 +42,7 @@ func _run() -> void:
 	await wait(2)
 	settings.stocks = 2
 	settings.partners_together = false
-	settings.characters = ["hank", "boulder", "rayo", "duke"]
+	settings.characters.assign(["hank", "boulder", "rayo", "duke"])
 
 	# Tag team: Hank walks back to his corner and tags in El Rayo.
 	await start("tag", ["Human", "CPU Hard", "CPU Hard", "CPU Normal"], "TAG TEAM: walk to your corner and grab to tag your partner in")

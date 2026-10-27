@@ -23,6 +23,7 @@ var _cursor_tags: Array[Label] = []
 var _info: Array[Dictionary] = []          ## Labels/bars for each player's panel.
 var _status: Label
 var _starting := false
+var _audio: Node                           ## The Audio autoload (null in some tests).
 
 
 func _ready() -> void:
@@ -59,6 +60,11 @@ func _ready() -> void:
 	_status.size = Vector2(1280, 30)
 	add_child(_status)
 	_refresh()
+	# Each wrestler's entrance music plays while you're on them.
+	_audio = get_node_or_null("/root/Audio")
+	if _audio:
+		_audio.announce("choose")
+		_play_theme(_cursor[0])
 
 
 func _process(_delta: float) -> void:
@@ -79,8 +85,7 @@ func _process(_delta: float) -> void:
 				_back()
 				return
 		elif Input.is_action_just_pressed(p + "grab"):
-			_ready_flags[i] = false
-			_refresh()
+			_unpick(i)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -92,17 +97,39 @@ func _unhandled_input(event: InputEvent) -> void:
 func _move(i: int, step: int) -> void:
 	_cursor[i] = posmod(_cursor[i] + step, Roster.ORDER.size())
 	_refresh()
+	if _audio:
+		_audio.play("ui_move")
+		_play_theme(_cursor[i])
 
 
 func _pick(i: int) -> void:
 	_ready_flags[i] = true
 	GameSettings.rumble(i, 0.3, 0.3, 0.1)
 	_refresh()
+	if _audio:
+		# Lock-in hit, and the announcer calls their name.
+		_audio.play("ui_lock")
+		_audio.announce("name_" + Roster.ORDER[_cursor[i]], 1)
+		_play_theme(_cursor[i])
 	_maybe_start()
 
 
+func _unpick(i: int) -> void:
+	_ready_flags[i] = false
+	_refresh()
+	if _audio:
+		_audio.play("ui_back")
+
+
 func _back() -> void:
+	if _audio:
+		_audio.play("ui_back")
 	get_tree().change_scene_to_file(menu_scene)
+
+
+func _play_theme(n: int) -> void:
+	if _audio:
+		_audio.play_music("theme_" + Roster.ORDER[n], 0.4)
 
 
 func _maybe_start() -> void:

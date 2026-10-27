@@ -71,6 +71,9 @@ func _ready() -> void:
 
 	_refresh()
 	_show_main()
+	var audio := get_node_or_null("/root/Audio")
+	if audio:
+		audio.play_music("theme_menu")
 
 
 func _unhandled_input(event: InputEvent) -> void:

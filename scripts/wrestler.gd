@@ -968,6 +968,7 @@ func _check_hitbox() -> void:
 			var move := _scaled(_move, float(favorites.get(current_move, 1.0)) * (1.0 + bonus))
 			if bonus > 0.0:
 				# Dove from way up high: hit much harder.
+				move = move.duplicate()  # (_scaled hands back the table entry itself when nothing changes.)
 				move["base_knockback"] = float(_move["base_knockback"]) * (1.0 + bonus * 0.3)
 			if target.receive_hit(move, self):
 				_hitlag_left = HITLAG + float(move["damage"]) * 0.004
