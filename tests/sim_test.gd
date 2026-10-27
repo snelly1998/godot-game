@@ -252,6 +252,18 @@ func _run() -> void:
 	check(p1.current_move == "leg_drop", "down + heavy in the air = leg drop (got %s)" % p1.current_move)
 	await wait(60)
 
+	# Walking in holding a direction and grabbing: keep holding it to throw
+	await place(Vector2(600, 470), Vector2(650, 470))
+	p2.percent = 0.0
+	Input.action_press("p1_right")
+	await tap("p1_grab")
+	var held_n := 0
+	while p1.state != Wrestler.State.THROWING and held_n < 40: await wait(1); held_n += 1
+	Input.action_release("p1_right")
+	check(p1.state == Wrestler.State.THROWING and p1.current_throw == "irish_whip" and held_n >= 8,
+			"holding forward through the grab still throws (%s after %d frames)" % [p1.current_throw, held_n])
+	await wait(150)
+
 	# Air throws: jump while holding, then throw in the air
 	await place(Vector2(600, 470), Vector2(650, 470))
 	p2.percent = 0.0

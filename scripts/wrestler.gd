@@ -232,6 +232,7 @@ const SHIELD_REGEN := 8.0             ## Shield points regained per second.
 const HOLD_DISTANCE := 46.0           ## How far in front a held opponent is.
 const MASH_POWER := 0.08              ## Seconds each button press shaves off a hold.
 const THROW_RECOVERY := 0.15
+const HELD_THROW_DELAY := 0.2         ## Keep holding a direction this long after a grab and it throws.
 const RESPAWN_DELAY := 1.0
 const RESPAWN_INVINCIBILITY := 1.5
 const PUSH_WIDTH := 40.0              ## Wrestlers can't stand closer than this.
@@ -290,6 +291,7 @@ var _throw: Dictionary = {}
 var _throw_time: float = 0.0
 var _throw_released: bool = false
 var _hold_jumped: bool = false        ## Jumped while holding someone: air throws.
+var _hold_time: float = 0.0           ## Time since the grab (or the jump with them).
 var carry_rotation: float = 0.0       ## Spins us while being suplexed.
 var current_move: String = ""         ## Name of the move in ATTACK, for picking a sprite.
 var current_throw: String = ""        ## Name of the throw in THROWING, same reason.
@@ -560,6 +562,7 @@ func _state_holding(delta: float) -> void:
 
 	# Hold too long (or get mashed out of) and they break free.
 	_hold_left -= delta
+	_hold_time += delta
 	if _hold_left <= 0.0:
 		_break_hold()
 		return
@@ -570,37 +573,46 @@ func _state_holding(delta: float) -> void:
 	var forward := "right" if facing == 1 else "left"
 	var back := "left" if facing == 1 else "right"
 	if _hold_jumped:
-		if _just_pressed("up"):
+		if _throw_input("up"):
 			_start_throw("sky_toss")
-		elif _just_pressed("down"):
+		elif _throw_input("down"):
 			_start_throw("falling_powerbomb")
-		elif _just_pressed(back):
+		elif _throw_input(back):
 			_start_throw("air_suplex")
-		elif _just_pressed(forward) or _just_pressed("attack") or _just_pressed("heavy") or _just_pressed("grab"):
+		elif _throw_input(forward) or _just_pressed("attack") or _just_pressed("heavy") or _just_pressed("grab"):
 			_start_throw("air_toss")
 		return
 	if _just_pressed("jump") and not airborne:
 		# Leap into the air with them. Pick an air throw on the way up.
 		_hold_jumped = true
+		_hold_time = 0.0
 		velocity = Vector2(facing * 120.0, jump_velocity * 0.9)
 		_hold_left += 0.3
 		return
-	if _just_pressed("up"):
+	if _throw_input("up"):
 		_start_throw("gorilla_press")
-	elif _just_pressed("down"):
+	elif _throw_input("down"):
 		_start_throw("ddt")
-	elif _just_pressed(back):
+	elif _throw_input(back):
 		_start_throw("german_suplex")
-	elif _just_pressed(forward):
+	elif _throw_input(forward):
 		_start_throw("irish_whip")
 	elif _just_pressed("attack") or _just_pressed("heavy") or _just_pressed("grab"):
 		_start_throw("hip_toss")
+
+
+## A throw direction counts if you tap it, or if you were already holding it
+## (say, from walking in) for a moment after the grab. The short wait leaves
+## time to press jump first.
+func _throw_input(action: String) -> bool:
+	return _just_pressed(action) or (_pressed(action) and _hold_time >= HELD_THROW_DELAY)
 
 
 func _start_holding(target: Wrestler) -> void:
 	_held = target
 	state = State.HOLDING
 	_hold_jumped = false
+	_hold_time = 0.0
 	velocity = Vector2.ZERO
 	# Higher percent = harder to escape, like in Smash.
 	_hold_left = 0.9 + target.percent * 0.01
