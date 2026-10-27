@@ -55,7 +55,9 @@ Press **Esc** (or **Back** / **Select** on a controller) during a match to go ba
 Switch Pro and other controllers work too, using the same button positions
 (the bottom face button is jump).
 
-The first controller plugged in is Player 1 and the second is Player 2. If
+With one person playing (Training, or Vs against a CPU), any controller
+works. With two people, the first controller plugged in is Player 1 and the
+second is Player 2. If
 they're the wrong way round, press **Swap controllers** on the Vs screen. The
 menu also lists which controllers it can see. Controllers rumble when your
 wrestler gets hit (harder for slams).
