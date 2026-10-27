@@ -38,6 +38,10 @@ const MAX_ATTACKERS := 2       ## Thugs allowed to go at you at once.
 const PICK_TIME := 2.5         ## Seconds between swapping who's attacking.
 const TYPE_SPEED := 45.0       ## Letters per second in the dialogue box.
 const PISTOL_PIXEL := 0.018
+## No referee, so no pins: Cole loses a stock when he's knocked down at this
+## much damage (he gets back up fresh, like after a KO). Out of stocks: the
+## Crew got him.
+const HERO_BEATEN := 150.0
 
 enum Phase { INTRO, FIGHT, OUTRO, LOST, DONE }
 
@@ -347,6 +351,8 @@ func _physics_process(delta: float) -> void:
 	if beaten.size() == crew.size():
 		_run_outro()
 		return
+	if hero.state == Wrestler.State.KNOCKDOWN and hero._down_on_mat and hero.percent >= HERO_BEATEN:
+		hero._lose_stock()
 	_pick_left -= delta
 	var attackers := crew.filter(func(w: Wrestler): return not beaten.has(w) and (w.brain as ThugBrain).attacking)
 	if _pick_left <= 0.0 or attackers.size() < mini(MAX_ATTACKERS, crew.size() - beaten.size()):

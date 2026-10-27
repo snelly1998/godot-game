@@ -132,6 +132,12 @@ func _init() -> void:
 	await start_story()
 	story.skip()
 	await until(func(): return story.phase == StoryMode.Phase.FIGHT, 5.0)
+	knock_out(story.hero)
+	story.hero.percent = 160.0
+	await until(func(): return story.hero.stocks == 2, 3.0)
+	check(story.hero.stocks == 2 and story.phase == StoryMode.Phase.FIGHT, "Cole beaten down at 160%: loses a stock, fight goes on")
+	await until(func(): return story.hero.state == Wrestler.State.NORMAL, 4.0)
+	check(story.hero.percent == 0.0, "...and comes back fresh")
 	story.hero.stocks = 1
 	story.hero._lose_stock()
 	await wait(80)

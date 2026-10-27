@@ -56,7 +56,8 @@ rest circle and wait for their turn. Knock one down when he's taken a beating
 - The cut-scenes are played in the engine with the same sprites, camera and
   letterbox bars as the finishers. **Enter / A / Strike** moves the dialogue on
   (it moves on by itself too), and **Esc / Start** skips the whole scene.
-- Lose all three stocks and you can try the fight again, without the intro.
+- No referee means no pins: get knocked down at 150% or more and Cole loses a
+  stock. Lose all three and you can try the fight again, without the intro.
 - The street is its own arena: no ring, a brick wall closing off one end and a
   chain-link fence at the other, a dumpster to dive off and crates to slam
   people through, trash cans and a pipe lying about.
