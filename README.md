@@ -111,7 +111,8 @@ always CPUs (there are two sets of controls), and can be switched **Off**.
 
 ## Character select
 After Training or **FIGHT!** comes the character select screen. Each human
-player moves their cursor with **left/right** and picks with **jump** or
+player moves their cursor with **left/right** (**up/down** jumps between the
+two rows) and picks with **jump** or
 **strike**; **grab** un-picks (or goes back to the menu). You can also click or
 tap a wrestler. CPUs pick at random. When everyone's picked, the match starts.
 If both players pick the same wrestler, Player 2 wears the other colors.
@@ -122,7 +123,24 @@ If both players pick the same wrestler, Player 2 wears the other colors.
 | Dazzlin' Duke | All-rounder | Elbow Drop (much harder), Flying Elbow |
 | El Rayo | Light and fast, with a triple jump, but flies further | Dropkick, Rising Knee |
 | The Boulder | Strong and solid | Every throw, Spear |
+| The Colossus | A giant: slowest, heaviest, biggest hurtbox | Jab, Lariat, Headbutt |
+| Jacques the Giant | Even bigger, one jump only, huge power | Headbutt, every throw |
+| Wee Clover | Tiny, light and fast, triple jump, small hurtbox | Leg Sweep, Dropkick, Headbutt |
+| Silas the Serpent | Steady, a bit heavy | DDT, Lariat |
+| Ice Cold Clint | Mean all-rounder | Stomp, Big Boot, Jab |
+| The Gravedigger | Big and heavy | Uppercut, every throw |
+| Dandy Rex Royal | All-rounder | Lariat (the chop), Jab |
+| The Mangler | Heavy and tough | DDT, Rising Knee, Elbow Drop |
+| Switchblade Santos | Strong | Powerbomb, Jab |
+| Heartthrob Hayden | Light and quick | Big Boot (the superkick), Flying Elbow |
+| Brent Hartley | Technician | Leg Sweep, Elbow Drop, every throw |
+| Big Jon Hustle | Strong all-rounder | Spear (the shoulder), Elbow Drop |
+| Ronan the Ruler | Strong and fast | Spear, Jab |
+| Mr. McMann | The boss: weak, slow, fights in a suit | Jab (the slap), Chair Shot |
+| Shay McMann | Light, jumps high | Dropkick, Elbow Drop |
+| Jukebox Johnny | All-rounder, guitar in hand | Chair Shot, Jab, DDT |
 
+All original parody characters, loosely inspired by wrestling legends.
 Their "best at" moves do extra damage. The stats live in `scripts/roster.gd`.
 
 ## How you win
@@ -295,6 +313,22 @@ Each player has a **meter** under their stocks. It fills as you deal damage
 | Dazzlin' Duke | **Diamond Elbow from the Sky**: uppercut lays them out, struts to the corner, climbs to the top rope, points to the sky, and comes down elbow first from way up high (25%) |
 | El Rayo | **Relampago Swing**: whips them into the ropes, kicks them in the gut so they double over by the ropes, throws up the hand signs ("UNO... DOS..."), slides out to the apron, swings all the way round the top rope to kick them in the face, then springboards back in with a flipping splash (22%) |
 | The Boulder | **The Boulder Slam**: ducks their lariat, raises the eyebrow, two jabs, scoops them up across his chest, hoists them high and drives them down, then flexes for the people (24%) |
+| The Colossus | **Colossal Chokeslam**: their punches bounce off him, "shhh", a chest chop, then by the throat, up to his full height and down (26%) |
+| Jacques the Giant | **The Giant Sit-Down**: headbutt, two-handed choke, body slam, then sits right down on them (28%) |
+| Wee Clover | **Shamrock Splash**: kicks their shin, dances a jig while they hop, chop-blocks them, climbs the corner and frog-splashes them (21%) |
+| Silas the Serpent | **The Serpent DDT**: short-arm clothesline, front facelock, DDT, then fetches the bag from the corner and lays the snake on them (24%) |
+| Ice Cold Clint | **Ice Cold Stunner**: kick to the gut, the Stunner, then two cans smashed together and a long drink (25%) |
+| The Gravedigger | **The Tombstone**: gets knocked flat, sits straight up, throat slash, Tombstone piledriver, arms crossed on their chest (27%) |
+| Dandy Rex Royal | **Royal Figure Four**: two chops (WOOO!), a strut, begs off, flops on his face, chop block, figure four (24%) |
+| The Mangler | **The Mangler Claw**: double-arm DDT, out comes the sock, claw until they pass out (25%) |
+| Switchblade Santos | **The Switchblade Edge**: jab, backhand, flicks the toothpick, crucifix lift, parades them round, powerbomb (25%) |
+| Heartthrob Hayden | **Sweet Chin Serenade**: forearm, top-rope elbow, kip-up, tunes up the band, superkick (25%) |
+| Brent Hartley | **The Sharpshooter**: backbreaker, second-rope elbow, then the Sharpshooter (25%) |
+| Big Jon Hustle | **The Hustle Adjustment**: two shoulder blocks, "now you see him...", the five-finger shuffle, then up on the shoulders and down (26%) |
+| Ronan the Ruler | **The Ruler's Spear**: Superman punch, pounds the mat, roars, spear (26%) |
+| Mr. McMann | **The Pink Slip**: the power walk, a slap that spins them round, "YOU'RE FIRED!", and a cheap elbow (22%) |
+| Shay McMann | **Coast to Coast**: shuffle punches, whips them into the corner, climbs the far corner and dropkicks them from across the ring (24%) |
+| Jukebox Johnny | **Shimmy, Rattle and Roll**: shakes his hips, serenades the crowd on his guitar, smashes it over their head, then a swinging neckbreaker (23%) |
 
 Each finisher is a timeline of poses and positions in `scripts/finishers.gd`,
 with "beats" (smaller hits, rope rattles, bumps on the canvas), on-screen

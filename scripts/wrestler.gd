@@ -109,6 +109,7 @@ enum State {
 @export var sprite_sheet: Texture2D             ## Pixel art shown in the 3D arena (see art/).
 @export var infinite_stocks: bool = false       ## Training bag: KOs never run out.
 @export var sprite_scale: float = 1.0           ## How big the sprite looks (hitboxes stay the same).
+@export var body_scale: float = 1.0             ## How tall the standing hurtbox is (giants and tiny wrestlers).
 
 @export_group("Movement")
 @export var run_speed: float = 340.0            ## Pixels per second.
@@ -517,6 +518,7 @@ func _ready() -> void:
 	# shape resource. Make our own copy so resizing ours doesn't resize theirs.
 	hitbox_shape.shape = hitbox_shape.shape.duplicate()
 	hurtbox_shape.shape = hurtbox_shape.shape.duplicate()  # Same story: it shrinks when lying down.
+	_set_lying(false)  # Sized for this wrestler (body_scale).
 	add_to_group("wrestlers")  # Thrown chairs look for us here.
 	_air_peak_y = global_position.y
 	_last_x = global_position.x
@@ -1537,6 +1539,91 @@ const SIGNATURES := {
 		"damage": 15.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 25.0,
 		"hitbox_offset": Vector2(40, -40), "hitbox_size": Vector2(60, 46), "lunge": 700.0,
 	},
+	"signature_knockout": {  # The giant's right hand: a long windup, then lights out.
+		"type": "strike", "startup": 0.30, "active": 0.12, "recovery": 0.45,
+		"damage": 18.0, "base_knockback": 470.0, "knockback_growth": 6.5, "angle": 30.0,
+		"hitbox_offset": Vector2(50, -70), "hitbox_size": Vector2(62, 38), "lunge": 220.0,
+	},
+	"signature_shin": {  # A quick kick to the shin that pops them up.
+		"type": "strike", "startup": 0.10, "active": 0.14, "recovery": 0.30,
+		"damage": 11.0, "base_knockback": 380.0, "knockback_growth": 6.0, "angle": 70.0,
+		"hitbox_offset": Vector2(34, -24), "hitbox_size": Vector2(52, 34), "lunge": 320.0,
+	},
+	"signature_clothesline": {  # Yanked back in by the wrist and turned inside out.
+		"type": "strike", "startup": 0.14, "active": 0.14, "recovery": 0.35,
+		"damage": 14.0, "base_knockback": 390.0, "knockback_growth": 6.0, "angle": 60.0,
+		"hitbox_offset": Vector2(44, -66), "hitbox_size": Vector2(58, 34), "lunge": 260.0,
+	},
+	"signature_press": {  # A flying tackle that takes them down, fists first.
+		"type": "strike", "startup": 0.14, "active": 0.22, "recovery": 0.40,
+		"damage": 14.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 25.0,
+		"hitbox_offset": Vector2(40, -50), "hitbox_size": Vector2(60, 46), "lunge": 560.0,
+		"vertical_boost": -300.0,
+	},
+	"signature_old_school": {  # Walk the top rope, leap, and bring both fists down.
+		"type": "strike", "startup": 0.20, "active": 0.20, "recovery": 0.40,
+		"damage": 15.0, "base_knockback": 420.0, "knockback_growth": 6.0, "angle": 45.0,
+		"hitbox_offset": Vector2(40, -56), "hitbox_size": Vector2(58, 48), "lunge": 300.0,
+		"vertical_boost": -560.0,
+	},
+	"signature_chop": {  # A knife-edge chop you hear in the back row. WOOO!
+		"type": "strike", "startup": 0.14, "active": 0.12, "recovery": 0.32,
+		"damage": 14.0, "base_knockback": 380.0, "knockback_growth": 6.0, "angle": 35.0,
+		"hitbox_offset": Vector2(44, -62), "hitbox_size": Vector2(56, 36), "lunge": 240.0,
+	},
+	"signature_giant_headbutt": {  # A giant leans down and headbutts the life out of you.
+		"type": "strike", "startup": 0.26, "active": 0.14, "recovery": 0.45,
+		"damage": 18.0, "base_knockback": 460.0, "knockback_growth": 6.5, "angle": 40.0,
+		"hitbox_offset": Vector2(44, -72), "hitbox_size": Vector2(56, 42), "lunge": 160.0,
+	},
+	"signature_running_knee": {  # A running knee to the face.
+		"type": "strike", "startup": 0.14, "active": 0.18, "recovery": 0.38,
+		"damage": 14.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 45.0,
+		"hitbox_offset": Vector2(38, -50), "hitbox_size": Vector2(56, 44), "lunge": 520.0,
+		"vertical_boost": -220.0,
+	},
+	"signature_backhand": {  # A big swinging backhand.
+		"type": "strike", "startup": 0.14, "active": 0.14, "recovery": 0.34,
+		"damage": 14.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 35.0,
+		"hitbox_offset": Vector2(46, -66), "hitbox_size": Vector2(60, 34), "lunge": 300.0,
+	},
+	"signature_shoulder": {  # A running shoulder block.
+		"type": "strike", "startup": 0.14, "active": 0.22, "recovery": 0.38,
+		"damage": 13.0, "base_knockback": 420.0, "knockback_growth": 6.0, "angle": 30.0,
+		"hitbox_offset": Vector2(38, -54), "hitbox_size": Vector2(56, 50), "lunge": 620.0,
+	},
+	"signature_superman": {  # A leap off one foot into a punch.
+		"type": "strike", "startup": 0.18, "active": 0.16, "recovery": 0.38,
+		"damage": 15.0, "base_knockback": 430.0, "knockback_growth": 6.2, "angle": 35.0,
+		"hitbox_offset": Vector2(46, -64), "hitbox_size": Vector2(60, 40), "lunge": 480.0,
+		"vertical_boost": -340.0,
+	},
+	"signature_superkick": {  # A superkick, straight to the chin.
+		"type": "strike", "startup": 0.12, "active": 0.12, "recovery": 0.36,
+		"damage": 15.0, "base_knockback": 450.0, "knockback_growth": 6.5, "angle": 32.0,
+		"hitbox_offset": Vector2(48, -66), "hitbox_size": Vector2(60, 34), "lunge": 260.0,
+	},
+	"signature_slap": {  # The boss slaps you across the face. You're fired.
+		"type": "strike", "startup": 0.12, "active": 0.12, "recovery": 0.3,
+		"damage": 12.0, "base_knockback": 380.0, "knockback_growth": 6.0, "angle": 40.0,
+		"hitbox_offset": Vector2(42, -70), "hitbox_size": Vector2(54, 32), "lunge": 200.0,
+	},
+	"signature_shuffle": {  # Hopping, shuffling punches.
+		"type": "strike", "startup": 0.12, "active": 0.2, "recovery": 0.32,
+		"damage": 12.0, "base_knockback": 380.0, "knockback_growth": 6.0, "angle": 35.0,
+		"hitbox_offset": Vector2(42, -64), "hitbox_size": Vector2(60, 40), "lunge": 360.0,
+		"vertical_boost": -200.0,
+	},
+	"signature_legsweep": {  # Side by side, then down you go: a Russian legsweep.
+		"type": "strike", "startup": 0.14, "active": 0.16, "recovery": 0.36,
+		"damage": 13.0, "base_knockback": 390.0, "knockback_growth": 6.0, "angle": 60.0,
+		"hitbox_offset": Vector2(36, -30), "hitbox_size": Vector2(62, 44), "lunge": 260.0,
+	},
+	"signature_hip_attack": {  # A shimmy, then the hips, right into them.
+		"type": "strike", "startup": 0.14, "active": 0.18, "recovery": 0.36,
+		"damage": 13.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 35.0,
+		"hitbox_offset": Vector2(36, -46), "hitbox_size": Vector2(54, 44), "lunge": 420.0,
+	},
 }
 const METER_MAX := 100.0
 const METER_PER_DAMAGE_DEALT := 1.0
@@ -2052,7 +2139,7 @@ func _state_throwing(delta: float) -> void:
 			if _held:
 				var target := _held
 				_held = null
-				var thrown := _scaled(_throw, float(favorites.get("throws", 1.0)))
+				var thrown := _scaled(_throw, float(favorites.get(current_throw, favorites.get("throws", 1.0))))
 				if _throw.has("whip"):
 					target.get_whipped(thrown, facing)
 				elif _throw.has("knockdown"):
@@ -2360,9 +2447,16 @@ func _state_getup(delta: float) -> void:
 ## Lying down shrinks the hurtbox, so only low attacks connect.
 func _set_lying(lying: bool) -> void:
 	_lying = lying
-	var r := LYING_HURTBOX if lying else STAND_HURTBOX
+	var r := LYING_HURTBOX if lying else stand_hurtbox()
 	(hurtbox_shape.shape as RectangleShape2D).size = r.size
 	hurtbox_shape.position = r.get_center()
+
+
+## Standing hurtbox, taller for giants and shorter for tiny wrestlers.
+func stand_hurtbox() -> Rect2:
+	var h := STAND_HURTBOX.size.y * body_scale
+	var w := STAND_HURTBOX.size.x * (1.0 + (body_scale - 1.0) * 0.5)
+	return Rect2(-w / 2.0, -h, w, h)
 
 
 func is_lying() -> bool:
@@ -3015,7 +3109,7 @@ func _draw_overlays() -> void:
 			HORIZONTAL_ALIGNMENT_CENTER, 60, 16, body_color.lightened(0.3))
 
 	if show_hitboxes:
-		draw_rect(LYING_HURTBOX if _lying else STAND_HURTBOX, Color(0.2, 1, 0.3, 0.6), false, 1.0)
+		draw_rect(LYING_HURTBOX if _lying else stand_hurtbox(), Color(0.2, 1, 0.3, 0.6), false, 1.0)
 		if is_hitbox_active():
 			var hit_color := Color(0.8, 0.3, 1.0) if _move["type"] == "grab" else Color(1, 0.2, 0.2)
 			draw_rect(hitbox_rect(), hit_color, false, 2.0)
