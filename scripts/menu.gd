@@ -7,6 +7,7 @@ extends Control
 ## Training and Vs both go to character select, which then starts the match.
 @export_file("*.tscn") var select_scene: String = "res://scenes/character_select.tscn"
 @export_file("*.tscn") var controls_scene: String = "res://scenes/controls_menu.tscn"
+@export_file("*.tscn") var creator_scene: String = "res://scenes/creator.tscn"
 ## Story mode skips character select: you play the story's hero.
 @export_file("*.tscn") var match_scene: String = "res://scenes/main.tscn"
 @export var p1_sheet: Texture2D
@@ -23,6 +24,7 @@ var _teams_button: Button
 var _portraits: Array[Control] = []
 var _stocks_button: Button
 var _items_button: Button
+var _entrances_button: Button
 var _pads_button: Button
 var _pads_label: Label
 
@@ -44,6 +46,7 @@ func _ready() -> void:
 	_button(_main_page, "Story", _show_story)
 	_button(_main_page, "Training", _on_training)
 	_button(_main_page, "Vs", _show_vs)
+	_button(_main_page, "Create a Wrestler", func(): get_tree().change_scene_to_file(creator_scene))
 	_button(_main_page, "Controls", func(): get_tree().change_scene_to_file(controls_scene))
 	_button(_main_page, "Quit", func(): get_tree().quit())
 
@@ -68,6 +71,7 @@ func _ready() -> void:
 	_rumble_cpu_button = _button(_vs_page, "", _cycle_rumble_cpu)
 	_teams_button = _button(_vs_page, "", _toggle_teams)
 	_items_button = _button(_vs_page, "", _toggle_items)
+	_entrances_button = _button(_vs_page, "", _toggle_entrances)
 	_pads_button = _button(_vs_page, "", _swap_pads)
 	_button(_vs_page, "FIGHT!", _on_fight)
 	_button(_vs_page, "Back", _show_main)
@@ -173,6 +177,11 @@ func _swap_pads() -> void:
 	_refresh()
 
 
+func _toggle_entrances() -> void:
+	GameSettings.entrances = not GameSettings.entrances
+	_refresh()
+
+
 func _toggle_items() -> void:
 	GameSettings.items = not GameSettings.items
 	_refresh()
@@ -198,6 +207,8 @@ func _refresh() -> void:
 	_teams_button.text = "Teams:  %s" % ("P1 & P2 vs P3 & P4" if GameSettings.partners_together else "P1 & P3 vs P2 & P4")
 	_teams_button.visible = type == "tag"
 	_items_button.text = "Items:  %s" % ("On" if GameSettings.items else "Off")
+	_entrances_button.text = "Entrances:  %s" % ("On" if GameSettings.entrances else "Off")
+	_entrances_button.visible = type != "backstage"
 	_pads_button.text = "Pads:  P1 = %d,  P2 = %d" % [GameSettings.pads[0] + 1, GameSettings.pads[1] + 1]
 	var pads := Input.get_connected_joypads()
 	if pads.is_empty():

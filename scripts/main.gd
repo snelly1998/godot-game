@@ -76,6 +76,7 @@ const SHED_DOOR_X := 1000.0
 @onready var training_info: Label = $HUD/TrainingInfo
 var pause_menu: PauseMenu  ## Esc / Start: move list, hitboxes, training weapons.
 var story: StoryMode = null  ## Story mode: the chapter being played (scripts/story.gd).
+var entrance: Entrance = null  ## The ring entrances, while they're on (scripts/entrance.gd).
 
 
 func _ready() -> void:
@@ -175,7 +176,7 @@ func _lineup(settings: Node) -> Array[Dictionary]:
 	if match_type == "rumble":
 		var level: String = settings.rumble_cpu.trim_prefix("CPU ").to_lower()
 		while list.size() < settings.rumble_entrants:
-			list.append({"slot": list.size(), "level": level, "character": Roster.ORDER.pick_random(), "team": list.size()})
+			list.append({"slot": list.size(), "level": level, "character": Roster.ids().pick_random(), "team": list.size()})
 	return list
 
 
@@ -279,7 +280,7 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 ## The wrestler they picked (or a random one). The first two wearing a look
 ## get its main and alternate colors; after that they get tinted too.
 func _apply_look(w: Wrestler, id: String) -> void:
-	if not use_roster or not Roster.WRESTLERS.has(id):
+	if not use_roster or not Roster.has(id):
 		return
 	var alt := false
 	var main_used: int = _looks_used.get(id + ":0", 0)
@@ -767,7 +768,7 @@ func _update_panels() -> void:
 func _display_name(w: Wrestler) -> String:
 	if w.character == "":
 		return w.tag
-	var tag: String = Roster.WRESTLERS[w.character]["tag"]
+	var tag: String = Roster.info(w.character)["tag"]
 	var name := tag if w.tag.begins_with("P") else "%s (%s)" % [tag, w.tag]
 	if match_type == "rumble":
 		name = "#%d %s" % [w.get_meta("entry", 0), name]
@@ -1079,6 +1080,11 @@ func _connect_hud(w: Wrestler, percent_label: Label, stocks_label: Label) -> voi
 func _countdown() -> void:
 	if match_type == "shed" and show_story:
 		await _tell_story()
+	if _wants_entrances():
+		entrance = Entrance.new(self)
+		add_child(entrance)
+		await entrance.run(wrestlers.duplicate())
+		entrance = null
 	for text in ["3", "2", "1"]:
 		_show_message(text)
 		await get_tree().create_timer(0.6, false).timeout
@@ -1088,6 +1094,17 @@ func _countdown() -> void:
 	_show_message("GO!", 0.6)
 	if _training:
 		$HUD/P2Name.text = "BAG"
+
+
+## Entrances play once, when character select starts the match (not on a
+## rematch), and only where there's a ring to walk out to.
+func _wants_entrances() -> bool:
+	var settings := get_node_or_null("/root/GameSettings")
+	if settings == null or story or _training or _no_ring():
+		return false
+	var pending: bool = settings.entrance_pending
+	settings.entrance_pending = false
+	return pending and settings.entrances
 
 
 func _process(delta: float) -> void:

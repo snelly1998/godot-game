@@ -144,6 +144,8 @@ func play(sound: String, where = null, volume_db: float = 0.0, pitch: float = 1.
 ## line waits its turn, and anything beyond one waiting line is dropped, so
 ## the announcer never falls behind the action.
 func announce(line: String, priority: int = 0) -> void:
+	if line == "":
+		return  # Nothing to say (a made-up wrestler's name, say).
 	var stream := _pick(VOICE_DIR, line, ".ogg")
 	if stream == null or muted:
 		return
