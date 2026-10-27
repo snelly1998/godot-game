@@ -55,7 +55,7 @@ func think(me: Wrestler, _delta: float) -> void:
 	_cooldown -= 1
 
 	match me.state:
-		Wrestler.State.GRABBED, Wrestler.State.KNOCKDOWN:
+		Wrestler.State.GRABBED, Wrestler.State.KNOCKDOWN, Wrestler.State.PINNED, Wrestler.State.SUBMITTED:
 			if randf() < float(_cfg["mash"]):  # Mash to escape / get up.
 				_tap(["attack", "jump", "grab"].pick_random())
 		Wrestler.State.HOLDING:
@@ -101,6 +101,15 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	if in_ring_x and not foe_in_ring_x and me.is_on_floor():
 		_hold(toward, 3)
 		_hold("down", 3)
+		return
+
+	# They're down and we're next to them: go for the pin or a submission.
+	if foe.state == Wrestler.State.KNOCKDOWN and foe._down_on_mat and absf(dx) < Wrestler.PIN_RANGE - 10.0 \
+			and me.is_on_floor() and _cooldown <= 0 and randf() < 0.5:
+		if foe.percent > 80.0 and randf() < 0.6:
+			_hold("down", 3)  # Pin: more likely to stick at high %.
+		_tap("grab")
+		_cooldown = _cfg["think"]
 		return
 
 	# Finisher ready and they're close: do it.
