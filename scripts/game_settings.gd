@@ -7,16 +7,33 @@ enum Mode { VS, TRAINING }
 
 ## What sits in each player slot. HUMAN reads that player's keys/gamepad.
 const SLOT_TYPES := ["Human", "CPU Easy", "CPU Normal", "CPU Hard"]
+## Players 3 and 4 are always the computer (there are two sets of controls).
+const EXTRA_SLOT_TYPES := ["Off", "CPU Easy", "CPU Normal", "CPU Hard"]
+
+## The kinds of Vs match (see main.gd):
+##  standard - last one with stocks left (or a pin/submission) wins. 2-4 players.
+##  tag      - 2 on 2. One from each team in the ring, partners tag in from the apron.
+##  rumble   - "Over the Top": entrants come in on a timer, over the top rope
+##             and onto the floor eliminates you. Last one in the ring wins.
+##  cash     - "Cash Grab": climb a ladder and pull down the briefcase over the ring.
+const MATCH_TYPES := ["standard", "tag", "rumble", "cash"]
+const MATCH_NAMES := {"standard": "Standard", "tag": "Tag Team", "rumble": "Over the Top", "cash": "Cash Grab"}
 
 var mode: Mode = Mode.VS
-var slots: Array[String] = ["Human", "Human"]   ## Player 1, Player 2.
+var match_type: String = "standard"
+var slots: Array[String] = ["Human", "Human", "Off", "Off"]   ## Players 1 to 4.
+var rumble_entrants: int = 6   ## Over the Top: how many wrestlers enter in all.
+var rumble_cpu: String = "CPU Normal"  ## ...and how good the extra entrants are.
+## Tag team: false = P1 & P3 vs P2 & P4, true = P1 & P2 vs P3 & P4.
+var partners_together: bool = false
 var stocks: int = 3
 var items: bool = true  ## Chairs, tables and ladders drop into the match.
 ## Who each player picked on the character select screen (Roster ids).
-var characters: Array[String] = ["hank", "duke"]
+var characters: Array[String] = ["hank", "duke", "rayo", "boulder"]
 ## Which controller each player uses: pads[0] is Player 1's. 0 means the
 ## first controller Godot sees, 1 the second, in the order they connected.
 var pads: Array[int] = [0, 1]
+var show_hitboxes: bool = true  ## Hitbox outlines in the match (pause menu toggle).
 
 
 ## Everything a player can rebind on the Controls screen, with the names shown.
@@ -88,8 +105,35 @@ func rumble(slot: int, weak: float, strong: float, seconds: float) -> void:
 
 ## "CPU Hard" -> "hard", "Human" -> "" (not a CPU).
 func cpu_difficulty(slot: int) -> String:
-	var t := slots[slot]
+	var t := slot_type(slot)
 	return t.trim_prefix("CPU ").to_lower() if t.begins_with("CPU") else ""
+
+
+## What's in a slot for the current match type. A tag match needs all four,
+## so an empty slot gets a Normal CPU.
+func slot_type(slot: int) -> String:
+	var t := slots[slot]
+	if t == "Off" and match_type == "tag":
+		return "CPU Normal"
+	return t
+
+
+## Which of the four slots are playing in this Vs match.
+func active_slots() -> Array[int]:
+	var list: Array[int] = []
+	for i in slots.size():
+		if match_type == "rumble" and i >= 2:
+			break  # Rumble entrants after the first two come from rumble_cpu.
+		if slot_type(i) != "Off":
+			list.append(i)
+	return list
+
+
+## Tag team: which team a slot is on (0 or 1).
+func team_of(slot: int) -> int:
+	if partners_together:
+		return 0 if slot < 2 else 1
+	return slot % 2
 
 
 # --- Controls (rebinding) ---

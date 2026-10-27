@@ -31,7 +31,44 @@ controller (stick/d-pad to move, **A** to pick, **B** to go back).
   - Normal CPUs shield sometimes, mash out of grabs and use the rising knee to get back.
   - Hard CPUs react fast, shield often, mash hard and save the hip toss for when you're at a high %.
 
-Press **Esc** (or **Back** / **Select** on a controller) during a match to go back to the menu.
+Press **Esc** or **P** (or **Start** / **Back** on a controller) during a match to pause. The pause menu has:
+- **Move List**: every move your wrestler has, with your own buttons (the
+  controller's if one is plugged in) and a looping preview of the move with its
+  hitbox drawn in red (grabs in purple, hurtboxes in green, ranges in yellow),
+  plus its startup, active and recovery frames and its damage. In Vs, switch
+  to Player 2's list with the button at the top.
+- **Hitboxes: On/Off** for the match itself.
+- **Restart Match** and **Quit to Menu**.
+- In **Training**: drop a steel chair, table or ladder in front of you, clear
+  them away, turn the random drops off, or reset the bag.
+
+## Match types
+On the Vs screen, **Match** picks the kind of match. Players 3 and 4 are
+always CPUs (there are two sets of controls), and can be switched **Off**.
+
+- **Standard:** 2 to 4 wrestlers, every one for themselves. Last one with
+  stocks left wins, or win on the spot with a pin or a submission.
+- **Tag Team:** 2 on 2 (**Teams** picks P1 & P3 vs P2 & P4, or P1 & P2 vs
+  P3 & P4). One wrestler from each team fights in the ring while their partner
+  waits on the apron in the team's corner (red on the left, blue on the right),
+  healing a little. Walk to your corner and press **grab** next to the ropes
+  to **tag** them in: you step out and they come over the top rope. Lose a
+  stock and your partner comes in straight away (you come back on the apron).
+  You can't hurt your own partner. Pin or submit the wrestler in the ring and
+  your team wins; otherwise the last team with stocks left wins.
+- **Over the Top:** a battle royal with timed entrants. Two start in the ring,
+  and a new one comes out every 12 seconds until everyone's in (**Entrants**:
+  4, 6 or 8; **Other entrants** sets how good the extra CPUs are). There are no
+  stocks, pins or submissions: get thrown **over the top rope and onto the
+  floor** (or off the screen) and you're eliminated. Rolling out under the
+  bottom rope is safe, and so is landing on the apron. Hits send you over the
+  ropes more easily than usual. Last one left wins.
+- **Cash Grab:** a briefcase hangs over the middle of the ring, and a ladder
+  drops in under it (another drops in if it gets knocked over). Climb to the
+  top and **hold grab** to pull the briefcase down and win. Getting hit, or
+  having the ladder knocked over, drops you and resets the pull. Someone on the
+  other side of the ladder can **strike** to punch you off it. KOs just send
+  you back in, and there are no pins.
 
 ## Character select
 After Training or **FIGHT!** comes the character select screen. Each human
@@ -67,8 +104,8 @@ Their "best at" moves do extra damage. The stats live in `scripts/roster.gd`.
 | Grab | H | Numpad 3 or / | RB / R1 |
 | Shield (hold) | Shift | Numpad - | LB / L1, LT / L2 or RT / R2 |
 | Finisher (when it's ready; see below) | R | Numpad 5 or L | Y / Triangle |
-| Play again (or reset the bag in Training) | R / Enter | R / Enter | Start / Options |
-| Back to the menu | Esc | Esc | Back / Share |
+| Play again (or reset the bag in Training) | R / Enter | R / Enter | Pause, then Restart Match (or Reset Bag) |
+| Pause (move list, hitboxes, quit) | Esc or P | Esc or P | Start / Options or Back / Share |
 
 Switch Pro and other controllers work too, using the same button positions
 (the bottom face button is strike, like Smash).
@@ -309,8 +346,9 @@ the fight only ever happens on one plane, and 2D physics is simpler and more pre
 | `scenes/menu.tscn` + `scripts/menu.gd` | The main menu and the Vs setup screen. |
 | `scripts/game_settings.gd` | Remembers the menu choices (mode, Human/CPU slots, stocks, which controller is which) between scenes. It's an autoload called `GameSettings`. |
 | `scenes/main.tscn` + `scripts/main.gd` | The match: ring and floor layout, HUD, countdown, KOs, the winner screen, and the Training mode bag and combo counter. |
+| `scripts/pause_menu.gd` | The pause menu: move list with animated hitbox previews (drawn straight from the move data in `wrestler.gd`), the hitbox toggle, and Training's weapon drops. |
 | `scripts/item.gd` + `scripts/item_view.gd` | Chairs, tables and ladders: how they fall, get carried and thrown, and break, plus their 3D sprite. `main.gd` drops them in. |
-| `scripts/cpu_brain.gd` | The computer player. It "presses buttons" for a wrestler, so CPUs use exactly the same moves as people. The `SETTINGS` table at the top holds each difficulty's reaction time, shield and mash chance and mistake rate. |
+| `scripts/cpu_brain.gd` | The computer player. It "presses buttons" for a wrestler, so CPUs use exactly the same moves as people. The `SETTINGS` table at the top holds each difficulty's reaction time, shield and mash chance and mistake rate. It also knows the match types: tagging out when tired, throwing people toward the nearest ropes in Over the Top, and going for the ladder in the Cash Grab. |
 | `scenes/wrestler.tscn` + `scripts/wrestler.gd` | One wrestler: movement, every move, grabs, throws, rope bounces, knockback, stocks and respawning. Both players use this scene. |
 | `scripts/stage_block.gd` | The 2D ring (with ropes) and ringside floor. Resize them in the Inspector and the 3D ring follows. |
 | `scenes/arena.tscn` + `scripts/arena.gd` | The 3D arena: builds the ring, ropes, floor and crowd. Lights, fog and blur are nodes in the scene you can tweak. |
@@ -327,6 +365,10 @@ the fight only ever happens on one plane, and 2D physics is simpler and more pre
 | `tests/items_test.gd` | Tests chairs (pick up, swing, throw, drop when hit), tables (slammed through) and ladders (climb, dive, height bonus). |
 | `tests/items_showcase.gd` | Records a clip of the items. |
 | `tests/moves_showcase.gd` | Every directional move and air throw, with its input on screen. |
+| `tests/pause_test.gd` | Tests the pause menu: pausing, every move list preview, the hitbox toggle and dropping weapons in Training. |
+| `tests/pause_showcase.gd` | Screenshots (or a clip) of the pause menu and move list. |
+| `tests/match_types_test.gd` | Tests Tag Team, Over the Top, Cash Grab and 4-way matches, and has CPUs play each to a finish. Run it with `--fixed-fps 60` so the CPU matches go fast. |
+| `tests/match_types_showcase.gd` | Records a clip of the three match types. |
 | `tests/demo_match.gd` | A scripted demo match. Record a video of it with `godot --write-movie demo.avi --fixed-fps 60 -s tests/demo_match.gd`. |
 
 ### The ideas worth knowing
@@ -347,6 +389,13 @@ the fight only ever happens on one plane, and 2D physics is simpler and more pre
   whether you just crossed a rope line while your feet were below the top rope,
   and if so pushes you back and decides what happens (bounce, run, or stop).
   Tune them with the `ROPE_...` constants.
+- **Teams.** Every wrestler has a `team` number (everyone's on their own in
+  Standard). Hits and grabs only land on someone from another team, and each
+  wrestler's `opponent` is simply the nearest foe, which is what the CPU and the
+  finisher go after.
+- **Match events.** `main.gd` emits `tag_made`, `entrant_entered`,
+  `wrestler_eliminated`, `briefcase_reach_started`, `briefcase_won` and
+  `match_ended`, so sound and announcer calls can hook in without touching the rules.
 - **Physics layers:** 1 stage, 3 fighters, 4 hitboxes, 5 hurtboxes.
 
 ## Running the tests
@@ -357,6 +406,7 @@ godot --headless -s tests/sim_test.gd
 godot --headless -s tests/mode_test.gd
 godot --headless -s tests/items_test.gd
 godot --headless -s tests/audio_test.gd
+godot --headless --fixed-fps 60 -s tests/match_types_test.gd
 ```
 
 It plays through walking, double jumps, a jab, a blocked lariat, a grab
@@ -366,7 +416,7 @@ time down at low and high %, mashing, elbow drops on a downed wrestler), rolling
 getting knocked over the top rope, and the winner screen, and prints PASS or FAIL for each.
 
 ## Good next steps
-0. **Up to 4 players:** Vs has 2 slots for now. Adding slots 3 and 4 means two more wrestlers in `main.tscn`, more `p3_`/`p4_` actions and a CPU brain that picks a target.
+0. **More humans:** players 3 and 4 are CPUs for now. Letting people play them means `p3_`/`p4_` actions in the Input Map and two more controllers.
 1. **Real pixel art:** draw your wrestlers over the placeholder sheets (same frame order), then add more frames for walk cycles and each throw.
 2. **More wrestlers:** give each one different `weight`, speed and a different `MOVES` table.
 3. **Top-rope moves:** let wrestlers climb the turnbuckles and dive off with a splash or a flying elbow.

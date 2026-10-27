@@ -139,6 +139,8 @@ func _maybe_start() -> void:
 	_starting = true
 	for i in 2:
 		GameSettings.characters[i] = Roster.ORDER[_cursor[i]]
+	for i in range(2, GameSettings.characters.size()):
+		GameSettings.characters[i] = Roster.ORDER.pick_random()  # Players 3 and 4 are CPUs.
 	_status.text = "FIGHT!"
 	await get_tree().create_timer(0.7).timeout
 	if match_scene != "":  # Empty in tests.

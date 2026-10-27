@@ -11,8 +11,13 @@ extends Control
 @export var p2_sheet: Texture2D
 
 var _main_page: VBoxContainer
-var _vs_page: VBoxContainer
+var _vs_page: GridContainer
 var _slot_buttons: Array[Button] = []
+var _match_button: Button
+var _entrants_button: Button
+var _rumble_cpu_button: Button
+var _teams_button: Button
+var _portraits: Array[Control] = []
 var _stocks_button: Button
 var _items_button: Button
 var _pads_button: Button
@@ -38,12 +43,20 @@ func _ready() -> void:
 	_button(_main_page, "Controls", func(): get_tree().change_scene_to_file(controls_scene))
 	_button(_main_page, "Quit", func(): get_tree().quit())
 
-	_vs_page = _page()
-	_vs_page.position.y = 205
-	_vs_page.add_theme_constant_override("separation", 8)  # Seven buttons: pack them tighter.
-	for i in 2:
-		_slot_buttons.append(_button(_vs_page, "", _cycle_slot.bind(i)))
+	# Two columns of buttons. Ones that don't apply to the match type are hidden.
+	_vs_page = GridContainer.new()
+	_vs_page.columns = 2
+	_vs_page.position = Vector2(252, 205)
+	_vs_page.add_theme_constant_override("h_separation", 16)
+	_vs_page.add_theme_constant_override("v_separation", 10)
+	add_child(_vs_page)
+	_match_button = _button(_vs_page, "", _cycle_match)
 	_stocks_button = _button(_vs_page, "", _cycle_stocks)
+	_entrants_button = _button(_vs_page, "", _cycle_entrants)
+	for i in 4:
+		_slot_buttons.append(_button(_vs_page, "", _cycle_slot.bind(i)))
+	_rumble_cpu_button = _button(_vs_page, "", _cycle_rumble_cpu)
+	_teams_button = _button(_vs_page, "", _toggle_teams)
 	_items_button = _button(_vs_page, "", _toggle_items)
 	_pads_button = _button(_vs_page, "", _swap_pads)
 	_button(_vs_page, "FIGHT!", _on_fight)
@@ -72,12 +85,16 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _show_main() -> void:
 	_vs_page.hide()
+	for p in _portraits:
+		p.show()
 	_main_page.show()
 	(_main_page.get_child(0) as Button).grab_focus()
 
 
 func _show_vs() -> void:
 	_main_page.hide()
+	for p in _portraits:
+		p.hide()  # The two columns of buttons need the room.
 	_vs_page.show()
 	_slot_buttons[0].grab_focus()
 
@@ -94,10 +111,36 @@ func _on_fight() -> void:
 
 
 ## Each slot cycles Human -> CPU Easy -> CPU Normal -> CPU Hard -> Human.
+## Players 3 and 4 cycle Off -> CPU Easy -> ... (a tag match skips Off).
 func _cycle_slot(slot: int) -> void:
-	var types := GameSettings.SLOT_TYPES
-	var next := (types.find(GameSettings.slots[slot]) + 1) % types.size()
+	var types: Array = GameSettings.SLOT_TYPES if slot < 2 else GameSettings.EXTRA_SLOT_TYPES
+	var current := GameSettings.slot_type(slot)
+	var next := (types.find(current) + 1) % types.size()
+	if types[next] == "Off" and GameSettings.match_type == "tag":
+		next = 1
 	GameSettings.slots[slot] = types[next]
+	_refresh()
+
+
+func _cycle_match() -> void:
+	var types := GameSettings.MATCH_TYPES
+	GameSettings.match_type = types[(types.find(GameSettings.match_type) + 1) % types.size()]
+	_refresh()
+
+
+func _cycle_entrants() -> void:
+	GameSettings.rumble_entrants = GameSettings.rumble_entrants + 2 if GameSettings.rumble_entrants < 8 else 4
+	_refresh()
+
+
+func _cycle_rumble_cpu() -> void:
+	var types: Array = GameSettings.EXTRA_SLOT_TYPES.slice(1)
+	GameSettings.rumble_cpu = types[(types.find(GameSettings.rumble_cpu) + 1) % types.size()]
+	_refresh()
+
+
+func _toggle_teams() -> void:
+	GameSettings.partners_together = not GameSettings.partners_together
 	_refresh()
 
 
@@ -117,11 +160,21 @@ func _cycle_stocks() -> void:
 
 
 func _refresh() -> void:
-	for i in 2:
-		_slot_buttons[i].text = "Player %d:  %s" % [i + 1, GameSettings.slots[i]]
+	var type := GameSettings.match_type
+	_match_button.text = "Match:  %s" % GameSettings.MATCH_NAMES[type]
+	for i in 4:
+		_slot_buttons[i].text = "Player %d:  %s" % [i + 1, GameSettings.slot_type(i)]
+		_slot_buttons[i].visible = i < 2 or type != "rumble"
 	_stocks_button.text = "Stocks:  %d" % GameSettings.stocks
+	_stocks_button.visible = type == "standard" or type == "tag"
+	_entrants_button.text = "Entrants:  %d" % GameSettings.rumble_entrants
+	_entrants_button.visible = type == "rumble"
+	_rumble_cpu_button.text = "Other entrants:  %s" % GameSettings.rumble_cpu
+	_rumble_cpu_button.visible = type == "rumble"
+	_teams_button.text = "Teams:  %s" % ("P1 & P2 vs P3 & P4" if GameSettings.partners_together else "P1 & P3 vs P2 & P4")
+	_teams_button.visible = type == "tag"
 	_items_button.text = "Items:  %s" % ("On" if GameSettings.items else "Off")
-	_pads_button.text = "Controllers:  P1 = Pad %d,  P2 = Pad %d" % [GameSettings.pads[0] + 1, GameSettings.pads[1] + 1]
+	_pads_button.text = "Pads:  P1 = %d,  P2 = %d" % [GameSettings.pads[0] + 1, GameSettings.pads[1] + 1]
 	var pads := Input.get_connected_joypads()
 	if pads.is_empty():
 		_pads_label.text = "No controllers connected. Keyboard works for both players."
@@ -146,7 +199,7 @@ func _page() -> VBoxContainer:
 func _button(parent: Control, text: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(400, 56)
+	b.custom_minimum_size = Vector2(380 if parent is GridContainer else 400, 52 if parent is GridContainer else 56)
 	b.add_theme_font_size_override("font_size", 26)
 	b.pressed.connect(action)
 	parent.add_child(b)
@@ -179,3 +232,4 @@ func _add_portrait(sheet: Texture2D, pos: Vector2, flip: bool) -> void:
 	rect.position = pos
 	rect.flip_h = flip
 	add_child(rect)
+	_portraits.append(rect)

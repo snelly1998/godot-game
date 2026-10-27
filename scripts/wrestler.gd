@@ -45,6 +45,11 @@ signal springboarded                        ## Jumped off the ropes.
 signal kicked_out
 signal tapped_out
 signal reversal                             ## Escaped a submission and turned it around.
+# Match types (main.gd turns these on). For the HUD, the crowd and sound:
+signal tagged_out(partner: Wrestler)        ## Tag team: we tagged our partner in.
+signal went_over_top                        ## Thrown over the top rope and hit the floor (Rumble elimination).
+signal reaching_for_briefcase               ## Cash Grab: started pulling the briefcase down.
+signal grabbed_briefcase                    ## ...and got it. Match over.
 
 ## Everything a wrestler can be doing. Only one at a time, which keeps the
 ## logic easy to follow: each state has its own _state_*() function below.
@@ -69,6 +74,7 @@ enum State {
 	PINNED,      ## Being pinned. Mash to kick out.
 	SUBMITTING,  ## Cranking a submission hold on a downed opponent.
 	SUBMITTED,   ## Stuck in one. Mash to escape (and reverse it), or tap out.
+	APRON,       ## Tag team: waiting outside the ropes in our corner for a tag.
 }
 
 # @export variables show up in the Inspector, so you can tweak each wrestler
@@ -309,12 +315,34 @@ const HIGH_DROP_START := 150.0
 const HIGH_DROP_FULL := 150.0         ## Fall this much more for the full height bonus.
 const LADDER_DIVE_BONUS := 0.5        ## Extra for diving off a ladder at all.
 const HIGH_DROP_MAX_BONUS := 1.5
+const TAG_RANGE := 70.0               ## How close to your corner's ropes to tag your partner.
+const APRON_RECOVERY := 2.0           ## % healed per second, resting on the apron.
+const BRIEFCASE_REACH := 60.0         ## Ladder top this close (sideways) to the briefcase to reach it.
+const BRIEFCASE_PULL_TIME := 2.4      ## Seconds of holding grab to pull it down.
+## Punching someone who's on the same ladder knocks them off it.
+const LADDER_PUNCH := {
+	"type": "strike", "damage": 7.0, "base_knockback": 330.0, "knockback_growth": 3.0, "angle": 50.0,
+}
 
 var state: State = State.NORMAL
 var percent: float = 0.0
 var facing: int = 1
 var can_act: bool = false             ## main.gd turns this on after "GO!".
-var opponent: Wrestler                ## Set by main.gd.
+## Who we're fighting right now: the nearest wrestler on another team.
+## Kept up to date every frame (the CPU and the finisher use it).
+var opponent: Wrestler
+var team: int = 0                       ## Teammates can't hit each other. Set by main.gd.
+var partner: Wrestler = null            ## Tag team: the one on the apron (or in the ring).
+var corner: int = -1                    ## Tag team: our corner, -1 left, 1 right.
+var pins_allowed: bool = true           ## Off in the Rumble and Cash Grab (no pins or submissions there).
+var rope_break_speed: float = ROPE_BREAK_SPEED  ## Lower in the Rumble, so people fly out more.
+var briefcase: Node2D = null            ## Cash Grab: the briefcase hanging over the ring.
+var briefcase_pull: float = 0.0         ## Seconds spent pulling it down (BRIEFCASE_PULL_TIME wins).
+var tint: Color = Color.WHITE           ## A third wrestler with the same look gets tinted.
+var view_depth: float = 0.0             ## Pushes the 3D sprite back (tag partners stand by the back post).
+var _reaching: bool = false
+var _last_x: float = 0.0
+var _over_top: bool = false             ## Left the ring over the top rope (not under it).
 var blast_zone := Rect2(-250, -450, 1780, 1400)  ## Set by main.gd.
 var respawn_position := Vector2(640, 100)        ## Set by main.gd.
 var ring: StageBlock                    ## The ring with the ropes. Set by main.gd.
@@ -399,12 +427,17 @@ func _ready() -> void:
 	hurtbox_shape.shape = hurtbox_shape.shape.duplicate()  # Same story: it shrinks when lying down.
 	add_to_group("wrestlers")  # Thrown chairs look for us here.
 	_air_peak_y = global_position.y
+	_last_x = global_position.x
 
 
 func _physics_process(delta: float) -> void:
 	if state == State.OUT or state == State.RESPAWNING:
 		return
+	if state == State.APRON:
+		_state_apron(delta)
+		return
 	_update_timers(delta)
+	_update_target()
 
 	# Hitlag: freeze for a moment when a hit lands, then carry on.
 	if _hitlag_left > 0.0:
@@ -466,8 +499,9 @@ func _physics_process(delta: float) -> void:
 		if landed and _tumbling and (state == State.HITSTUN or state == State.NORMAL):
 			_land_hard()
 
-	_push_away_from_opponent()
+	_push_away_from_others()
 	_check_ropes(previous_x)
+	_track_ring_exit()
 	_check_blast_zone()
 	queue_redraw()
 
@@ -558,12 +592,15 @@ func _state_normal(delta: float) -> void:
 			_start_move("dropkick")
 	elif _just_pressed("grab") and is_on_floor():
 		var chair := _nearest_item(Item.Kind.CHAIR, PICKUP_RANGE)
-		if _can_pin():
+		var downed := _pin_target()
+		if downed:
 			# Grab someone who's down: a submission. Hold down too for a pin.
 			if _pressed("down"):
-				_start_pin(opponent)
+				_start_pin(downed)
 			else:
-				_start_submission(opponent)
+				_start_submission(downed)
+		elif can_tag() and not _foe_within(PICKUP_RANGE + 20.0):
+			tag_partner()  # Reach out and slap our partner's hand.
 		elif chair and chair.pick_up(self):
 			item = chair  # Grab next to a chair picks it up.
 		else:
@@ -644,6 +681,24 @@ func _state_climbing() -> void:
 	global_position = Vector2(ladder.climb_x(_ladder_side, y), y)
 	if ladder.kind == Item.Kind.TURNBUCKLE and y <= ladder.top_y() + 1.0 and dir == 0.0:
 		facing = _ladder_side  # On top of the corner: turn to face the ring.
+	# Cash Grab: at the top, under the briefcase, hold grab to pull it down.
+	var was_reaching := _reaching
+	_reaching = can_reach_briefcase() and _pressed("grab")
+	if _reaching:
+		if not was_reaching and briefcase_pull == 0.0:
+			reaching_for_briefcase.emit()
+		briefcase_pull += get_physics_process_delta_time()
+		if briefcase_pull >= BRIEFCASE_PULL_TIME:
+			_reaching = false
+			grabbed_briefcase.emit()
+		return
+	var rival := _rival_on_ladder()
+	if rival and (_just_pressed("attack") or _just_pressed("heavy")):
+		# Someone's climbing the other side: punch them off it.
+		facing = 1 if rival.global_position.x >= global_position.x else -1
+		if rival.receive_hit(_scaled(LADDER_PUNCH, 1.0), self):
+			_hitlag_left = HITLAG
+		return
 	if _just_pressed("jump") or _just_pressed("attack") or _just_pressed("heavy"):
 		_leave_ladder(jump_velocity)  # Dive! Then pick an air attack.
 	elif climb > 0.0 and global_position.y >= ladder.global_position.y - 1.0:
@@ -652,6 +707,8 @@ func _state_climbing() -> void:
 
 func _leave_ladder(jump: float) -> void:
 	ladder = null
+	_reaching = false
+	briefcase_pull = 0.0
 	state = State.NORMAL
 	velocity = Vector2(facing * 140.0 if jump != 0.0 else 0.0, jump)
 	_jumps_left = 1  # Still have the double jump.
@@ -763,14 +820,23 @@ func is_hitbox_active() -> bool:
 func chair_hold() -> Array:
 	if state != State.ATTACK or current_move != "chair_shot":
 		return [Vector2(17.0 * facing, -62.0), CHAIR_REST_ANGLE]
-	var a := _chair_swing_angle(_move_time)
+	return chair_swing_hold(_move_time, facing)
+
+
+## chair_hold() at `t` seconds into a chair shot (also used by the move list).
+static func chair_swing_hold(t: float, facing: int) -> Array:
+	var a := _chair_swing_angle(t)
 	var shoulder := Vector2(5.0 * facing, -65.0)
 	return [shoulder + Vector2(sin(a) * facing, -cos(a)) * CHAIR_ARM, a]
 
 
 ## The middle of a carried chair, relative to our feet.
 func chair_center() -> Vector2:
-	var hold := chair_hold()
+	return chair_middle(chair_hold(), facing)
+
+
+## The middle of a chair held at `hold` ([grip, angle]).
+static func chair_middle(hold: Array, facing: int) -> Vector2:
 	var a: float = hold[1]
 	return hold[0] + Vector2(sin(a) * facing, -cos(a)) * CHAIR_LENGTH / 2.0
 
@@ -794,8 +860,8 @@ func _check_hitbox() -> void:
 	for area in hitbox.get_overlapping_areas():
 		# Each Hurtbox is a child of a wrestler.
 		var target := area.get_parent() as Wrestler
-		if target == null or target == self:
-			continue
+		if target == null or not is_foe(target):
+			continue  # No hitting your own tag partner.
 		if _move["type"] == "grab":
 			if target.can_be_grabbed():
 				_start_holding(target)
@@ -906,12 +972,17 @@ func finisher_time_left() -> float:
 ## Finisher button with the finisher ready: it works on anyone close enough,
 ## shielding, lying down or dizzy. It can't be blocked.
 func _try_finisher() -> void:
-	var o := opponent
-	if o == null or not o.is_in_play() or o.state == State.GRABBED or o.state == State.GETUP:
-		return
-	if absf(o.global_position.x - global_position.x) > FINISHER_RANGE or absf(o.global_position.y - global_position.y) > 40.0:
-		return
-	_start_finisher(o)
+	var best: Wrestler = null
+	var best_d := FINISHER_RANGE
+	for o in foes():
+		if o.state == State.GRABBED or o.state == State.GETUP or absf(o.global_position.y - global_position.y) > 40.0:
+			continue
+		var d := absf(o.global_position.x - global_position.x)
+		if d <= best_d:
+			best = o
+			best_d = d
+	if best:
+		_start_finisher(best)
 
 
 func _start_finisher(target: Wrestler) -> void:
@@ -1008,11 +1079,16 @@ func _end_finisher() -> void:
 # ------------------------------------------------------ pins and submissions
 
 ## Standing next to an opponent who's flat on the mat?
-func _can_pin() -> bool:
-	var o := opponent
-	return o != null and o.state == State.KNOCKDOWN and o._down_on_mat \
-			and absf(o.global_position.x - global_position.x) < PIN_RANGE \
-			and absf(o.global_position.y - global_position.y) < 20.0
+## The downed opponent next to us we could pin, or null.
+func _pin_target() -> Wrestler:
+	if not pins_allowed:
+		return null
+	for o in foes():
+		if o.state == State.KNOCKDOWN and o._down_on_mat \
+				and absf(o.global_position.x - global_position.x) < PIN_RANGE \
+				and absf(o.global_position.y - global_position.y) < 20.0:
+			return o
+	return null
 
 
 func _start_pin(target: Wrestler) -> void:
@@ -1315,48 +1391,57 @@ func _state_throwing(delta: float) -> void:
 ## Where the held opponent is during a throw. t goes from 0 to 1.
 ## This is the "animation" for throws; swap it for real animations later.
 func _carry_offset(t: float) -> Vector2:
-	match _throw["arc"]:
+	var pose := carry_pose(_throw["arc"], t, facing)
+	_held.carry_rotation = pose[1]
+	return pose[0]
+
+
+## The held opponent's [offset, rotation] at `t` through a throw with this
+## arc. Static so the pause menu's move list can play throws on its own.
+static func carry_pose(arc: String, t: float, facing: int) -> Array:
+	var rot := 0.0
+	match arc:
 		"over":  # Suplex: waist lock, hoist them up over our head, bridge back.
 			var a := PI * _ease(clampf((t - 0.2) / 0.8, 0.0, 1.0))
-			_held.carry_rotation = -a * facing
-			return Vector2(cos(a) * HOLD_DISTANCE * facing, -sin(a) * 85.0)
+			rot = -a * facing
+			return [Vector2(cos(a) * HOLD_DISTANCE * facing, -sin(a) * 85.0), rot]
 		"press":  # Gorilla press: grab, hoist overhead, hold it, drop them in front.
 			if t < 0.2:
-				return Vector2(HOLD_DISTANCE * facing, 0)
+				return [Vector2(HOLD_DISTANCE * facing, 0), rot]
 			if t < 0.75:
 				var u := _ease(clampf((t - 0.2) / 0.45, 0.0, 1.0))
-				_held.carry_rotation = u * PI * 0.5 * facing
-				return Vector2(lerpf(HOLD_DISTANCE, 0.0, u) * facing, -85.0 * u)
+				rot = u * PI * 0.5 * facing
+				return [Vector2(lerpf(HOLD_DISTANCE, 0.0, u) * facing, -85.0 * u), rot]
 			var v := (t - 0.75) / 0.25
-			_held.carry_rotation = PI * 0.5 * facing
-			return Vector2(lerpf(0.0, HOLD_DISTANCE * 1.4, v) * facing, lerpf(-85.0, 0.0, v * v))
+			rot = PI * 0.5 * facing
+			return [Vector2(lerpf(0.0, HOLD_DISTANCE * 1.4, v) * facing, lerpf(-85.0, 0.0, v * v)), rot]
 		"slam":  # DDT: bend them into a headlock, then fall back and spike them.
 			if t < 0.4:
-				_held.carry_rotation = _ease(t / 0.4) * PI * 0.35 * facing
-				return Vector2(40.0 * facing, 0)
+				rot = _ease(t / 0.4) * PI * 0.35 * facing
+				return [Vector2(40.0 * facing, 0), rot]
 			var w := _ease((t - 0.4) / 0.6)
-			_held.carry_rotation = lerpf(0.35, 1.0, w) * PI * facing
-			return Vector2(lerpf(40.0, HOLD_DISTANCE, w) * facing, -sin(w * PI) * 45.0)
+			rot = lerpf(0.35, 1.0, w) * PI * facing
+			return [Vector2(lerpf(40.0, HOLD_DISTANCE, w) * facing, -sin(w * PI) * 45.0), rot]
 		"powerbomb":  # Lift them onto our shoulders, upside down, for the drop.
 			var p := _ease(t)
-			_held.carry_rotation = lerpf(0.0, 0.8, p) * PI * facing
-			return Vector2(lerpf(HOLD_DISTANCE, 12.0, p) * facing, lerpf(-8.0, -80.0, p))
+			rot = lerpf(0.0, 0.8, p) * PI * facing
+			return [Vector2(lerpf(HOLD_DISTANCE, 12.0, p) * facing, lerpf(-8.0, -80.0, p)), rot]
 		"up":  # Sky toss: raise them overhead and shove them skyward.
 			var q := _ease(t)
-			return Vector2(lerpf(HOLD_DISTANCE, 10.0, q) * facing, lerpf(-8.0, -95.0, q))
+			return [Vector2(lerpf(HOLD_DISTANCE, 10.0, q) * facing, lerpf(-8.0, -95.0, q)), rot]
 		"whip":  # Irish whip: a quick spin to line them up with the ropes.
-			_held.carry_rotation = 0.0
-			return Vector2(HOLD_DISTANCE * facing * (1.0 + t * 0.4), 0)
+			rot = 0.0
+			return [Vector2(HOLD_DISTANCE * facing * (1.0 + t * 0.4), 0), rot]
 		_:  # "toss": load them onto our hip, then swing them over in front.
 			if t < 0.35:
-				return Vector2(HOLD_DISTANCE * facing, -10.0 * t / 0.35)
+				return [Vector2(HOLD_DISTANCE * facing, -10.0 * t / 0.35), rot]
 			var k := _ease((t - 0.35) / 0.65)
-			_held.carry_rotation = k * PI * 0.5 * facing
-			return Vector2(lerpf(HOLD_DISTANCE, 75.0, k) * facing, -10.0 - sin(k * PI) * 60.0)
+			rot = k * PI * 0.5 * facing
+			return [Vector2(lerpf(HOLD_DISTANCE, 75.0, k) * facing, -10.0 - sin(k * PI) * 60.0), rot]
 
 
 ## Smooth start and stop (0 to 1), so throws don't move at a constant speed.
-func _ease(x: float) -> float:
+static func _ease(x: float) -> float:
 	return x * x * (3.0 - 2.0 * x)
 
 
@@ -1391,7 +1476,7 @@ func _state_grabbed() -> void:
 
 ## Apply a strike or throw from `attacker`. Returns true if it connected.
 func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -> bool:
-	if state == State.RESPAWNING or state == State.OUT or _invincible_left > 0.0:
+	if state == State.RESPAWNING or state == State.OUT or state == State.APRON or _invincible_left > 0.0:
 		return false
 	if state == State.GRABBED and not is_throw:
 		return false
@@ -1417,6 +1502,8 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 		attacker.set_meter(attacker.meter + damage * METER_PER_DAMAGE_DEALT)
 	lose_item()  # Getting hit makes you drop your chair.
 	ladder = null
+	_reaching = false
+	briefcase_pull = 0.0  # Knocked off: start pulling again from scratch.
 	_clear_buttons()  # Don't fire something you pressed before you got hit.
 
 	# The core Smash formula: more percent = more knockback.
@@ -1617,15 +1704,19 @@ func _update_timers(delta: float) -> void:
 
 
 ## Wrestlers pass through each other, so gently push them apart instead.
-func _push_away_from_opponent() -> void:
-	if opponent == null or _is_busy() or opponent._is_busy():
+func _push_away_from_others() -> void:
+	if _is_busy():
 		return
-	var dx := global_position.x - opponent.global_position.x
-	var dy := absf(global_position.y - opponent.global_position.y)
-	if absf(dx) < PUSH_WIDTH and dy < BODY_SIZE.y:
-		var side := signf(dx) if dx != 0.0 else float(-facing)
-		# move_and_collide so we can't get pushed through a wall or floor.
-		move_and_collide(Vector2(side * (PUSH_WIDTH - absf(dx)) * 0.5, 0))
+	for node in get_tree().get_nodes_in_group("wrestlers"):
+		var other := node as Wrestler
+		if other == self or not other.is_in_play() or other._is_busy() or other.state == State.CLIMBING:
+			continue
+		var dx := global_position.x - other.global_position.x
+		var dy := absf(global_position.y - other.global_position.y)
+		if absf(dx) < PUSH_WIDTH and dy < BODY_SIZE.y:
+			var side := signf(dx) if dx != 0.0 else float(-facing)
+			# move_and_collide so we can't get pushed through a wall or floor.
+			move_and_collide(Vector2(side * (PUSH_WIDTH - absf(dx)) * 0.5, 0))
 
 
 ## The ropes are an invisible springy wall along each side of the ring.
@@ -1650,7 +1741,7 @@ func _check_ropes(previous_x: float) -> void:
 	if state == State.NORMAL and can_act and _pressed("down"):
 		return
 	# A big enough hit sends you sailing over the top rope.
-	if state == State.HITSTUN and velocity.length() > ROPE_BREAK_SPEED:
+	if state == State.HITSTUN and velocity.length() > rope_break_speed:
 		return
 
 	global_position.x = (ring.rope_right() - half) if side == 1 else (ring.rope_left() + half)
@@ -1692,6 +1783,9 @@ func _lose_stock() -> void:
 	velocity = Vector2.ZERO
 	lose_item()
 	ladder = null
+	_reaching = false
+	if partner and partner.state == State.APRON:
+		partner.enter_from_apron()  # Our partner comes in to take over.
 	if stocks <= 0:
 		state = State.OUT
 		eliminated.emit()
@@ -1703,6 +1797,12 @@ func _lose_stock() -> void:
 
 
 func _respawn() -> void:
+	if partner and partner.is_in_play() and state == State.RESPAWNING:
+		# Tag team: our partner's fighting now, so we come back on the apron.
+		percent = 0.0
+		percent_changed.emit(percent)
+		go_to_apron()
+		return
 	global_position = respawn_position
 	velocity = Vector2.ZERO
 	percent = 0.0
@@ -1719,7 +1819,161 @@ func _respawn() -> void:
 
 ## Helpers the 3D view reads to pick sprites and effects.
 func is_in_play() -> bool:
-	return state != State.RESPAWNING and state != State.OUT
+	return state != State.RESPAWNING and state != State.OUT and state != State.APRON
+
+
+# ------------------------------------------------------------ match types
+# Who's who with more than two wrestlers, tags, the Rumble's over-the-top
+# eliminations and the Cash Grab's briefcase.
+
+## Someone on another team (anyone, in a free-for-all).
+func is_foe(other: Wrestler) -> bool:
+	return other != null and other != self and other.team != team
+
+
+## Every opponent who's in the ring (or ringside) right now.
+func foes() -> Array[Wrestler]:
+	var list: Array[Wrestler] = []
+	if not is_inside_tree():
+		return list
+	for node in get_tree().get_nodes_in_group("wrestlers"):
+		var w := node as Wrestler
+		if is_foe(w) and w.is_in_play():
+			list.append(w)
+	return list
+
+
+## Point `opponent` at the closest foe. With nobody in play, keep the old one.
+func _update_target() -> void:
+	var best: Wrestler = null
+	var best_d := INF
+	for w in foes():
+		var d := global_position.distance_squared_to(w.global_position)
+		if d < best_d:
+			best = w
+			best_d = d
+	if best:
+		opponent = best
+
+
+func _foe_within(reach: float) -> bool:
+	for w in foes():
+		if absf(w.global_position.x - global_position.x) < reach and absf(w.global_position.y - global_position.y) < 40.0:
+			return true
+	return false
+
+
+## Where a tag partner waits: just outside the ropes in our corner.
+func apron_spot() -> Vector2:
+	var x := (ring.rope_left() - 6.0) if corner < 0 else (ring.rope_right() + 6.0)
+	return Vector2(x, ring.global_position.y)
+
+
+## In our corner, next to the ropes, with our partner waiting on the apron?
+func can_tag() -> bool:
+	if partner == null or partner.state != State.APRON or ring == null or not is_on_floor():
+		return false
+	if absf(global_position.y - ring.global_position.y) > 5.0:
+		return false
+	return absf(global_position.x - apron_spot().x) < TAG_RANGE
+
+
+## Tag! We step out onto the apron and our partner comes over the top rope.
+func tag_partner() -> void:
+	var p := partner
+	go_to_apron()
+	p.enter_from_apron()
+	tagged_out.emit(p)
+
+
+func go_to_apron() -> void:
+	lose_item()
+	ladder = null
+	_reaching = false
+	_held = null
+	_holder = null
+	_set_lying(false)
+	_clear_buttons()
+	pose_override = ""
+	carry_rotation = 0.0
+	velocity = Vector2.ZERO
+	global_position = apron_spot()
+	facing = -corner
+	view_depth = -2.6  # By the back post, holding the tag rope.
+	state = State.APRON
+
+
+## Hop over the top rope into the ring, briefly untouchable.
+func enter_from_apron() -> void:
+	view_depth = 0.0
+	global_position = apron_spot() + Vector2(0, -100)
+	velocity = Vector2(-corner * 260.0, -420.0)
+	facing = -corner
+	_invincible_left = 0.6
+	_jumps_left = 1
+	_was_on_floor = false
+	_last_x = global_position.x
+	_over_top = false
+	state = State.NORMAL
+
+
+## On the apron: rest (heal a little) and wait for a tag.
+func _state_apron(delta: float) -> void:
+	global_position = apron_spot()
+	velocity = Vector2.ZERO
+	facing = -corner
+	if percent > 0.0:
+		var before := int(percent)
+		percent = maxf(percent - APRON_RECOVERY * delta, 0.0)
+		if int(percent) != before:
+			percent_changed.emit(percent)
+
+
+## Rumble rule: over the top rope and both feet on the floor = eliminated.
+## Rolling out under the bottom rope (or falling off the apron after
+## climbing out) doesn't count until you've gone over the top.
+func _track_ring_exit() -> void:
+	var x := global_position.x
+	if ring == null:
+		return
+	var inside := x > ring.rope_left() and x < ring.rope_right()
+	var was_inside := _last_x > ring.rope_left() and _last_x < ring.rope_right()
+	_last_x = x
+	var at_ring_level := global_position.y <= ring.global_position.y + 2.0
+	if inside and is_on_floor() and at_ring_level:
+		_over_top = false  # Back in the ring.
+	elif was_inside and not inside and at_ring_level:
+		# Went through the ropes. Under them (rolling out) is safe; over the
+		# top (or flying through them from a big hit or a throw) isn't.
+		var rolled_under := ring.is_below_top_rope(global_position.y) \
+				and state != State.HITSTUN and state != State.GRABBED and state != State.DIZZY
+		_over_top = not rolled_under
+	if _over_top and is_on_floor() and global_position.y > ring.global_position.y + 20.0:
+		_over_top = false
+		went_over_top.emit()
+
+
+## At the top of a ladder with the briefcase hanging right above us?
+func can_reach_briefcase() -> bool:
+	if briefcase == null or state != State.CLIMBING or ladder == null or ladder.kind != Item.Kind.LADDER:
+		return false
+	if global_position.y > ladder.top_y() + 2.0:
+		return false
+	return absf(global_position.x - briefcase.global_position.x) < BRIEFCASE_REACH \
+			and absf(global_position.y - 120.0 - briefcase.global_position.y) < 40.0
+
+
+## Pulling the briefcase down right now (the 3D view raises our arms).
+func is_reaching() -> bool:
+	return _reaching
+
+
+## An opponent on the same ladder, close enough to punch.
+func _rival_on_ladder() -> Wrestler:
+	for w in foes():
+		if w.state == State.CLIMBING and w.ladder == ladder and absf(w.global_position.y - global_position.y) < 70.0:
+			return w
+	return null
 
 
 func is_flashing() -> bool:

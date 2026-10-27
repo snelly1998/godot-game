@@ -51,34 +51,43 @@ func _ready() -> void:
 		set_physics_process(false)
 		return
 	for w: Wrestler in wrestlers:
-		w.got_hit.connect(_on_got_hit.bind(w))
-		w.slammed.connect(_on_slammed.bind(w))
-		w.table_broken.connect(func(): _play("table_break", w))
-		w.stock_lost.connect(_on_stock_lost.bind(w))
-		w.eliminated.connect(_on_eliminated.bind(w))
-		w.signature_landed.connect(_on_signature.bind(w))
-		w.finisher_started.connect(_on_finisher_started.bind(w))
-		w.finisher_impact.connect(_on_finisher_impact.bind(w))
-		# Pins and submissions: the attacker's signals...
-		w.pin_started.connect(_on_pin_started.bind(w))
-		w.pin_count.connect(_on_pin_count.bind(w))
-		w.pin_won.connect(_on_hold_won.bind(w, true))
-		w.submission_started.connect(_on_submission_started.bind(w))
-		w.submission_won.connect(_on_hold_won.bind(w, false))
-		# ...and the one underneath.
-		w.kicked_out.connect(_on_kicked_out.bind(w))
-		w.tapped_out.connect(_on_tapped_out.bind(w))
-		w.reversal.connect(_on_reversal.bind(w))
-		w.springboarded.connect(func():
-			_play("rope", w, -2.0, 1.15)
-			_play("whoosh_medium", w))
-		_was[w] = _snapshot(w)
+		_listen_to(w)
 	var main := get_parent()
 	if main.has_signal("message_shown"):
 		main.message_shown.connect(_on_message)
+	if main.has_signal("match_ended"):
+		main.match_ended.connect(func(winner: Wrestler, _how: String): _on_match_won(winner))
+	if main.has_signal("entrant_entered"):
+		main.entrant_entered.connect(_on_entrant)
 	_audio.stop_music()
 	# An empty-ish arena for training; a full house for a real match.
 	_audio.crowd_start(0.45 if training else 1.0)
+
+
+## Hook up one wrestler's signals (everyone at the start, Over the Top
+## entrants as they come out).
+func _listen_to(w: Wrestler) -> void:
+	w.got_hit.connect(_on_got_hit.bind(w))
+	w.slammed.connect(_on_slammed.bind(w))
+	w.table_broken.connect(func(): _play("table_break", w))
+	w.stock_lost.connect(_on_stock_lost.bind(w))
+	w.signature_landed.connect(_on_signature.bind(w))
+	w.finisher_started.connect(_on_finisher_started.bind(w))
+	w.finisher_impact.connect(_on_finisher_impact.bind(w))
+	# Pins and submissions: the attacker's signals...
+	w.pin_started.connect(_on_pin_started.bind(w))
+	w.pin_count.connect(_on_pin_count.bind(w))
+	w.pin_won.connect(_on_hold_won.bind(w, true))
+	w.submission_started.connect(_on_submission_started.bind(w))
+	w.submission_won.connect(_on_hold_won.bind(w, false))
+	# ...and the one underneath.
+	w.kicked_out.connect(_on_kicked_out.bind(w))
+	w.tapped_out.connect(_on_tapped_out.bind(w))
+	w.reversal.connect(_on_reversal.bind(w))
+	w.springboarded.connect(func():
+		_play("rope", w, -2.0, 1.15)
+		_play("whoosh_medium", w))
+	_was[w] = _snapshot(w)
 
 
 func _exit_tree() -> void:
@@ -105,6 +114,9 @@ func _snapshot(w: Wrestler) -> Dictionary:
 
 
 func _watch(w: Wrestler, delta: float) -> void:
+	if not _was.has(w):
+		_was[w] = _snapshot(w)
+		return
 	var was: Dictionary = _was[w]
 	var now := _snapshot(w)
 	now["step"] = float(was["step"]) - delta
@@ -200,7 +212,7 @@ func _watch_ropes() -> void:
 # ---------------------------------------------------------------- signals
 
 func _on_got_hit(damage: float, w: Wrestler) -> void:
-	var attacker := w.opponent
+	var attacker := _attacker_of(w)
 	if attacker and attacker.state == Wrestler.State.THROWING:
 		return  # The slam makes the noise.
 	if attacker and attacker.state == Wrestler.State.ATTACK and attacker.current_move == "chair_shot":
@@ -263,11 +275,16 @@ func _on_stock_lost(w: Wrestler) -> void:
 		_audio.announce("ko", 1)
 
 
-func _on_eliminated(loser: Wrestler) -> void:
-	_on_match_won(loser.opponent)
+## Over the Top: the next wrestler comes out to a pop and their name.
+func _on_entrant(w: Wrestler, _number: int) -> void:
+	_listen_to(w)
+	_audio.crowd("pop", -2.0)
+	_add_heat(0.2)
+	if w.character != "":
+		_audio.announce("name_" + w.character, 2)
 
 
-## The match is over (out of stocks, a 3-count or a tap out).
+## The match is over (main.gd's match_ended: stocks, a 3-count, a tap out...).
 func _on_match_won(winner: Wrestler) -> void:
 	if _game_over:
 		return
@@ -337,16 +354,12 @@ func _on_reversal(w: Wrestler) -> void:
 	_add_heat(0.25)
 
 
-func _on_hold_won(w: Wrestler, pinfall: bool) -> void:
+func _on_hold_won(_w: Wrestler, _pinfall: bool) -> void:
 	_audio.crowd("pop", 2.0)
 	if training:
 		_audio.play("bell_end")
 		return
-	if not pinfall:  # main.gd waits a moment on a tap out before ending it.
-		await get_tree().create_timer(0.8).timeout
-		if not is_inside_tree():
-			return
-	_on_match_won(w)
+	# Otherwise main.gd ends the match, and match_ended does the rest.
 
 
 func _on_signature(_move_name: String, w: Wrestler) -> void:
@@ -363,7 +376,7 @@ func _on_finisher_started(_move_name: String, w: Wrestler) -> void:
 
 
 func _on_finisher_impact(_move_name: String, w: Wrestler) -> void:
-	_play("slam", w.opponent if w.opponent else w, 3.0, 0.85)
+	_play("slam", w, 3.0, 0.85)
 	_play("ko", w, -4.0)
 	_audio.crowd("pop", 2.0)
 	_audio.announce("finisher_hit", 3)
@@ -409,6 +422,21 @@ func _update_heat(delta: float) -> void:
 
 
 # ---------------------------------------------------------------- helpers
+
+## Who just hit `w`: the closest wrestler mid-strike or mid-throw (several
+## can be in the ring at once), else whoever `w` is facing off with.
+func _attacker_of(w: Wrestler) -> Wrestler:
+	var best: Wrestler = null
+	var best_d := INF
+	for other: Wrestler in wrestlers:
+		if other == w or not (other.state in [Wrestler.State.ATTACK, Wrestler.State.THROWING]):
+			continue
+		var d := other.global_position.distance_to(w.global_position)
+		if d < best_d:
+			best_d = d
+			best = other
+	return best if best else w.opponent
+
 
 ## How full a wrestler's meter is, 0..1, or -1 if wrestlers don't have one.
 func _meter_ratio(w: Wrestler) -> float:

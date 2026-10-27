@@ -1,7 +1,16 @@
 extends Node2D
-## The match: sets up the mode picked in the menu (Vs or Training),
-## connects the wrestlers to the HUD, runs the "3, 2, 1, GO!" countdown,
-## shows KOs, and declares a winner.
+## The match: sets up the mode picked in the menu (Vs or Training) and the
+## match type (Standard, Tag Team, Over the Top or Cash Grab), connects the
+## wrestlers to the HUD, runs the "3, 2, 1, GO!" countdown, shows KOs, and
+## declares a winner.
+
+# For the crowd, the announcer and sound effects (nothing here plays audio):
+signal tag_made(from: Wrestler, to: Wrestler)        ## Tag Team: a tag.
+signal entrant_entered(w: Wrestler, number: int)     ## Over the Top: the next entrant comes out.
+signal wrestler_eliminated(w: Wrestler)              ## Over the Top: thrown out (over the top or off the screen).
+signal briefcase_reach_started(w: Wrestler)          ## Cash Grab: someone's pulling at the briefcase.
+signal briefcase_won(w: Wrestler)                    ## Cash Grab: they got it.
+signal match_ended(winner: Wrestler, how: String)    ## how: "", "PINFALL", "SUBMISSION", "OVER THE TOP", "BRIEFCASE".
 
 ## Anyone past this rectangle loses a stock. It's a bit bigger than the
 ## 1280x720 screen, so you see people fly off before they're gone.
@@ -13,18 +22,38 @@ extends Node2D
 @export var items_enabled: bool = true         ## Chairs, tables and ladders drop in (menu can turn this off).
 @export var item_spawn_time := Vector2(7.0, 12.0)  ## Seconds between drops (random in this range).
 @export var max_items: int = 2
+@export var rumble_interval: float = 12.0      ## Over the Top: seconds between entrants.
+@export var rumble_rope_break: float = 560.0   ## Over the Top: hits this hard send you over the ropes.
 
 ## Every message shown in the middle of the screen ("3", "GO!", "K.O.!"...).
 ## MatchAudio listens to this for the announcer.
 signal message_shown(text: String)
 
+const WRESTLER_SCENE := preload("res://scenes/wrestler.tscn")
+const TEAM_COLORS := [Color(1.0, 0.35, 0.3), Color(0.3, 0.6, 1.0)]
+const PLAYER_COLORS := [Color(0.3, 0.6, 1.0), Color(1.0, 0.35, 0.3), Color(0.35, 0.9, 0.4), Color(1.0, 0.85, 0.25),
+		Color(0.85, 0.45, 1.0), Color(0.3, 0.9, 0.9), Color(1.0, 0.6, 0.2), Color(0.9, 0.9, 0.9)]
+const START_X := [460.0, 820.0, 560.0, 720.0]
+const LOOK_TINTS := [Color(0.75, 1.0, 0.75), Color(1.0, 0.8, 0.6)]  ## Third and fourth wrestler with the same look.
+
+var match_type: String = "standard"  ## See GameSettings.MATCH_TYPES.
+var wrestlers: Array[Wrestler] = []    ## Everyone in the match (Over the Top: everyone who's come out so far).
+var briefcase: Node2D = null           ## Cash Grab.
 var _game_over: bool = false
+var _started: bool = false
 var _message_id: int = 0  # Lets an old message timer know it's been replaced.
 var _training: bool = false
 var _combo: int = 0
 var _best_combo: int = 0
 var _combo_damage: float = 0.0
 var _item_timer: float = 5.0
+var _looks_used := {}                  ## "hank:0" -> how many wear that look.
+var _panels: Array[Dictionary] = []    ## HUD labels for each wrestler, in order.
+var _rumble_queue: Array[Dictionary] = []  ## Entrants still to come out.
+var _rumble_timer: float = 0.0
+var _rumble_label: Label
+var _ladder_timer: float = 0.0
+var _case_holder: Wrestler = null
 
 @onready var p1: Wrestler = $Gameplay/Player1
 @onready var p2: Wrestler = $Gameplay/Player2
@@ -33,39 +62,35 @@ var _item_timer: float = 5.0
 @onready var arena: Arena = $Arena
 @onready var gameplay: Node2D = $Gameplay
 @onready var training_info: Label = $HUD/TrainingInfo
+var pause_menu: PauseMenu  ## Esc / Start: move list, hitboxes, training weapons.
 
 
 func _ready() -> void:
-	for w in [p1, p2]:
-		w.blast_zone = blast_zone
-		w.respawn_position = respawn_position
-		w.ring = ring
-	p1.opponent = p2
-	p2.opponent = p1
-	_apply_settings()
+	var settings := get_node_or_null("/root/GameSettings")
+	if settings:
+		settings.apply_pad_mapping()
+		_training = settings.mode == settings.Mode.TRAINING
+		items_enabled = items_enabled and settings.items
+		if not _training:
+			match_type = settings.match_type
+
+	# Who's in the match: one entry per wrestler (Over the Top: per entrant).
+	var lineup := _lineup(settings)
+	var count := lineup.size()
+	if match_type == "rumble":
+		_rumble_queue = lineup.slice(2)
+		lineup = lineup.slice(0, 2)
+	for i in lineup.size():
+		var w: Wrestler = p1 if i == 0 else (p2 if i == 1 else _new_wrestler(i))
+		_setup_wrestler(w, lineup[i], i, settings)
+	_layout_hud(count)
+	for i in range(wrestlers.size(), count):
+		_placeholder_panel(i, _rumble_queue[i - wrestlers.size()])
 
 	# The 2D gameplay is hidden; players see the 3D arena built from it.
-	arena.setup(ring, $Gameplay/Floor, [p1, p2])
+	arena.setup(ring, $Gameplay/Floor, wrestlers)
 	gameplay.visible = false
-	for w in [p1, p2]:
-		w.got_hit.connect(func(damage: float): arena.camera.add_shake(damage * 0.035))
-		w.slammed.connect(func(strength: float): arena.camera.add_shake(strength / 1200.0))
-		w.high_flying.connect(func(_bonus: float):
-			arena.cheer()
-			_show_message("HIGH FLYER!", 0.7))
-		w.table_broken.connect(func():
-			arena.camera.add_shake(0.6)
-			arena.cheer()
-			_show_message("THROUGH THE TABLE!", 0.9))
-
-	# Hook each wrestler's signals up to its own HUD labels. bind() adds
-	# extra arguments, so one function can serve both players.
-	_connect_hud(p1, $HUD/P1Percent, $HUD/P1Stocks)
-	_connect_hud(p2, $HUD/P2Percent, $HUD/P2Stocks)
 	_build_cinematic_overlay()
-	for w in [p1, p2]:
-		_connect_finisher(w)
-		_connect_pins(w)
 	_build_struggle_bar()
 	# The ring's corners: climb the turnbuckle and dive off the top.
 	for x in [ring.rope_left() + 10.0, ring.rope_right() - 10.0]:
@@ -75,64 +100,333 @@ func _ready() -> void:
 		gameplay.add_child(t)
 	if _training:
 		_meters[1].hide()  # The bag doesn't need one.
-	p1.eliminated.connect(_on_eliminated.bind(p2))
-	p2.eliminated.connect(_on_eliminated.bind(p1))
+	match match_type:
+		"tag": _setup_tag()
+		"rumble": _setup_rumble()
+		"cash": _setup_cash()
 
 	# Sound: hits, the crowd and the announcer (see scripts/match_audio.gd).
 	var match_audio := MatchAudio.new()
-	match_audio.setup([p1, p2], ring, _training)
+	match_audio.setup(wrestlers, ring, _training)  # The same array, so Over the Top entrants are heard too.
 	add_child(match_audio)
 
 	_update_controls_label()
+	apply_hitbox_setting()
+	pause_menu = PauseMenu.new()
+	pause_menu.setup(self)
+	add_child(pause_menu)
 	_countdown()
 
 
-## Read the menu's choices (GameSettings autoload). If the scene is run on
-## its own (F6), there are no settings and you get a 2-player Vs match.
-func _apply_settings() -> void:
-	var settings := get_node_or_null("/root/GameSettings")
-	if settings == null:
-		return
-	settings.apply_pad_mapping()
+## One entry per wrestler: {slot, level ("" for a human), character, team}.
+## Without settings (scene run on its own with F6) it's a 2-player Vs match.
+func _lineup(settings: Node) -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	if settings == null or _training:
+		for i in 2:
+			list.append({"slot": i, "level": "", "character": "", "team": i})
+		if settings:
+			list[0]["character"] = settings.characters[0]
+		return list
+	for slot in settings.active_slots():
+		var team: int = settings.team_of(slot) if match_type == "tag" else slot
+		list.append({"slot": slot, "level": settings.cpu_difficulty(slot),
+				"character": settings.characters[slot], "team": team})
+	if match_type == "rumble":
+		var level: String = settings.rumble_cpu.trim_prefix("CPU ").to_lower()
+		while list.size() < settings.rumble_entrants:
+			list.append({"slot": list.size(), "level": level, "character": Roster.ORDER.pick_random(), "team": list.size()})
+	return list
+
+
+## Players 3 and up come from the same scene as Player 1 and 2.
+func _new_wrestler(i: int) -> Wrestler:
+	var w: Wrestler = WRESTLER_SCENE.instantiate()
+	w.player_prefix = "p%d_" % (i + 1)  # Never read: extra wrestlers are always CPUs.
+	w.sprite_sheet = p1.sprite_sheet if i % 2 == 0 else p2.sprite_sheet
+	w.position = Vector2(START_X[i % START_X.size()], ring.global_position.y)
+	w.start_facing = 1 if w.position.x < 640.0 else -1
+	gameplay.add_child(w)
+	return w
+
+
+func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> void:
+	wrestlers.append(w)
+	w.blast_zone = blast_zone
+	w.respawn_position = respawn_position
+	w.ring = ring
+	w.team = info["team"]
+	w.set_meta("entry", i + 1)
+	w.body_color = TEAM_COLORS[w.team] if match_type == "tag" else PLAYER_COLORS[i % PLAYER_COLORS.size()]
+	w.pins_allowed = match_type == "standard" or match_type == "tag"
+	if match_type == "rumble":
+		w.rope_break_speed = rumble_rope_break
+	var level: String = info["level"]
+	if level != "":
+		w.brain = CpuBrain.new(level)
+		w.brain.match_type = match_type
+		w.tag = "CPU%d" % (i + 1)
+	elif i >= 2:
+		w.tag = "P%d" % (i + 1)
+	if settings and not _training:
+		w.stocks = 1 if match_type == "rumble" else settings.stocks
+	w.infinite_stocks = match_type == "cash"
+	_apply_look(w, info["character"])
+	if _training and i == 1:
+		# Player 2 becomes a punching bag: never moves, never runs out of stocks.
+		w.brain = CpuBrain.new("bag")
+		w.infinite_stocks = true
+		w.tag = "BAG"
+		if bag_sprite_sheet:
+			w.sprite_sheet = bag_sprite_sheet
+		p1.infinite_stocks = true
+		w.got_hit.connect(_on_bag_hit)
 	# Rumble a human player's controller when they get hit or slammed.
-	for i in 2:
-		var w: Wrestler = [p1, p2][i]
+	if settings and i < 2 and level == "":
 		w.got_hit.connect(func(damage: float):
 			if w.brain == null: settings.rumble(i, 0.4, minf(damage / 15.0, 1.0), 0.15))
 		w.slammed.connect(func(strength: float):
 			if w.brain == null: settings.rumble(i, 0.2, minf(strength / 500.0, 1.0), 0.25))
-	_training = settings.mode == settings.Mode.TRAINING
-	items_enabled = items_enabled and settings.items
-	# The wrestlers picked on character select (a mirror match gets P2 the
-	# alternate colors). In Training the bag keeps its own look.
-	for i in (1 if _training else 2):
-		var id: String = settings.characters[i]
-		if use_roster and Roster.WRESTLERS.has(id):
-			Roster.apply([p1, p2][i], id, i == 1 and id == settings.characters[0])
+	w.got_hit.connect(func(damage: float): arena.camera.add_shake(damage * 0.035))
+	w.slammed.connect(func(strength: float): arena.camera.add_shake(strength / 1200.0))
+	w.high_flying.connect(func(_bonus: float):
+		arena.cheer()
+		_show_message("HIGH FLYER!", 0.7))
+	w.table_broken.connect(func():
+		arena.camera.add_shake(0.6)
+		arena.cheer()
+		_show_message("THROUGH THE TABLE!", 0.9))
+	w.eliminated.connect(_check_winner)
+	w.stock_lost.connect(_on_stock_lost.bind(w))
+	w.went_over_top.connect(_on_over_top.bind(w))
+	w.tagged_out.connect(_on_tag.bind(w))
+	w.reaching_for_briefcase.connect(func():
+		_show_message("%s REACHES FOR IT!" % _display_name(w), 0.8)
+		briefcase_reach_started.emit(w))
+	w.grabbed_briefcase.connect(_on_briefcase_grabbed.bind(w))
+	_connect_pins(w)
+
+
+## The wrestler they picked (or a random one). The first two wearing a look
+## get its main and alternate colors; after that they get tinted too.
+func _apply_look(w: Wrestler, id: String) -> void:
+	if not use_roster or not Roster.WRESTLERS.has(id):
+		return
+	var alt := false
+	var main_used: int = _looks_used.get(id + ":0", 0)
+	var alt_used: int = _looks_used.get(id + ":1", 0)
+	alt = alt_used < main_used
+	var key := id + (":1" if alt else ":0")
+	var n: int = _looks_used.get(key, 0)
+	_looks_used[key] = n + 1
+	Roster.apply(w, id, alt)
+	if n > 0:
+		w.tint = LOOK_TINTS[(n - 1) % LOOK_TINTS.size()]
+
+
+# --- Tag team ---
+
+## The first wrestler on each team starts in the ring; their partner waits
+## on the apron in the team's corner (red on the left, blue on the right).
+func _setup_tag() -> void:
+	var first := {}
+	for w in wrestlers:
+		w.corner = -1 if w.team == 0 else 1
+		if first.has(w.team):
+			var legal: Wrestler = first[w.team]
+			legal.partner = w
+			w.partner = legal
+			w.go_to_apron()
+		else:
+			first[w.team] = w
+			w.global_position = Vector2(460.0 if w.team == 0 else 820.0, ring.global_position.y)
+			w.facing = -w.corner
+
+
+func _on_tag(partner: Wrestler, from: Wrestler) -> void:
+	arena.cheer()
+	_show_message("TAG!", 0.6)
+	tag_made.emit(from, partner)
+
+
+func _team_name(team: int) -> String:
+	var names: Array[String] = []
+	for w in wrestlers:
+		if w.team == team:
+			names.append(_display_name(w))
+	return " & ".join(names)
+
+
+# --- Over the Top (entrants on a timer, over the top rope eliminates) ---
+
+func _setup_rumble() -> void:
+	_rumble_timer = rumble_interval
+	_rumble_label = Label.new()
+	_rumble_label.position = Vector2(0, 176)
+	_rumble_label.size = Vector2(1280, 30)
+	_rumble_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rumble_label.add_theme_font_size_override("font_size", 20)
+	_rumble_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_rumble_label.add_theme_constant_override("outline_size", 6)
+	$HUD.add_child(_rumble_label)
+
+
+func _update_rumble(delta: float) -> void:
+	if _rumble_queue.is_empty():
+		_rumble_label.text = "Everyone's in! Throw them over the top rope."
+		return
+	# Down to one wrestler in the ring? Don't keep them waiting.
+	var in_play := wrestlers.filter(func(w: Wrestler): return w.state != Wrestler.State.OUT).size()
+	if in_play < 2:
+		_rumble_timer = minf(_rumble_timer, 2.0)
+	_rumble_timer -= delta
+	var number: int = wrestlers.size() + 1
+	_rumble_label.text = "Entrant #%d in %d     (%d of %d)" % [number, ceili(_rumble_timer), wrestlers.size(), wrestlers.size() + _rumble_queue.size()]
+	if _rumble_timer <= 0.0:
+		_rumble_timer = rumble_interval
+		_bring_out_entrant()
+
+
+## The next entrant comes out on the ringside floor and climbs in.
+func _bring_out_entrant() -> void:
+	var info: Dictionary = _rumble_queue.pop_front()
+	var i := wrestlers.size()
+	var w := _new_wrestler(i)
+	var side := -1.0 if i % 2 == 0 else 1.0
+	w.position = Vector2(640.0 + side * 500.0, $Gameplay/Floor.global_position.y)
+	w.start_facing = -int(side)
+	_setup_wrestler(w, info, i, get_node_or_null("/root/GameSettings"))
+	_connect_panel(w, i)
+	arena.add_wrestler(w)
+	w.can_act = true
+	w._invincible_left = 1.5
+	arena.cheer()
+	_show_message("#%d  %s!" % [i + 1, _display_name(w)], 1.0)
+	entrant_entered.emit(w, i + 1)
+
+
+func _on_over_top(w: Wrestler) -> void:
+	if match_type != "rumble" or w.state == Wrestler.State.OUT:
+		return
+	w._lose_stock()  # One stock in this match: they're out.
+
+
+# --- Cash Grab (climb the ladder, pull down the briefcase) ---
+
+func _setup_cash() -> void:
+	briefcase = Node2D.new()
+	briefcase.name = "Briefcase"
+	# Hanging over the middle of the ring, right above someone standing on a ladder.
+	briefcase.position = Vector2(ring.global_position.x, ring.global_position.y - Item.SIZES[Item.Kind.LADDER].y - 120.0)
+	briefcase.set_meta("hanging", true)
+	gameplay.add_child(briefcase)
+	arena.add_briefcase(briefcase)
+	for w in wrestlers:
+		w.briefcase = briefcase
+		_panels[wrestlers.find(w)]["stocks"].hide()  # KOs just send you back in.
+	_ladder_timer = 0.0
+
+
+## Keep one ladder standing under the briefcase: when it gets knocked over,
+## another drops in a few seconds later.
+func _update_ladders(delta: float) -> void:
+	for node in get_tree().get_nodes_in_group("items"):
+		var it := node as Item
+		if it.kind == Item.Kind.LADDER and (it.mode == Item.Mode.RESTING or it.mode == Item.Mode.FALLING):
+			_ladder_timer = 3.0
+			return
+	_ladder_timer -= delta
+	if _ladder_timer <= 0.0:
+		_ladder_timer = 3.0
+		spawn_item(Item.Kind.LADDER, Vector2(briefcase.global_position.x + randf_range(-30.0, 30.0), -260.0))
+
+
+func _on_briefcase_grabbed(w: Wrestler) -> void:
+	if _game_over:
+		return
+	_case_holder = w
+	briefcase.set_meta("hanging", false)
+	for other in wrestlers:
+		other.can_act = false
+	w.pose_override = "press_up"  # Hold it up high.
+	arena.cheer()
+	arena.camera.add_shake(0.4)
+	briefcase_won.emit(w)
+	_end_match(w, "BRIEFCASE")
+
+
+# --- HUD ---
+
+## Spread the HUD panels across the top: two like before, up to eight for
+## Over the Top. The scene has labels for Players 1 and 2; copy them for more.
+func _layout_hud(count: int) -> void:
+	var names: Array[Label] = [$HUD/P1Name, $HUD/P2Name]
+	var percents: Array[Label] = [$HUD/P1Percent, $HUD/P2Percent]
+	var stocks: Array[Label] = [$HUD/P1Stocks, $HUD/P2Stocks]
+	var width := minf(240.0, 1280.0 / count - 8.0)
+	for i in count:
+		var panel := {}
+		if i < 2:
+			panel = {"name": names[i], "percent": percents[i], "stocks": stocks[i]}
+		else:
+			panel = {"name": names[0].duplicate(), "percent": percents[0].duplicate(), "stocks": stocks[0].duplicate()}
+			for key in panel:
+				$HUD.add_child(panel[key])
+		var center := 1280.0 * (i + 0.5) / count
+		for key in panel:
+			var label: Label = panel[key]
+			label.offset_left = center - width / 2.0
+			label.offset_right = center + width / 2.0
+		if count > 4:
+			(panel["name"] as Label).add_theme_font_size_override("font_size", 16)
+			(panel["percent"] as Label).add_theme_font_size_override("font_size", 32)
+		panel["center"] = center
+		panel["width"] = width
+		_panels.append(panel)
+	for i in wrestlers.size():
+		_connect_panel(wrestlers[i], i)
 	if _training:
-		# Player 2 becomes a punching bag: never moves, never runs out of stocks.
-		p2.brain = CpuBrain.new("bag")
-		p2.infinite_stocks = true
-		p2.tag = "BAG"
-		if bag_sprite_sheet:
-			p2.sprite_sheet = bag_sprite_sheet
 		$HUD/P2Stocks.hide()
 		$HUD/P1Stocks.hide()
-		p1.infinite_stocks = true
-		p2.got_hit.connect(_on_bag_hit)
 		training_info.show()
 		_update_training_info()
-		$HUD/P1Name.text = _display_name(p1)
-		return
-	for i in 2:
-		var w: Wrestler = [p1, p2][i]
-		w.stocks = settings.stocks
-		var level: String = settings.cpu_difficulty(i)
-		if level != "":
-			w.brain = CpuBrain.new(level)
-			w.tag = "CPU%d" % (i + 1)
-	$HUD/P1Name.text = _display_name(p1)
-	$HUD/P2Name.text = _display_name(p2)
+
+
+func _connect_panel(w: Wrestler, i: int) -> void:
+	var panel := _panels[i]
+	(panel["name"] as Label).text = _display_name(w)
+	(panel["name"] as Label).modulate = Color.WHITE
+	if i >= 2 or match_type == "tag":
+		(panel["stocks"] as Label).modulate = w.body_color.lightened(0.2)
+	if match_type == "tag":
+		(panel["name"] as Label).add_theme_color_override("font_color", w.body_color.lightened(0.4))
+	if match_type == "rumble":
+		(panel["stocks"] as Label).hide()
+	_connect_hud(w, panel["percent"], panel["stocks"])
+	_connect_finisher(w, i)
+
+
+## Over the Top: entrants who haven't come out yet.
+func _placeholder_panel(i: int, _info: Dictionary) -> void:
+	var panel := _panels[i]
+	(panel["name"] as Label).text = "#%d" % (i + 1)
+	(panel["name"] as Label).modulate = Color(1, 1, 1, 0.4)
+	(panel["percent"] as Label).text = "-"
+	(panel["percent"] as Label).modulate = Color(1, 1, 1, 0.25)
+	(panel["stocks"] as Label).hide()
+
+
+## Dim whoever's on the apron or out of the match.
+func _update_panels() -> void:
+	for i in wrestlers.size():
+		var w := wrestlers[i]
+		var alpha := 1.0
+		if w.state == Wrestler.State.APRON:
+			alpha = 0.55
+		elif w.state == Wrestler.State.OUT:
+			alpha = 0.3
+		(_panels[i]["name"] as Label).modulate.a = alpha
+		(_panels[i]["percent"] as Label).modulate.a = alpha
 
 
 ## "HANK (CPU1)", or just "P1" without a roster pick (scene run on its own).
@@ -140,7 +434,10 @@ func _display_name(w: Wrestler) -> String:
 	if w.character == "":
 		return w.tag
 	var tag: String = Roster.WRESTLERS[w.character]["tag"]
-	return tag if w.tag.begins_with("P") else "%s (%s)" % [tag, w.tag]
+	var name := tag if w.tag.begins_with("P") else "%s (%s)" % [tag, w.tag]
+	if match_type == "rumble":
+		name = "#%d %s" % [w.get_meta("entry", 0), name]
+	return name
 
 
 func _on_bag_hit(damage: float) -> void:
@@ -185,7 +482,7 @@ func _update_controls_label() -> void:
 	for c in ["jump", "attack", "heavy", "grab", "shield", "finisher"]:
 		pad_names.append("%s %s" % [gs.CONTROLS[c], gs.pad_names(0, c)])
 	parts.append("Pad: " + ", ".join(pad_names))
-	label.text = "     ".join(parts) + "     Up also jumps     Esc: menu"
+	label.text = "     ".join(parts) + "     Up also jumps     Esc: pause, move list"
 
 
 # --- Meter, signatures and finishers ---
@@ -198,15 +495,16 @@ var _banner: Label
 
 ## A meter bar under each player's stocks, and a "FINISHER!" prompt when
 ## their finisher is ready.
-func _connect_finisher(w: Wrestler) -> void:
-	var slot := 0 if w == p1 else 1
+func _connect_finisher(w: Wrestler, i: int) -> void:
+	var slot := clampi(w.player_prefix.substr(1, 1).to_int() - 1, 0, 1)  # Whose buttons to show.
+	var bar_width := minf(160.0, float(_panels[i]["width"]) - 20.0)
 	var box := Control.new()
-	box.position = Vector2(240.0 + slot * 640.0, 154.0)
+	box.position = Vector2(float(_panels[i]["center"]) - bar_width / 2.0, 154.0 if _panels.size() <= 4 else 140.0)
 	$HUD.add_child(box)
 	_meters.append(box)
 	var back := ColorRect.new()
 	back.color = Color(0, 0, 0, 0.6)
-	back.size = Vector2(160, 12)
+	back.size = Vector2(bar_width, 12)
 	box.add_child(back)
 	var fill := ColorRect.new()
 	fill.position = Vector2(2, 2)
@@ -214,7 +512,7 @@ func _connect_finisher(w: Wrestler) -> void:
 	fill.color = Color(1.0, 0.75, 0.2)
 	box.add_child(fill)
 	var prompt := Label.new()
-	prompt.position = Vector2(-40, 14)
+	prompt.position = Vector2(bar_width / 2.0 - 120.0, 14)
 	prompt.size = Vector2(240, 24)
 	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	prompt.add_theme_font_size_override("font_size", 16)
@@ -228,7 +526,7 @@ func _connect_finisher(w: Wrestler) -> void:
 		var pad := not Input.get_connected_joypads().is_empty()
 		return " [%s]" % (gs.pad_names(slot, "finisher") if pad else gs.key_names(slot, "finisher"))
 	var refresh := func(_x = null) -> void:
-		fill.size.x = 156.0 * w.meter / Wrestler.METER_MAX
+		fill.size.x = (bar_width - 4.0) * w.meter / Wrestler.METER_MAX
 		if w.finisher_ready():
 			fill.color = Color(1.0, 0.3, 0.2)
 			prompt.text = "FINISHER!" + finisher_button.call()
@@ -251,7 +549,7 @@ func _connect_finisher(w: Wrestler) -> void:
 		arena.cheer()
 		# A split second of slow motion on the impact.
 		Engine.time_scale = 0.3
-		await get_tree().create_timer(0.3, true, false, true).timeout
+		await get_tree().create_timer(0.3, false, false, true).timeout
 		Engine.time_scale = 1.0)
 
 
@@ -287,7 +585,7 @@ func _play_cinematic(move_name: String, duration: float) -> void:
 	tween.tween_property(_bars_bottom, "position:y", 630.0, 0.25).from(720.0)
 	for node in [$HUD/P1Percent, $HUD/P2Percent, $HUD/Controls]:
 		node.modulate.a = 0.3
-	await get_tree().create_timer(duration).timeout
+	await get_tree().create_timer(duration, false).timeout
 	arena.camera.cinematic = false
 	_banner.hide()
 	tween = create_tween().set_parallel()
@@ -299,14 +597,13 @@ func _play_cinematic(move_name: String, duration: float) -> void:
 
 
 func _update_training_info() -> void:
-	training_info.text = "TRAINING     Combo: %d hits, %d%%     Best: %d     R: reset bag     Esc: menu" \
+	training_info.text = "TRAINING     Combo: %d hits, %d%%     Best: %d     R: reset bag     Esc: pause, move list, weapons" \
 			% [_combo, int(_combo_damage), _best_combo]
 
 
 func _connect_hud(w: Wrestler, percent_label: Label, stocks_label: Label) -> void:
 	w.percent_changed.connect(_on_percent_changed.bind(percent_label))
 	w.stocks_changed.connect(_on_stocks_changed.bind(stocks_label))
-	w.stock_lost.connect(_on_stock_lost)
 	_on_percent_changed(w.percent, percent_label)
 	_on_stocks_changed(w.stocks, stocks_label)
 
@@ -314,9 +611,10 @@ func _connect_hud(w: Wrestler, percent_label: Label, stocks_label: Label) -> voi
 func _countdown() -> void:
 	for text in ["3", "2", "1"]:
 		_show_message(text)
-		await get_tree().create_timer(0.6).timeout
-	p1.can_act = true
-	p2.can_act = true
+		await get_tree().create_timer(0.6, false).timeout
+	for w in wrestlers:
+		w.can_act = true
+	_started = true
 	_show_message("GO!", 0.6)
 	if _training:
 		$HUD/P2Name.text = "BAG"
@@ -324,11 +622,16 @@ func _countdown() -> void:
 
 func _process(delta: float) -> void:
 	_update_item_spawns(delta)
+	if _started and not _game_over:
+		if match_type == "rumble":
+			_update_rumble(delta)
+		elif match_type == "cash":
+			_update_ladders(delta)
+	if briefcase:
+		_update_briefcase()
+	_update_panels()
 	if _struggle:
 		_update_struggle_bar()
-	if Input.is_action_just_pressed("menu"):
-		get_tree().change_scene_to_file(menu_scene)
-		return
 	if _training and Input.is_action_just_pressed("restart"):
 		_reset_bag()
 	elif _game_over and Input.is_action_just_pressed("restart"):
@@ -341,7 +644,7 @@ func _process(delta: float) -> void:
 
 ## Every so often, drop a chair, table or ladder in from above.
 func _update_item_spawns(delta: float) -> void:
-	if not items_enabled or _game_over or not p1.can_act:
+	if not items_enabled or _game_over or not _started:
 		return
 	_item_timer -= delta
 	if _item_timer > 0.0:
@@ -352,6 +655,8 @@ func _update_item_spawns(delta: float) -> void:
 		return
 	# Chairs are the most common. Only one table and one ladder at a time.
 	var kinds := [Item.Kind.CHAIR, Item.Kind.CHAIR, Item.Kind.TABLE, Item.Kind.LADDER]
+	if match_type == "cash":
+		kinds.erase(Item.Kind.LADDER)  # The Cash Grab looks after its own ladder.
 	for it in items:
 		if (it as Item).kind != Item.Kind.CHAIR:
 			kinds.erase((it as Item).kind)
@@ -396,24 +701,58 @@ func _on_stocks_changed(stocks: int, label: Label) -> void:
 	label.text = "● ".repeat(maxi(stocks, 0)).strip_edges()
 
 
-func _on_stock_lost() -> void:
+func _on_stock_lost(w: Wrestler) -> void:
 	arena.camera.add_shake(0.8)
 	arena.cheer()
-	if not _game_over:
+	if _game_over:
+		return
+	if match_type == "rumble":
+		_show_message("%s IS ELIMINATED!" % _display_name(w), 1.0)
+		wrestler_eliminated.emit(w)
+	else:
 		_show_message("K.O.!", 0.8)
 
 
-func _on_eliminated(winner: Wrestler) -> void:
-	_end_match(winner, "")
+## Someone's out of stocks (or thrown out of Over the Top). If only one team
+## is left, they win.
+func _check_winner() -> void:
+	if _game_over or not _rumble_queue.is_empty():
+		return
+	var teams := {}
+	var last: Wrestler = null
+	for w in wrestlers:
+		if w.state != Wrestler.State.OUT:
+			teams[w.team] = true
+			last = w
+	if teams.size() == 1:
+		_end_match(last, "OVER THE TOP" if match_type == "rumble" else "")
 
 
-## `how` is "" for running them out of stocks, or "PINFALL" / "SUBMISSION".
+## `how` is "" for running them out of stocks, or "PINFALL" / "SUBMISSION" /
+## "OVER THE TOP" / "BRIEFCASE".
 func _end_match(winner: Wrestler, how: String) -> void:
 	if _game_over:
 		return
 	_game_over = true
-	var wins := "WINS" if how == "" else "WINS BY " + how
-	_show_message("%s %s!\nR: play again     Esc: menu" % [_display_name(winner), wins])
+	var who := _display_name(winner)
+	if match_type == "tag":
+		who = _team_name(winner.team)
+	var wins := ("WIN" if match_type == "tag" else "WINS") + ("" if how == "" else " BY " + how)
+	if how == "OVER THE TOP":
+		wins = "WINS OVER THE TOP"
+	elif how == "BRIEFCASE":
+		wins = "GRABS THE BRIEFCASE"
+	_show_message("%s %s!\nR: play again     Esc: pause" % [who, wins])
+	match_ended.emit(winner, how)
+
+
+## The briefcase hangs over the ring until someone pulls it down; then it's
+## held up over their head. The camera keeps it in shot while anyone climbs.
+func _update_briefcase() -> void:
+	if _case_holder:
+		briefcase.global_position = _case_holder.global_position + Vector2(0, -128)
+	var climbing := wrestlers.any(func(w: Wrestler): return w.state == Wrestler.State.CLIMBING and w.ladder and w.ladder.kind == Item.Kind.LADDER)
+	arena.camera.extra_points = [Arena.to_3d(briefcase.global_position)] if climbing or _case_holder else []
 
 
 # --- Pins and submissions ---
@@ -445,12 +784,12 @@ func _on_hold_won(w: Wrestler, how: String) -> void:
 	arena.cheer()
 	if _training:
 		_show_message("3! PINFALL!" if how == "PINFALL" else "TAP OUT!", 1.2)
-		await get_tree().create_timer(1.2).timeout
+		await get_tree().create_timer(1.2, false).timeout
 		_reset_bag()
 		return
 	if how == "SUBMISSION":
 		_show_message("TAP OUT!", 0.8)
-		await get_tree().create_timer(0.8).timeout
+		await get_tree().create_timer(0.8, false).timeout
 	_end_match(w, how)
 
 
@@ -486,10 +825,15 @@ func _build_struggle_bar() -> void:
 
 
 func _update_struggle_bar() -> void:
-	for pair in [[p1, p2], [p2, p1]]:
-		var top: Wrestler = pair[0]
-		var bottom: Wrestler = pair[1]
-		if top.state == Wrestler.State.PINNING or top.state == Wrestler.State.SUBMITTING:
+	for top in wrestlers:
+		if top.can_reach_briefcase() and top.briefcase_pull > 0.0 and not _game_over:
+			_struggle.show()
+			_struggle_label.text = "%s IS PULLING DOWN THE BRIEFCASE!" % _display_name(top)
+			_struggle_escape.size.x = 0.0
+			_struggle_hold.size.x = 316.0 * top.briefcase_pull / Wrestler.BRIEFCASE_PULL_TIME
+			return
+		var bottom: Wrestler = top._hold_target
+		if bottom and (top.state == Wrestler.State.PINNING or top.state == Wrestler.State.SUBMITTING):
 			_struggle.show()
 			var pin := top.state == Wrestler.State.PINNING
 			_struggle_label.text = "%s: MASH TO %s!" % [_display_name(bottom), "KICK OUT" if pin else "ESCAPE"]
@@ -497,6 +841,14 @@ func _update_struggle_bar() -> void:
 			_struggle_hold.size.x = 316.0 * top.hold_progress()
 			return
 	_struggle.hide()
+
+
+## Hitbox outlines on or off (the pause menu's toggle).
+func apply_hitbox_setting() -> void:
+	var gs := get_node_or_null("/root/GameSettings")
+	if gs:
+		for w in [p1, p2]:
+			w.show_hitboxes = gs.show_hitboxes
 
 
 ## Show text in the middle of the screen. With a duration, it hides itself.
@@ -507,6 +859,6 @@ func _show_message(text: String, duration: float = 0.0) -> void:
 	message_shown.emit(text)
 	message.show()
 	if duration > 0.0:
-		await get_tree().create_timer(duration).timeout
+		await get_tree().create_timer(duration, false).timeout
 		if my_id == _message_id:
 			message.hide()

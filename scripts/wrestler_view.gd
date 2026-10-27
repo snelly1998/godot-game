@@ -102,11 +102,11 @@ func _on_slammed(strength: float) -> void:
 	dust.restart()
 
 func _process(delta: float) -> void:
-	visible = wrestler.is_in_play()
+	visible = wrestler.is_in_play() or wrestler.state == Wrestler.State.APRON
 	shadow.visible = visible
 	if not visible:
 		return
-	position = Arena.to_3d(wrestler.global_position)
+	position = Arena.to_3d(wrestler.global_position) + Vector3(0, 0, wrestler.view_depth)
 
 	# 2D's y axis points down and 3D's points up, so rotations flip sign.
 	_update_motion(delta)
@@ -126,7 +126,7 @@ func _process(delta: float) -> void:
 		color = Color(1.3, 1.3, 0.6)
 	if wrestler.is_blinking():
 		color.a = 0.3
-	sprite.modulate = color
+	sprite.modulate = color * wrestler.tint
 
 	# Shake in place during hitlag.
 	var shaking := wrestler.is_hitlagged() and wrestler.state == Wrestler.State.HITSTUN
@@ -181,7 +181,9 @@ func _pick_frame(delta: float) -> int:
 		Wrestler.State.GETUP:
 			return Frame.GETUP
 		Wrestler.State.CLIMBING:
-			return Frame.CLIMB
+			return Frame.PRESS_UP if wrestler.is_reaching() else Frame.CLIMB
+		Wrestler.State.APRON:
+			return Frame.IDLE
 	if not wrestler.is_on_floor():
 		if _flip_left > 0.0:
 			return Frame.TUCK
@@ -244,7 +246,7 @@ func _update_shadow() -> void:
 		return
 	var ground := Arena.to_3d(hit["position"])
 	var height := position.y - ground.y
-	shadow.global_position = Vector3(position.x, ground.y + 0.01, 0.0)
+	shadow.global_position = Vector3(position.x, ground.y + 0.01, wrestler.view_depth)
 	shadow.scale = Vector3.ONE * clampf(1.0 - height * 0.25, 0.4, 1.0)
 
 
