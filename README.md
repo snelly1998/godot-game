@@ -273,8 +273,10 @@ you've made, then the 20 built-ins), then go through the tabs:
   pyro color and the pose they hit in the ring.
 
 The wrestler on the left is drawn live from your choices. Every row is a
-button: press it, or **left/right** on it. **Shield/Grab** flip tabs, **Esc**
-goes back. **Save** puts them on the character select screen. Editing a
+button: press it, or **left/right** on it. **Shield/Grab** flip tabs (on a
+controller: LB/RB or the triggers), **Esc** or **B** goes back (it asks first if
+you haven't saved). With a controller, press **A** on a name box for the
+on-screen keyboard (**X** deletes, **Y** is a space, **B** is done). **Save** puts them on the character select screen. Editing a
 built-in keeps only what you changed (untouched stats stay exactly the same,
 and an untouched look keeps the original art); **Reset to original** throws
 the edits away. **Delete** removes one you made (press it twice).
@@ -676,7 +678,7 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `scripts/roster.gd` | The built-in wrestlers, plus loading and saving made-up and edited ones (`Roster.info()`, `Roster.ids()`, `Roster.sheet()`). |
 | `scripts/sprite_maker.gd` | Draws a full sprite sheet from a look, in the game (the same drawing as `tools/gen_sprites.py`). |
 | `scripts/entrance.gd` | Ring entrances: the walk-out, music, lights, pyro and the name card. |
-| `tests/creator_test.gd` / `tests/entrance_test.gd` / `tests/creator_showcase.gd` | Test Create a Wrestler (drawing, saving, character select, editing and resetting a built-in) and the entrances (skipping, tag team, rematches), and record a clip of both. |
+| `tests/creator_test.gd` / `tests/creator_pad_test.gd` / `tests/entrance_test.gd` / `tests/creator_showcase.gd` | Test Create a Wrestler (drawing, saving, character select, editing and resetting a built-in, using it with a controller) and the entrances (skipping, tag team, rematches), and record a clip of both. |
 | `art/` | Placeholder sprite sheets and crowd. See `art/README.txt` to swap in your own pixel art. |
 | `tools/gen_sprites.py` | The Python script that drew the placeholder art (optional). |
 | `tools/gen_weapons.py` | Draws the backstage weapon sprites (pipe, kendo stick, trash can, extinguisher). |
@@ -757,6 +759,7 @@ godot --headless --fixed-fps 60 -s tests/story_timing.gd
 godot --headless --fixed-fps 60 -s tests/story_unlock_test.gd
 godot --headless --fixed-fps 60 -s tests/story_road_test.gd
 godot --headless -s tests/creator_test.gd
+godot --headless -s tests/creator_pad_test.gd
 godot --headless --fixed-fps 60 -s tests/entrance_test.gd
 ```
 
