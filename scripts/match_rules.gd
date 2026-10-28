@@ -21,9 +21,11 @@ extends Node
 ##  triple   - Triple Threat: three wrestlers, every one for themselves.
 ##  fatal4   - Fatal 4-Way: the same with four. In both, nobody is put out:
 ##             the first pin or submission, on anyone, wins the match.
+##  tornado  - Tornado Tag: two teams of two, all four in the ring at once
+##             (no tags). The first pin or submission wins it for that team.
 
-const TYPES := ["tencount", "iron", "tapout", "tlc", "gauntlet", "triple", "fatal4"]
-const FIRST_FALL := ["triple", "fatal4"]  ## First pin or submission wins.
+const TYPES := ["tencount", "iron", "tapout", "tlc", "gauntlet", "triple", "fatal4", "tornado"]
+const FIRST_FALL := ["triple", "fatal4", "tornado"]  ## First pin or submission wins.
 const GOALS := {
 	"tencount": "TEN COUNT: no pins, no submissions. Beat them down and keep them down for the referee's 10.",
 	"iron": "IRON MAN: every pin and submission is a fall. Most falls when the time runs out wins.",
@@ -32,6 +34,7 @@ const GOALS := {
 	"gauntlet": "GAUNTLET: beat every opponent, one after another. Your damage carries over.",
 	"triple": "TRIPLE THREAT: everyone for themselves. Pin or submit anyone to win.",
 	"fatal4": "FATAL 4-WAY: everyone for themselves. Pin or submit anyone to win.",
+	"tornado": "TORNADO TAG: all four in at once, no tags. Pin or submit either of them to win.",
 }
 
 const COUNT_TIME := 0.8            ## Ten Count: seconds per number of the referee's count.
@@ -81,7 +84,7 @@ func setup(match_main: Node) -> void:
 				w.submissions_only = true
 		"tlc":
 			_set_up_tlc()
-		"triple", "fatal4":
+		"triple", "fatal4", "tornado":
 			for w in main.wrestlers:
 				(main._panels[main.wrestlers.find(w)]["stocks"] as Label).hide()
 				w.pin_won.connect(_on_first_fall.bind(w, "PINFALL"))
@@ -211,7 +214,7 @@ func _end_iron(team: int) -> void:
 			return
 
 
-# --- Triple Threat and Fatal 4-Way ---
+# --- Triple Threat, Fatal 4-Way and Tornado Tag ---
 
 ## Someone got the fall: that's the match, whoever it was on.
 func _on_first_fall(w: Wrestler, how: String) -> void:

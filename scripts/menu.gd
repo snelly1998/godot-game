@@ -236,7 +236,7 @@ func _cycle_slot(slot: int) -> void:
 	var current := _slot_text(slot)
 	var next := (types.find(current) + 1) % types.size()
 	if types[next] == "Off" and slot < GameSettings.players_needed() and not tournament:
-		next = 1  # A tag match, Triple Threat or Fatal 4-Way can't leave them out.
+		next = 1  # A tag match, Tornado Tag, Triple Threat or Fatal 4-Way can't leave them out.
 	GameSettings.slots[slot] = types[next]
 	_refresh()
 
@@ -313,7 +313,7 @@ func _refresh() -> void:
 		_rumble_cpu_button.text = "Other opponents:  %s" % GameSettings.rumble_cpu
 	_rumble_cpu_button.visible = type in ["rumble", "gauntlet"]
 	_teams_button.text = "Teams:  %s" % ("P1 & P2 vs P3 & P4" if GameSettings.partners_together else "P1 & P3 vs P2 & P4")
-	_teams_button.visible = type == "tag"
+	_teams_button.visible = type in ["tag", "tornado"]
 	_items_button.text = "Items:  %s" % ("On" if GameSettings.items else "Off")
 	_entrances_button.text = "Entrances:  %s" % ("On" if GameSettings.entrances else "Off")
 	_entrances_button.visible = type != "backstage"

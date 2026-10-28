@@ -216,7 +216,7 @@ func _lineup(settings: Node) -> Array[Dictionary]:
 			list[0]["character"] = settings.characters[0]
 		return list
 	for slot in settings.active_slots():
-		var team: int = settings.team_of(slot) if match_type == "tag" else slot
+		var team: int = settings.team_of(slot) if _teams() else slot
 		if match_type == "gauntlet":
 			team = 0 if list.is_empty() else 1  # Player 1 against everyone else.
 		list.append({"slot": slot, "level": settings.cpu_difficulty(slot),
@@ -255,9 +255,9 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 	w.set_meta("entry", i + 1)
 	w.set_meta("entrant", info.get("entrant", -1))  # Tournament: who they are in the bracket.
 	var slot: int = info.get("slot", i)
-	w.body_color = TEAM_COLORS[w.team] if match_type == "tag" else PLAYER_COLORS[i % PLAYER_COLORS.size()]
-	w.pins_allowed = match_type in ["standard", "tag", "backstage", "shed", "iron", "gauntlet", "triple", "fatal4"]
-	w.rope_breaks = match_type in ["standard", "tag", "iron", "tapout", "gauntlet", "triple", "fatal4"]  # No DQ anywhere else: the ropes don't save you.
+	w.body_color = TEAM_COLORS[w.team] if _teams() else PLAYER_COLORS[i % PLAYER_COLORS.size()]
+	w.pins_allowed = match_type in ["standard", "tag", "backstage", "shed", "iron", "gauntlet", "triple", "fatal4", "tornado"]
+	w.rope_breaks = match_type in ["standard", "tag", "iron", "tapout", "gauntlet", "triple", "fatal4", "tornado"]  # No DQ anywhere else: the ropes don't save you.
 	if match_type == "shed":
 		w.shed = shed
 		w.shed_top = SHED_TOP
@@ -265,7 +265,7 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 		w.respawn_position = Vector2(640.0, 300.0)  # Under the roof.
 		w.wall_name = "STEEL"
 	w.cage = match_type == "cage"
-	w.break_ups = match_type in ["triple", "fatal4"]
+	w.break_ups = match_type in ["triple", "fatal4", "tornado"]
 	if match_type == "rumble":
 		w.rope_break_speed = rumble_rope_break
 	var level: String = info["level"]
@@ -280,7 +280,7 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 		w.tag = "P%d" % (slot + 1)
 	if settings and not _training:
 		w.stocks = 1 if match_type == "rumble" or match_type == "gauntlet" or career else settings.stocks
-	w.infinite_stocks = match_type in ["cash", "cage", "tlc", "iron", "triple", "fatal4"]
+	w.infinite_stocks = match_type in ["cash", "cage", "tlc", "iron", "triple", "fatal4", "tornado"]
 	_apply_look(w, info["character"])
 	if _training and i == 1:
 		# Player 2 becomes a punching bag: never moves, never runs out of stocks.
@@ -467,6 +467,11 @@ func _on_tag(partner: Wrestler, from: Wrestler) -> void:
 	arena.cheer()
 	_show_message("TAG!", 0.6)
 	tag_made.emit(from, partner)
+
+
+## Two teams of two: a tag match, or a Tornado Tag (all four in at once).
+func _teams() -> bool:
+	return match_type == "tag" or match_type == "tornado"
 
 
 func _team_name(team: int) -> String:
@@ -680,9 +685,9 @@ func _connect_panel(w: Wrestler, i: int) -> void:
 	var panel := _panels[i]
 	(panel["name"] as Label).text = _display_name(w)
 	(panel["name"] as Label).modulate = Color.WHITE
-	if i >= 2 or match_type == "tag":
+	if i >= 2 or _teams():
 		(panel["stocks"] as Label).modulate = w.body_color.lightened(0.2)
-	if match_type == "tag":
+	if _teams():
 		(panel["name"] as Label).add_theme_color_override("font_color", w.body_color.lightened(0.4))
 	if match_type == "rumble" or w.stocks <= 1:
 		(panel["stocks"] as Label).hide()  # (One fall and you're done: nothing to count.)
@@ -1213,9 +1218,9 @@ func _end_match(winner: Wrestler, how: String) -> void:
 		_end_career_match(winner, how)
 		return
 	var who := _display_name(winner)
-	if match_type == "tag":
+	if _teams():
 		who = _team_name(winner.team)
-	var wins := ("WIN" if match_type == "tag" else "WINS") + ("" if how == "" else " BY " + how)
+	var wins := ("WIN" if _teams() else "WINS") + ("" if how == "" else " BY " + how)
 	if how == "OVER THE TOP":
 		wins = "WINS OVER THE TOP"
 	elif how == "BRIEFCASE":
@@ -1264,14 +1269,14 @@ func _career_player_out() -> bool:
 ## Career: write the result down, then it's back to the calendar.
 func _end_career_match(winner: Wrestler, how: String) -> void:
 	var won := winner.team == 0
-	var wins := ("WIN" if match_type == "tag" else "WINS") + ("" if how == "" else " BY " + how)
+	var wins := ("WIN" if _teams() else "WINS") + ("" if how == "" else " BY " + how)
 	if how == "OVER THE TOP":
 		wins = "WINS OVER THE TOP"
 	elif how == "BRIEFCASE":
 		wins = "GRABS THE BRIEFCASE"
 	elif how == "ESCAPE":
 		wins = "ESCAPES THE CAGE"
-	var who := _team_name(winner.team) if match_type == "tag" else _display_name(winner)
+	var who := _team_name(winner.team) if _teams() else _display_name(winner)
 	if how == "ELIMINATED":  # You went out, with others still in it.
 		who = _display_name(wrestlers[0])
 		wins = "IS ELIMINATED"

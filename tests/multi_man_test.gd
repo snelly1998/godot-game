@@ -1,5 +1,5 @@
 extends SceneTree
-# Checks the Triple Threat and Fatal 4-Way (scripts/match_rules.gd): the
+# Checks the Triple Threat, Fatal 4-Way and Tornado Tag (scripts/match_rules.gd): the
 # menu fills their slots, the first pin wins, someone else can break a pin
 # up (and CPUs run over to do it), and CPUs play both to a finish. Also that
 # the menu has no Stocks setting and the Iron Man is still there. Run from
@@ -90,7 +90,12 @@ func _run() -> void:
 	check(settings.slot_type(2) != "Off", "Triple Threat: Player 3 can't be turned off (%s)" % settings.slot_type(2))
 	settings.match_type = "fatal4"
 	check(settings.active_slots().size() == 4, "Fatal 4-Way: all four slots filled (%s)" % [settings.active_slots()])
-	check(Tournament.NOT_ONE_ON_ONE.has("triple") and Tournament.NOT_ONE_ON_ONE.has("fatal4"), "not in tournament bouts")
+	settings.match_type = "tornado"
+	check(settings.active_slots().size() == 4, "Tornado Tag: all four slots filled (%s)" % [settings.active_slots()])
+	menu._refresh()
+	check(menu._teams_button.visible, "Tornado Tag: the Teams button is there")
+	check(Tournament.NOT_ONE_ON_ONE.has("triple") and Tournament.NOT_ONE_ON_ONE.has("fatal4") and Tournament.NOT_ONE_ON_ONE.has("tornado"),
+			"not in tournament bouts")
 	menu.queue_free()
 	await wait(2)
 
@@ -137,9 +142,32 @@ func _run() -> void:
 		await wait(1); n += 1
 	check(broken[0] and not main._game_over, "a Hard CPU breaks up the pin (%.1fs)" % (n / 60.0))
 
+	# --- Tornado Tag: all four in, the partner breaks it up, a pin wins it for the team ---
+	settings.partners_together = false  # P1 & P3 vs P2 & P4.
+	main = await start_match("tornado", ["Human", "Human", "Human", "Human"])
+	p1 = main.wrestlers[0]; p2 = main.wrestlers[1]; p3 = main.wrestlers[2]
+	var p4: Wrestler = main.wrestlers[3]
+	check(p1.team == p3.team and p2.team == p4.team and p1.team != p2.team, "Tornado Tag: two teams of two")
+	await wait_for_go(main)
+	var apron := 0
+	for w: Wrestler in main.wrestlers:
+		if w.state == Wrestler.State.APRON: apron += 1
+	check(apron == 0 and p1.break_ups, "all four are in the ring, nobody on the apron")
+	p3.global_position = Vector2(300, 470); p4.global_position = Vector2(1000, 470)
+	await cover(p1, p2)
+	broken[0] = false
+	p1.hold_broken_up.connect(func(by): broken[0] = by == p4)
+	p1.receive_hit(stomp, p4)
+	check(broken[0] and p1.state != Wrestler.State.PINNING, "P2's partner breaks up the pin")
+	await wait(90)
+	await cover(p1, p2)
+	await play_out(main, 6.0)
+	check(main._game_over and main.message.text.begins_with(main._team_name(p1.team)) and "WIN BY PINFALL" in main.message.text,
+			"a pin wins it for the team: %s" % main.message.text.split("\n")[0])
+
 	# --- CPUs play them to a finish ---
-	for type in ["triple", "fatal4"]:
-		var slots := ["CPU Hard", "CPU Normal", "CPU Normal", "CPU Hard" if type == "fatal4" else "Off"]
+	for type in ["triple", "fatal4", "tornado"]:
+		var slots := ["CPU Hard", "CPU Normal", "CPU Normal", "Off" if type == "triple" else "CPU Hard"]
 		main = await start_match(type, slots, true)
 		var breaks := [0]
 		for w: Wrestler in main.wrestlers:

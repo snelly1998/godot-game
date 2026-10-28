@@ -516,8 +516,9 @@ func _weapon_near(me: Wrestler) -> Item:
 
 
 ## Walk toward their depth (up is away from the camera, down toward it).
-## Triple Threat / Fatal 4-Way: someone else is pinning (or holding) a
-## third wrestler, and that pin wins them the match. Run over and stomp them
+## Triple Threat / Fatal 4-Way / Tornado Tag: someone else is pinning (or
+## holding) a third wrestler (our partner, in a Tornado Tag), and that pin
+## wins them the match. Run over and stomp them
 ## off it. (Easy CPUs don't always notice.)
 const BREAK_UP_CHANCE := {"easy": 0.4, "normal": 0.8, "hard": 1.0}
 

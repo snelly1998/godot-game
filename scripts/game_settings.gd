@@ -41,12 +41,14 @@ const PLAYERS := 4
 ##  triple   - "Triple Threat": three at once, everyone for themselves. The
 ##             first pin or submission wins it.
 ##  fatal4   - "Fatal 4-Way": the same with four.
+##  tornado  - "Tornado Tag": two teams of two (like tag), but all four are
+##             in the ring at once and there are no tags. First fall wins.
 const MATCH_TYPES := ["standard", "tag", "rumble", "cash", "cage", "backstage", "shed",
-		"tencount", "iron", "tapout", "tlc", "gauntlet", "triple", "fatal4"]
+		"tencount", "iron", "tapout", "tlc", "gauntlet", "triple", "fatal4", "tornado"]
 const MATCH_NAMES := {"standard": "Standard", "tag": "Tag Team", "rumble": "Over the Top", "cash": "Cash Grab",
 		"cage": "Steel Cage", "backstage": "Backstage Brawl", "shed": "Hell in a Cell",
 		"tencount": "Ten Count", "iron": "Iron Man", "tapout": "Tap Out", "tlc": "Tables, Ladders & Chairs",
-		"gauntlet": "Gauntlet", "triple": "Triple Threat", "fatal4": "Fatal 4-Way"}
+		"gauntlet": "Gauntlet", "triple": "Triple Threat", "fatal4": "Fatal 4-Way", "tornado": "Tornado Tag"}
 
 var mode: Mode = Mode.VS
 var match_type: String = "standard"
@@ -231,7 +233,7 @@ func cpu_difficulty(slot: int) -> String:
 
 ## What's in a slot for the current match type. A tag match and a Fatal
 ## 4-Way need all four, and a Triple Threat three, so an empty slot gets a
-## Normal CPU (and a Triple Threat leaves Player 4 out).
+## Normal CPU (and a Triple Threat leaves Player 4 out). So does a Tornado Tag.
 func slot_type(slot: int) -> String:
 	var t := slots[slot]
 	if mode != Mode.VS:
@@ -246,7 +248,7 @@ func slot_type(slot: int) -> String:
 ## How many slots the Vs match type has to fill (2 for most).
 func players_needed() -> int:
 	match match_type:
-		"tag", "fatal4": return 4
+		"tag", "fatal4", "tornado": return 4
 		"triple": return 3
 	return 2
 
@@ -264,7 +266,7 @@ func active_slots() -> Array[int]:
 	return list
 
 
-## Tag team: which team a slot is on (0 or 1).
+## Tag team and Tornado Tag: which team a slot is on (0 or 1).
 func team_of(slot: int) -> int:
 	if partners_together:
 		return 0 if slot < 2 else 1
