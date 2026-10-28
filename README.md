@@ -349,6 +349,20 @@ ring) and Training have none.
 Styles are in `Entrance.STYLES` (`scripts/entrance.gd`), and who does what
 in `Entrance.BUILTIN`.
 
+## Faces, heels and run-ins
+Every wrestler is a **face** (good guy) or a **heel** (bad guy). Character
+select shows it on each card, and Create a Wrestler has an **Alignment** row
+(Look tab). The built-ins are set by `"align"` in `scripts/roster.gd`.
+
+**Interference** on the Vs and Tournament screens is the chance (Off, 10% to
+100%, 20% to start with) that somebody from the back runs in during a match.
+Their music hits, they come in from the side and brawl for 15 to 22 seconds,
+then head back. A face runs in to help a face and a heel to help a heel; if
+everyone in the match is on the same side, someone from the other side runs
+in and goes after all of them. Run-ins can't pin anyone or be pinned, and
+never count for the win. Not in Over the Top, the Gauntlet, the Steel Cage
+or Hell in a Cell (`scripts/interference.gd`).
+
 ## How you win
 - Hits raise your **damage %**. The higher it is, the further you fly, the
   longer you stay down and the harder it is to kick out. Wrestlers are tough:
@@ -801,6 +815,7 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `tests/shed_test.gd` | Tests Hell in a Cell: the walls, the walk-through door, climbing onto the roof, getting thrown off it and slammed through it (and the roof holding at low %), jumping off on purpose, a pin on the roof, and a CPU match to a finish. Run it with `--fixed-fps 60`. |
 | `tests/shed_showcase.gd` | Records a clip of Hell in a Cell. |
 | `tests/match_types_test.gd` | Tests Tag Team, Over the Top, Cash Grab and 4-way matches, and has CPUs play each to a finish. Run it with `--fixed-fps 60` so the CPU matches go fast. |
+| `tests/interference_test.gd` / `tests/interference_showcase.gd` | Tests faces and heels and run-ins (the menu setting, who runs in and who they help, no pinning them, leaving, a CPU match with one), and records a clip of one. Run it with `--fixed-fps 60`. |
 | `tests/new_match_types_test.gd` | Tests Ten Count, Iron Clock, Tap Out, Tables Ladders & Chairs and the Gauntlet, plus a CPU match of each to a finish. Run it with `--fixed-fps 60`. |
 | `tests/match_types_showcase.gd` | Records a clip of the three match types. |
 | `tests/demo_match.gd` | A scripted demo match. Record a video of it with `godot --write-movie demo.avi --fixed-fps 60 -s tests/demo_match.gd`. |

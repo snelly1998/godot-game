@@ -57,6 +57,10 @@ var partners_together: bool = false
 var stocks: int = 1
 var items: bool = true  ## Chairs, tables and ladders drop into the match.
 var entrances: bool = true  ## Ring entrances before the match (scripts/entrance.gd).
+## The chance (in %) that someone from the back runs in during a Vs or
+## Tournament match (scripts/interference.gd). 0 turns it off.
+var interference: int = 20
+const INTERFERENCE_STEPS := [0, 10, 20, 30, 50, 75, 100]
 ## Character select sets this as it starts a match, so the entrances play
 ## then, and not on a rematch (or in a test that loads the match itself).
 var entrance_pending: bool = false

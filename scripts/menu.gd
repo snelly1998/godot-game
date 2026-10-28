@@ -33,6 +33,8 @@ var _stocks_button: Button
 var _minutes_button: Button
 var _items_button: Button
 var _entrances_button: Button
+var _interference_button: Button
+var _t_interference_button: Button
 var _pads_button: Button
 var _pads_label: Label
 
@@ -94,6 +96,7 @@ func _ready() -> void:
 	_teams_button = _button(_vs_page, "", _toggle_teams)
 	_items_button = _button(_vs_page, "", _toggle_items)
 	_entrances_button = _button(_vs_page, "", _toggle_entrances)
+	_interference_button = _button(_vs_page, "", _cycle_interference)
 	_pads_button = _button(_vs_page, "", _swap_pads)
 	_button(_vs_page, "FIGHT!", _on_fight)
 	_button(_vs_page, "Back", _show_main)
@@ -111,6 +114,7 @@ func _ready() -> void:
 		_t_slot_buttons.append(_button(_tournament_page, "", _cycle_slot.bind(i)))
 	_t_cpu_button = _button(_tournament_page, "", _cycle_tournament_cpu)
 	_t_stocks_button = _button(_tournament_page, "", _cycle_stocks)
+	_t_interference_button = _button(_tournament_page, "", _cycle_interference)
 	_t_pads_button = _button(_tournament_page, "", _swap_pads)
 	_button(_tournament_page, "START!", _on_tournament)
 	_button(_tournament_page, "Back", _show_main)
@@ -279,6 +283,13 @@ func _toggle_items() -> void:
 	_refresh()
 
 
+func _cycle_interference() -> void:
+	var steps: Array = GameSettings.INTERFERENCE_STEPS
+	var i := steps.find(GameSettings.interference)
+	GameSettings.interference = steps[(i + 1) % steps.size()]
+	_refresh()
+
+
 func _cycle_stocks() -> void:
 	GameSettings.stocks = GameSettings.stocks % 5 + 1
 	_refresh()
@@ -313,6 +324,10 @@ func _refresh() -> void:
 	_items_button.text = "Items:  %s" % ("On" if GameSettings.items else "Off")
 	_entrances_button.text = "Entrances:  %s" % ("On" if GameSettings.entrances else "Off")
 	_entrances_button.visible = type != "backstage"
+	var run_ins := "Interference:  " + ("Off" if GameSettings.interference == 0 else "%d%%" % GameSettings.interference)
+	_interference_button.text = run_ins
+	_interference_button.visible = Interference.ALLOWED.has(type)
+	_t_interference_button.text = run_ins
 	_pads_button.text = _pads_text()
 	_t_pads_button.text = _pads_text()
 	var pads := Input.get_connected_joypads()
