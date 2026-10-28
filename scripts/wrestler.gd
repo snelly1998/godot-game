@@ -329,7 +329,14 @@ const HITLAG_PER_DAMAGE := 0.006      ## ...plus this much per 1% it does: a lar
 const SHIELD_DRAIN := 12.0            ## Shield points lost per second held.
 const SHIELD_REGEN := 8.0             ## Shield points regained per second.
 const HOLD_DISTANCE := 46.0           ## How far in front a held opponent is.
-const MASH_POWER := 0.08              ## Seconds each button press shaves off a hold.
+const MASH_POWER := 0.12              ## Seconds each button press shaves off a hold.
+const HOLD_TIME := 1.3                ## Seconds we can hold someone at 0% before they break free...
+const HOLD_TIME_PER_PERCENT := 0.015  ## ...plus this many per % (by toll())...
+const HOLD_DIZZY_BONUS := 1.2         ## ...plus this if they were dizzy (or slumped in the corner)...
+const HOLD_PULLED_UP_BONUS := 0.8     ## ...or this if we pulled them up off the mat.
+const DRAG_SPEED := 0.45              ## Dragging someone: this fraction of our walk speed.
+const COVER_TIME := 0.22              ## The dive onto a pin.
+const KICK_OUT_POSE_TIME := 0.35      ## Shoulder up off the mat after kicking out.
 const THROW_RECOVERY := 0.15
 const INPUT_BUFFER := 0.1             ## A button pressed this early (say, while landing) still counts.
 const BUFFERED := ["jump", "attack", "heavy", "grab", "finisher"]
@@ -541,6 +548,10 @@ var last_victim: Wrestler = null       ## Who we just pinned (or made tap), for 
 var _hold_timer: float = 0.0
 var _ground_hold_left: float = 0.0     ## How long this ground hold can last.
 var _punch_left: float = 0.0           ## Ground strikes: time until the next punch.
+var ground_grip: String = "head"       ## Ground hold: "head" or "legs", by which end we grabbed.
+var _ground_gap: float = 34.0
+var _whip_x: int = 0                   ## Whip direction picked on the stick (0 = straight ahead).
+var _whip_depth_dir: float = 0.0       ## Whipped straight up or down the ring (toward the back or front ropes).
 var current_hold: String = ""          ## Which submission we're cranking (see SUBMISSIONS).
 var signature_hold: String = "camel_clutch"  ## Our own hold: neutral + heavy, and it's stronger. Set by Roster.apply().
 var rope_breaks: bool = false          ## Ropes break pins and submissions (standard and tag matches).
@@ -550,6 +561,12 @@ var _whip_corner: float = 0.0          ## Whipping toward a corner: -1 back, +1 
 var _corner_depth: float = 0.0         ## Being whipped: the depth of the corner we're headed for.
 var _corner_bound: bool = false
 var _fired_up_left: float = 0.0        ## Comeback: faster and harder-hitting while this runs.
+var _hold_total: float = 1.0           ## How long this hold could last when we took it.
+var held_by: Wrestler = null           ## Who last pinned us or held us down (see escape_meter()).
+var referee: Referee = null            ## The ref (main.gd adds one when pins count).
+var _cover_left: float = 0.0           ## Diving onto a cover: time left.
+var _cover_from := Vector2.ZERO
+var dragging: bool = false             ## Walking with someone held (for the view).
 var _hold_count: int = 0
 var _escape: float = 0.0               ## Presses so far, escaping a pin or a hold.
 var _escape_needed: float = 1.0
@@ -1454,6 +1471,8 @@ func _state_running(delta: float) -> void:
 		return
 	velocity.x = facing * ROPE_RUN_SPEED
 	depth_velocity = 0.0
+	if _whipped and _whip_depth_dir != 0.0:
+		_run_in_depth(delta)
 	if _whipped and _corner_bound:
 		depth = move_toward(depth, _corner_depth, ROPE_RUN_SPEED * 0.75 * delta)  # Off on a diagonal.
 
@@ -1476,9 +1495,29 @@ func _state_running(delta: float) -> void:
 
 
 ## Start running toward `dir` (1 = right, -1 = left).
+## Whipped toward the back or front ropes: run up (or down) the ring, bounce
+## off them and come back.
+func _run_in_depth(delta: float) -> void:
+	velocity.x = 0.0
+	depth += _whip_depth_dir * ROPE_RUN_SPEED * DEPTH_SPEED * delta
+	if ring == null or global_position.x <= ring.rope_left() or global_position.x >= ring.rope_right():
+		return  # Out on the floor: no ropes to bounce off.
+	var half := BODY_DEPTH / 2.0
+	if _whip_depth_dir > 0.0 and depth + half > ring.rope_front():
+		depth = ring.rope_front() - half
+	elif _whip_depth_dir < 0.0 and depth - half < ring.rope_back():
+		depth = ring.rope_back() + half
+	else:
+		return
+	_whip_depth_dir = -_whip_depth_dir
+	ring.shake_ropes()
+	_run_left = WHIP_RECOVER_TIME * 1.4  # (Running in depth is slower: give them time to come back.)
+
+
 func _start_running(dir: int, whipped: bool) -> void:
 	state = State.RUNNING
 	_in_corner = false
+	_whip_depth_dir = 0.0
 	if not whipped:
 		_corner_bound = false
 	facing = dir
@@ -1817,6 +1856,9 @@ const GROUND_HOLD_PER_PERCENT := 0.01 ## ...plus this many per %.
 const GROUND_ESCAPE := 5.0            ## Presses to wriggle out of a ground hold at 0%...
 const GROUND_ESCAPE_PER_PERCENT := 0.06  ## ...plus this many per %.
 const GROUND_HOLD_LOCK := 0.15        ## Seconds after taking the hold before we can pick what's next.
+const GROUND_HEAD_GAP := 30.0         ## Kneeling at their head...
+const GROUND_LEGS_GAP := 52.0         ## ...or standing at their feet, holding the ankles.
+const GROUND_DRAG_SPEED := 0.35       ## Dragging someone across the mat: this fraction of walk speed.
 const GROUND_PUNCH_DAMAGE := 2.5      ## Strike in a ground hold: a punch to the head...
 const GROUND_PUNCH_TIME := 0.3        ## ...this often...
 const GROUND_PUNCH_SETBACK := 1.0     ## ...and each one knocks this many presses off their escape.
@@ -2055,13 +2097,51 @@ func _pin_target() -> Wrestler:
 
 
 func _start_pin(target: Wrestler) -> void:
+	_cover_from = global_position
 	_begin_hold(target, State.PINNING, State.PINNED,
 			PIN_ESCAPE + target.toll() * PIN_ESCAPE_PER_PERCENT)
-	# Lie across them for the cover.
-	global_position = target.global_position + Vector2(0, -10)
-	pose_override = "lie_down"
+	# Dive across them for the cover (see _state_pinning).
+	_cover_left = COVER_TIME
+	pose_override = "splash"
 	target.pose_override = "lie_up"
 	pin_started.emit()
+
+
+## Let go of a pin or a hold: they stay down a moment, we get up.
+func _let_go(t: Wrestler) -> void:
+	_release_hold()
+	t.state = State.KNOCKDOWN
+	t._down_on_mat = true
+	t._down_left = 0.4
+
+
+## The ref has pulled us apart (rope break).
+func ref_broke_hold() -> void:
+	if _hold_target and state in [State.PINNING, State.SUBMITTING]:
+		_rope_break(_hold_target)
+
+
+## Take off a pose after a moment (if nothing's changed it since).
+func _clear_pose_later(pose: String, seconds: float) -> void:
+	get_tree().create_timer(seconds, false).timeout.connect(func():
+		if pose_override == pose:
+			pose_override = "")
+
+
+## 0 to 1: how close we are to getting free of whoever's got hold of us
+## (grabbed, held down, pinned or in a submission), or -1 if nobody has.
+func escape_meter() -> float:
+	match state:
+		State.GRABBED:
+			if _holder and _holder.state == State.HOLDING:
+				return 1.0 - _holder.hold_left_ratio()
+		State.GROUND_HELD:
+			var by := held_by
+			var timed := by.hold_progress() if by and by.state == State.GROUND_HOLD else 0.0
+			return maxf(escape_ratio(), timed)
+		State.PINNED, State.SUBMITTED:
+			return escape_ratio()
+	return -1.0
 
 
 func _start_submission(target: Wrestler, hold: String = "camel_clutch") -> void:
@@ -2091,13 +2171,44 @@ func hold_name() -> String:
 ## From here, grab again pulls them up into a normal hold (for a throw),
 ## down + grab covers them, and heavy cranks a submission.
 func _start_ground_hold(target: Wrestler) -> void:
+	# Whichever end of them we're standing at: their head (they lie with it
+	# toward their `facing`) or their legs.
+	var side := signf(global_position.x - target.global_position.x)
+	if side == 0.0:
+		side = -facing
+	ground_grip = "head" if side * target.facing > 0.0 else "legs"
+	var lying_facing := target.facing
 	_begin_hold(target, State.GROUND_HOLD, State.GROUND_HELD,
 			GROUND_ESCAPE + target.toll() * GROUND_ESCAPE_PER_PERCENT)
+	target.facing = lying_facing  # They stay lying the way they were.
 	_ground_hold_left = GROUND_HOLD_TIME + target.toll() * GROUND_HOLD_PER_PERCENT
-	global_position = target.global_position + Vector2(-34.0 * facing, 0)
-	pose_override = "kneel_over"
+	_ground_gap = GROUND_HEAD_GAP if ground_grip == "head" else GROUND_LEGS_GAP
+	global_position = target.global_position + Vector2(-_ground_gap * facing, 0)
+	pose_override = "kneel_over" if ground_grip == "head" else "grab"
 	target.pose_override = "lie_up" if target.down_face_up else "lie_down"
 	ground_hold_started.emit()
+
+
+## Walk in a ground hold: drag them across the mat by the head or the legs.
+func _drag_on_mat(t: Wrestler, delta: float) -> void:
+	var walk := Vector2(_input_dir(), _depth_dir() * DEPTH_SPEED)
+	if walk.length() < 0.1:
+		return
+	var step := walk.normalized() * run_speed * GROUND_DRAG_SPEED * wear_speed() / maxf(t.weight, 0.5) * delta
+	var x := global_position.x + step.x
+	var z := depth + step.y
+	if ring and ring.inside_ropes(global_position.x, depth):
+		# Keep the both of us inside the ropes.
+		var lo := ring.rope_left() + 22.0 + maxf(0.0, -_ground_gap * facing)
+		var hi := ring.rope_right() - 22.0 - maxf(0.0, _ground_gap * facing)
+		x = clampf(x, minf(lo, global_position.x), maxf(hi, global_position.x))
+		z = clampf(z, ring.rope_back() + 22.0, ring.rope_front() - 22.0)
+	t.global_position.x += x - global_position.x
+	t.depth = z
+	global_position.x = x
+	depth = z
+	if ground_grip == "legs":
+		pose_override = "walk_%d" % (int(_hold_timer * 8.0) % 8) if step.x * facing < 0.0 else "grab"
 
 
 func _state_ground_hold(delta: float) -> void:
@@ -2116,6 +2227,8 @@ func _state_ground_hold(delta: float) -> void:
 		_stun(0.2, Vector2(-facing * 120.0, 0.0))
 		return
 	_punch_left -= delta
+	if can_act:
+		_drag_on_mat(t, delta)
 	if _hold_timer < GROUND_HOLD_LOCK or not can_act:
 		return
 	if _just_pressed("attack") and _punch_left <= 0.0:
@@ -2181,12 +2294,13 @@ func _pull_up(target: Wrestler) -> void:
 	target._set_lying(false)
 	target._down_on_mat = false
 	target.global_position = global_position + Vector2(HOLD_DISTANCE * facing, 0)
-	_start_holding(target)
+	_start_holding(target, HOLD_PULLED_UP_BONUS)  # Still groggy from the mat.
 	pulled_up.emit()
 
 
 func _begin_hold(target: Wrestler, my_state: State, their_state: State, needed: float) -> void:
 	_hold_target = target
+	target.held_by = self
 	_hold_timer = 0.0
 	_hold_count = 0
 	facing = 1 if target.global_position.x >= global_position.x else -1
@@ -2233,20 +2347,39 @@ func _state_pinning(delta: float) -> void:
 	if t == null or t.state != State.PINNED:
 		_release_hold()
 		return
-	if rope_breaks and t.near_ropes():
-		_rope_break(t)  # Foot on the ropes!
+	if _cover_left > 0.0:
+		# Diving onto the cover: across their chest, hooking the leg.
+		_cover_left -= delta
+		var k := _ease(1.0 - clampf(_cover_left / COVER_TIME, 0.0, 1.0))
+		var spot := t.global_position + Vector2(0, -10)
+		global_position = _cover_from.lerp(spot, k) + Vector2(0, -sin(k * PI) * 18.0)
+		pose_override = "splash" if k < 0.75 else "lie_down"
 		return
 	if t._escape >= t._escape_needed:
-		# Kick out! They throw us off.
+		# Kick out! Shoulder up, and they throw us off.
 		t._check_comeback(self)
 		_release_hold()
 		t._set_lying(false)
 		t.state = State.GETUP
 		t._getup_left = GETUP_TIME
 		t._invincible_left = GETUP_TIME
+		t.pose_override = "sit_up"
+		t._clear_pose_later("sit_up", KICK_OUT_POSE_TIME)
 		t.kicked_out.emit()
 		_stun(0.35, Vector2(-facing * 160.0, -220.0))
 		return
+	if can_act and _just_pressed("grab"):
+		_let_go(t)  # Changed our mind: get up off them.
+		return
+	if rope_breaks and t.near_ropes():
+		# Foot on the ropes! The ref comes over and breaks it up.
+		if referee:
+			referee.call_rope_break(self)
+		else:
+			_rope_break(t)
+		return
+	if referee and not referee.ready_for(self):
+		return  # No count until the ref's down there.
 	_hold_timer += delta * pin_speed
 	var count := int(_hold_timer / PIN_COUNT_TIME)
 	if count > _hold_count:
@@ -2265,6 +2398,11 @@ func _state_submitting(delta: float) -> void:
 	if t == null or t.state != State.SUBMITTED:
 		_release_hold()
 		return
+	if can_act and _just_pressed("grab"):
+		_let_go(t)  # Let go of the hold.
+		return
+	if referee and referee.breaking(self):
+		return  # The ref's breaking it up: nothing more happens.
 	_hold_timer += delta
 	# Drag yourself toward the ropes (we get dragged along).
 	if rope_breaks and t.can_act and ring:
@@ -2278,7 +2416,10 @@ func _state_submitting(delta: float) -> void:
 			t.global_position.x = x
 			t.depth = z
 		if t.near_ropes():
-			_rope_break(t)
+			if referee:
+				referee.call_rope_break(self)
+			else:
+				_rope_break(t)
 			return
 	# It hurts the whole time.
 	var h: Dictionary = SUBMISSIONS.get(current_hold, SUBMISSIONS["camel_clutch"])
@@ -2401,6 +2542,9 @@ func _state_holding(delta: float) -> void:
 	if _hold_jumped and not airborne:
 		_start_throw("falling_powerbomb")
 		return
+	dragging = false
+	if not airborne and not _hold_jumped and can_act:
+		_drag(delta)
 	_held.global_position = global_position + Vector2(HOLD_DISTANCE * facing, -8.0 if airborne else 0.0)
 	_held.depth = depth
 
@@ -2444,16 +2588,43 @@ func _state_holding(delta: float) -> void:
 		_start_throw("hip_toss")
 
 
-func _start_holding(target: Wrestler) -> void:
+func _start_holding(target: Wrestler, extra := 0.0) -> void:
 	_held = target
 	state = State.HOLDING
 	_hold_jumped = false
 	velocity = Vector2.ZERO
 	depth_velocity = 0.0
 	_corner_hold = target.in_corner()
-	# Higher percent = harder to escape, like in Smash.
-	_hold_left = 0.9 + target.toll() * 0.01
+	# The more hurt they are, the longer we can hang on (and drag them about).
+	# Dazed or dizzy, even longer.
+	_hold_left = HOLD_TIME + target.toll() * HOLD_TIME_PER_PERCENT + extra
+	if target.state == State.DIZZY:
+		_hold_left += HOLD_DIZZY_BONUS
+	_hold_total = _hold_left
 	target.become_grabbed(self)
+
+
+## Walk while holding someone: drag them along, slowly (slower still if
+## they're heavy). Inside the ring they can't be dragged through the ropes.
+func _drag(delta: float) -> void:
+	var speed := run_speed * DRAG_SPEED * wear_speed() / maxf(_held.weight, 0.5)
+	var dir := _input_dir()
+	velocity.x = dir * speed
+	var dz := _depth_dir() * speed * DEPTH_SPEED * delta
+	if ring and ring.inside_ropes(global_position.x, depth):
+		var held_x := global_position.x + HOLD_DISTANCE * facing + velocity.x * delta
+		if held_x > ring.rope_right() - 22.0 or held_x < ring.rope_left() + 22.0:
+			velocity.x = 0.0
+		depth = clampf(depth + dz, ring.rope_back() + 22.0, ring.rope_front() - 22.0) if absf(dz) > 0.0 else depth
+	else:
+		depth += dz
+	depth_velocity = 0.0
+	dragging = dir != 0.0 or dz != 0.0
+
+
+## 0 to 1: how much longer we can keep hold of them.
+func hold_left_ratio() -> float:
+	return clampf(_hold_left / maxf(_hold_total, 0.01), 0.0, 1.0) if state == State.HOLDING else 0.0
 
 
 func _break_hold() -> void:
@@ -2474,6 +2645,7 @@ func _start_throw(throw_name: String) -> void:
 	_hold_jumped = false
 	state = State.THROWING
 	_whip_corner = signf(_depth_dir()) if throw_name == "irish_whip" else 0.0
+	_whip_x = int(signf(_input_dir())) if throw_name == "irish_whip" else 0
 	if throw_name == "superplex":
 		velocity.y = jump_velocity * 0.7  # Up onto the turnbuckle with them...
 	if _throw.has("until_landing"):
@@ -2507,7 +2679,12 @@ func _state_throwing(delta: float) -> void:
 				_held = null
 				var thrown := _scaled(_throw, float(favorites.get(current_throw, favorites.get("throws", 1.0))))
 				if _throw.has("whip"):
-					target.get_whipped(thrown, facing, _whip_corner)
+					# 8 ways: the stick picks it. Diagonals go into that corner, straight
+					# up or down into the back or front ropes, and nothing is straight ahead.
+					if _whip_x == 0 and _whip_corner != 0.0:
+						target.get_whipped(thrown, facing, 0.0, _whip_corner)
+					else:
+						target.get_whipped(thrown, _whip_x if _whip_x != 0 else facing, _whip_corner)
 				elif _throw.has("knockdown"):
 					target.get_slammed(thrown, self)
 					_hitlag_left = HITLAG * 2.0
@@ -2958,12 +3135,14 @@ func is_bouncing() -> bool:
 ## Irish whip: we run off toward the ropes, unable to stop.
 ## `corner`: held up (-1) or down (+1) on the whip sends us diagonally into
 ## that corner's turnbuckle instead of the ropes.
-func get_whipped(throw: Dictionary, dir: int, corner: float = 0.0) -> void:
+## `along_depth` (-1 or +1): straight into the back or front ropes instead.
+func get_whipped(throw: Dictionary, dir: int, corner: float = 0.0, along_depth: float = 0.0) -> void:
 	percent += float(throw["damage"]) * DAMAGE_SCALE
 	percent_changed.emit(percent)
 	_holder = null
 	carry_rotation = 0.0
 	_start_running(dir, true)
+	_whip_depth_dir = along_depth
 	_corner_bound = corner != 0.0 and ring != null and ring.inside_ropes(global_position.x, depth)
 	if _corner_bound:
 		_corner_depth = (ring.rope_front() - 25.0) if corner > 0.0 else (ring.rope_back() + 25.0)

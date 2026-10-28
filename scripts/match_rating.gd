@@ -50,6 +50,8 @@ func setup(match_main: Node) -> void:
 	_number.add_theme_color_override("font_color", Color(1.0, 0.82, 0.25))
 	add_child(_number)
 	main.match_ended.connect(_on_match_ended)
+	for w in main.wrestlers:  # Everyone already in the match counts from the start.
+		_track(w)
 
 
 func _process(delta: float) -> void:

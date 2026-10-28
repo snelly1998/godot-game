@@ -74,6 +74,7 @@ const SHED_DOOR_X := 1000.0
 @onready var training_info: Label = $HUD/TrainingInfo
 var pause_menu: PauseMenu  ## Esc / Start: move list, hitboxes, training weapons.
 var replay: Replay  ## The pause menu's instant replay of the last few seconds.
+var referee: Referee = null  ## The ref in the ring (only when pins count).
 var story: StoryMode = null  ## Story mode: the chapter being played (scripts/story.gd).
 var entrance: Entrance = null  ## The ring entrances, while they're on (scripts/entrance.gd).
 var rating: MatchRating = null  ## The match's star rating (none in Training).
@@ -127,6 +128,9 @@ func _ready() -> void:
 	if match_type == "shed":
 		arena.add_shed(shed, SHED_TOP, SHED_DOOR_X, $Gameplay/Floor.global_position.y)
 	gameplay.visible = false
+	if not _no_ring() and p1.pins_allowed:
+		referee = Referee.new(self)  # Counts pins, checks holds, breaks up rope breaks.
+		add_child(referee)
 	_build_cinematic_overlay()
 	_build_struggle_bar()
 	# The ring's four corners: climb the turnbuckle and dive off the top.
@@ -1293,7 +1297,7 @@ func _update_struggle_bar() -> void:
 			_struggle_hold.size.x = 316.0 * top.briefcase_pull / Wrestler.BRIEFCASE_PULL_TIME
 			return
 		var bottom: Wrestler = top._hold_target
-		if bottom and top.state in [Wrestler.State.PINNING, Wrestler.State.SUBMITTING, Wrestler.State.GROUND_HOLD]:
+		if bottom and top.state in [Wrestler.State.PINNING, Wrestler.State.SUBMITTING]:
 			_struggle.show()
 			var pin := top.state == Wrestler.State.PINNING
 			_struggle_label.text = "%s: MASH TO %s!" % [_display_name(bottom), "KICK OUT" if pin else "ESCAPE"]
