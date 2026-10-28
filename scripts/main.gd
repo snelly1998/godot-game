@@ -532,7 +532,7 @@ func _on_escaped(w: Wrestler) -> void:
 func _prepare_shed() -> void:
 	shed = Rect2(80.0, -540.0, 1120.0, 1080.0)
 	walls = Rect2(20.0, -640.0, 1240.0, 1280.0)
-	max_items = 3
+	max_items = 8
 
 
 ## The roof: a 4 x 3 grid of panels you can stand on, and break.
@@ -567,8 +567,11 @@ func _setup_shed() -> void:
 		w.dragged_off_cage.connect(func():
 			arena.cheer()
 			_show_message("DRAGGED DOWN!", 0.8))
-	# Something to hit people with: inside by the ring, and up on the roof.
+	# Something to hit people with: in the ring, by the ring, and up on the roof.
 	var floor_y: float = $Gameplay/Floor.global_position.y
+	spawn_item(Item.Kind.CHAIR, Vector2(ring.rope_left() + 90.0, 465.0), -60.0)
+	spawn_item(Item.Kind.KENDO, Vector2(ring.rope_right() - 90.0, 465.0), 60.0)
+	spawn_item(Item.Kind.PIPE, Vector2(ring.global_position.x, 465.0), ring.rope_back() + 60.0)
 	spawn_item(Item.Kind.CHAIR, Vector2(180.0, floor_y - 5.0), 360.0)
 	spawn_item(Item.Kind.TABLE, Vector2(1110.0, floor_y - 5.0), -380.0)
 	spawn_item(Item.Kind.TABLE, Vector2(440.0, SHED_TOP - 30.0), -120.0)
@@ -1028,6 +1031,8 @@ func _update_item_spawns(delta: float) -> void:
 	var kinds := [Item.Kind.CHAIR, Item.Kind.CHAIR, Item.Kind.TABLE, Item.Kind.LADDER]
 	if match_type == "backstage":
 		kinds = [Item.Kind.CHAIR, Item.Kind.PIPE, Item.Kind.KENDO, Item.Kind.TRASH_CAN, Item.Kind.EXTINGUISHER, Item.Kind.TABLE]
+	if match_type == "shed":
+		kinds = [Item.Kind.CHAIR, Item.Kind.CHAIR, Item.Kind.PIPE, Item.Kind.KENDO, Item.Kind.TRASH_CAN, Item.Kind.TABLE]
 	if match_type == "cash":
 		kinds.erase(Item.Kind.LADDER)  # The Cash Grab looks after its own ladder.
 	for it in items:

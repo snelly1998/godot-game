@@ -202,7 +202,9 @@ always CPUs (there are two sets of controls), and can be switched **Off**.
   they're at **105%** or more and they go **through it**, down into the ring,
   leaving a hole anyone can drop through. Stocks, pins and submissions work
   like a standard match, and CPUs will follow you anywhere: out the door, up
-  the wall, onto the roof.
+  the wall, onto the roof. A chair, a kendo stick and a pipe wait in the
+  ring at the bell (plus a chair and tables outside and up top), and more
+  weapons get thrown into the ring during the match.
 
 ## Character select
 After Training or **FIGHT!** comes the character select screen. Each human

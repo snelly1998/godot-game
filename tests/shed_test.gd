@@ -80,6 +80,18 @@ func _run() -> void:
 	var roofs: Array = main.props.filter(func(b): return b.kind == "roof")
 	check(p1.in_shed() and p1.pins_allowed and roofs.size() == 12 and main.walls.encloses(shed),
 			"Hell in a Cell: a roof of 12 panels, pins on, barricades outside the walls")
+	var in_ring: Array = get_nodes_in_group("items").filter(func(it): return main.ring.covers(it.global_position.x, it.depth) \
+			and absf(it.global_position.y - 470.0) < 15.0 and it.is_weapon())
+	check(in_ring.size() >= 3, "weapons waiting in the ring (%d)" % in_ring.size())
+	var before: int = get_nodes_in_group("items").size()
+	main.items_enabled = true
+	main._item_timer = 0.0
+	main._update_item_spawns(0.0)
+	main.items_enabled = false
+	var dropped: Array = get_nodes_in_group("items")
+	check(dropped.size() == before + 1 and main.ring.covers(dropped[-1].global_position.x, dropped[-1].depth),
+			"more get thrown into the ring during the match (%d -> %d)" % [before, dropped.size()])
+	dropped[-1].queue_free()
 
 	# Inside, the shed's walls are the walls.
 	await place(Vector2(1000, floor_y), -400.0, Vector2(500, 470), 0.0)
