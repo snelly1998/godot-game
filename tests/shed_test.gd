@@ -1,5 +1,5 @@
 extends SceneTree
-# Checks Satan's Shed: the walls, the door, climbing onto the roof, getting
+# Checks Hell in a Cell: the walls, the door, climbing onto the roof, getting
 # thrown off it and slammed through it, and a CPU match. Run from this folder with:
 #   godot --headless --fixed-fps 60 -s tests/shed_test.gd
 
@@ -40,7 +40,6 @@ func start_match(slots: Array) -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	main.items_enabled = false
 	main.use_roster = false
-	main.show_story = false
 	root.add_child(main)
 	p1 = main.get_node("Gameplay/Player1")
 	p2 = main.get_node("Gameplay/Player2")
@@ -80,11 +79,7 @@ func _run() -> void:
 	var shed: Rect2 = main.shed
 	var roofs: Array = main.props.filter(func(b): return b.kind == "roof")
 	check(p1.in_shed() and p1.pins_allowed and roofs.size() == 12 and main.walls.encloses(shed),
-			"Satan's Shed: a roof of 12 panels, pins on, barricades outside the walls")
-	var lines := ShedStory.story("HANK", "DUKE")
-	check(lines.size() >= 4 and "\n".join(lines).contains("HANK") and "\n".join(lines).contains("DUKE"),
-			"the story names both of them: %s" % lines[0])
-	check(ShedStory.line("thrown_off", "HANK") != "", "the commentary team has something to say")
+			"Hell in a Cell: a roof of 12 panels, pins on, barricades outside the walls")
 
 	# Inside, the shed's walls are the walls.
 	await place(Vector2(1000, floor_y), -400.0, Vector2(500, 470), 0.0)
@@ -92,18 +87,22 @@ func _run() -> void:
 	check(absf(p1.global_position.x - (shed.end.x - Wrestler.BODY_SIZE.x / 2.0)) < 2.0 and p1.inside_shed(),
 			"the side wall stops you inside (x %.0f)" % p1.global_position.x)
 
-	# Out the door: front wall, push into it and hold grab.
+	# Out the door: just walk into it, no grab needed.
 	var doors := []
 	p1.through_shed_door.connect(func(): doors.append(p1.inside_shed()))
 	await place(Vector2(main.SHED_DOOR_X, floor_y), shed.end.y - 30.0, Vector2(500, 470), 0.0)
-	Input.action_press("p1_down"); Input.action_press("p1_grab")
-	await wait(80)
-	Input.action_release("p1_down"); Input.action_release("p1_grab")
+	await hold("p1_down", 40)
 	await wait(10)
-	check(doors == [false] and p1.outside_shed() and p1.depth > shed.end.y, "hold grab at the door: out you go (depth %.0f)" % p1.depth)
+	check(doors == [false] and p1.outside_shed() and p1.depth > shed.end.y, "walk into the door: out you go (depth %.0f)" % p1.depth)
+	await hold("p1_up", 40)
+	await wait(10)
+	check(doors == [false, true] and p1.inside_shed(), "...and walk back in (%s)" % [doors])
+	await hold("p1_down", 40)
+	check(doors == [false, true, false] and p1.outside_shed(), "...and out again (%s)" % [doors])
+	p1.global_position.x = main.SHED_DOOR_X - 250.0
 	await hold("p1_up", 30)
 	check(p1.outside_shed() and p1.depth >= shed.end.y + Wrestler.BODY_DEPTH / 2.0 - 1.0,
-			"outside, the wall keeps you out (depth %.0f)" % p1.depth)
+			"away from the door, the wall keeps you out (depth %.0f)" % p1.depth)
 
 	# Up the outside and onto the roof.
 	var climbs := [0, 0]

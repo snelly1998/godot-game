@@ -91,7 +91,7 @@ a binder labelled THE GAUNTLET.
   and the Colossus run in, and Brent Hartley makes the save with a chair.
 - **9, The Bodyslam Challenge:** Over the Top tag team, you and Brent vs. Jacques
   and the Colossus.
-- **10, Sock It to Me:** Hell in a Cell (Satan's Shed) vs. the Mangler, two falls.
+- **10, Sock It to Me:** Hell in a Cell vs. the Mangler, two falls.
 - **11, Hey, Yo, Ladder:** Santos and Jukebox Johnny jump you in the locker room,
   then a Cash Grab ladder match. Johnny runs in with a guitar.
 - **12, One Hit Wonder:** tag team with Brent vs. Johnny and Santos. Johnny pulls
@@ -190,23 +190,19 @@ always CPUs (there are two sets of controls), and can be switched **Off**.
   here, so an **Irish whip** sends them crashing into the wall (or a crate):
   10% and they go down. The same goes for the barricades at ringside. Pins
   and submissions count anywhere.
-- **Satan's Shed:** our own (very unlicensed) take on a cell match. A steel
-  shed with a **roof** goes over the ring and the ringside floor, with a
-  walkway round the outside. Inside, its walls are the walls. To get out,
-  walk to the **door** (front wall, on the right), push into it and **hold
-  grab** for a second. Outside, **jump at the wall** and keep pushing into it
-  to climb; at the top keep pushing and you haul yourself onto the roof.
-  Grab someone's leg from below to pull them off the wall. Up top you can
-  fight, pin and submit like anywhere else, but: knock someone **off the
-  roof** and they fall to the floor outside for **22%** (walk off on purpose
-  and it's only 6%, plus the commentators laughing at you). **Slam** someone
-  on the roof once they're at **105%** or more and they go **through it**,
-  down into the ring, leaving a hole anyone can drop through. Before the bell
-  you get a "previously on..." from the commentary team, Gord and Dennis,
-  explaining (badly) why these two hate each other, and they keep talking
-  through the match. They swear. Any button skips the story. Stocks, pins
-  and submissions work like a standard match, and CPUs will follow you
-  anywhere: out the door, up the wall, onto the roof.
+- **Hell in a Cell:** a steel cell with a **roof** goes over the ring and the
+  ringside floor, with a walkway round the outside. Inside, its walls are the
+  walls. To get out, just **walk into the door** (front wall, on the right);
+  walk into it from outside to get back in. Outside, **jump at the wall** and
+  keep pushing into it to climb; at the top keep pushing and you haul
+  yourself onto the roof. Grab someone's leg from below to pull them off the
+  wall. Up top you can fight, pin and submit like anywhere else, but: knock
+  someone **off the roof** and they fall to the floor outside for **22%**
+  (walk off on purpose and it's only 6%). **Slam** someone on the roof once
+  they're at **105%** or more and they go **through it**, down into the ring,
+  leaving a hole anyone can drop through. Stocks, pins and submissions work
+  like a standard match, and CPUs will follow you anywhere: out the door, up
+  the wall, onto the roof.
 
 ## Character select
 After Training or **FIGHT!** comes the character select screen. Each human
@@ -622,7 +618,6 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `scenes/main.tscn` + `scripts/main.gd` | The match: ring and floor layout, HUD, countdown, KOs, the winner screen, and the Training mode bag and combo counter. |
 | `scripts/pause_menu.gd` | The pause menu: move list with animated hitbox previews (drawn straight from the move data in `wrestler.gd`), the hitbox toggle, and Training's weapon drops. |
 | `scripts/item.gd` + `scripts/item_view.gd` | Chairs, tables, ladders and the backstage weapons (`WEAPONS` holds each one's damage and how many shots it lasts): how they fall, get carried and thrown, and break, plus their 3D sprite. `main.gd` drops them in. |
-| `scripts/shed_story.gd` | Satan's Shed's "previously on..." stories and the commentary lines (one picked at random per event). Add your own. |
 | `scripts/cpu_brain.gd` | The computer player. It "presses buttons" for a wrestler, so CPUs use exactly the same moves as people. The `SETTINGS` table at the top holds each difficulty's reaction time, shield and mash chance and mistake rate. It also knows the match types: tagging out when tired, throwing people toward the nearest ropes in Over the Top, and going for the ladder in the Cash Grab. |
 | `scenes/wrestler.tscn` + `scripts/wrestler.gd` | One wrestler: movement, every move, grabs, throws, rope bounces, knockback, stocks and respawning. Both players use this scene. |
 | `scripts/stage_block.gd` | The 2D ring (with ropes) and ringside floor, plus the solid props you can stand on (announce tables; backstage, crates and road cases). `main.gd` places the props (`_build_venue()`), and breakable ones give way when someone's slammed on them. Each prop gets its own physics layer, so standing on one doesn't bump you into another behind it. |
@@ -661,8 +656,8 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `tests/depth_showcase.gd` | Records a clip of moving around the ring, then a CPU match. |
 | `tests/arena_test.gd` | Tests the barricades and wall crashes, the announce tables, the Steel Cage (climbing, being knocked off and dragged down, climbing over, the door) and the Backstage Brawl (weapons, the extinguisher, crates, road cases), and has CPUs finish a cage match and a backstage brawl. Run it with `--fixed-fps 60`. |
 | `tests/arena_showcase.gd` | Records a clip of the arena, the Steel Cage and the Backstage Brawl. |
-| `tests/shed_test.gd` | Tests Satan's Shed: the walls, the door, climbing onto the roof, getting thrown off it and slammed through it (and the roof holding at low %), jumping off on purpose, a pin on the roof, the story, and a CPU match to a finish. Run it with `--fixed-fps 60`. |
-| `tests/shed_showcase.gd` | Records a clip of Satan's Shed. |
+| `tests/shed_test.gd` | Tests Hell in a Cell: the walls, the walk-through door, climbing onto the roof, getting thrown off it and slammed through it (and the roof holding at low %), jumping off on purpose, a pin on the roof, and a CPU match to a finish. Run it with `--fixed-fps 60`. |
+| `tests/shed_showcase.gd` | Records a clip of Hell in a Cell. |
 | `tests/match_types_test.gd` | Tests Tag Team, Over the Top, Cash Grab and 4-way matches, and has CPUs play each to a finish. Run it with `--fixed-fps 60` so the CPU matches go fast. |
 | `tests/match_types_showcase.gd` | Records a clip of the three match types. |
 | `tests/demo_match.gd` | A scripted demo match. Record a video of it with `godot --write-movie demo.avi --fixed-fps 60 -s tests/demo_match.gd`. |

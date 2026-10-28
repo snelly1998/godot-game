@@ -31,7 +31,7 @@ var _last_spot := Vector2.ZERO
 var _saw_attack: bool = false  ## Already decided how to react to their current attack.
 var _escape_wall := Vector2.ZERO  ## Steel Cage: the wall we're making for ((1, 0) right...).
 var _use_door: bool = false       ## ...or the door.
-var _go_up: bool = false          ## Satan's Shed: taking it up to the roof...
+var _go_up: bool = false          ## Hell in a Cell: taking it up to the roof...
 var _roof_wait: int = 0           ## ...and frames spent up there waiting for them to follow.
 
 
@@ -520,7 +520,7 @@ func _climb(me: Wrestler) -> void:
 		_tap("jump")  # Up here but it's out of reach: get down.
 
 
-## Satan's Shed: where we are. "in" (under the roof), "out" (round the
+## Hell in a Cell: where we are. "in" (under the roof), "out" (round the
 ## outside), "roof", or "climbing" the outside wall.
 static func _shed_level(w: Wrestler) -> String:
 	if w.state == Wrestler.State.CLIMBING and w.shed_wall != Vector2.ZERO:
@@ -536,7 +536,7 @@ static func _dir_name(v: Vector2) -> String:
 	return "down" if v.y > 0.0 else "up"
 
 
-## Satan's Shed: go wherever they are (through the door, up the outside wall,
+## Hell in a Cell: go wherever they are (through the door, up the outside wall,
 ## off the roof or down a hole in it), and now and then take it up top.
 ## Returns true while on the way.
 func _shed_plan(me: Wrestler, foe: Wrestler) -> bool:
@@ -589,13 +589,11 @@ func _shed_plan(me: Wrestler, foe: Wrestler) -> bool:
 			_walk_to(me, Vector2(me.shed_door_x, shed.end.y - 20.0))
 			if absf(x - me.shed_door_x) < Wrestler.SHED_DOOR_WIDTH / 2.0 - 8.0 and shed.end.y - z < 40.0:
 				_hold("down", 3)
-				_hold("grab", 3)
 		"out":
 			if target == "in":
 				_walk_to(me, Vector2(me.shed_door_x, shed.end.y + 24.0))
 				if absf(x - me.shed_door_x) < Wrestler.SHED_DOOR_WIDTH / 2.0 - 8.0 and z - shed.end.y < 40.0:
 					_hold("up", 3)
-					_hold("grab", 3)
 				return true
 			# Climb the nearest wall.
 			var wall := Vector2.ZERO
