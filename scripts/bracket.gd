@@ -114,7 +114,7 @@ func _build_boxes() -> void:
 			style.set_border_width_all(3)
 			style.set_corner_radius_all(5)
 			style.border_color = Color(1, 1, 1, 0.15)
-			var playing_now := r == tournament.stage and p / 2 == tournament.bout and not tournament.is_over() and r < tournament.rounds.size()
+			var playing_now: bool = r == tournament.stage and p / 2 == tournament.bout and not tournament.is_over() and r < tournament.rounds.size()
 			var champ := r == tournament.rounds.size() and e >= 0
 			if playing_now:
 				style.border_color = GOLD

@@ -158,10 +158,10 @@ func pad_device(slot: int) -> int:
 func add_extra_player_actions() -> void:
 	for slot in range(2, PLAYERS):
 		for control in CONTROLS:
-			var action := "p%d_%s" % [slot + 1, control]
+			var action: String = "p%d_%s" % [slot + 1, control]
 			if InputMap.has_action(action):
 				continue
-			var from := "p2_" + control
+			var from: String = "p2_" + control
 			InputMap.add_action(action, InputMap.action_get_deadzone(from))
 			for e in InputMap.action_get_events(from):
 				if e is InputEventJoypadButton or e is InputEventJoypadMotion:

@@ -37,6 +37,7 @@ func pad_device(action: String) -> int:
 	return -99
 
 func _run() -> void:
+	await process_frame  # Let GameSettings._ready() make the P3/P4 controls.
 	# Players 3 and 4 have controls: Player 2's buttons, no keys.
 	check(InputMap.has_action("p3_attack") and InputMap.has_action("p4_finisher"), "p3_ and p4_ actions exist")
 	check(settings.pad_names(2, "attack") == "A" and settings.key_names(3, "attack") == "-", "P3/P4: pad buttons, no keys")
