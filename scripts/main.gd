@@ -1324,6 +1324,8 @@ func _connect_pins(w: Wrestler) -> void:
 	w.no_sold.connect(func():
 		arena.cheer()
 		arena.camera.add_shake(0.25))
+	w.parried.connect(func():
+		arena.camera.add_shake(0.2))
 	w.reversal.connect(func():
 		arena.cheer()
 		arena.camera.add_shake(0.4))

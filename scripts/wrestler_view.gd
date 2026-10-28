@@ -353,6 +353,8 @@ func _process(delta: float) -> void:
 
 	shield.visible = wrestler.state == Wrestler.State.SHIELD
 	shield.scale = Vector3.ONE * (0.5 + 0.5 * wrestler.shield_ratio())
+	if wrestler.is_parrying():
+		shield.scale *= 1.25  # The parry window: a quick flare of the shield.
 	stars.visible = wrestler.state == Wrestler.State.DIZZY
 	stars.rotation.y += delta * 6.0
 	_update_escape_bar()
@@ -401,6 +403,8 @@ func _pick_frame(delta: float) -> int:
 			return MOVE_FRAMES.get(move, Frame.JAB)
 		Wrestler.State.SHIELD:
 			return Frame.BLOCK
+		Wrestler.State.PARRY_WHIFF:
+			return Frame.STAGGER  # Parried thin air: off balance.
 		Wrestler.State.TAUNT:
 			return Frame.get(wrestler.taunt_pose().to_upper(), Frame.TAUNT)
 		Wrestler.State.GRABBED:

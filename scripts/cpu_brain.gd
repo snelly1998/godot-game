@@ -8,14 +8,14 @@ extends RefCounted
 ## smart its choices are. "bag" never presses anything (training dummy).
 
 const SETTINGS := {
-	#  think every N frames, shield chance, mash per frame, mistakes, smart throws,
+	#  think every N frames, shield chance, parry chance (a well-timed tap of shield), mash per frame, mistakes, smart throws,
 	#  recovers with knee, chance to jump with a grabbed opponent for an air throw,
 	#  chance to back off and catch a breath after an attack,
 	#  chance to take a grabbed opponent to a nearby table, chance to go and fetch a weapon
-	"easy":   {"think": 34, "shield": 0.0,  "mash": 0.04, "mistakes": 0.5,  "smart": false, "knee": false, "air_throw": 0.1,  "rest": 0.4, "tables": 0.35, "weapons": 0.3},
-	"normal": {"think": 12, "shield": 0.25, "mash": 0.08, "mistakes": 0.2,  "smart": false, "knee": true,  "air_throw": 0.25, "rest": 0.1, "tables": 0.8,  "weapons": 0.6},
-	"hard":   {"think": 5,  "shield": 0.55, "mash": 0.15, "mistakes": 0.05, "smart": true,  "knee": true,  "air_throw": 0.4,  "rest": 0.0, "tables": 0.95, "weapons": 0.8},
-	"bag":    {"think": 9999, "shield": 0.0, "mash": 0.0, "mistakes": 1.0,  "smart": false, "knee": false, "air_throw": 0.0, "rest": 0.0, "tables": 0.0, "weapons": 0.0},
+	"easy":   {"think": 34, "shield": 0.0,  "parry": 0.03, "mash": 0.04, "mistakes": 0.5,  "smart": false, "knee": false, "air_throw": 0.1,  "rest": 0.4, "tables": 0.35, "weapons": 0.3},
+	"normal": {"think": 12, "shield": 0.25, "parry": 0.1, "mash": 0.08, "mistakes": 0.2,  "smart": false, "knee": true,  "air_throw": 0.25, "rest": 0.1, "tables": 0.8,  "weapons": 0.6},
+	"hard":   {"think": 5,  "shield": 0.55, "parry": 0.25, "mash": 0.15, "mistakes": 0.05, "smart": true,  "knee": true,  "air_throw": 0.4,  "rest": 0.0, "tables": 0.95, "weapons": 0.8},
+	"bag":    {"think": 9999, "shield": 0.0, "parry": 0.0, "mash": 0.0, "mistakes": 1.0,  "smart": false, "knee": false, "air_throw": 0.0, "rest": 0.0, "tables": 0.0, "weapons": 0.0},
 }
 const ATTACK_RANGE := 70.0
 const SUB_ROPE_CLEARANCE := 220.0  ## Tap Out: only crank a hold with them at least this far from the ropes.
@@ -23,6 +23,7 @@ const LINE_UP := 22.0       ## Get within this much of their depth before swingi
 const TABLE_SEEK := 320.0  ## Grab someone this close to a table and we take them to it.
 const WEAPON_SEEK := 420.0 ## Go and fetch a weapon lying this close.
 const TAUNT_CHANCE := 0.012 ## Each frame a CPU could taunt over a downed foe.
+const PARRY_LEAD := 0.04    ## Tap shield this long before their strike comes out.
 
 var difficulty: String
 var match_type: String = "standard"  ## Set by main.gd: "tag", "rumble" and "cash" change the plan (Tables, Ladders & Chairs plays like "cash").
@@ -36,6 +37,8 @@ var _cooldown: int = 0     ## Frames until the next decision.
 var _still_frames: int = 0       ## How long we've stood on the same spot (to notice being stuck).
 var _last_spot := Vector2.ZERO
 var _saw_attack: bool = false  ## Already decided how to react to their current attack.
+var _parry_foe: Wrestler = null   ## Going to parry this wrestler's strike: tap shield just before it lands.
+var parry_tap: bool = false       ## This shield press is a parry try (Wrestler._start_shield() reads it).
 var _escape_wall := Vector2.ZERO  ## Steel Cage: the wall we're making for ((1, 0) right...).
 var _use_door: bool = false       ## ...or the door.
 var _go_up: bool = false          ## Hell in a Cell: taking it up to the roof...
@@ -74,10 +77,13 @@ func depth_axis() -> float:
 
 func think(me: Wrestler, _delta: float) -> void:
 	_advance_buttons()
+	parry_tap = false  # Only counts the frame we tap.
 	if difficulty == "bag" or not me.can_act or me.opponent == null:
 		return
 	var foe := me.opponent
 	_cooldown -= 1
+	if _parry_foe and _try_parry(me):
+		return
 	# Just got hold of someone: is there a table nearby to put them through?
 	var holding := me.state == Wrestler.State.HOLDING
 	if holding and not _was_holding:
@@ -261,6 +267,9 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	var foe_striking := foe.state == Wrestler.State.ATTACK and foe.current_move != "grab"
 	if foe_striking and not _saw_attack and absf(dx) < 140.0 and me.is_on_floor():
 		_saw_attack = true
+		if randf() < float(_cfg.get("parry", 0.0)) / calm:
+			_parry_foe = foe  # Read it: wait for the moment and tap shield (see _try_parry()).
+			return
 		if randf() < float(_cfg["shield"]):
 			_hold("shield", 18)
 			_cooldown = 18
@@ -355,6 +364,21 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 ## The nearest unbroken table to us, down on the floor with it: an announce
 ## table (or a crate, backstage) or a table item standing there. Null if
 ## there isn't one within TABLE_SEEK, or we're up in the ring.
+## Waiting to parry: tap shield a moment before their strike comes out.
+## True while we're still waiting (so nothing else gets pressed).
+func _try_parry(me: Wrestler) -> bool:
+	var foe := _parry_foe
+	if not is_instance_valid(foe) or foe.state != Wrestler.State.ATTACK or me.state != Wrestler.State.NORMAL \
+			or not me.is_on_floor():
+		_parry_foe = null
+		return false
+	if foe.move_time() >= float(foe._move.get("startup", 0.0)) - PARRY_LEAD:
+		_parry_foe = null
+		parry_tap = true
+		_tap("shield")
+	return true
+
+
 func _nearest_table(me: Wrestler) -> Node2D:
 	if not me.is_on_floor() or (me.ring and _on_ring(me)):
 		return null

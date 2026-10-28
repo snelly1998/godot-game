@@ -32,7 +32,7 @@ controller (stick/d-pad to move, **A** to pick, **B** to go back).
   - Easy CPUs think slowly, make lots of mistakes, barely shield or mash, and
     often back off between attacks instead of swinging again.
   - Normal CPUs shield sometimes, mash out of grabs and use the rising knee to get back.
-  - Hard CPUs react fast, shield often, mash hard and save the hip toss for when you're at a high %.
+  - Hard CPUs react fast, shield often, parry now and then, mash hard and save the hip toss for when you're at a high %.
 - **Tournament:** see "Tournament" below.
 
 ## Career
@@ -473,7 +473,7 @@ or Hell in a Cell (`scripts/interference.gd`).
 | Strike | F | Numpad 1 or , | A / Cross |
 | Heavy | G | Numpad 2 or . | B / Circle |
 | Grab | H | Numpad 3 or / | RB / R1 |
-| Shield (hold) | Shift | Numpad - | LB / L1, LT / L2 or RT / R2 |
+| Shield (hold to block, tap to parry) | Shift | Numpad - | LB / L1, LT / L2 or RT / R2 |
 | Finisher (when it's ready; see below) | R | Numpad 5 or L | Y / Triangle |
 | Taunt (your own poses; see below) | T | Numpad 7 | R3 (click the right stick) |
 | Play again (or reset the bag in Training) | R / Enter | R / Enter | Pause, then Restart Match (or Reset Bag) |
@@ -815,6 +815,16 @@ constants near the top of `wrestler.gd`.
 **Shields** block strikes but slowly shrink while held and when hit. If one
 breaks, that wrestler is dizzy for 2 seconds. So the rock-paper-scissors is:
 strikes beat grabs (they're faster), shields beat strikes, grabs beat shields.
+
+**Parries**: *tap* shield just as a strike lands (within `PARRY_WINDOW`, 0.1 s
+of the press) and it's parried: no damage, the striker reels for
+`PARRY_STAGGER` (0.75 s, a free hit) and you get a little meter. Tap it and
+let go with nothing coming and you're off balance (`State.PARRY_WHIFF`) for
+`PARRY_RECOVERY` (0.35 s). Holding shield past `PARRY_TAP` (0.2 s) is the old
+block, with no whiff. Finishers can't be parried (a parry just blocks the
+finisher strike, as a held shield does), and grabs and throws go through as
+before. CPUs parry now and then: the `"parry"` chance in `CpuBrain.SETTINGS`
+(3% of strikes on Easy, 10% Normal, 25% Hard). Tested by `tests/parry_test.gd`.
 
 ## Match rating
 Every match (not Training) gets a star rating, 0 to 5 in quarter stars, shown
