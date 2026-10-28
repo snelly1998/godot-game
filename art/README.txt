@@ -46,5 +46,11 @@ item_chair.png / item_table.png / item_ladder.png
 crowd.png
   A strip of fans that gets repeated to fill the stands.
 
+poses.json / looks.json
+  Written by tools/gen_sprites.py: every pose's joint positions, and every
+  sheet's colors and look. scripts/sprite_maker.gd draws sheets in the game
+  from them (Create a Wrestler). If you draw your own art for a built-in
+  wrestler, it's used as is unless their look is edited in the game.
+
 When you import new PNGs, Godot keeps them pixel-crisp because the sprites
 use "Nearest" filtering.

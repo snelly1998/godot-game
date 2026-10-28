@@ -242,6 +242,57 @@ If both players pick the same wrestler, Player 2 wears the other colors.
 All original parody characters, loosely inspired by wrestling legends.
 Their "best at" moves do extra damage. The stats live in `scripts/roster.gd`.
 
+Wrestlers you make in **Create a Wrestler** show up after these (a third row,
+or longer rows, once there are enough of them).
+
+## Create a Wrestler
+**Create a Wrestler** on the main menu makes your own wrestler, or edits
+anyone on the roster. Pick who at the top (**New wrestler**, then the ones
+you've made, then the 20 built-ins), then go through the tabs:
+
+- **Look:** name, the short name over their head, a catchphrase, skin, hair
+  and hair color, beard and/or mustache, the Eyebrow. **Random name** and
+  **Random look** if you're stuck.
+- **Gear:** a luchador mask or a cowboy hat (with a trim), glasses, trunks,
+  long pants or a suit and tie, boots, wrist tape, and a prop that shows up
+  in their poses: beer cans, a snake, a sock puppet or a guitar.
+- **Body:** size (Tiny to Giant: how big they look, their hurtbox, weight and
+  speed), build, and 10 points to spend on Power, Speed and Air (5 in Air
+  gives a triple jump).
+- **Moves:** their three best moves (extra damage, like the built-ins), the
+  signature move and its name, and the finisher: any of the 20.
+- **Entrance:** their music (any wrestler's theme), the entrance style, the
+  pyro color and the pose they hit in the ring.
+
+The wrestler on the left is drawn live from your choices. Every row is a
+button: press it, or **left/right** on it. **Shield/Grab** flip tabs, **Esc**
+goes back. **Save** puts them on the character select screen. Editing a
+built-in keeps only what you changed (untouched stats stay exactly the same,
+and an untouched look keeps the original art); **Reset to original** throws
+the edits away. **Delete** removes one you made (press it twice).
+
+Everything is saved in `user://wrestlers.json` (in Godot's user data folder),
+and their drawn sprite sheets are cached in `user://sheets/`. The sprites are
+drawn in the game by `scripts/sprite_maker.gd`, the same drawing code as
+`tools/gen_sprites.py` (which also writes the poses and the built-in looks to
+`art/poses.json` and `art/looks.json` for it). Made-up wrestlers don't have
+an announcer voice for their name.
+
+## Entrances
+Before a match from character select, everyone makes their entrance: the
+house lights go down, their music hits, their name comes up, and they walk
+out from the back, climb in (or flip over the top rope, or step over it if
+they're a giant) and play to the crowd while the pyro goes off. Each built-in
+wrestler has their own (the Gravedigger's gong and darkness, Clint's glass
+shatter and toast, El Rayo's flip, the Colossus shaking the building, the
+boss's cheap power walk...). **Strike/Jump** skips the one coming out,
+**Start/Esc** skips the rest. Turn them off with **Entrances** on the Vs
+screen. A rematch goes straight to the bell, and the Backstage Brawl (no
+ring) and Training have none.
+
+Styles are in `Entrance.STYLES` (`scripts/entrance.gd`), and who does what
+in `Entrance.BUILTIN`.
+
 ## How you win
 - Hits raise your **damage %**. The higher it is, the further you fly.
 - Nobody gets thrown out of the arena: there are **barricades** all the way
@@ -577,6 +628,11 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `tests/story_test.gd` / `tests/story_chapters_test.gd` / `tests/story_showcase.gd` | Test chapter 1, and chapters 2 and 3 (the scenes, loading and firing the gun, the CPU going for it, the title match, losing and trying again), and record a clip of any chapter. |
 | `tests/story_road_test.gd` / `tests/story_timing.gd` | Play chapters 4 to 22 through (opening, the match, every twist, the ending, losing and trying again), and time every cut-scene in chapters 1 to 3 (none over a minute). Pass chapter numbers to `story_road_test.gd` to run only those. |
 | `scripts/ring_camera.gd` | Follows both wrestlers, zooms out when they're apart, shakes on big hits. |
+| `scenes/creator.tscn` + `scripts/creator.gd` | Create a Wrestler: the editor screen, its options (colors, sizes, stat points) and saving. |
+| `scripts/roster.gd` | The built-in wrestlers, plus loading and saving made-up and edited ones (`Roster.info()`, `Roster.ids()`, `Roster.sheet()`). |
+| `scripts/sprite_maker.gd` | Draws a full sprite sheet from a look, in the game (the same drawing as `tools/gen_sprites.py`). |
+| `scripts/entrance.gd` | Ring entrances: the walk-out, music, lights, pyro and the name card. |
+| `tests/creator_test.gd` / `tests/entrance_test.gd` / `tests/creator_showcase.gd` | Test Create a Wrestler (drawing, saving, character select, editing and resetting a built-in) and the entrances (skipping, tag team, rematches), and record a clip of both. |
 | `art/` | Placeholder sprite sheets and crowd. See `art/README.txt` to swap in your own pixel art. |
 | `tools/gen_sprites.py` | The Python script that drew the placeholder art (optional). |
 | `tools/gen_weapons.py` | Draws the backstage weapon sprites (pipe, kendo stick, trash can, extinguisher). |
@@ -653,6 +709,8 @@ godot --headless --fixed-fps 60 -s tests/story_test.gd
 godot --headless --fixed-fps 60 -s tests/story_chapters_test.gd
 godot --headless --fixed-fps 60 -s tests/story_timing.gd
 godot --headless --fixed-fps 60 -s tests/story_road_test.gd
+godot --headless -s tests/creator_test.gd
+godot --headless --fixed-fps 60 -s tests/entrance_test.gd
 ```
 
 It plays through walking, double jumps, a jab, a blocked lariat, a grab

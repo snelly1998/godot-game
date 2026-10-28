@@ -281,7 +281,7 @@ func _on_entrant(w: Wrestler, _number: int) -> void:
 	_audio.crowd("pop", -2.0)
 	_add_heat(0.2)
 	if w.character != "":
-		_audio.announce("name_" + w.character, 2)
+		_audio.announce(Roster.voice(w.character), 2)
 
 
 ## The match is over (main.gd's match_ended: stocks, a 3-count, a tap out...).
@@ -290,8 +290,8 @@ func _on_match_won(winner: Wrestler) -> void:
 		return
 	_game_over = true
 	var lines := ["game", "winner"]
-	if winner and winner.character != "":
-		lines.append("name_" + winner.character)
+	if winner and winner.character != "" and Roster.voice(winner.character) != "":
+		lines.append(Roster.voice(winner.character))
 	_audio.play("bell_end")
 	await get_tree().create_timer(0.9).timeout
 	if not is_inside_tree():
@@ -302,7 +302,7 @@ func _on_match_won(winner: Wrestler) -> void:
 	if winner and winner.character != "":
 		await get_tree().create_timer(2.6).timeout
 		if is_inside_tree():
-			_audio.play_music("theme_" + winner.character)
+			_audio.play_music(Roster.theme(winner.character))
 
 
 # ------------------------------------------------- pins and submissions

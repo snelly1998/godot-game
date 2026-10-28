@@ -365,7 +365,7 @@ func _show_moves() -> void:
 	_main_page.hide()
 	_moves_page.show()
 	var w := _wrestler()
-	var who: String = Roster.WRESTLERS[w.character]["name"] if w.character != "" else w.tag
+	var who: String = Roster.info(w.character)["name"] if w.character != "" else w.tag
 	_moves_title.text = "MOVE LIST: " + who.to_upper()
 	_switch_button.visible = not main._training
 	_switch_button.text = "Player %d's moves" % (2 - _slot)

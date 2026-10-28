@@ -14,6 +14,8 @@ extends Control
 const CARD_MAX := Vector2(220, 260)
 const ROW_WIDTH := 1240.0
 const MAX_PER_ROW := 10
+const MAX_PER_ROW_WIDE := 16    ## With lots of made-up wrestlers.
+const CARDS_HEIGHT := 324.0     ## The rows of cards fit in this, above the info panels.
 var _card := CARD_MAX           ## Shrinks to fit a big roster.
 var _card_gap := 30.0
 var _per_row := 1               ## Cards in each row (up/down jumps this many).
@@ -29,26 +31,31 @@ var _info: Array[Dictionary] = []          ## Labels/bars for each player's pane
 var _status: Label
 var _starting := false
 var _audio: Node                           ## The Audio autoload (null in some tests).
+var _ids: Array = []                       ## Everyone to pick from (Roster.ids(): built-ins, then made-up ones).
 
 
 func _ready() -> void:
+	_ids = Roster.ids()
 	var training := GameSettings.mode == GameSettings.Mode.TRAINING
 	for i in 2:
 		if i == 1 and training:
 			_picking[i] = false
 		elif GameSettings.cpu_difficulty(i) != "":
 			_picking[i] = false
-			_cursor[i] = randi() % Roster.ORDER.size()
+			_cursor[i] = randi() % _ids.size()
 			_ready_flags[i] = true
 		else:
-			_cursor[i] = maxi(Roster.ORDER.find(GameSettings.characters[i]), 0)
+			_cursor[i] = maxi(_ids.find(GameSettings.characters[i]), 0)
 
-	var count := Roster.ORDER.size()
-	_per_row = mini(count, MAX_PER_ROW)
+	var count := _ids.size()
+	# Made-up wrestlers make the rows longer (two rows fit up to 32), then
+	# a third row comes in, with smaller cards.
+	_per_row = mini(count, maxi(MAX_PER_ROW, mini(ceili(count / 2.0), MAX_PER_ROW_WIDE)))
 	var rows := ceili(float(count) / _per_row)
 	if _per_row * CARD_MAX.x + (_per_row - 1) * _card_gap > ROW_WIDTH:
 		_card_gap = 10.0 if rows > 1 else 12.0
 		var w := floorf((ROW_WIDTH - (_per_row - 1) * _card_gap) / _per_row)
+		w = minf(w, floorf(CARDS_HEIGHT / rows - _card_gap - 20.0 - 22.0))  # Room for every row.
 		_card = Vector2(w, w + (22.0 if rows > 1 else 40.0))
 	if rows > 1:
 		_cards_y = 76.0
@@ -97,9 +104,9 @@ func _process(_delta: float) -> void:
 				_move(i, -1)
 			elif Input.is_action_just_pressed(p + "right"):
 				_move(i, 1)
-			elif Input.is_action_just_pressed(p + "down") and _per_row < Roster.ORDER.size():
+			elif Input.is_action_just_pressed(p + "down") and _per_row < _ids.size():
 				_move_row(i, 1)
-			elif Input.is_action_just_pressed(p + "up") and _per_row < Roster.ORDER.size():
+			elif Input.is_action_just_pressed(p + "up") and _per_row < _ids.size():
 				_move_row(i, -1)
 			elif Input.is_action_just_pressed(p + "jump") or Input.is_action_just_pressed(p + "attack"):
 				_pick(i)
@@ -117,7 +124,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _move(i: int, step: int) -> void:
-	_cursor[i] = posmod(_cursor[i] + step, Roster.ORDER.size())
+	_cursor[i] = posmod(_cursor[i] + step, _ids.size())
 	_refresh()
 	if _audio:
 		_audio.play("ui_move")
@@ -127,7 +134,7 @@ func _move(i: int, step: int) -> void:
 ## Up/down: the same column in the next row (or the nearest card, if that
 ## row is shorter), wrapping round.
 func _move_row(i: int, step: int) -> void:
-	var count := Roster.ORDER.size()
+	var count := _ids.size()
 	var rows := ceili(float(count) / _per_row)
 	var row := posmod(_cursor[i] / _per_row + step, rows)
 	_cursor[i] = mini(row * _per_row + _cursor[i] % _per_row, count - 1)
@@ -144,7 +151,7 @@ func _pick(i: int) -> void:
 	if _audio:
 		# Lock-in hit, and the announcer calls their name.
 		_audio.play("ui_lock")
-		_audio.announce("name_" + Roster.ORDER[_cursor[i]], 1)
+		_audio.announce(Roster.voice(_ids[_cursor[i]]), 1)
 		_play_theme(_cursor[i])
 	_maybe_start()
 
@@ -164,7 +171,7 @@ func _back() -> void:
 
 func _play_theme(n: int) -> void:
 	if _audio:
-		_audio.play_music("theme_" + Roster.ORDER[n], 0.4)
+		_audio.play_music(Roster.theme(_ids[n]), 0.4)
 
 
 func _maybe_start() -> void:
@@ -172,10 +179,11 @@ func _maybe_start() -> void:
 		if _picking[i] and not _ready_flags[i]:
 			return
 	_starting = true
+	GameSettings.entrance_pending = true
 	for i in 2:
-		GameSettings.characters[i] = Roster.ORDER[_cursor[i]]
+		GameSettings.characters[i] = _ids[_cursor[i]]
 	for i in range(2, GameSettings.characters.size()):
-		GameSettings.characters[i] = Roster.ORDER.pick_random()  # Players 3 and 4 are CPUs.
+		GameSettings.characters[i] = _ids.pick_random()  # Players 3 and 4 are CPUs.
 	_status.text = "FIGHT!"
 	await get_tree().create_timer(0.7).timeout
 	if match_scene != "":  # Empty in tests.
@@ -210,7 +218,7 @@ func _refresh() -> void:
 		if _picking[i] and not _ready_flags[i]:
 			waiting.append("P%d" % (i + 1))
 	if not waiting.is_empty():
-		_status.text = ("Arrows" if _per_row < Roster.ORDER.size() else "Left / Right") + " to choose,  Jump or Strike to pick,  Grab to go back   (waiting on %s)" % ", ".join(waiting)
+		_status.text = ("Arrows" if _per_row < _ids.size() else "Left / Right") + " to choose,  Jump or Strike to pick,  Grab to go back   (waiting on %s)" % ", ".join(waiting)
 
 
 func _shows_cursor(i: int) -> bool:
@@ -221,8 +229,8 @@ func _fill_info(i: int) -> void:
 	var ui := _info[i]
 	if ui.is_empty():
 		return
-	var id: String = Roster.ORDER[_cursor[i]]
-	var d: Dictionary = Roster.WRESTLERS[id]
+	var id: String = _ids[_cursor[i]]
+	var d := Roster.info(id)
 	var who := "P%d" % (i + 1) if _picking[i] else "CPU (random)"
 	ui["who"].text = who + ("   READY!" if _ready_flags[i] and _picking[i] else "")
 	ui["name"].text = d["name"]
@@ -238,13 +246,13 @@ func _fill_info(i: int) -> void:
 ## Mirror matches: Player 2 wears the alternate colors (same as in the match).
 func _sheet(id: String, i: int) -> Texture2D:
 	var alt := i == 1 and _cursor[0] == _cursor[1]
-	return load(Roster.WRESTLERS[id]["sheets"][1 if alt else 0])
+	return Roster.sheet(id, alt)
 
 
 # --- Building the UI in code (like the menu) ---
 
 func _add_card(n: int, pos: Vector2) -> void:
-	var id: String = Roster.ORDER[n]
+	var id: String = _ids[n]
 	var card := Panel.new()
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.14, 0.11, 0.2)
@@ -259,10 +267,10 @@ func _add_card(n: int, pos: Vector2) -> void:
 	var small := _card.x < CARD_MAX.x
 	var pad := 8.0 if small else 10.0
 	var side := _card.x - pad * 2.0
-	var portrait := _portrait(load(Roster.WRESTLERS[id]["sheets"][0]), Vector2(side, side))
+	var portrait := _portrait(Roster.sheet(id), Vector2(side, side))
 	portrait.position = Vector2(pad, 4.0 if small else 6.0)
 	card.add_child(portrait)
-	var title := _label(Roster.WRESTLERS[id]["name"], 12 if small else 22)
+	var title := _label(Roster.info(id)["name"], 12 if small else 22)
 	title.position = Vector2(0, side + 2.0 if small else side + 12.0)
 	title.size = Vector2(_card.x, 40.0 if small else _card.y - side - 4.0)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -281,7 +289,7 @@ func _add_info_panel(i: int, pos: Vector2, is_bag: bool) -> void:
 		_info.append({})
 		return
 	var ui := {}
-	var portrait := _portrait(load(Roster.WRESTLERS[Roster.ORDER[0]]["sheets"][0]), Vector2(170, 170))
+	var portrait := _portrait(Roster.sheet(_ids[0]), Vector2(170, 170))
 	portrait.position = Vector2(0, 50) if i == 0 else Vector2(370, 50)
 	portrait.flip_h = i == 1
 	box.add_child(portrait)
