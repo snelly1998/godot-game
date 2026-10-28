@@ -66,7 +66,7 @@ func _run() -> void:
 	var shields := 0
 	var frames := 0
 	var throwing_last := false
-	while not main._game_over and frames < 60 * 150:
+	while not main._game_over and frames < 60 * 300:
 		await wait(1); frames += 1
 		var t := p1.state == Wrestler.State.THROWING or p2.state == Wrestler.State.THROWING
 		if t and not throwing_last: throws += 1

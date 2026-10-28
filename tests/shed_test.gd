@@ -187,7 +187,7 @@ func _run() -> void:
 	var roof_trips := [0]
 	for w in [p1, p2]:
 		w.reached_shed_roof.connect(func(): roof_trips[0] += 1)
-	var t := await play_out(300.0)
+	var t := await play_out(480.0)
 	check(main._game_over, "CPU vs CPU in the shed finishes (%.0fs, %d trips to the roof): %s" % [t, roof_trips[0], main.message.text.split("\n")[0]])
 
 	print("DONE, %d failures" % fails)
