@@ -186,6 +186,7 @@ func _show_end_card(title: String, subtitle: String) -> void:
 	if gs:
 		gs.story_retry = false
 		gs.story_chapter = mini(chapter + 1, CHAPTERS.size())
+		gs.unlock_chapter(gs.story_chapter)
 
 
 ## Lost the fight: try again (without the opening scene), or quit.
