@@ -21,6 +21,7 @@ The game opens on a menu. Use the mouse, the arrow keys and Enter, or a
 controller (stick/d-pad to move, **A** to pick, **B** to go back).
 
 - **Story:** see "Story mode" below.
+- **Career:** see "Career" below.
 - **Training:** you against a punching bag. It never fights back, never runs
   out of stocks and gets back up after every pin or submission. The screen shows your
   current combo (hits in a row before the bag recovers), the damage it did and
@@ -33,6 +34,41 @@ controller (stick/d-pad to move, **A** to pick, **B** to go back).
   - Normal CPUs shield sometimes, mash out of grabs and use the rising knee to get back.
   - Hard CPUs react fast, shield often, mash hard and save the hip toss for when you're at a high %.
 - **Tournament:** see "Tournament" below.
+
+## Career
+Make your own wrestler in **Create a Wrestler**, then pick them on the Career
+screen (it has a **Create a Wrestler** button too, which comes straight
+back). Pick how good your opponents are (**Easy**, **Normal** or **Hard**).
+
+You fight once a month, at that month's show, against wrestlers picked from
+the roster. Win or lose, the career moves on to next month, and after
+December a new year starts. A career starts in **May**, so Rasslemadness
+comes at the end of your first year.
+
+| Month | Show | Match |
+|---|---|---|
+| January | New Year's Riot | Standard |
+| February | Over the Top | Over the Top (8 entrants) |
+| March | Elimination Cage | Steel Cage |
+| April | Rasslemadness | Standard |
+| May | Blowback | Standard |
+| June | King of the Canvas | Gauntlet (3 opponents) |
+| July | Hardcore Rules | Backstage Brawl |
+| August | SummerSmash | Standard |
+| September | No Forgiveness | Ten Count |
+| October | Cash Grab | Cash Grab |
+| November | Survivor Showdown | Tag Team (with a CPU partner) |
+| December | End of Days | Hell in a Cell |
+
+Every match is one fall. In Over the Top (and the tag match), once you're
+out the match is over for you. The calendar shows how each show went this
+past year and your record. **Retire** (press it twice) deletes the career.
+**Quit** in the pause menu goes back to the calendar without a result, and
+**Restart Match** replays the same card.
+
+The career is saved to `user://career.cfg` (scripts/career.gd), one section
+each for the career, the record, the next card and the history, so
+popularity, titles and storylines can get sections of their own later.
 
 ## Tournament
 A one-on-one, single-elimination bracket. On the Tournament screen pick:
@@ -870,6 +906,7 @@ godot --headless --fixed-fps 60 -s tests/rating_test.gd
 godot --headless --fixed-fps 60 -s tests/story_chapters_test.gd
 godot --headless --fixed-fps 60 -s tests/story_timing.gd
 godot --headless --fixed-fps 60 -s tests/story_unlock_test.gd
+godot --headless --fixed-fps 60 -s tests/career_test.gd
 godot --headless --fixed-fps 60 -s tests/story_tag_partner_test.gd
 godot --headless --fixed-fps 60 -s tests/story_road_test.gd
 godot --headless -s tests/creator_test.gd

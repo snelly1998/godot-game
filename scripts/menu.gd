@@ -1,5 +1,5 @@
 extends Control
-## Title menu: pick Story, Training, Vs or Tournament, set up the players,
+## Title menu: pick Story, Career, Training, Vs or Tournament, set up the players,
 ## then on to character select.
 ## Works with mouse, keyboard (arrows + Enter) and gamepad (d-pad + A),
 ## because Godot buttons handle focus for us.
@@ -8,6 +8,7 @@ extends Control
 @export_file("*.tscn") var select_scene: String = "res://scenes/character_select.tscn"
 @export_file("*.tscn") var controls_scene: String = "res://scenes/controls_menu.tscn"
 @export_file("*.tscn") var creator_scene: String = "res://scenes/creator.tscn"
+@export_file("*.tscn") var career_scene: String = "res://scenes/career.tscn"
 ## Story mode skips character select: you play the story's hero.
 @export_file("*.tscn") var match_scene: String = "res://scenes/main.tscn"
 @export var p1_sheet: Texture2D
@@ -54,6 +55,9 @@ func _ready() -> void:
 
 	_main_page = _page()
 	_button(_main_page, "Story", _show_story)
+	_button(_main_page, "Career", func():
+		GameSettings.mode = GameSettings.Mode.CAREER
+		get_tree().change_scene_to_file(career_scene))
 	_button(_main_page, "Training", _on_training)
 	_button(_main_page, "Vs", _show_vs)
 	_button(_main_page, "Tournament", _show_tournament)
@@ -364,9 +368,9 @@ func _pads_text() -> String:
 
 func _page() -> VBoxContainer:
 	var box := VBoxContainer.new()
-	box.position = Vector2(440, 260)
+	box.position = Vector2(440, 200)
 	box.size = Vector2(400, 0)
-	box.add_theme_constant_override("separation", 14)
+	box.add_theme_constant_override("separation", 10)  # Room for eight buttons.
 	add_child(box)
 	return box
 
