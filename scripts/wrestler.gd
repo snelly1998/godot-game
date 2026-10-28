@@ -79,6 +79,7 @@ signal rope_break                           ## Got a foot (or a hand) on the rop
 signal corner_crash                         ## Whipped into the turnbuckle: slumped in the corner.
 signal comeback                             ## Fired up after kicking out (or reversing) late in the match.
 signal no_sold                              ## Shrugged off a strike (or sat straight up after a knockdown).
+signal parried                              ## Tapped shield right as a strike landed: they reel.
 signal tapped_out
 signal reversal                             ## Escaped a submission and turned it around.
 # Match types (main.gd turns these on). For the HUD, the crowd and sound:
@@ -117,6 +118,7 @@ enum State {
 	GROUND_HOLD, ## Kneeling over a downed opponent, holding them on the mat.
 	GROUND_HELD, ## Held down on the mat. Mash to wriggle free.
 	TAUNT,       ## Playing to the crowd (their own poses). Wide open, then a little meter.
+	PARRY_WHIFF, ## Tapped shield for a parry and nothing came: off balance, wide open.
 }
 
 # @export variables show up in the Inspector, so you can tweak each wrestler
@@ -335,6 +337,11 @@ const HITLAG := 0.06                  ## Tiny freeze on hit. Makes hits feel hea
 const HITLAG_PER_DAMAGE := 0.006      ## ...plus this much per 1% it does: a lariat freezes ~0.15s.
 const SHIELD_DRAIN := 12.0            ## Shield points lost per second held.
 const SHIELD_REGEN := 8.0             ## Shield points regained per second.
+const PARRY_WINDOW := 0.1             ## A strike landing this soon after pressing shield is parried.
+const PARRY_TAP := 0.2                ## Let go of shield sooner than this and it was a tap (a parry try)...
+const PARRY_RECOVERY := 0.35          ## ...and if nothing was parried, we're off balance this long.
+const PARRY_STAGGER := 0.75           ## A parried striker reels this long: time for a free hit.
+const PARRY_METER := 6.0              ## Meter for a parry.
 const HOLD_DISTANCE := 46.0           ## How far in front a held opponent is.
 const MASH_POWER := 0.12              ## Seconds each button press shaves off a hold.
 const HOLD_TIME := 1.3                ## Seconds we can hold someone at 0% before they break free...
@@ -535,6 +542,11 @@ var _hitlag_left: float = 0.0
 var _invincible_left: float = 0.0
 var _flash_left: float = 0.0
 var _shield_hp: float
+var _parry_left: float = 0.0          ## Parry window still open (see PARRY_WINDOW).
+var _shield_time: float = 0.0         ## How long this shield has been up.
+var _parry_tapped: bool = false       ## Let go before PARRY_TAP: a tap, not a block.
+var _shield_was_held: bool = false    ## Shield was down last frame (so this press isn't fresh).
+var _shield_down: bool = false
 
 var _held: Wrestler = null            ## Who we're holding (HOLDING/THROWING).
 var _holder: Wrestler = null          ## Who is holding us (GRABBED).
@@ -667,6 +679,7 @@ func _physics_process(delta: float) -> void:
 		State.ATTACK: _state_attack(delta)
 		State.SHIELD: _state_shield(delta)
 		State.TAUNT: _state_taunt(delta)
+		State.PARRY_WHIFF: _state_stunned(delta)
 		State.RUNNING: _state_running(delta)
 		State.HITSTUN, State.DIZZY: _state_stunned(delta)
 		State.KNOCKDOWN: _state_knockdown(delta)
@@ -810,7 +823,7 @@ func _state_normal(delta: float) -> void:
 		_fast_falling = true
 
 	if is_on_floor() and _pressed("shield"):
-		state = State.SHIELD
+		_start_shield()
 		return
 
 	# Hell in a Cell: keep walking into the door to go through it.
@@ -989,7 +1002,8 @@ func _spray() -> void:
 
 ## Can a spray (or anything else that dazes) catch us right now?
 func can_be_dazed() -> bool:
-	return state in [State.NORMAL, State.ATTACK, State.SHIELD, State.RUNNING, State.GETUP] and _invincible_left <= 0.0
+	return state in [State.NORMAL, State.ATTACK, State.SHIELD, State.RUNNING, State.GETUP, State.PARRY_WHIFF] \
+			and _invincible_left <= 0.0
 
 
 ## Let go of the chair we're carrying (it drops where we are).
@@ -2582,13 +2596,63 @@ func _high_drop_bonus() -> float:
 	return minf(bonus, HIGH_DROP_MAX_BONUS)
 
 
+## Shield up. A fresh press (a tap) opens a short parry window first; keep
+## holding and it's just a block.
+func _start_shield() -> void:
+	state = State.SHIELD
+	_shield_time = 0.0
+	_parry_tapped = false
+	_parry_left = 0.0
+	# CPUs only parry when their brain means to (see CpuBrain "parry"), not by
+	# accident every time they put a block up.
+	if not _shield_was_held and (brain == null or brain.parry_tap):
+		_parry_left = PARRY_WINDOW
+	if brain:
+		brain.parry_tap = false
+
+
 func _state_shield(delta: float) -> void:
 	velocity.x = move_toward(velocity.x, 0.0, ground_accel * delta)
 	_shield_hp -= SHIELD_DRAIN * delta
+	_shield_time += delta
+	var was_parrying := _parry_left > 0.0
+	_parry_left = maxf(_parry_left - delta, 0.0)
+	var held := _pressed("shield")
+	if not held and was_parrying and _shield_time < PARRY_TAP:
+		_parry_tapped = true
 	if _shield_hp <= 0.0:
 		_break_shield()
-	elif not can_act or not _pressed("shield") or not is_on_floor():
+	elif not can_act or not is_on_floor():
 		state = State.NORMAL
+	elif not held and _parry_left <= 0.0:
+		if _parry_tapped:
+			# Tapped for a parry and nothing came: caught off balance.
+			state = State.PARRY_WHIFF
+			_stun_left = PARRY_RECOVERY
+		else:
+			state = State.NORMAL
+
+
+## Is a parry window open right now? (A tap of shield, see _start_shield().)
+func is_parrying() -> bool:
+	return state == State.SHIELD and _parry_left > 0.0
+
+
+## Parried `attacker`'s strike: no damage, they reel, we're free to punish.
+func _parry(attacker: Wrestler) -> void:
+	_parry_left = 0.0
+	_parry_tapped = false
+	state = State.NORMAL
+	velocity = Vector2.ZERO
+	facing = 1 if attacker.global_position.x > global_position.x else -1
+	_hitlag_left = HITLAG * 2.0
+	_flash_left = 0.1
+	set_meter(meter + PARRY_METER)
+	attacker._stun(PARRY_STAGGER, Vector2(attacker.facing * -160.0, 0.0))
+	attacker._hitlag_left = HITLAG * 2.0
+	attacker._clear_buttons()
+	struck.emit(_contact_point(attacker), 4.0, attacker.facing, true)
+	parried.emit()
 
 
 # ------------------------------------------------------------------ taunts
@@ -2924,6 +2988,11 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 
 	var damage: float = float(move["damage"]) * DAMAGE_SCALE
 	last_hit_was_combo = state == State.HITSTUN or state == State.KNOCKDOWN or state == State.DIZZY
+	if is_parrying() and not is_throw and attacker != self and attacker.state == State.ATTACK \
+			and attacker.current_move != "finisher_strike":
+		# Parried (finishers can't be: a parry just blocks those, below).
+		_parry(attacker)
+		return false
 	if state == State.SHIELD and not is_throw:
 		# Blocked: no percent, the shield takes the damage instead.
 		_shield_hp -= damage * 1.5
@@ -3319,7 +3388,7 @@ func _hit_corner(side: int) -> void:
 func can_be_grabbed() -> bool:
 	# RUNNING counts, so you can catch someone coming off the ropes.
 	var grabbable_state := state == State.NORMAL or state == State.ATTACK or state == State.TAUNT \
-			or state == State.SHIELD or state == State.DIZZY or state == State.RUNNING
+			or state == State.SHIELD or state == State.DIZZY or state == State.RUNNING or state == State.PARRY_WHIFF
 	return grabbable_state and is_on_floor() and _invincible_left <= 0.0
 
 
@@ -3888,6 +3957,8 @@ func _raw_just_pressed(action: String) -> bool:
 
 ## Once a frame, before anything reads the buttons.
 func _read_buttons(delta: float) -> void:
+	_shield_was_held = _shield_down
+	_shield_down = _pressed("shield")
 	for action in _buffer.keys():
 		_buffer[action] -= delta
 		if _buffer[action] <= 0.0:

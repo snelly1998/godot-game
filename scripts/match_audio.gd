@@ -87,6 +87,10 @@ func _listen_to(w: Wrestler) -> void:
 	w.no_sold.connect(func():
 		_audio.crowd("pop")
 		_add_heat(0.2))
+	w.parried.connect(func():
+		_play("block", w, 3.0, 1.3)
+		_audio.crowd("pop")
+		_add_heat(0.15))
 	w.taunted.connect(func():
 		if _audio:
 			_audio.crowd("cheer")
