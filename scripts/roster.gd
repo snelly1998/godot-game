@@ -343,10 +343,17 @@ static func original(id: String) -> Dictionary:
 	return WRESTLERS[id]
 
 
-## Their sprite sheet: loaded from art/, or drawn from their look.
-static func sheet(id: String, alt: bool = false) -> Texture2D:
+## Their sprite sheet: loaded from art/, or drawn from their look. With a
+## `belt` (a Titles belt), it's drawn with the belt round their waist.
+static func sheet(id: String, alt: bool = false, belt: String = "") -> Texture2D:
 	var d := info(id)
 	var key := "alt_look" if alt else "look"
+	if belt != "":
+		var look := look_of(id, alt)
+		if look.get("look") == null:
+			look["look"] = {}
+		look["look"]["belt"] = belt
+		return look_texture(look)
 	if d.has(key):
 		return look_texture(d[key])
 	return load(d["sheets"][1 if alt else 0])

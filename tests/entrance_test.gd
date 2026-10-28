@@ -39,6 +39,7 @@ func _match(type: String) -> Node:
 	return main
 
 func _run() -> void:
+	Titles.use_file("user://test_titles.cfg")  # No champions: nobody's held back to come out last.
 	settings.mode = settings.Mode.VS
 	settings.slots = ["Human", "CPU Normal", "Off", "Off"] as Array[String]
 	settings.characters[0] = "clint"; settings.characters[1] = "digger"

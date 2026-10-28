@@ -144,7 +144,7 @@ func _start(id: String) -> void:
 
 func _show_calendar() -> void:
 	var face := TextureRect.new()
-	face.texture = _portrait(career.wrestler)
+	face.texture = _portrait(career.wrestler, Titles.belt_of(career.wrestler, career.belts))
 	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
@@ -170,14 +170,29 @@ func _show_calendar() -> void:
 	fill.color = GOLD
 	fill.size = Vector2(400.0 * career.popularity / 100.0, 8)
 	bar.add_child(fill)
-	var belts: Array[String] = []
+	# The belts, each with its champion (in gold when it's you).
+	var belt_line := HBoxContainer.new()
+	belt_line.alignment = BoxContainer.ALIGNMENT_CENTER
+	belt_line.add_theme_constant_override("separation", 10)
+	belt_line.position = Vector2(0, 96)
+	belt_line.size = Vector2(1280, 28)
+	belt_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for belt in Career.BELTS:
-		belts.append("%s: %s" % [Career.BELT_SHORT[belt], career.champion_line(belt)])
-	var belt_line := _label("   ·   ".join(belts), 18)
-	belt_line.position = Vector2(0, 98)
-	belt_line.size = Vector2(1280, 26)
-	if Career.BELTS.any(func(b): return career.holds(b)):
-		belt_line.add_theme_color_override("font_color", GOLD)
+		var icon := TextureRect.new()
+		icon.texture = Titles.held_texture(belt)
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.custom_minimum_size = Vector2(57, 22)
+		belt_line.add_child(icon)
+		var holder := _label("%s: %s" % [Career.BELT_SHORT[belt], career.champion_line(belt)], 18)
+		if career.holds(belt):
+			holder.add_theme_color_override("font_color", GOLD)
+		belt_line.add_child(holder)
+		if belt != Career.BELTS[-1]:
+			var gap := Control.new()
+			gap.custom_minimum_size = Vector2(18, 0)
+			belt_line.add_child(gap)
 	add_child(belt_line)
 	for m in range(1, 13):
 		_month_box(m)
@@ -649,8 +664,14 @@ func _row_button(parent: Control, text: String, action: Callable) -> Button:
 
 # --- Building the UI in code (like the bracket) ---
 
-## Their first frame (standing), for a portrait.
-func _portrait(id: String) -> Texture2D:
+## Their first frame (standing), for a portrait. A champion wears the belt.
+func _portrait(id: String, belt := "") -> Texture2D:
+	if belt != "":
+		var look := Roster.look_of(id)
+		if look.get("look") == null:
+			look["look"] = {}
+		look["look"]["belt"] = belt
+		return ImageTexture.create_from_image(SpriteMaker.frame(look, 0))
 	var frame := AtlasTexture.new()
 	frame.atlas = Roster.sheet(id)
 	frame.region = Rect2(0, 0, 48, 48)

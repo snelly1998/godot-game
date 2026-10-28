@@ -125,6 +125,9 @@ enum State {
 @export var body_color: Color = Color(0.3, 0.6, 1.0)
 @export var start_facing: int = 1               ## 1 = right, -1 = left.
 @export var sprite_sheet: Texture2D             ## Pixel art shown in the 3D arena (see art/).
+var belt: String = ""                 ## The title they hold (Titles.BELTS), or "".
+var belt_sheet: Texture2D = null      ## sprite_sheet with the belt round their waist...
+var wearing_belt: bool = false        ## ...shown instead while this is on (walking to the ring).
 @export var infinite_stocks: bool = false       ## Training bag: KOs never run out.
 @export var sprite_scale: float = 1.0           ## How big the sprite looks (hitboxes stay the same).
 @export var body_scale: float = 1.0             ## How tall the standing hurtbox is (giants and tiny wrestlers).

@@ -31,6 +31,7 @@ var _mode := ""                  ## "", "pin", "sub" or "rope".
 var _break_left := 0.0
 var _signal_left := 0.0
 var _signal_pose := ""
+var _present_left := 0.0         ## Holding the title up in the middle of the ring, before the bell.
 
 
 func _init(match_node: Node = null) -> void:
@@ -84,8 +85,22 @@ func _call_for_bell(pose: String) -> void:
 	_signal_pose = pose
 
 
+## A title match: stand in the middle and hold the belt up for the crowd
+## (the caller hangs a BeltProp on the puppet) for `seconds`, before the bell.
+func present_belt(seconds: float) -> void:
+	_present_left = seconds
+	_signal_left = seconds
+	_signal_pose = "press_up"
+	var to := _spot()
+	position = Vector2(to.x, to.y)
+	depth = to.z
+	facing = 1
+	_place()
+
+
 func _physics_process(delta: float) -> void:
-	puppet.visible = main._started and main.ring != null
+	_present_left -= delta
+	puppet.visible = (main._started or _present_left > 0.0) and main.ring != null
 	_check_call()
 	var to := _spot()
 	var speed := HURRY_SPEED if _mode != "" else WALK_SPEED
@@ -138,6 +153,8 @@ func _check_call() -> void:
 ## Where we're heading: (x, feet y, depth).
 func _spot() -> Vector3:
 	var ring: StageBlock = main.ring
+	if _present_left > 0.0:
+		return Vector3(ring.global_position.x, ring.global_position.y, ring.rope_back() + 70.0)
 	if _call and _mode != "" and _call._hold_target:
 		var t: Wrestler = _call._hold_target
 		var off := COVER_SPOT if _mode == "pin" else HOLD_SPOT

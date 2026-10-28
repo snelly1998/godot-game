@@ -14,6 +14,10 @@ extends Node
 ##
 ## The wrestler is walked about by hand (state FINISHED, like the victim of
 ## a finisher), so nothing in the match can touch them on the way.
+##
+## Champions (Wrestler.belt, see scripts/titles.gd) come out last, wearing the
+## belt, and hold it up in the ring once they've posed. Before a title match
+## the referee holds the belt up in the middle of the ring.
 
 ## Entrance styles. Created wrestlers pick one in Create a Wrestler.
 ##  walk    - walking speed (pixels a second); "run" runs instead
@@ -100,6 +104,8 @@ var _flames: Array[CPUParticles3D] = []
 var _screen_color := Color.BLACK  ## The screen over the tunnel, before we lit it up.
 var _house := 1.0                 ## The arena's house lights before we started.
 var _following: Wrestler = null   ## The camera keeps this one in shot.
+var _belt: BeltProp = null        ## A champion's belt, held up.
+var _belt_icon: TextureRect       ## The belt on a champion's name card.
 
 
 ## How `id` comes to the ring: {"style", "pyro", "poses"}.
@@ -152,16 +158,27 @@ func run(list: Array) -> void:
 	for c in _arena.get_children():
 		if c is WrestlerView:
 			(c as WrestlerView).tag.visible = false
-	for i in list.size():
+	# The challengers first, the champions last (each keeps their own side).
+	var order: Array[int] = []
+	for champs in [false, true]:
+		for i in list.size():
+			if ((list[i] as Wrestler).belt != "") == champs:
+				order.append(i)
+	for i in order:
 		var w: Wrestler = list[i]
 		w.state = Wrestler.State.FINISHED
 		if not skipped_all:
 			await _bring_out(w, i, rest[w])
 		_restore(w, rest[w])
+	if main.title_belt != "" and not skipped_all:
+		await _present_title()
 	_finish()
 
 
 func _restore(w: Wrestler, r: Dictionary) -> void:
+	if _belt:
+		_belt.drop()
+	w.wearing_belt = false  # Handed to the ref.
 	w.pose_override = ""
 	w.carry_rotation = 0.0
 	w.global_position = r["pos"]
@@ -245,12 +262,13 @@ func _bring_out(w: Wrestler, i: int, r: Dictionary) -> void:
 	if to_apron:  # Tag partners: round to their own corner of the ring.
 		ringside = Vector3(mid_x + side * (half + 36.0), _floor_y, spot_depth)
 	_place(w, start, int(side))
+	w.wearing_belt = w.belt != "" and w.belt_sheet != null
 	_light_screen(pyro, 2.5)
 
 	# Lights down, music up, name on screen.
 	_arena.spotlight_on(Arena.to_3d(Vector2(start.x, start.y), start.z), 1.0)
 	create_tween().tween_property(_arena, "house_lights", _house * (1.0 - 0.7 * float(style["dim"])), 0.5)
-	_show_card(info, e, pyro)
+	_show_card(info, e, pyro, w.belt)
 	_follow(w, 4.2, true)
 	if _audio:
 		_audio.play_music(Roster.theme(id) if id != "" else "theme_menu", 0.0)
@@ -314,8 +332,64 @@ func _bring_out(w: Wrestler, i: int, r: Dictionary) -> void:
 			break
 		w.pose_override = p[0]
 		await _wait(float(p[1]))
+	if w.belt != "" and not _skip:
+		await _hold_up_belt(w)
 	w.pose_override = "idle"
 	await _wait(0.35)
+	_card_out()
+
+
+## A champion takes the belt off and holds it up high. Flashbulbs.
+func _hold_up_belt(w: Wrestler) -> void:
+	w.wearing_belt = false
+	if _belt == null:
+		_belt = BeltProp.new(w.belt, main)
+		_arena.add_child(_belt)
+	_belt.texture = Titles.held_texture(w.belt)
+	_belt.hold(w)
+	_arena.cheer()
+	_arena.spotlight_on(_at(w), 1.6)
+	_arena.camera.shot = {"focus": _at(w) + Vector3(0, 0.9, 0), "distance": 4.4, "tilt": 0.2, "speed": 3.0}
+	if _audio:
+		_audio.crowd("cheer")
+	for k in 5:
+		var where := _at(w) + Vector3(randf_range(-2.5, 2.5), randf_range(1.0, 2.5), randf_range(1.0, 3.0))
+		get_tree().create_timer(0.1 + k * 0.22).timeout.connect(func():
+			if is_instance_valid(_arena):
+				_arena.fx._flash(where, 0.6, Color.WHITE, 0.12))
+	await _wait(1.6)
+	_belt.drop()
+
+
+## Before a title match: the ref holds the belt up between them.
+func _present_title() -> void:
+	var ref: Referee = main.referee
+	if ref == null:
+		return
+	_skip = false
+	_name_label.text = Titles.NAMES[main.title_belt].to_upper()
+	_style_label.text = "THIS MATCH IS FOR THE"
+	_style_label.add_theme_color_override("font_color", UiStyle.GOLD)
+	_bio_label.text = "Champion: %s" % Titles.holder_line(main._title_holders)
+	_bar.color = UiStyle.GOLD
+	_set_card_belt(main.title_belt)
+	create_tween().tween_property(_card, "position:x", 40.0, 0.35).from(-700.0).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	ref.present_belt(2.4)
+	if _belt == null:
+		_belt = BeltProp.new(main.title_belt, main)
+		_arena.add_child(_belt)
+	_belt.texture = Titles.held_texture(main.title_belt)
+	_belt.hold(ref.puppet)
+	_following = null
+	var at := ref.puppet.global_position
+	_arena.camera.shot = {"focus": at + Vector3(0, 0.9, 0), "distance": 6.0, "tilt": 0.24, "speed": 3.0, "cut": true}
+	_arena.spotlight_on(at, 2.4)
+	_arena.cheer()
+	if _audio:
+		_audio.crowd("pop", -4.0)
+	await _wait(2.4)
+	_belt.drop()
+	ref.present_belt(0.0)
 	_card_out()
 
 
@@ -519,6 +593,13 @@ func _build_ui() -> void:
 	_bio_label.modulate = Color(1, 1, 1, 0.8)
 	_bio_label.size = Vector2(600, 30)
 	_bio_label.clip_text = true
+	_belt_icon = TextureRect.new()
+	_belt_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_belt_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_belt_icon.size = Vector2(152, 60)
+	_belt_icon.position = Vector2(20, -66)  # Sat on top of the card.
+	_belt_icon.visible = false
+	_card.add_child(_belt_icon)
 	_hint = Label.new()
 	_hint.text = "Strike / Jump: skip    Start: skip all"
 	_hint.add_theme_font_size_override("font_size", 16)
@@ -537,14 +618,25 @@ func _label(font_size: int, pos: Vector2) -> Label:
 	return l
 
 
-func _show_card(info: Dictionary, e: Dictionary, color: Color) -> void:
+func _show_card(info: Dictionary, e: Dictionary, color: Color, belt := "") -> void:
 	_name_label.text = str(info.get("name", "")).to_upper()
 	_bio_label.text = str(info.get("bio", ""))
 	_style_label.text = "MAKING THEIR WAY TO THE RING..."
 	_style_label.add_theme_color_override("font_color", color)
+	if belt != "":  # "...THE WORLD HEAVYWEIGHT CHAMPION!"
+		_style_label.text = "ONE HALF OF THE TAG TEAM CHAMPIONS!" if belt == "tag" \
+				else "THE %s!" % Titles.NAMES[belt].to_upper().trim_suffix("SHIP")
+		_style_label.add_theme_color_override("font_color", UiStyle.GOLD)
+	_set_card_belt(belt)
 	_bar.color = color
 	var tween := create_tween()
 	tween.tween_property(_card, "position:x", 40.0, 0.35).from(-700.0).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _set_card_belt(belt: String) -> void:
+	_belt_icon.visible = belt != ""
+	if belt != "":
+		_belt_icon.texture = Titles.held_texture(belt)
 
 
 func _card_out() -> void:
