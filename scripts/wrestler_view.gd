@@ -19,11 +19,77 @@ enum Frame { IDLE, WALK_A, WALK_B, RUN, AIR, JAB, LARIAT, UPPERCUT, KICK,
 		CHOKE_LIFT, SHUSH, SIT_DROP, STUNNER_GRAB, TOAST, SIT_UP, THROAT_SLASH, KNEEL_BOTH, KNEEL_OVER, PRESENT, JIG,
 		LEG_LOCK, WAVE, SHARPSHOOT, CLAW, STRUT, KNEE_UP, STRUM, GUITAR_UP, GUITAR_SMASH,
 		JAB_RECOVER, LARIAT_PASS, LARIAT_FOLLOW, LARIAT_RECOVER, UPPERCUT_PASS, UPPERCUT_RECOVER,
-		BOOT_RECOVER, HEADBUTT_RECOVER, GRAB_MISS, HURT_GUT, STAGGER, PUSH_UP, ALL_FOURS, GETUP_RISE }
+		BOOT_RECOVER, HEADBUTT_RECOVER, GRAB_MISS, HURT_GUT, STAGGER, PUSH_UP, ALL_FOURS, GETUP_RISE,
+		STANCE_BRAWLER, STANCE_BRAWLER_B, STANCE_GIANT, STANCE_GIANT_B, STANCE_BOXER, STANCE_BOXER_B,
+		STANCE_SHOWMAN, STANCE_SHOWMAN_B, STANCE_LOW, STANCE_LOW_B, STANCE_DEAD, STANCE_DEAD_B,
+		STRUT_0, STRUT_1, STRUT_2, STRUT_3, STRUT_4, STRUT_5,
+		LUMBER_0, LUMBER_1, LUMBER_2, LUMBER_3, LUMBER_4, LUMBER_5,
+		CHARGE_0, CHARGE_1, CHARGE_2, CHARGE_3, CHARGE_4, CHARGE_5,
+		CHOP_WIND, CHOP, CHOP_FOLLOW, HAMMER_WIND, HAMMER, HAYMAKER_WIND, HAYMAKER,
+		SUPERKICK_WIND, SUPERKICK, SHUFFLE_JAB, KIP_TUCK, KIP_SPRING }
 
 const WALK_CYCLE := [Frame.WALK_0, Frame.WALK_1, Frame.WALK_2, Frame.WALK_3,
 		Frame.WALK_4, Frame.WALK_5, Frame.WALK_6, Frame.WALK_7]
 const RUN_CYCLE := [Frame.RUN_0, Frame.RUN_1, Frame.RUN_2, Frame.RUN_3, Frame.RUN_4, Frame.RUN_5]
+
+## Fighting styles: each wrestler's own stance, walk, run and versions of the
+## basic strikes. Only the look changes; every move hits the same either way.
+##   stance     - idle pose and its breathing frame (STANCES)
+##   walk, run  - their own walk or run cycle (WALKS, RUNS)
+##   walk_time  - steps take this much longer (heavy) or shorter
+##   strikes    - move -> one of STRIKE_KITS, drawn instead of the usual frames
+##   kip_up     - springs up off their back instead of climbing up
+##   sell       - how far hits snap them back (1 = normal)
+## Roster.apply() sets wrestler.move_style; Create a Wrestler can borrow anyone's.
+const STYLES := {
+	"hank": {"stance": "brawler", "strikes": {"jab": "haymaker"}, "sell": 1.2},
+	"duke": {"stance": "showman", "walk": "strut", "strikes": {"jab": "hammer"}},
+	"rayo": {"stance": "low", "kip_up": true, "walk_time": 0.9},
+	"boulder": {"stance": "brawler", "walk": "strut", "run": "charge", "strikes": {"jab": "haymaker"}},
+	"colossus": {"stance": "giant", "walk": "lumber", "walk_time": 1.25, "sell": 0.6,
+			"strikes": {"jab": "hammer", "signature_knockout": "haymaker"}},
+	"jacques": {"stance": "giant", "walk": "lumber", "walk_time": 1.35, "sell": 0.5, "strikes": {"jab": "hammer"}},
+	"clover": {"stance": "low", "kip_up": true, "walk_time": 0.85},
+	"silas": {"stance": "low", "walk_time": 1.2},
+	"clint": {"stance": "brawler", "strikes": {"jab": "haymaker"}},
+	"digger": {"stance": "dead", "walk": "lumber", "walk_time": 1.4, "sell": 0.7, "strikes": {"jab": "haymaker"}},
+	"rex": {"stance": "showman", "walk": "strut", "sell": 1.5, "strikes": {"jab": "chop", "signature_chop": "chop"}},
+	"mangler": {"stance": "brawler", "walk": "lumber", "walk_time": 1.1, "strikes": {"jab": "hammer"}},
+	"santos": {"stance": "showman", "strikes": {"jab": "haymaker"}},
+	"hayden": {"stance": "boxer", "kip_up": true, "sell": 1.6,
+			"strikes": {"jab": "chop", "big_boot": "superkick", "signature_superkick": "superkick"}},
+	"brent": {"stance": "boxer", "sell": 1.2},
+	"hustle": {"stance": "boxer", "run": "charge", "strikes": {"jab": "shuffle"}},
+	"ronan": {"stance": "brawler", "run": "charge", "strikes": {"jab": "haymaker", "signature_superman": "superman"}},
+	"mcmann": {"stance": "showman", "walk": "strut", "walk_time": 0.9, "strikes": {"jab": "chop", "signature_slap": "chop"}},
+	"shay": {"stance": "boxer", "kip_up": true, "strikes": {"jab": "shuffle", "signature_shuffle": "shuffle"}},
+	"johnny": {"stance": "showman", "walk": "strut"},
+}
+const NO_STYLE := {}
+const STANCES := {
+	"brawler": [Frame.STANCE_BRAWLER, Frame.STANCE_BRAWLER_B], "giant": [Frame.STANCE_GIANT, Frame.STANCE_GIANT_B],
+	"boxer": [Frame.STANCE_BOXER, Frame.STANCE_BOXER_B], "showman": [Frame.STANCE_SHOWMAN, Frame.STANCE_SHOWMAN_B],
+	"low": [Frame.STANCE_LOW, Frame.STANCE_LOW_B], "dead": [Frame.STANCE_DEAD, Frame.STANCE_DEAD_B],
+}
+const WALKS := {
+	"strut": [Frame.STRUT_0, Frame.STRUT_1, Frame.STRUT_2, Frame.STRUT_3, Frame.STRUT_4, Frame.STRUT_5],
+	"lumber": [Frame.LUMBER_0, Frame.LUMBER_1, Frame.LUMBER_2, Frame.LUMBER_3, Frame.LUMBER_4, Frame.LUMBER_5],
+}
+const RUNS := {
+	"charge": [Frame.CHARGE_0, Frame.CHARGE_1, Frame.CHARGE_2, Frame.CHARGE_3, Frame.CHARGE_4, Frame.CHARGE_5],
+}
+## A strike drawn another way: the windup, the hit, then [pose, until this far
+## through the recovery].
+const STRIKE_KITS := {
+	"chop": {"wind": Frame.CHOP_WIND, "hit": Frame.CHOP,
+			"after": [[Frame.CHOP, 0.25], [Frame.CHOP_FOLLOW, 0.7], [Frame.JAB_RECOVER, 1.0]]},
+	"hammer": {"wind": Frame.HAMMER_WIND, "hit": Frame.HAMMER, "after": [[Frame.HAMMER, 0.45], [Frame.JAB_RECOVER, 1.0]]},
+	"haymaker": {"wind": Frame.HAYMAKER_WIND, "hit": Frame.HAYMAKER, "after": [[Frame.HAYMAKER, 0.35], [Frame.JAB_RECOVER, 1.0]]},
+	"superman": {"wind": Frame.CROUCH, "hit": Frame.HAYMAKER, "after": [[Frame.HAYMAKER, 0.35], [Frame.JAB_RECOVER, 1.0]]},
+	"superkick": {"wind": Frame.SUPERKICK_WIND, "hit": Frame.SUPERKICK, "after": [[Frame.SUPERKICK, 0.3], [Frame.BOOT_RECOVER, 1.0]]},
+	"shuffle": {"wind": Frame.STANCE_BOXER, "hit": Frame.SHUFFLE_JAB, "after": [[Frame.SHUFFLE_JAB, 0.3], [Frame.STANCE_BOXER, 1.0]]},
+}
+const KIP_HOP := 0.18                  ## How high (m) a kip-up springs off the mat.
 
 ## The thrower's poses for each throw, as [pose, until this far through].
 ## Past 1.0 is the recovery after the throw lands, which keeps the last pose.
@@ -142,6 +208,7 @@ var _last_pos := Vector3.ZERO
 var _ghost_left: float = 0.0
 var _hurt_time: float = 0.0           ## Since the last hit landed on us.
 var _hurt_gut: bool = false           ## Hits alternate head snapped back / doubled over.
+var _hop: float = 0.0                 ## Sprite lifted off the mat this much (a kip-up).
 
 @onready var pivot: Node3D = $Pivot
 @onready var sprite: Sprite3D = $Pivot/Sprite3D
@@ -243,7 +310,7 @@ func _on_struck(contact: Vector2, power: float, dir: int, blocked: bool) -> void
 	if blocked:
 		return
 	var k := clampf(power / 14.0, 0.25, 1.2)
-	_recoil = -dir * 0.45 * k           # Top of the sprite snaps the way the hit went.
+	_recoil = -dir * 0.45 * k * float(_style().get("sell", 1.0))          # Top of the sprite snaps the way the hit went.
 	_hurt_time = 0.0
 	_hurt_gut = not _hurt_gut
 	_shake = 0.03 + 0.05 * k
@@ -265,7 +332,7 @@ func _process(delta: float) -> void:
 	sprite.frame = _pick_frame(delta)
 	# Squash and stretch ease back to normal, scaled from the feet.
 	sprite.scale = sprite.scale.lerp(Vector3.ONE, 1.0 - exp(-16.0 * delta))
-	sprite.position.y = _sprite_y * sprite.scale.y - pivot.position.y
+	sprite.position.y = _sprite_y * sprite.scale.y - pivot.position.y + _hop
 
 	var color := Color.WHITE
 	if wrestler.is_flashing():
@@ -294,8 +361,13 @@ func _process(delta: float) -> void:
 	_update_hitbox_debug()
 
 
+func _style() -> Dictionary:
+	return STYLES.get(wrestler.move_style, NO_STYLE)
+
+
 func _pick_frame(delta: float) -> int:
 	_hurt_time += delta
+	_hop = 0.0
 	if wrestler.pose_override != "":
 		return Frame.get(wrestler.pose_override.to_upper(), Frame.IDLE)  # A finisher's choreography.
 	if wrestler.state == Wrestler.State.NORMAL and wrestler.is_firing():
@@ -312,6 +384,9 @@ func _pick_frame(delta: float) -> int:
 			var data: Dictionary = Wrestler.move_data(move)
 			var t := wrestler.move_time()
 			var startup := float(data["startup"])
+			var kit: Dictionary = STRIKE_KITS.get(_style().get("strikes", NO_STYLE).get(move, ""), NO_STYLE)
+			if not kit.is_empty():
+				return _kit_frame(kit, t, startup, data)
 			if t < startup:
 				if t >= startup * PASS_FROM and PASS_FRAMES.has(move):
 					return PASS_FRAMES[move]
@@ -326,6 +401,8 @@ func _pick_frame(delta: float) -> int:
 			return MOVE_FRAMES.get(move, Frame.JAB)
 		Wrestler.State.SHIELD:
 			return Frame.BLOCK
+		Wrestler.State.TAUNT:
+			return Frame.get(wrestler.taunt_pose().to_upper(), Frame.TAUNT)
 		Wrestler.State.GRABBED:
 			return Frame.CARRIED if wrestler.is_being_thrown() else Frame.HURT
 		Wrestler.State.HITSTUN:
@@ -349,8 +426,9 @@ func _pick_frame(delta: float) -> int:
 		Wrestler.State.RUNNING:
 			if not wrestler.is_on_floor():
 				return Frame.RISE if wrestler.velocity.y < 0.0 else Frame.FALL
+			var run: Array = RUNS.get(_style().get("run", ""), RUN_CYCLE)
 			_cycle = fposmod(_cycle + delta / RUN_CYCLE_TIME, 1.0)
-			return RUN_CYCLE[int(_cycle * RUN_CYCLE.size()) % RUN_CYCLE.size()]
+			return run[int(_cycle * run.size()) % run.size()]
 		Wrestler.State.KNOCKDOWN:
 			if wrestler.is_bouncing():
 				return Frame.BOUNCE
@@ -360,6 +438,14 @@ func _pick_frame(delta: float) -> int:
 		Wrestler.State.GETUP:
 			# Sat up (or pushed up) already: one knee, hands on knees, up.
 			var g := 1.0 - wrestler._getup_left / Wrestler.GETUP_TIME
+			if wrestler.down_face_up and _style().get("kip_up", false):
+				# Rock back onto the shoulders and spring straight up to the feet.
+				if g < 0.4:
+					return Frame.KIP_TUCK
+				if g < 0.8:
+					_hop = KIP_HOP * sin((g - 0.4) / 0.4 * PI)
+					return Frame.KIP_SPRING
+				return Frame.CROUCH
 			if not wrestler.down_face_up and g < 0.35:
 				return Frame.ALL_FOURS
 			return Frame.GETUP if g < 0.65 else Frame.GETUP_RISE
@@ -376,19 +462,37 @@ func _pick_frame(delta: float) -> int:
 		return Frame.APEX if vy < APEX_SPEED else Frame.FALL
 	if _land_left > 0.0:
 		return Frame.CROUCH
+	var style := _style()
+	var walk: Array = WALKS.get(style.get("walk", ""), WALK_CYCLE)
+	var cycle_time := WALK_CYCLE_TIME * float(style.get("walk_time", 1.0))
 	var speed := absf(wrestler.velocity.x)
 	if speed > 20.0:
 		# Step faster the faster we move, so the feet don't skate.
-		_cycle = fposmod(_cycle + delta / WALK_CYCLE_TIME * clampf(speed / wrestler.run_speed, 0.4, 1.3), 1.0)
+		_cycle = fposmod(_cycle + delta / cycle_time * clampf(speed / wrestler.run_speed, 0.4, 1.3), 1.0)
 		_idle_time = 0.0
-		return WALK_CYCLE[int(_cycle * WALK_CYCLE.size()) % WALK_CYCLE.size()]
+		return walk[int(_cycle * walk.size()) % walk.size()]
 	# Stopping: finish the current step (to a planted-feet frame) before standing still.
-	var step := int(_cycle * WALK_CYCLE.size()) % 4
+	var step := int(_cycle * walk.size()) % (walk.size() / 2)
 	if step != 0:
-		_cycle = fposmod(_cycle + delta / WALK_CYCLE_TIME, 1.0)
-		return WALK_CYCLE[int(_cycle * WALK_CYCLE.size()) % WALK_CYCLE.size()]
+		_cycle = fposmod(_cycle + delta / cycle_time, 1.0)
+		return walk[int(_cycle * walk.size()) % walk.size()]
 	_idle_time += delta
-	return Frame.BREATHE if fmod(_idle_time, BREATHE_TIME * 2.0) > BREATHE_TIME else Frame.IDLE
+	var stance: Array = STANCES.get(style.get("stance", ""), [Frame.IDLE, Frame.BREATHE])
+	return stance[1] if fmod(_idle_time, BREATHE_TIME * 2.0) > BREATHE_TIME else stance[0]
+
+
+## A strike drawn from one of STRIKE_KITS.
+func _kit_frame(kit: Dictionary, t: float, startup: float, data: Dictionary) -> int:
+	if t < startup:
+		return kit["wind"]
+	var after := t - startup - float(data["active"])
+	if after <= 0.0:
+		return kit["hit"]
+	var r := after / maxf(float(data["recovery"]), 0.001)
+	for step in kit["after"]:
+		if r < step[1]:
+			return step[0]
+	return kit["after"][-1][0]
 
 
 ## Climbing back up off the mat in the last half of a slam's recovery.

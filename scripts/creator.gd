@@ -342,6 +342,7 @@ func _row_defs() -> Array:
 				["cycle", "Signature", func(): return _signature_label(entry["signature"]), func(s): _step_signature(s)],
 				["text", "Signature name", "signature_name"],
 				["cycle", "Finisher", func(): return _finisher_label(entry["finisher"]), func(s): _step_finisher(s)],
+				["cycle", "Fights like", func(): return _style_label(), func(s): _step_style(s)],
 			]
 		_:
 			var e: Dictionary = entry["entrance"]
@@ -890,6 +891,22 @@ func _finisher_label(id: String) -> String:
 func _step_finisher(step: int) -> void:
 	var list: Array = Finishers.TIMELINES.keys()
 	entry["finisher"] = list[posmod(list.find(entry["finisher"]) + step, list.size())]
+	_stats_changed = true
+
+
+## Whose stance, walk and strikes they use (WrestlerView.STYLES).
+func _style_id() -> String:
+	return entry.get("style", editing if Roster.ORDER.has(editing) else "")
+
+
+func _style_label() -> String:
+	var id := _style_id()
+	return Roster.original(id)["name"] if WrestlerView.STYLES.has(id) else "Standard"
+
+
+func _step_style(step: int) -> void:
+	var list: Array = [""] + Roster.ORDER
+	entry["style"] = list[posmod(list.find(_style_id()) + step, list.size())]
 	_stats_changed = true
 
 

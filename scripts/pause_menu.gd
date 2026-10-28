@@ -82,6 +82,7 @@ const MOVE_LIST := [
 	["METER", [
 		["Signature", "Full meter: {heavy}", "signature", "", "Your signature move. Land it to unlock your finisher."],
 		["Finisher", "After the signature, next to them: {finisher}", "finisher", "", "Landing your signature earns it. A quick strike that has to connect: miss it or hit a shield and it's gone."],
+		["Taunt", "{taunt}", "", "", "Play to the crowd with your own poses. You're wide open while you do it. Finish it for a little meter (once every 6 seconds)."],
 	]],
 ]
 

@@ -22,6 +22,7 @@ const SUB_ROPE_CLEARANCE := 220.0  ## Tap Out: only crank a hold with them at le
 const LINE_UP := 22.0       ## Get within this much of their depth before swinging.
 const TABLE_SEEK := 320.0  ## Grab someone this close to a table and we take them to it.
 const WEAPON_SEEK := 420.0 ## Go and fetch a weapon lying this close.
+const TAUNT_CHANCE := 0.012 ## Each frame a CPU could taunt over a downed foe.
 
 var difficulty: String
 var match_type: String = "standard"  ## Set by main.gd: "tag", "rumble" and "cash" change the plan (Tables, Ladders & Chairs plays like "cash").
@@ -146,6 +147,12 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	var toward := "right" if dx > 0.0 else "left"
 	var away := "left" if dx > 0.0 else "right"
 	var ring := me.ring
+
+	# Knocked them flat with time to spare: play to the crowd now and then.
+	if foe.state == Wrestler.State.KNOCKDOWN and foe._down_left > Wrestler.TAUNT_TIME + 0.3 \
+			and me.state == Wrestler.State.NORMAL and me.is_on_floor() and absf(dx) > 50.0 and randf() < TAUNT_CHANCE:
+		_tap("taunt")
+		return
 
 	# 0. Stood on one spot for two seconds (walking into a wall, after
 	# something we can't reach): give up on the plan and go after them.

@@ -351,6 +351,105 @@ POSES += [
                     bkn=(18, 39), bft=(17, 45))),
 ]
 
+# Fighting styles (scripts/wrestler_view.gd STYLES): each wrestler's own
+# stance, walk, run and versions of the basic strikes.
+STANCES = [
+    # Brawler: hunched, fists up in front of the face, knees bent.
+    ("stance_brawler", P(head=(27, 12), neck=(25, 19), hip=(23, 31), fsh=(27, 20), bsh=(23, 20), fel=(31, 25), fha=(32, 17),
+                    bel=(26, 26), bha=(28, 18), bhip=(22, 32), bkn=(18, 38), bft=(15, 45), fhip=(24, 32), fkn=(29, 38), fft=(31, 45))),
+    # Giant: standing tall, arms hanging wide off the body.
+    ("stance_giant", P(head=(25, 9), neck=(24, 16), fsh=(27, 18), bsh=(21, 18), fel=(31, 24), fha=(33, 30),
+                    bel=(17, 24), bha=(15, 30), bkn=(19, 38), bft=(17, 45), fkn=(29, 38), fft=(31, 45))),
+    # Boxer: side on, both fists up at the chin.
+    ("stance_boxer", P(head=(25, 11), neck=(24, 18), hip=(23, 30), fsh=(26, 19), bsh=(22, 19), fel=(30, 23), fha=(33, 16),
+                    bel=(25, 25), bha=(28, 15), bhip=(22, 31), fhip=(24, 31), bkn=(20, 38), bft=(17, 45), fkn=(29, 38), fft=(32, 45))),
+    # Showman: hands on the hips, chest out, chin up.
+    ("stance_showman", P(head=(24, 9), neck=(24, 16), fsh=(27, 18), bsh=(21, 18), fel=(31, 23), fha=(27, 29),
+                    bel=(17, 23), bha=(21, 29), bkn=(21, 38), bft=(19, 45), fkn=(27, 38), fft=(29, 45))),
+    # Low: crouched, arms out in front (high-flyers, and the snake man coiled up).
+    ("stance_low", P(head=(27, 16), neck=(25, 22), hip=(22, 33), fsh=(27, 23), bsh=(23, 23), fel=(32, 27), fha=(37, 24),
+                    bel=(27, 28), bha=(32, 30), fhip=(23, 34), bhip=(21, 34), fkn=(30, 39), fft=(31, 45), bkn=(16, 40), bft=(14, 45))),
+    # Deadman: upright and still, head bowed, arms straight down at the sides.
+    ("stance_dead", P(head=(26, 12), neck=(24, 18), fsh=(26, 19), bsh=(22, 19), fel=(27, 25), fha=(28, 31),
+                    bel=(21, 25), bha=(21, 31), bkn=(22, 38), bft=(21, 45), fkn=(27, 38), fft=(28, 45), eye=(2, 1))),
+]
+for name, pose in STANCES:  # Each stance, then the same breathing out.
+    POSES += [(name, pose), (name + "_b", up(pose, 1))]
+
+
+def style_cycle(phase, kind):
+    """A walk or run cycle with its own swagger: "strut" (big steps, chest
+    out, arms swinging wide), "lumber" (short heavy steps, arms hanging wide)
+    or "charge" (a head-down run, shoulder first)."""
+    a = phase * 2 * math.pi
+    stride, lift, lean, bob_k = {"strut": (8.0, 4.0, -1.0, 1.0), "lumber": (5.0, 2.0, 1.0, 2.0),
+                                 "charge": (10.0, 6.0, 8.0, 1.5)}[kind]
+    bob = -bob_k * abs(math.sin(a))
+    if kind == "lumber":
+        bob = -bob_k * abs(math.cos(a)) + 1.0  # Heavy: sinks onto each planted foot.
+    hip = (24 + lean * 0.25, (31 if kind == "charge" else 30) + bob)
+    d = dict(BASE)
+    d.update(hip=hip, fhip=(hip[0] + 1, hip[1] + 1), bhip=(hip[0] - 1, hip[1] + 1),
+             neck=(24 + lean, 17 + bob + lean * 0.4), head=(25 + lean * 1.3, 10 + bob + lean * 0.7),
+             fsh=(26 + lean, 19 + bob + lean * 0.4), bsh=(22 + lean, 19 + bob + lean * 0.4))
+    for leg, off in (("f", 0.0), ("b", math.pi)):
+        c, sn = math.cos(a + off), math.sin(a + off)
+        foot = (24 + stride * c, 45 - lift * max(0.0, -sn))
+        d[leg + "ft"] = foot
+        d[leg + "kn"] = knee_for(d[leg + "hip"], foot)
+    sw = -math.cos(a)
+    fsh, bsh = d["fsh"], d["bsh"]
+    if kind == "strut":    # Arms swinging big and loose, hands high at the front.
+        d["fel"] = (fsh[0] + 6 * sw, fsh[1] + 5); d["fha"] = (d["fel"][0] + 4 * sw + 2, d["fel"][1] + 4 - 3 * max(0.0, sw))
+        d["bel"] = (bsh[0] - 6 * sw, bsh[1] + 5); d["bha"] = (d["bel"][0] - 4 * sw + 2, d["bel"][1] + 4 - 3 * max(0.0, -sw))
+    elif kind == "lumber":  # Arms hanging wide, barely swinging.
+        d["fel"] = (fsh[0] + 4 + sw, fsh[1] + 6); d["fha"] = (d["fel"][0] + 2 + sw, d["fel"][1] + 6)
+        d["bel"] = (bsh[0] - 4 - sw, bsh[1] + 6); d["bha"] = (d["bel"][0] - 2 - sw, d["bel"][1] + 6)
+    else:                   # Charging: front shoulder down, arms tucked in.
+        d["fel"] = (fsh[0] + 3, fsh[1] + 6); d["fha"] = (d["fel"][0] + 5, d["fel"][1] - 1)
+        d["bel"] = (bsh[0] - 4 * sw, bsh[1] + 6); d["bha"] = (d["bel"][0] + 4, d["bel"][1] - 3)
+    return d
+
+STYLE_WALK_FRAMES = 6
+for kind in ("strut", "lumber", "charge"):
+    for i in range(STYLE_WALK_FRAMES):
+        POSES.append((f"{kind}_{i}", style_cycle(i / STYLE_WALK_FRAMES, kind)))
+
+POSES += [
+    # Knife-edge chop: open hand raised back high, then swung flat across the chest.
+    ("chop_wind", P(head=(23, 11), neck=(23, 18), fsh=(24, 19), fel=(21, 12), fha=(17, 7), bsh=(22, 19),
+                    bel=(28, 24), bha=(32, 22), bkn=(19, 38), bft=(16, 45), fkn=(29, 38), fft=(32, 45))),
+    ("chop",      P(head=(27, 11), neck=(26, 18), hip=(23, 31), fsh=(28, 19), fel=(34, 20), fha=(42, 22), bsh=(24, 19),
+                    bel=(19, 24), bha=(16, 27), bkn=(19, 38), bft=(15, 45), fkn=(30, 38), fft=(33, 45))),
+    ("chop_follow", P(head=(27, 12), neck=(26, 19), hip=(23, 31), fsh=(27, 20), fel=(31, 26), fha=(34, 32), bsh=(24, 20),
+                    bel=(19, 25), bha=(17, 29), bkn=(19, 38), bft=(15, 45), fkn=(30, 38), fft=(33, 45))),
+    # Double axe handle: both fists clubbed together overhead, then brought down.
+    ("hammer_wind", P(head=(23, 12), neck=(23, 19), fsh=(26, 19), bsh=(21, 19), fel=(30, 11), fha=(26, 3),
+                    bel=(17, 12), bha=(23, 3), bkn=(20, 38), bft=(17, 45), fkn=(28, 38), fft=(31, 45))),
+    ("hammer",    P(head=(28, 13), neck=(26, 19), hip=(23, 31), fsh=(28, 20), bsh=(25, 20), fel=(33, 19), fha=(39, 25),
+                    bel=(31, 21), bha=(38, 25), bkn=(17, 38), bft=(13, 45), fkn=(31, 38), fft=(35, 45))),
+    # Haymaker: fist cocked back by the ear, then a long right with the whole body behind it.
+    ("haymaker_wind", P(head=(22, 11), neck=(23, 18), fsh=(24, 19), fel=(19, 22), fha=(18, 15), bsh=(22, 19),
+                    bel=(28, 22), bha=(32, 18), bkn=(18, 38), bft=(14, 45), fkn=(30, 38), fft=(33, 45))),
+    ("haymaker",  P(head=(29, 12), neck=(27, 19), hip=(23, 31), fsh=(29, 20), fel=(36, 18), fha=(44, 16), bsh=(25, 20),
+                    bel=(21, 25), bha=(19, 21), bkn=(17, 38), bft=(13, 45), fkn=(31, 38), fft=(35, 45))),
+    # Superkick: knee chambered high, then the foot snapped up to the jaw, leaning way back.
+    ("superkick_wind", P(head=(20, 10), neck=(21, 17), fsh=(23, 18), bsh=(19, 18), fel=(25, 24), fha=(29, 20),
+                    bel=(16, 22), bha=(12, 25), bkn=(23, 38), bft=(22, 45), fkn=(31, 24), fft=(29, 32))),
+    ("superkick", P(head=(16, 12), neck=(18, 18), hip=(24, 30), bsh=(16, 19), fsh=(20, 18), fel=(14, 23), fha=(10, 26),
+                    bel=(13, 17), bha=(9, 13), bhip=(23, 31), bkn=(23, 38), bft=(23, 45), fhip=(25, 30), fkn=(33, 22), fft=(42, 15))),
+    # A boxer's quick jab, the back fist kept up at the chin.
+    ("shuffle_jab", P(head=(26, 11), neck=(25, 18), hip=(23, 30), fsh=(27, 19), fel=(35, 17), fha=(42, 16), bsh=(23, 19),
+                    bel=(26, 25), bha=(29, 16), bhip=(22, 31), fhip=(24, 31), bkn=(20, 38), bft=(17, 45), fkn=(30, 38), fft=(33, 45))),
+    # Kip-up: rocked back on the shoulders, legs over the head...
+    ("kip_tuck",  P(head=(36, 42), neck=(31, 40), hip=(25, 33), bsh=(31, 40), fsh=(32, 41), fel=(36, 37), fha=(38, 40),
+                    bel=(35, 36), bha=(37, 39), bhip=(25, 33), bkn=(29, 26), bft=(36, 24), fhip=(26, 34), fkn=(31, 28), fft=(37, 27),
+                    eye=(0, -3), hair="right")),
+    # ...then springing up off the hands, feet swinging under.
+    ("kip_spring", P(head=(27, 18), neck=(25, 24), hip=(21, 31), fsh=(26, 25), bsh=(24, 25), fel=(30, 18), fha=(33, 12),
+                    bel=(27, 19), bha=(30, 13), bhip=(21, 32), bkn=(26, 37), bft=(22, 43), fhip=(22, 32), fkn=(28, 38), fft=(24, 44))),
+]
+
 def cuff(img, el, ha, col):  # A band of wrist tape three quarters of the way down the forearm.
     disc(img, el[0] + (ha[0] - el[0]) * 0.75, el[1] + (ha[1] - el[1]) * 0.75, 2.2, col)
 

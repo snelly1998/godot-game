@@ -397,7 +397,8 @@ you've made, then the 20 built-ins), then go through the tabs:
   speed), build, and 10 points to spend on Power, Speed and Air (5 in Air
   gives a triple jump).
 - **Moves:** their three best moves (extra damage, like the built-ins), the
-  signature move and its name, and the finisher: any of the 20.
+  signature move and its name, the finisher (any of the 20), and who they
+  fight like (anyone's stance, walk and strikes, see Fighting styles).
 - **Entrance:** their music (any wrestler's theme), the entrance style, the
   pyro color and the pose they hit in the ring.
 
@@ -474,6 +475,7 @@ or Hell in a Cell (`scripts/interference.gd`).
 | Grab | H | Numpad 3 or / | RB / R1 |
 | Shield (hold) | Shift | Numpad - | LB / L1, LT / L2 or RT / R2 |
 | Finisher (when it's ready; see below) | R | Numpad 5 or L | Y / Triangle |
+| Taunt (your own poses; see below) | T | Numpad 7 | R3 (click the right stick) |
 | Play again (or reset the bag in Training) | R / Enter | R / Enter | Pause, then Restart Match (or Reset Bag) |
 | Pause (move list, hitboxes, quit) | Esc or P | Esc or P | Start / Options or Back / Share |
 
@@ -608,6 +610,42 @@ throw they are (`THROW_POSES` in `wrestler_view.gd`). The opponent is carried
 along a path and spun (`_carry_offset()` in `wrestler.gd`) so they stay in the
 thrower's hands. To change a throw's timing, edit its `duration` and
 `recovery` in the `THROWS` table.
+
+### Fighting styles
+Every wrestler moves their own way. The moves hit exactly the same for
+everyone; only the animation changes (`STYLES` in `wrestler_view.gd`):
+
+- **Stance:** brawlers hunch with their fists up (Hank, Boulder, Clint,
+  Mangler, Ronan), giants stand tall with their arms hanging wide (Colossus,
+  Jacques), boxers keep their hands at the chin (Hayden, Brent, Hustle, Shay),
+  showmen stand with their hands on their hips (Duke, Rex, Santos, McMann,
+  Johnny), high-flyers and Silas crouch low (Rayo, Clover, Silas), and the
+  Gravedigger stands dead still with his head bowed.
+- **Walk and run:** Rex, Duke, Boulder, McMann and Johnny strut; the giants,
+  the Gravedigger and Mangler lumber with slow heavy steps; Boulder, Hustle and
+  Ronan run head down, shoulder first.
+- **Strikes:** the jab becomes a knife-edge chop for Rex and Hayden (and
+  McMann's open-hand slap), a double axe handle for Duke, the giants and
+  Mangler, a haymaker for Hank, Boulder, Clint, the Gravedigger, Santos and
+  Ronan, and a boxer's jab for Hustle and Shay. Hayden's big boot is a
+  superkick. Rex's chop, McMann's slap, Hayden's superkick, Shay's shuffle,
+  Ronan's Superman punch and Colossus's knockout punch use the same frames.
+- **Getting up:** Hayden, Rayo, Clover and Shay kip up off their backs.
+- **Selling:** Hayden and Rex fly back from every hit, Hank sells a bit;
+  the giants and the Gravedigger barely move.
+
+Create a Wrestler's **Moves** tab has a **Fights like** row to borrow any
+wrestler's style (or Standard).
+
+### Taunts
+The **taunt** button plays to the crowd with your own poses (the ones you
+hit at the end of your entrance, sped up): Hank powers up and points, Rex struts,
+Hustle waves a hand in front of his face, Johnny plays his guitar, the
+Gravedigger sits up and draws a thumb across his throat. It takes 1.4
+seconds and you're wide open the whole time (they can hit or grab you). Finish
+it and the crowd gives you a little meter, but only once every 6 seconds.
+CPUs taunt now and then while you're down. A made-up wrestler taunts with
+the ring pose picked on the Entrance tab.
 
 ## Meter, signatures and finishers
 Each player has a **meter** under their stocks. It fills as you deal damage
@@ -986,6 +1024,7 @@ godot --headless --fixed-fps 60 -s tests/story_road_test.gd
 godot --headless -s tests/creator_test.gd
 godot --headless -s tests/creator_pad_test.gd
 godot --headless --fixed-fps 60 -s tests/entrance_test.gd
+godot --headless --fixed-fps 60 -s tests/taunt_test.gd
 ```
 
 It plays through walking, double jumps, a jab, a blocked lariat, a grab

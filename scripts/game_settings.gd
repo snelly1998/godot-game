@@ -96,7 +96,7 @@ var creator_return: String = ""
 const CONTROLS := {
 	"left": "Left", "right": "Right", "up": "Up / Jump", "down": "Down",
 	"jump": "Jump", "attack": "Strike", "heavy": "Heavy", "grab": "Grab",
-	"shield": "Shield", "finisher": "Finisher",
+	"shield": "Shield", "finisher": "Finisher", "taunt": "Taunt",
 }
 const CONTROLS_FILE := "user://controls.cfg"
 const PAD_NAMES := {
