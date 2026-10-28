@@ -63,11 +63,15 @@ starts in **May**, so Rasslemadness comes at the end of your first year.
 | December | End of Days | Hell in a Cell |
 
 - **Popularity** (0-100): wins (more at a big show, more again for a title
-  win) and the match's star rating raise it; losses and turning lower it. It
-  sets your spot: Opener, Midcard, Upper midcard, Main event.
+  win), storylines and the match's star rating raise it; losses (a little)
+  and turning lower it. The more popular you are, the less each win adds,
+  and above 60 it slips by 2 a month unless you keep it up. It sets your
+  spot: Opener, Midcard, Upper midcard, Main event. A decent record on
+  Normal gets a World title shot in about a year to a year and a half
+  (`tests/career_balance.gd` sims careers and prints the numbers).
 - **Belts:** the World Heavyweight, Continental and Tag Team Championships,
   each held by someone on the roster (and changing hands now and then). Get
-  popular enough (Continental 30, Tag Team 25 with a partner, World 65) and
+  popular enough (Continental 30, Tag Team 25 with a partner, World 70) and
   win two in a row for a title shot at the next one-on-one big show. Win
   **Over the Top** or the **Cash Grab** for a World title shot. Hold a belt
   and you defend it at the big shows (the Tag Team titles on TV too).
@@ -105,6 +109,28 @@ starts in **May**, so Rasslemadness comes at the end of your first year.
   awards and record. A main-eventer, a World champion, three title reigns or
   two awards gets you into the **Hall of Fame**, which is kept (in
   `user://hall_of_fame.cfg`) and shown on the Career screen.
+
+- **Storylines** run over a few months: one beat per match (TV, then the
+  big show, then TV...), each with its own booking, run-ins and a short scene
+  before or after the match (press **Next**, or **Skip**). When one ends
+  there's a break of a month or two, then a new one starts, picked to fit you:
+  - **The Betrayal**: your partner (or a friend) teams with you, then turns on
+    you, and it ends in a gimmick match against them.
+  - **The Boss's Problem** (a popular face): McMann's handicap matches, McMann
+    at ringside, then you against Mr. McMann in a cage.
+  - **The Boss's Man** (a heel): McMann helps you, then his son Shay comes for you.
+  - **Invasion**: the other brand comes after yours, ending in a brand vs
+    brand tag match.
+  - **The Mentor** (on the way up): a veteran teams with you, then faces you.
+  - **Road to the Gold** (a top star): contender matches, the champion
+    getting involved, then a World title match.
+  - **Stable War** (in a stable): your stable against another group.
+  - **When you're a champion**, McMann gets involved. A heel champion gets him
+    as a manager. A face champion is asked to turn heel: say yes and you turn
+    and he manages you; say no and he becomes your rival, ending with you
+    defending the belt against him in a cage.
+  Every storyline match adds a little popularity, win or lose, and winning
+  the last one adds more.
 
 Choices (an offer, McMann's orders, someone jumping you) come up between
 matches and need an answer before the next one. Every match is one fall. In
@@ -1019,6 +1045,7 @@ godot --headless --fixed-fps 60 -s tests/story_chapters_test.gd
 godot --headless --fixed-fps 60 -s tests/story_timing.gd
 godot --headless --fixed-fps 60 -s tests/story_unlock_test.gd
 godot --headless --fixed-fps 60 -s tests/career_test.gd
+godot --headless -s tests/career_balance.gd
 godot --headless --fixed-fps 60 -s tests/story_tag_partner_test.gd
 godot --headless --fixed-fps 60 -s tests/story_road_test.gd
 godot --headless -s tests/creator_test.gd

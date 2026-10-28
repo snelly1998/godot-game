@@ -34,6 +34,15 @@ extends RefCounted
 ##  - Stables: join (or start) a group, and they run in for you.
 ##  - Year-end awards (Match of the Year, Wrestler of the Year), and when you
 ##    retire, a career summary and maybe the Hall of Fame (saved in HALL_FILE).
+##  - Storylines that run over a few months (scripts/career_story.gd), with
+##    short scenes before and after their matches. One ends, there's a break,
+##    and another starts.
+##
+## Popularity is balanced so that a decent record (winning more than you
+## lose, on Normal) gets a World title shot in about a year to a year and a
+## half (tests/career_balance.gd sims it): wins give a little, losses take
+## less, gains shrink the more popular you are, and above POP_DRIFT_FROM you
+## lose POP_DRIFT a month if you don't keep it up.
 ##
 ## scripts/career_screen.gd shows it, main.gd plays the matches.
 ## Saved to user://career.cfg (FILE), one section per part (see save()), so
@@ -67,7 +76,7 @@ const BELT_NAMES := {"world": "World Heavyweight Championship", "mid": "Continen
 		"tag": "Tag Team Championship"}
 const BELT_SHORT := {"world": "World", "mid": "Continental", "tag": "Tag Team"}
 ## The popularity a title shot needs (and SHOT_STREAK wins in a row).
-const SHOT_AT := {"mid": 30, "tag": 25, "world": 65}
+const SHOT_AT := {"mid": 30, "tag": 25, "world": 70}
 const SHOT_STREAK := 2
 ## One-on-one match types a title match or a grudge match can be.
 const SINGLES := ["standard", "cage", "backstage", "tencount", "shed", "tapout", "iron"]
@@ -88,6 +97,13 @@ const SIGNATURE_COST := 3
 const BRUTAL := ["cage", "backstage", "shed", "tlc", "tencount", "rumble"]
 const HURT_PERCENT := 40.0  ## Wrestling hurt: you start the match at this %.
 const HALL_FILE := "user://hall_of_fame.cfg"
+## Popularity from a match: [TV, big show]. A title win adds POP_TITLE, and
+## a played match adds half its star rating (rounded down).
+const POP_WIN := [2, 4]
+const POP_LOSS := [-1, -2]
+const POP_TITLE := 4
+const POP_DRIFT_FROM := 60
+const POP_DRIFT := 2
 
 static var save_path := FILE  ## Tests point this somewhere else.
 static var hall_path := HALL_FILE
@@ -136,6 +152,11 @@ var peak: int = 10             ## Best popularity so far.
 ## Title reigns: {belt, from ("May, Year 1"), to ("" while you hold it), defenses}.
 var reigns: Array[Dictionary] = []
 var awards: Array[Dictionary] = []  ## {year, award, detail}: the ones you won.
+## The storyline going on (scripts/career_story.gd): {id, beat, cast}, or empty.
+var arc: Dictionary = {}
+var arc_break: int = 1         ## Months until the next storyline starts.
+var arcs_done: Array[String] = []  ## Storylines you've had (they come round again once you've had them all).
+var scene: Array = []          ## Scene lines still to show ([speaker id, text]), after a storyline match.
 
 
 ## A new career for `id`, starting in month 5 of year 1.
@@ -200,6 +221,12 @@ static func load_saved() -> Career:
 		c.reigns.append(r)
 	for a in cfg.get_value("awards", "won", []):
 		c.awards.append(a)
+	c.arc = cfg.get_value("story", "arc", {})
+	c.arc_break = int(cfg.get_value("story", "break", 1))
+	c.arcs_done.assign(cfg.get_value("story", "done", []))
+	c.scene = cfg.get_value("story", "scene", [])
+	if not c.arc.is_empty() and not CareerStory.ARCS.has(c.arc.get("id", "")):
+		c.arc = {}
 	c._split_brands()  # Anyone new on the roster gets a brand.
 	if not c.stable.is_empty():
 		var members: Array = c.stable.get("members", []).filter(func(id): return Roster.has(id))
@@ -267,6 +294,10 @@ func save() -> void:
 	cfg.set_value("training", "stats", stats)
 	cfg.set_value("training", "moves", moves)
 	cfg.set_value("awards", "won", awards)
+	cfg.set_value("story", "arc", arc)
+	cfg.set_value("story", "break", arc_break)
+	cfg.set_value("story", "done", arcs_done)
+	cfg.set_value("story", "scene", scene)
 	cfg.save(save_path)
 
 
@@ -386,7 +417,9 @@ func _singles_title() -> String:
 func pick_card() -> void:
 	var c := {"kind": "ppv" if is_ppv() else "tv", "match": "standard", "foes": [], "partner": "",
 			"title": "", "run_in": {}, "note": ""}
-	if is_ppv():
+	if CareerStory.due(self):
+		CareerStory.book(self, c)
+	elif is_ppv():
 		_book_ppv(c)
 	else:
 		_book_tv(c)
@@ -540,8 +573,8 @@ func run_in() -> Dictionary:
 ## The chance of winning a simmed match.
 func win_odds() -> float:
 	var type := match_type()
-	var o := 0.5 + (popularity - 40) / 200.0
-	o += {"easy": 0.15, "normal": 0.0, "hard": -0.15}.get(level, 0.0)
+	var o := 0.5 + (popularity - 30) / 250.0
+	o += {"easy": 0.15, "normal": 0.0, "hard": -0.12}.get(level, 0.0)
 	if foes().size() >= 2 and type != "tag" and type != "gauntlet" and type != "rumble":
 		o -= 0.2  # Handicap.
 	if type == "gauntlet":
@@ -582,11 +615,11 @@ func report(won: bool, how: String, stars: float = 0.0) -> void:
 	else:
 		losses += 1
 		streak = 0
-	var gain := (8 if ppv else 5) if won else (-4 if ppv else -2)
+	var gain: int = POP_WIN[int(ppv)] if won else POP_LOSS[int(ppv)]
 	if won and title != "":
-		gain += 6
-	gain += int(stars)
-	_add_popularity(gain)
+		gain += POP_TITLE
+	gain += int(stars / 2.0)
+	_gain(gain)
 
 	if title != "":
 		_title_result(title, won, c)
@@ -605,16 +638,27 @@ func report(won: bool, how: String, stars: float = 0.0) -> void:
 		news.append("You ran in to help %s, and %s has your back." % [tag_of(mate), stable["name"]])
 		_add_popularity(1)
 
+	CareerStory.result(self, won)
+
 	week += 1
 	if week > 1:
 		_next_month()
 	if ppv:
 		_other_title_changes()
 	_earn_shots()
+	CareerStory.tick(self)
 	if event.is_empty():
 		_roll_event()
 	pick_card()
 	save()
+
+
+## Popularity earned: the more popular you are, the less a win adds
+## (x1.2 at 0, x0.35 at 85 and up). Losses aren't scaled.
+func _gain(n: int) -> void:
+	if n > 0:
+		n = maxi(1, roundi(n * maxf(0.35, 1.2 - popularity / 100.0)))
+	_add_popularity(n)
 
 
 func _add_popularity(n: int) -> void:
@@ -627,6 +671,10 @@ func _add_popularity(n: int) -> void:
 func _next_month() -> void:
 	week = 0
 	month += 1
+	if popularity > POP_DRIFT_FROM:
+		_add_popularity(-POP_DRIFT)  # The crowd wants more from you.
+	if arc.is_empty() and arc_break > 0:
+		arc_break -= 1
 	if injury > 0:
 		injury -= 1
 		if injury == 0:
@@ -658,6 +706,7 @@ func rest() -> void:
 	news.append("You took time off to heal.")
 	_add_popularity(-2)
 	_next_month()  # (Takes a month off the injury.)
+	CareerStory.tick(self)
 	if event.is_empty():
 		_roll_event()
 	pick_card()
@@ -717,7 +766,7 @@ func _rivalry_result(won: bool, c: Dictionary) -> void:
 				rival = ""
 				heat = 0
 		return
-	if won or foes().is_empty() or match_type() in ["rumble", "gauntlet"]:
+	if won or foes().is_empty() or match_type() in ["rumble", "gauntlet"] or not arc.is_empty():
 		return
 	var winner: String = foes()[0]
 	if winner != BOSS and winner != c.get("partner", "") and randf() < 0.5:
@@ -885,6 +934,13 @@ func answer(choice: int) -> void:
 		"brand_offer":
 			if yes:
 				_switch_brand()
+		"arc_turn_offer":
+			if yes:
+				turn()
+				CareerStory.start(self, "boss_corner")
+			else:
+				news.append("You turned Mr. McMann down.")
+				CareerStory.start(self, "boss_feud")
 		"contract_up":
 			contract = CONTRACT_MONTHS
 			if yes:
