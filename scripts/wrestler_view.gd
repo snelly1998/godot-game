@@ -248,6 +248,7 @@ func _ready() -> void:
 	wrestler.slammed.connect(_on_slammed)
 	wrestler.struck.connect(_on_struck)
 	_build_escape_bar()
+	_build_reversal_prompt()
 
 
 # --- Escape bar: over the head of anyone grabbed, held down, pinned or in a
@@ -280,6 +281,40 @@ func _bar_quad(size: Vector2, color: Color, priority: int) -> MeshInstance3D:
 	m.visible = false
 	add_child(m)
 	return m
+
+
+# --- Reversal prompt (the "Reversal Prompts" option): the button to press,
+# over the head of a player who can reverse a grab or a throw right now.
+
+var _reversal_label: Label3D
+
+
+func _build_reversal_prompt() -> void:
+	_reversal_label = Label3D.new()
+	_reversal_label.pixel_size = 0.006
+	_reversal_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_reversal_label.no_depth_test = true
+	_reversal_label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	_reversal_label.font_size = 56
+	_reversal_label.outline_size = 12
+	_reversal_label.modulate = Color(0.45, 1.0, 1.0)
+	_reversal_label.render_priority = 12
+	_reversal_label.outline_render_priority = 11
+	_reversal_label.visible = false
+	add_child(_reversal_label)
+
+
+func _update_reversal_prompt() -> void:
+	var gs := get_node_or_null("/root/GameSettings")
+	var button := wrestler.reversal_button() if gs and gs.reversal_prompts and wrestler.brain == null else ""
+	_reversal_label.visible = button != ""
+	if button == "":
+		return
+	var slot := clampi(wrestler.player_prefix.substr(1, 1).to_int() - 1, 0, 3)
+	var pad := not Input.get_connected_joypads().is_empty()
+	var names: String = gs.pad_names(slot, button) if pad else gs.key_names(slot, button)
+	_reversal_label.text = "%s!" % names.get_slice(" / ", 0)
+	_reversal_label.position = Vector3(0, tag.position.y + 0.45, 0)
 
 
 func _update_escape_bar() -> void:
@@ -375,6 +410,7 @@ func _process(delta: float) -> void:
 	stars.visible = wrestler.state == Wrestler.State.DIZZY
 	stars.rotation.y += delta * 6.0
 	_update_escape_bar()
+	_update_reversal_prompt()
 
 	_update_shadow()
 	_update_hitbox_debug()

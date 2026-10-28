@@ -109,6 +109,10 @@ var tournament_size: int = 8              ## 4 or 8 entrants.
 var tournament_cpu: String = "CPU Normal"  ## How good the computer's entrants are.
 var tournament_match: String = "standard"  ## Every bout's match type, or "mixed".
 var show_hitboxes: bool = true  ## Hitbox outlines in the match (pause menu toggle).
+## Show the button to press over your head when you can reverse a grab or a
+## throw (pause menu toggle, saved to OPTIONS_FILE).
+var reversal_prompts: bool = false
+const OPTIONS_FILE := "user://options.cfg"
 ## Story mode (scripts/story.gd): which chapter, and whether to skip straight
 ## to the fight (after losing it, "try again" doesn't replay the cut-scene).
 var story_chapter: int = 1
@@ -149,9 +153,23 @@ func _ready() -> void:
 	add_extra_player_actions()
 	load_controls()
 	load_story()
+	load_options()
 	# Plugging a controller in (or out) changes the device numbers, so re-map.
 	Input.joy_connection_changed.connect(func(_id, _connected): apply_pad_mapping())
 	apply_pad_mapping()
+
+
+func load_options() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(OPTIONS_FILE) == OK:
+		reversal_prompts = bool(cfg.get_value("options", "reversal_prompts", false))
+
+
+func save_options() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(OPTIONS_FILE)
+	cfg.set_value("options", "reversal_prompts", reversal_prompts)
+	cfg.save(OPTIONS_FILE)
 
 
 func load_story() -> void:

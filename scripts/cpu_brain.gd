@@ -8,14 +8,15 @@ extends RefCounted
 ## smart its choices are. "bag" never presses anything (training dummy).
 
 const SETTINGS := {
-	#  think every N frames, shield chance, parry chance (a well-timed tap of shield), mash per frame, mistakes, smart throws,
+	#  think every N frames, shield chance, parry chance (a well-timed tap of shield), reversal chance (once per time
+	#  we're grabbed: reverse the grab or their throw), mash per frame, mistakes, smart throws,
 	#  recovers with knee, chance to jump with a grabbed opponent for an air throw,
 	#  chance to back off and catch a breath after an attack,
 	#  chance to take a grabbed opponent to a nearby table, chance to go and fetch a weapon
-	"easy":   {"think": 34, "shield": 0.0,  "parry": 0.03, "mash": 0.04, "mistakes": 0.5,  "smart": false, "knee": false, "air_throw": 0.1,  "rest": 0.4, "tables": 0.35, "weapons": 0.3},
-	"normal": {"think": 12, "shield": 0.25, "parry": 0.1, "mash": 0.08, "mistakes": 0.2,  "smart": false, "knee": true,  "air_throw": 0.25, "rest": 0.1, "tables": 0.8,  "weapons": 0.6},
-	"hard":   {"think": 5,  "shield": 0.55, "parry": 0.25, "mash": 0.15, "mistakes": 0.05, "smart": true,  "knee": true,  "air_throw": 0.4,  "rest": 0.0, "tables": 0.95, "weapons": 0.8},
-	"bag":    {"think": 9999, "shield": 0.0, "parry": 0.0, "mash": 0.0, "mistakes": 1.0,  "smart": false, "knee": false, "air_throw": 0.0, "rest": 0.0, "tables": 0.0, "weapons": 0.0},
+	"easy":   {"think": 34, "shield": 0.0,  "parry": 0.03, "reversal": 0.03, "mash": 0.04, "mistakes": 0.5,  "smart": false, "knee": false, "air_throw": 0.1,  "rest": 0.4, "tables": 0.35, "weapons": 0.3},
+	"normal": {"think": 12, "shield": 0.25, "parry": 0.1, "reversal": 0.1, "mash": 0.08, "mistakes": 0.2,  "smart": false, "knee": true,  "air_throw": 0.25, "rest": 0.1, "tables": 0.8,  "weapons": 0.6},
+	"hard":   {"think": 5,  "shield": 0.55, "parry": 0.25, "reversal": 0.2, "mash": 0.15, "mistakes": 0.05, "smart": true,  "knee": true,  "air_throw": 0.4,  "rest": 0.0, "tables": 0.95, "weapons": 0.8},
+	"bag":    {"think": 9999, "shield": 0.0, "parry": 0.0, "reversal": 0.0, "mash": 0.0, "mistakes": 1.0,  "smart": false, "knee": false, "air_throw": 0.0, "rest": 0.0, "tables": 0.0, "weapons": 0.0},
 }
 const ATTACK_RANGE := 70.0
 const SUB_ROPE_CLEARANCE := 220.0  ## Tap Out: only crank a hold with them at least this far from the ropes.
@@ -39,6 +40,8 @@ var _last_spot := Vector2.ZERO
 var _saw_attack: bool = false  ## Already decided how to react to their current attack.
 var _parry_foe: Wrestler = null   ## Going to parry this wrestler's strike: tap shield just before it lands.
 var parry_tap: bool = false       ## This shield press is a parry try (Wrestler._start_shield() reads it).
+var _was_grabbed: bool = false
+var _rev_plan: int = -1           ## This hold, we'll reverse: the grab itself (Wrestler.State.HOLDING) or their throw (THROWING).
 var _escape_wall := Vector2.ZERO  ## Steel Cage: the wall we're making for ((1, 0) right...).
 var _use_door: bool = false       ## ...or the door.
 var _go_up: bool = false          ## Hell in a Cell: taking it up to the roof...
@@ -98,12 +101,24 @@ func think(me: Wrestler, _delta: float) -> void:
 		if match_type == "casket" and foe.toll() >= 30.0 and randf() < 0.85:
 			_table = _casket(me)  # Into the casket with them!
 	_was_holding = holding
+	# Just got grabbed: one roll for the whole hold, and which part to reverse.
+	var grabbed := me.state == Wrestler.State.GRABBED
+	if grabbed and not _was_grabbed:
+		_rev_plan = -1
+		if randf() < float(_cfg.get("reversal", 0.0)) / calm:
+			_rev_plan = [Wrestler.State.HOLDING, Wrestler.State.THROWING].pick_random()
+	_was_grabbed = grabbed
 
 	match me.state:
 		Wrestler.State.SUBMITTED when me.rope_breaks and me.ring:
 			_crawl_to_ropes(me)
 			if randf() < float(_cfg["mash"]):
 				_tap(["attack", "jump", "grab"].pick_random())
+		Wrestler.State.GRABBED when me.reversal_button() != "":
+			# A window to reverse it: if this is the one we picked, press the same button.
+			if me._holder.state == _rev_plan:
+				_rev_plan = -1
+				_plan(randi_range(1, 4), me.reversal_button(), 2)
 		Wrestler.State.GRABBED, Wrestler.State.KNOCKDOWN, Wrestler.State.PINNED, Wrestler.State.SUBMITTED, \
 				Wrestler.State.GROUND_HELD:
 			if randf() < float(_cfg["mash"]):  # Mash to escape / get up.

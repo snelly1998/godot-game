@@ -983,6 +983,21 @@ finisher strike, as a held shield does), and grabs and throws go through as
 before. CPUs parry now and then: the `"parry"` chance in `CpuBrain.SETTINGS`
 (3% of strikes on Easy, 10% Normal, 25% Hard). Tested by `tests/parry_test.gd`.
 
+**Reversals**: press grab within `GRAB_REVERSAL_WINDOW` (0.2 s) of being
+grabbed and the hold is turned around. Once you're held, press the *same
+button* that picked their throw within `REVERSAL_WINDOW` (0.25 s, or 80% of a
+quick throw like the whip) and you counter: you throw them instead
+(`Wrestler.REVERSALS`: Strike = German suplex / superplex, Heavy = DDT, Grab =
+Irish whip or the back body drop / spinebuster off the ropes, Shield = hip toss,
+Finisher = gorilla press). One guess per window: a wrong button, or a press
+within `REVERSAL_MASH_GAP` (0.25 s) of the one before (mashing), doesn't count.
+Finishers, air throws and counters can't be reversed. A reversal gives
+`REVERSAL_METER`, pops the crowd (the `reversal` signal) and can fire up a
+comeback. CPUs: the `"reversal"` chance in `CpuBrain.SETTINGS` (4% Easy, 12%
+Normal, 30% Hard, divided by story `calm`). **Reversal Prompts** (pause menu,
+saved in `user://options.cfg`) shows the button over your head during the
+window. Tested by `tests/reversal_test.gd`.
+
 ## Match rating
 Every match (not Training) gets a star rating, 0 to 5 in quarter stars, shown
 in the top-right corner as it goes. It only ever goes up. Points come from:

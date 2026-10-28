@@ -83,7 +83,7 @@ signal comeback                             ## Fired up after kicking out (or re
 signal no_sold                              ## Shrugged off a strike (or sat straight up after a knockdown).
 signal parried                              ## Tapped shield right as a strike landed: they reel.
 signal tapped_out
-signal reversal                             ## Escaped a submission and turned it around.
+signal reversal                             ## Turned a grab, a throw or a submission around.
 # Match types (main.gd turns these on). For the HUD, the crowd and sound:
 signal tagged_out(partner: Wrestler)        ## Tag team: we tagged our partner in.
 signal went_over_top                        ## Thrown over the top rope and hit the floor (Rumble elimination).
@@ -344,6 +344,25 @@ const PARRY_TAP := 0.2                ## Let go of shield sooner than this and i
 const PARRY_RECOVERY := 0.35          ## ...and if nothing was parried, we're off balance this long.
 const PARRY_STAGGER := 0.75           ## A parried striker reels this long: time for a free hit.
 const PARRY_METER := 6.0              ## Meter for a parry.
+const REVERSAL_WINDOW := 0.25         ## Press a throw's button this soon after it starts and you counter it...
+const REVERSAL_WINDOW_SHARE := 0.8    ## ...but never past this far into a quick one (the whip).
+const GRAB_REVERSAL_WINDOW := 0.2     ## Press grab this soon after being grabbed and you turn it around.
+const REVERSAL_MASH_GAP := 0.25       ## A press this soon after the last one is mashing: it can't reverse.
+const REVERSAL_METER := 8.0           ## Meter for a reversal.
+const REVERSAL_BUTTONS := ["attack", "heavy", "grab", "shield", "finisher"]
+## Throws that can be reversed: [the button that picked it (press the same one
+## to reverse it), the throw we do to them instead]. Air throws, finishers
+## and counters themselves can't be reversed.
+const REVERSALS := {
+	"german_suplex": ["attack", "german_suplex"],
+	"superplex": ["attack", "german_suplex"],
+	"ddt": ["heavy", "ddt"],
+	"irish_whip": ["grab", "irish_whip"],
+	"hip_toss": ["shield", "hip_toss"],
+	"gorilla_press": ["finisher", "german_suplex"],
+	"back_body_drop": ["grab", "ddt"],
+	"spinebuster": ["grab", "ddt"],
+}
 const HOLD_DISTANCE := 46.0           ## How far in front a held opponent is.
 const MASH_POWER := 0.12              ## Seconds each button press shaves off a hold.
 const HOLD_TIME := 1.3                ## Seconds we can hold someone at 0% before they break free...
@@ -556,6 +575,15 @@ var _shield_time: float = 0.0         ## How long this shield has been up.
 var _parry_tapped: bool = false       ## Let go before PARRY_TAP: a tap, not a block.
 var _shield_was_held: bool = false    ## Shield was down last frame (so this press isn't fresh).
 var _shield_down: bool = false
+var _rev_press: String = ""           ## The reversal button pressed fresh this frame ("" if none).
+var _rev_gap: float = 99.0            ## Seconds from the press before it to that one (short = mashing).
+var _since_rev_press: float = 99.0
+var _rev_was_down: Dictionary = {}
+var _rev_spent: bool = false          ## Already guessed in this reversal window: one try each.
+var _fresh_grab: bool = false         ## Holding: we grabbed them standing, so they can still turn it around.
+var _held_for: float = 0.0            ## Holding: how long we've had them.
+var _pick_after: float = 0.0          ## Holding: no picking a throw until we've had them this long.
+var throw_reversible: bool = true     ## Throwing: they can still reverse this one (counters can't be).
 
 var _held: Wrestler = null            ## Who we're holding (HOLDING/THROWING).
 var _holder: Wrestler = null          ## Who is holding us (GRABBED).
@@ -1724,6 +1752,7 @@ func _check_hitbox() -> void:
 			if target.can_be_grabbed():
 				var coming_back := target.state == State.RUNNING and target._whipped
 				_start_holding(target)
+				_fresh_grab = not coming_back
 				_move_connected = true
 				if coming_back:
 					# Caught them coming off the ropes: straight into a slam.
@@ -2773,6 +2802,7 @@ func _state_stunned(delta: float) -> void:
 
 
 func _state_holding(delta: float) -> void:
+	_held_for += delta
 	var airborne := not is_on_floor()
 	if not airborne:
 		velocity.x = 0.0
@@ -2795,7 +2825,7 @@ func _state_holding(delta: float) -> void:
 	if _hold_left <= 0.0:
 		_break_hold()
 		return
-	if not can_act:
+	if not can_act or _held_for < _pick_after:
 		return
 
 	# Pick a throw with a button. In the air (after jumping with them):
@@ -2834,6 +2864,9 @@ func _start_holding(target: Wrestler, extra := 0.0) -> void:
 	_held = target
 	state = State.HOLDING
 	_hold_jumped = false
+	_fresh_grab = false
+	_held_for = 0.0
+	_pick_after = 0.0
 	velocity = Vector2.ZERO
 	depth_velocity = 0.0
 	_corner_hold = target.in_corner()
@@ -2886,6 +2919,9 @@ func _start_throw(throw_name: String) -> void:
 	_throw_released = false
 	_hold_jumped = false
 	state = State.THROWING
+	throw_reversible = true
+	if _held:
+		_held._rev_spent = false  # A new throw: a new guess.
 	_whip_corner = signf(_depth_dir()) if throw_name == "irish_whip" else 0.0
 	_whip_x = int(signf(_input_dir())) if throw_name == "irish_whip" else 0
 	if throw_name == "superplex":
@@ -3019,11 +3055,62 @@ func _state_grabbed() -> void:
 		carry_rotation = 0.0
 		state = State.NORMAL
 		return
+	# Press the same button they did, right as they do it: reversed.
+	var want := reversal_button()
+	if want != "" and _rev_press != "":
+		_rev_spent = true  # Right or wrong, that was the guess.
+		if _rev_press == want and (brain != null or _rev_gap >= REVERSAL_MASH_GAP):
+			_reverse(_holder)
+			return
 	# Mash any button to escape before the throw starts.
 	if _holder.state == State.HOLDING:
 		for action in MASH_ACTIONS:
 			if _just_pressed(action):
 				_holder._hold_left -= MASH_POWER
+
+
+## The button that would reverse what our holder is doing right now: "grab"
+## just after they grab us, or the button that picked their throw just as it
+## starts. "" when there's nothing to reverse (or we've had our guess).
+func reversal_button() -> String:
+	if state != State.GRABBED or _holder == null or _rev_spent:
+		return ""
+	var h := _holder
+	if h.state == State.HOLDING and h._fresh_grab and h._held_for <= GRAB_REVERSAL_WINDOW:
+		return "grab"
+	if h.state == State.THROWING and h.throw_reversible and not h._throw_released and REVERSALS.has(h.current_throw):
+		if h._throw_time <= minf(REVERSAL_WINDOW, float(h._throw["duration"]) * REVERSAL_WINDOW_SHARE):
+			return REVERSALS[h.current_throw][0]
+	return ""
+
+
+## Turn it around: we're holding them now, and if they'd started a throw,
+## we do one to them instead.
+func _reverse(h: Wrestler) -> void:
+	var counter := ""
+	if h.state == State.THROWING:
+		counter = REVERSALS[h.current_throw][1]
+	h._held = null
+	h._fresh_grab = false
+	h.current_throw = ""
+	h.velocity = Vector2.ZERO
+	h.state = State.NORMAL
+	_holder = null
+	carry_rotation = 0.0
+	velocity = Vector2.ZERO
+	facing = -h.facing
+	global_position = h.global_position + Vector2(HOLD_DISTANCE * h.facing, 0.0)
+	depth = h.depth
+	_clear_buttons()  # Or the press that reversed it would pick a throw too.
+	_check_comeback(h)
+	set_meter(meter + REVERSAL_METER)
+	_start_holding(h)
+	_pick_after = INPUT_BUFFER + 0.05  # The grab that reversed it isn't a whip as well.
+	h._rev_spent = true  # No reversing the reversal.
+	if counter != "":
+		_start_throw(counter)
+		throw_reversible = false
+	reversal.emit()
 
 
 # ------------------------------------------- called by the other wrestler
@@ -4051,6 +4138,17 @@ func _raw_just_pressed(action: String) -> bool:
 func _read_buttons(delta: float) -> void:
 	_shield_was_held = _shield_down
 	_shield_down = _pressed("shield")
+	# Fresh presses of the reversal buttons, and how soon after the last one.
+	_rev_press = ""
+	_since_rev_press += delta
+	for action in REVERSAL_BUTTONS:
+		var down := _pressed(action)
+		if down and not _rev_was_down.get(action, false) and _rev_press == "":
+			_rev_press = action
+		_rev_was_down[action] = down
+	if _rev_press != "":
+		_rev_gap = _since_rev_press
+		_since_rev_press = 0.0
 	for action in _buffer.keys():
 		_buffer[action] -= delta
 		if _buffer[action] <= 0.0:
