@@ -1,7 +1,7 @@
 # Wrestling Platform Fighter HD-2D (Godot 4 starter)
 
-A Smash Bros-style platform fighter with pro wrestling moves, for two players
-on one keyboard or two controllers, or one player against the computer. Pixel-art wrestlers fight in a 3D arena
+A Smash Bros-style platform fighter with pro wrestling moves, for up to four
+players (two on one keyboard, or four controllers), or one player against the computer. Pixel-art wrestlers fight in a 3D arena
 with lighting, a crowd and a TV-style camera (the "HD-2D" look), and you can
 walk around the whole ring, like the WWE games.
 
@@ -32,6 +32,28 @@ controller (stick/d-pad to move, **A** to pick, **B** to go back).
     often back off between attacks instead of swinging again.
   - Normal CPUs shield sometimes, mash out of grabs and use the rising knee to get back.
   - Hard CPUs react fast, shield often, mash hard and save the hip toss for when you're at a high %.
+- **Tournament:** see "Tournament" below.
+
+## Tournament
+A one-on-one, single-elimination bracket. On the Tournament screen pick:
+
+- **Entrants:** 4 or 8 wrestlers.
+- **Match:** every bout's match type (any one-on-one type: Standard, Steel
+  Cage, Cash Grab, Backstage Brawl, Hell in a Cell...), or **Mixed** for a
+  different one each round.
+- **Player 1 to 4:** **Human**, a CPU, or **Off** (Player 1 is always in).
+- **Other entrants:** how good the computer's wrestlers that fill up the bracket are.
+- **Stocks** and **Pads** work like the Vs screen.
+
+Press **START!**, pick your wrestlers, and the bracket comes up. The players
+are spread out over it, so two of them can't meet before the final (with
+four players and four entrants, they meet in the semi-finals). The bout up
+next glows. **FIGHT!** plays it; the winner goes through and the bracket
+comes back. A bout between two CPUs can be watched or skipped (a coin toss,
+a little in favour of the tougher CPU), and once every human is out,
+**Skip to the end** finds the champion straight away. Win the final and
+you're the **Tournament Champion**. **Run it back** starts a new tournament
+with the same players.
 
 Press **Esc** or **P** (or **Start** / **Back** on a controller) during a match to pause. The pause menu has:
 - **Move List**: every move your wrestler has, with your own buttons (the
@@ -152,8 +174,10 @@ one comes out from the floor.
   run-in, a turn), and `_intro()` / `_outro()` are the cut-scenes either side.
 
 ## Match types
-On the Vs screen, **Match** picks the kind of match. Players 3 and 4 are
-always CPUs (there are two sets of controls), and can be switched **Off**.
+On the Vs screen, **Match** picks the kind of match. Players 3 and 4 can be
+**Human** (on controllers 3 and 4), a CPU, or switched **Off**. In Over the
+Top they're **Off** or **Human**: a human Player 3 or 4 comes out as entrant
+#3 or #4, and the rest are the "Other entrants" CPUs.
 
 - **Standard:** 2 to 4 wrestlers, every one for themselves. Last one with
   stocks left wins. A pin or a submission takes a stock.
@@ -238,7 +262,9 @@ player moves their cursor with **left/right** (**up/down** jumps between the
 two rows) and picks with **jump** or
 **strike**; **grab** un-picks (or goes back to the menu). You can also click or
 tap a wrestler. CPUs pick at random. When everyone's picked, the match starts.
-If both players pick the same wrestler, Player 2 wears the other colors.
+If two players pick the same wrestler, the second one wears the other colors.
+With three or four players in the match, everyone gets a smaller panel along
+the bottom, and all the human players pick at once.
 
 | Wrestler | Style | Best at |
 |---|---|---|
@@ -359,9 +385,13 @@ or heavy still picks the move (up + strike is the headbutt). A button pressed a
 moment early (while landing, or at the end of another move) still comes out.
 
 With one person playing (Training, or Vs against a CPU), any controller
-works. With two people, the first controller plugged in is Player 1 and the
-second is Player 2. If
-they're the wrong way round, press **Swap controllers** on the Vs screen. The
+works. With more people, the controllers go to the human players in order:
+the first controller plugged in is the first human player's (usually Player
+1), the second the next human's, and so on. So with Players 1 and 3 playing,
+Player 3 is on the second controller. Players 3 and 4 have no keyboard keys
+(set some on the Controls screen if you like). If the controllers are the
+wrong way round, press **Pads** on the Vs or Tournament screen: it passes
+them along one player. The
 menu also lists which controllers it can see. Controllers rumble when your
 wrestler gets hit (harder for slams).
 Change any key or button on the **Controls** screen in the menu. Changes are
@@ -715,7 +745,9 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | File | What it does |
 |---|---|
 | `scenes/menu.tscn` + `scripts/menu.gd` | The main menu and the Vs setup screen. |
-| `scripts/game_settings.gd` | Remembers the menu choices (mode, Human/CPU slots, stocks, which controller is which) between scenes. It's an autoload called `GameSettings`. |
+| `scripts/game_settings.gd` | Remembers the menu choices (mode, Human/CPU slots, stocks, which controller is which) between scenes. It's an autoload called `GameSettings`. It also makes Players 3 and 4's `p3_`/`p4_` controls (Player 2's controller buttons, on their own pads). |
+| `scripts/tournament.gd` | Tournament mode's bracket: the entrants, who plays who, who won, and each bout's lineup for `main.gd`. |
+| `scenes/bracket.tscn` + `scripts/bracket.gd` | The bracket screen between bouts, and the champion screen. |
 | `scenes/main.tscn` + `scripts/main.gd` | The match: ring and floor layout, HUD, countdown, KOs, the winner screen, and the Training mode bag and combo counter. |
 | `scripts/replay.gd` | Instant replay: records what the 3D views look like every frame (plus hit flashes and afterimages) and plays it back while the game is paused. |
 | `scripts/pause_menu.gd` | The pause menu: move list with animated hitbox previews (drawn straight from the move data in `wrestler.gd`), the hitbox toggle, and Training's weapon drops. |
@@ -837,7 +869,6 @@ time down at low and high %, mashing, elbow drops on a downed wrestler), rolling
 getting knocked over the top rope, and the winner screen, and prints PASS or FAIL for each.
 
 ## Good next steps
-0. **More humans:** players 3 and 4 are CPUs for now. Letting people play them means `p3_`/`p4_` actions in the Input Map and two more controllers.
 1. **Real pixel art:** draw your wrestlers over the placeholder sheets (same frame order), then add more frames for walk cycles and each throw.
 2. **More wrestlers:** give each one different `weight`, speed and a different `MOVES` table.
 3. **Top-rope moves:** let wrestlers climb the turnbuckles and dive off with a splash or a flying elbow.

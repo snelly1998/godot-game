@@ -1,5 +1,6 @@
 extends Control
-## Controls screen: rebind any key or controller button, for either player.
+## Controls screen: rebind any key or controller button, for any player.
+## Players 1 and 2 are on the first page, 3 and 4 on the second.
 ## Pick a box, then press the new key (keyboard column) or controller button
 ## (controller column). Esc cancels. Changes are saved straight away.
 
@@ -10,6 +11,9 @@ const ROW_H := 44.0
 var _buttons := {}          ## [slot, control, is_key] -> Button
 var _waiting: Array = []    ## The [slot, control, is_key] being rebound, or empty.
 var _hint: Label
+var _pages: Array[Control] = []   ## Players 1 & 2, then Players 3 & 4.
+var _firsts: Array[Button] = []   ## Each page's first box (for focus).
+var _page_button: Button
 
 
 func _ready() -> void:
@@ -17,40 +21,48 @@ func _ready() -> void:
 	title.position = Vector2(0, 16)
 	title.size = Vector2(1280, 50)
 	add_child(title)
-	var first: Button
-	for slot in 2:
-		var x := 60.0 + slot * 600.0
+	for page in 2:
+		var holder := Control.new()
+		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(holder)
+		_pages.append(holder)
+	for slot in GameSettings.PLAYERS:
+		var page := _pages[slot / 2]
+		var x := 60.0 + (slot % 2) * 600.0
 		var head := _label("Player %d" % (slot + 1), 24)
 		head.position = Vector2(x, 70)
 		head.size = Vector2(560, 30)
-		add_child(head)
+		page.add_child(head)
 		for col in 2:
 			var sub := _label("Keyboard" if col == 0 else "Controller", 16)
 			sub.modulate = Color(1, 1, 1, 0.6)
 			sub.position = Vector2(x + 170 + col * 200, 100)
 			sub.size = Vector2(190, 24)
-			add_child(sub)
+			page.add_child(sub)
 		var y := 128.0
 		for control in GameSettings.CONTROLS:
 			var name_label := _label(GameSettings.CONTROLS[control], 18)
 			name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			name_label.position = Vector2(x, y + 6)
 			name_label.size = Vector2(155, 30)
-			add_child(name_label)
+			page.add_child(name_label)
 			for col in 2:
 				var key := [slot, control, col == 0]
-				var b := _button("", _start_rebind.bind(key))
+				var b := _button("", _start_rebind.bind(key), page)
 				b.position = Vector2(x + 170 + col * 200, y)
 				b.size = Vector2(190, ROW_H - 6)
 				_buttons[key] = b
-				if first == null:
-					first = b
+				if _firsts.size() <= slot / 2:
+					_firsts.append(b)
 			y += ROW_H
+	_page_button = _button("Players 3 & 4", _flip_page)
+	_page_button.position = Vector2(220, 590)
+	_page_button.size = Vector2(270, 50)
 	var reset := _button("Reset to defaults", _reset)
-	reset.position = Vector2(360, 590)
+	reset.position = Vector2(505, 590)
 	reset.size = Vector2(270, 50)
 	var back := _button("Back", _back)
-	back.position = Vector2(650, 590)
+	back.position = Vector2(790, 590)
 	back.size = Vector2(270, 50)
 	_hint = _label("", 18)
 	_hint.modulate = Color(1, 1, 1, 0.7)
@@ -58,7 +70,19 @@ func _ready() -> void:
 	_hint.size = Vector2(1280, 30)
 	add_child(_hint)
 	_refresh()
-	first.grab_focus()
+	_show_page(0)
+
+
+func _show_page(n: int) -> void:
+	for i in _pages.size():
+		_pages[i].visible = i == n
+	_page_button.text = "Players 3 & 4" if n == 0 else "Players 1 & 2"
+	_refresh()
+	_firsts[n].grab_focus()
+
+
+func _flip_page() -> void:
+	_show_page(1 if _pages[0].visible else 0)
 
 
 func _input(event: InputEvent) -> void:
@@ -106,15 +130,16 @@ func _refresh() -> void:
 		var slot: int = key[0]
 		var control: String = key[1]
 		_buttons[key].text = GameSettings.key_names(slot, control) if key[2] else GameSettings.pad_names(slot, control)
-	_hint.text = "Pick a box, then press the new key or button. Up and down walk around the ring. Saved automatically."
+	_hint.text = "Pick a box, then press the new key or button. Up and down walk around the ring. Saved automatically." \
+			if _pages.is_empty() or _pages[0].visible else "Players 3 and 4 play on controllers 3 and 4 (no keys unless you set some). Saved automatically."
 
 
-func _button(text: String, action: Callable) -> Button:
+func _button(text: String, action: Callable, parent: Node = null) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.add_theme_font_size_override("font_size", 18)
 	b.pressed.connect(action)
-	add_child(b)
+	(parent if parent else self).add_child(b)
 	return b
 
 
