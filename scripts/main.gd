@@ -1037,8 +1037,16 @@ func _countdown() -> void:
 	if _wants_entrances():
 		entrance = Entrance.new(self)
 		add_child(entrance)
-		await entrance.run(wrestlers.duplicate())
+		var preview := _entrance_preview()
+		if preview:  # Create a Wrestler's "Watch entrance": just theirs, then back.
+			for w in wrestlers.slice(1):
+				w.state = Wrestler.State.OUT
+		await entrance.run(wrestlers.slice(0, 1) if preview else wrestlers.duplicate())
 		entrance = null
+		if preview:
+			get_node("/root/GameSettings").entrance_preview = false
+			get_tree().change_scene_to_file("res://scenes/creator.tscn")
+			return
 	for text in ["3", "2", "1"]:
 		_show_message(text)
 		await get_tree().create_timer(0.6, false).timeout
@@ -1056,9 +1064,18 @@ func _wants_entrances() -> bool:
 	var settings := get_node_or_null("/root/GameSettings")
 	if settings == null or story or _training or _no_ring():
 		return false
+	if _entrance_preview():
+		settings.entrance_pending = false
+		return true
 	var pending: bool = settings.entrance_pending
 	settings.entrance_pending = false
 	return pending and settings.entrances
+
+
+func _entrance_preview() -> bool:
+	var settings := get_node_or_null("/root/GameSettings")
+	return settings != null and settings.entrance_preview and not wrestlers.is_empty() \
+			and wrestlers[0].character == Roster.PREVIEW_ID
 
 
 func _process(delta: float) -> void:

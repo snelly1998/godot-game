@@ -143,7 +143,10 @@ func _ready() -> void:
 	_refresh_choices()
 	open("")
 	_show_tab(0)
-	_who_button.grab_focus()
+	if not GameSettings.creator_draft.is_empty():
+		_restore_draft()
+	else:
+		_who_button.grab_focus()
 	_show_hint()
 	Input.joy_connection_changed.connect(func(_id, _connected): _show_hint())
 	if _audio:
@@ -350,8 +353,13 @@ func _row_defs() -> Array:
 				["cycle", "Music", func(): return Roster.info(entry["theme"])["name"] + "'s theme", func(s): _step_theme(s)],
 				["cycle", "Style", func(): return Entrance.STYLES[e["style"]]["name"], func(s): _step_entrance("style", Entrance.STYLE_ORDER, s)],
 				["info", func(): return Entrance.STYLES[e["style"]]["desc"]],
+				["cycle", "Pyro", func(): return Entrance.PYRO_KINDS[e.get("fx", "")], func(s): _step_entrance("fx", Entrance.PYRO_KINDS.keys(), s)],
 				["cycle", "Pyro color", func(): return e["pyro"], func(s): _step_entrance("pyro", Entrance.PYRO_ORDER, s)],
+				["cycle", "Lights", func(): return Entrance.LIGHTS[e.get("lights", "")], func(s): _step_entrance("lights", Entrance.LIGHTS.keys(), s)],
+				["cycle", "Light color", func(): return _light_color_name(e.get("light", "")), func(s): _step_entrance("light", Entrance.LIGHT_COLORS, s)],
+				["cycle", "Into the ring", func(): return Entrance.WAYS_IN[e.get("way_in", "")], func(s): _step_entrance("way_in", Entrance.WAYS_IN.keys(), s)],
 				["cycle", "Ring pose", func(): return Entrance.POSES.get(e.get("pose", ""), "The style's own"), func(s): _step_entrance("pose", Entrance.POSES.keys(), s)],
+				["action", "Watch the entrance", _watch_entrance],
 			]
 
 
@@ -410,15 +418,16 @@ func _build_rows() -> void:
 					_name_edit = edit
 				elif def[2] == "tag":
 					_tag_edit = edit
-			"button":
+			"button", "action":  # An action doesn't change the wrestler.
 				var b := Button.new()
 				b.text = def[1]
 				name_label.text = ""
 				b.custom_minimum_size = Vector2(520, 42)
 				b.add_theme_font_size_override("font_size", 20)
 				b.pressed.connect(def[2])
-				b.pressed.connect(_changed)
-				b.pressed.connect(_refresh)
+				if kind == "button":
+					b.pressed.connect(_changed)
+					b.pressed.connect(_refresh)
 				row.add_child(b)
 			"cycle":
 				var b := _value_button(row, func(s: int):
@@ -924,6 +933,63 @@ func _step_theme(step: int) -> void:
 	entry["theme"] = list[posmod(list.find(entry["theme"]) + step, list.size())]
 	if _audio:
 		_audio.play_music("theme_" + entry["theme"], 0.3)
+
+
+func _light_color_name(v: String) -> String:
+	return {"": "White", "pyro": "Same as the pyro"}.get(v, v)
+
+
+## Play their entrance in the arena as it is now (saved or not), then come
+## back here. The editor is kept in GameSettings.creator_draft meanwhile.
+func _watch_entrance() -> void:
+	var e := make_entry()
+	var whole: Dictionary = Roster.info(editing).duplicate(true) if editing != "" else {}
+	if e.has("look"):
+		whole.erase("sheets")
+	whole.merge(e, true)
+	whole["of"] = editing
+	Roster.set_preview(whole)
+	GameSettings.creator_draft = {
+		"editing": editing, "entry": entry.duplicate(true), "look": look.duplicate(true), "build": build.duplicate(),
+		"tab": _tab, "unsaved": _unsaved, "look_changed": _look_changed, "stats_changed": _stats_changed,
+		"tag_auto": _tag_auto, "mode": GameSettings.mode, "match_type": GameSettings.match_type,
+		"slots": GameSettings.slots.duplicate(), "characters": GameSettings.characters.duplicate(),
+	}
+	GameSettings.mode = GameSettings.Mode.VS
+	GameSettings.match_type = "standard"
+	GameSettings.slots = ["Human", "CPU Easy", "Off", "Off"] as Array[String]
+	GameSettings.characters[0] = Roster.PREVIEW_ID
+	GameSettings.characters[1] = "duke" if editing == "hank" else "hank"  # Kept out of sight.
+	GameSettings.entrance_preview = true
+	if _audio:
+		_audio.play("ui_lock")
+	get_tree().change_scene_to_file("res://scenes/main.tscn")
+
+
+## Back from watching the entrance: everything as it was.
+func _restore_draft() -> void:
+	var d: Dictionary = GameSettings.creator_draft
+	GameSettings.creator_draft = {}
+	GameSettings.entrance_preview = false
+	Roster.set_preview({})
+	GameSettings.mode = d["mode"]
+	GameSettings.match_type = d["match_type"]
+	GameSettings.slots = d["slots"]
+	GameSettings.characters = d["characters"]
+	open(d["editing"])
+	entry = d["entry"]
+	look = d["look"]
+	build = d["build"]
+	_unsaved = d["unsaved"]
+	_look_changed = d["look_changed"]
+	_stats_changed = d["stats_changed"]
+	_tag_auto = d["tag_auto"]
+	_frames.clear()
+	_show_tab(d["tab"])
+	var rows := _row_controls()
+	if not rows.is_empty():
+		rows[-1].grab_focus()  # Back on "Watch the entrance".
+	_say("That's the entrance. Save to keep it." if _unsaved else "That's the entrance.")
 
 
 func _step_entrance(key: String, options: Array, step: int) -> void:
