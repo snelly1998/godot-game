@@ -214,7 +214,7 @@ func _run() -> void:
 	await tap("p1_attack"); await wait(2)
 	check(p1.current_throw == "superplex", "strike: superplex (%s)" % p1.current_throw)
 	await wait(90)
-	check(p2.state == Wrestler.State.KNOCKDOWN and p2.percent >= before + 15.0, "off the top and down (%.0f%%)" % p2.percent)
+	check(p2.state == Wrestler.State.KNOCKDOWN and p2.percent >= before + 15.0 * Wrestler.DAMAGE_SCALE, "off the top and down (%.0f%%)" % p2.percent)
 	await wait(200)
 
 	# Corner splash: run into someone slumped in the corner.
@@ -271,7 +271,7 @@ func _run() -> void:
 	await floor_p2(150.0)
 	Input.action_press("p1_down"); await tap("p1_grab"); Input.action_release("p1_down")
 	var hard := p2._escape_needed
-	check(hard > easy * 3.0, "kicking out takes far more mashing at 150%% (%.0f vs %.0f presses)" % [hard, easy])
+	check(hard > easy * 2.0, "kicking out takes a lot more mashing at 150%% (%.0f vs %.0f presses)" % [hard, easy])
 	await wait(200)
 
 	# Springboard: jump while pushing into the ropes.

@@ -85,7 +85,7 @@ func _run() -> void:
 	# Jab
 	await place(Vector2(600, 470), Vector2(650, 470))
 	await tap("p1_attack"); await wait(15)
-	check(p2.percent == 3.0, "jab adds 3%% (got %s)" % p2.percent)
+	check(is_equal_approx(p2.percent, 3.0 * Wrestler.DAMAGE_SCALE), "jab adds 3 x %.2f%% (got %s)" % [Wrestler.DAMAGE_SCALE, p2.percent])
 
 	# Shield blocks lariat
 	await place(Vector2(600, 470), Vector2(660, 470))
@@ -107,7 +107,7 @@ func _run() -> void:
 	for i in 30:
 		peak = min(peak, p2.global_position.y); await wait(1)
 	check(peak < 410, "opponent carried overhead (peak y %.0f)" % peak)
-	check(p2.percent == 11.0, "suplex adds 11%% (got %s)" % p2.percent)
+	check(is_equal_approx(p2.percent, 11.0 * Wrestler.DAMAGE_SCALE), "suplex adds 11 x %.2f%% (got %s)" % [Wrestler.DAMAGE_SCALE, p2.percent])
 	check(p2.global_position.x < p1.global_position.x, "suplexed behind P1")
 
 	# Suplex leaves them lying face up
@@ -308,7 +308,7 @@ func _run() -> void:
 	check(p1.current_throw == "falling_powerbomb", "landing without picking a throw = powerbomb (%s)" % p1.current_throw)
 	n = 0
 	while p2.state != Wrestler.State.KNOCKDOWN and n < 60: await wait(1); n += 1
-	check(p2.state == Wrestler.State.KNOCKDOWN and p2.percent >= 14.0, "powerbomb slams them into the canvas (%s%%)" % p2.percent)
+	check(p2.state == Wrestler.State.KNOCKDOWN and p2.percent >= 14.0 * Wrestler.DAMAGE_SCALE, "powerbomb slams them into the canvas (%s%%)" % p2.percent)
 	await wait(150)
 	await place(Vector2(600, 470), Vector2(650, 470))
 	p2.percent = 50.0
