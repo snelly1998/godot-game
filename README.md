@@ -377,8 +377,11 @@ and right.
 - The ring sits on a **ringside floor**, so you can fight outside the ring too.
 - Two **announce tables** sit at ringside: a long one in front of the ring and
   one on the left. Jump up and stand on them. Slam someone onto one (or knock
-  them flat on it), slam them on the floor right beside one, or Irish whip
-  them into one, and they go **through the announce table**: big damage and
+  them flat on it), or slam them on the floor right beside one, and they go
+  **through the announce table**. **Irish whip** someone into an announce table
+  (or a table standing on the floor) and they're laid out on top of it: hit
+  them with a **leg drop** or an **elbow drop** (Down + Heavy or Down + Attack
+  in the air), or dive on them, and they go through it. Big damage and
   a long time in the wreckage, and the table's gone for the rest of the match.
   Jump back up onto the apron to get back in.
 - **Double-tap left or right to run.** Run into the ropes and you bounce off at
