@@ -2,7 +2,7 @@ class_name SpriteMaker
 extends RefCounted
 ## Draws a wrestler's sprite sheet in the game, from a look (colors, hair,
 ## mask, outfit...). Create a Wrestler uses it, so a made-up wrestler gets a
-## full 159-frame sheet like the built-in ones.
+## full 164-frame sheet like the built-in ones.
 ##
 ## This is the same drawing code as tools/gen_sprites.py, line for line, and
 ## the poses come from the file it writes (art/poses.json). The built-in
@@ -19,7 +19,7 @@ extends RefCounted
 ##                   mask_trim, cuffs, jacket, tie, pants (true), eyebrow (true),
 ##                   tattoos (sleeves of ink), chest_tattoo,
 ##                   and props shown in some finishers: cans, snake, snake_mark,
-##                   sock, guitar.
+##                   sock, guitar, worms, sledge. paint (face paint), eye_paint.
 
 const POSES_FILE := "res://art/poses.json"
 const LOOKS_FILE := "res://art/looks.json"
@@ -207,7 +207,7 @@ static func _draw(p: Dictionary, sheet_look: Dictionary) -> Image:
 	var leg := trunks if look.get("pants") else skin
 	_seg(img, fhip, fkn, 5, leg); _seg(img, fkn, fft, 5, leg); _seg(img, _mid(fkn, fft), fft, 5, boots)
 	_seg(img, fhip, _part(fhip, fkn, 0.3), 5, trunks)
-	_disc(img, head.x, head.y, 4.6, _c(mask) if mask else skin)
+	_disc(img, head.x, head.y, 4.6, _c(mask) if mask else (_c(look["paint"]) if look.get("paint") else skin))  # paint: face paint
 	var eye = p.get("eye", [2, -1])
 	var pose_hair: String = p.get("hair", "top")
 	var upright := pose_hair == "top"   # Standing poses: the face looks right, the top of the head is up.
@@ -264,8 +264,12 @@ static func _draw(p: Dictionary, sheet_look: Dictionary) -> Image:
 				cells = top if style == "top" else (back if style == "sides" else top + back)
 			for c in cells:
 				px.call(c.x, c.y, hair_col, not (style in ["sides", "pompadour"]) or c.y > -5)
+		if eye and upright and look.get("eye_paint"):  # Painted around the eye, the eye itself white.
+			for dx in [-1, 0, 1, 2]:
+				for dy in [-1, 0, 1]:
+					px.call(int(eye[0]) + dx, int(eye[1]) + dy, _c(look["eye_paint"]), true)
 		if eye:
-			px.call(int(eye[0]), int(eye[1]), outline_col)
+			px.call(int(eye[0]), int(eye[1]), white if upright and look.get("eye_paint") else outline_col)
 		if upright and eye:
 			var ex: int = int(eye[0]); var ey: int = int(eye[1])
 			if look.get("eyebrow"):  # One eyebrow raised high.
@@ -338,6 +342,24 @@ static func _draw(p: Dictionary, sheet_look: Dictionary) -> Image:
 			_seg(img, fha, Vector2(42, 20), 2, wood)
 			for xy in [Vector2i(43, 15), Vector2i(45, 18), Vector2i(41, 13), Vector2i(46, 22), Vector2i(44, 25), Vector2i(40, 17), Vector2i(47, 16)]:
 				img.set_pixel(xy.x, xy.y, body)
+	if prop == "water":  # A spray of water up into the lights.
+		for xy in [Vector2i(25, 5), Vector2i(27, 3), Vector2i(29, 2), Vector2i(31, 2), Vector2i(33, 3), Vector2i(26, 2),
+				Vector2i(28, 0), Vector2i(30, 0), Vector2i(32, 1), Vector2i(35, 4)]:
+			img.set_pixel(xy.x, xy.y, Color8(180, 220, 255))
+	if prop == "sledge" and look.get("sledge"):  # A sledgehammer, carrying on from the forearm.
+		var d := (fha - fel).length()
+		if d == 0.0:
+			d = 1.0
+		var tip := Vector2(fha.x + (fha.x - fel.x) / d * 10, fha.y + (fha.y - fel.y) / d * 10)
+		_seg(img, fha, tip, 2, Color8(110, 75, 45))
+		_disc(img, tip.x, tip.y, 2.6, _c(look["sledge"]))
+	if prop == "worms" and look.get("worms"):  # Worms wriggling out of each fist.
+		var worm := _c(look["worms"])
+		var bits := [Vector2i(-1, 1), Vector2i(0, 2), Vector2i(1, 1), Vector2i(0, 3), Vector2i(-1, 4), Vector2i(1, 4), Vector2i(2, 3)]
+		for k in 2:
+			var h: Vector2 = fha if k == 0 else bha
+			for i in range(k, bits.size(), 1 + k):
+				_put(img, int(h.x + bits[i].x), int(h.y + bits[i].y), worm)
 	if prop == "sock" and look.get("sock"):  # A grubby sock puppet on the hand.
 		_disc(img, fha.x + 1, fha.y, 2.8, _c(look["sock"]))
 		_put(img, int(fha.x + 2), int(fha.y - 1), outline_col)

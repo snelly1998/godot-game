@@ -24,6 +24,11 @@ const CATCHPHRASES := {
 	"brent": ["EXCELLENCE OF EXECUTION"],
 	"spike": ["BEST IN THE WORLD", "GO TO SLEEP"],
 	"bjorn": ["SUPLEX CITY", "HERE COMES THE PAIN"],
+	"creeper": ["COMING TO GET YA!"],
+	"sarge": ["DROP AND GIVE ME 20!"],
+	"vance": ["RKO!", "OUTTA NOWHERE!"],
+	"hunter": ["TIME TO PLAY THE GAME", "KING OF KINGS"],
+	"glitter": ["THE BIZARRE ONE"],
 }
 const CHEERS := ["THIS IS AWESOME!", "LET'S GO!", "1... 2... 3!", "HI MOM!"]
 ## Board color, text color.

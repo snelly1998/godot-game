@@ -28,6 +28,12 @@ distorted power-chord guitar, bass, drums, brass, trumpet, nylon guitar,
   theme_johnny.ogg   Jukebox Johnny: a hip-shaking 50s rockabilly shuffle
   theme_spike.ogg    Second City Spike: fast, snarling punk-metal with a chugging riff
   theme_bjorn.ogg    Bjorn the Beast: a slow, pounding industrial stomp in drop D
+  theme_creeper.ogg  The Creeper: a creeping swamp-blues stomp, organ and toms
+  theme_sarge.ogg    Sgt. Smash: a marching snare and brass call to arms
+  theme_vance.ogg    Vance the Viper: a dark, slinky minor-key groove
+  theme_wildfire.ogg The Wildfire Warrior: frantic, full-speed guitar rock
+  theme_hunter.ogg   Hunter Kingsley: a heavy, swaggering hard-rock riff
+  theme_glitter.ogg  Glitterdust: a slow, glamorous, theatrical waltz on organ and strings
   theme_menu.ogg     Main menu: upbeat driving rock
 """
 
@@ -941,6 +947,116 @@ def theme_bjorn():
     return s.render(0.75)
 
 
+def theme_creeper():
+    """A creeping swamp-blues stomp in E minor: low organ, toms and a dirty slide riff."""
+    seed(24)
+    s = Song(76, 8)
+    for bar in range(8):
+        root = ["E2", "E2", "G2", "E2", "E2", "E2", "A2", "B2"][bar]
+        s.put("organ", organ([hz(root), hz(midi(root) + 7 - 12 + 12), hz(midi(root) + 12)], s.beats(4)), bar, 0, 0.35, send=0.4)
+        for b in (0, 1.5, 2, 3.5):
+            s.put("tom", tom(95 if b in (0, 2) else 130), bar, b, 0.7, send=0.3)
+        for b, ln, off in [(0, 1, 0), (1, 0.5, 3), (1.5, 0.5, 5), (2, 1.5, 6), (3.5, 0.5, 5)]:
+            s.put("gtr", guitar([hz(midi(root) + 12 + off)], s.beats(ln), gain_drive=6.0, bright=0.6), bar, b, 0.4, pan=-0.3, send=0.35)
+    drum_beat(s, 8, [0, 2], [3], hats=1.0, hat_gain=0.12, crash_on=(0,))
+    return s.render(0.75)
+
+
+def theme_sarge():
+    """A marching call to arms in Bb: snare rolls, a brass bugle line and a stomping beat."""
+    seed(25)
+    s = Song(116, 8)
+    for bar in range(8):
+        for b in (0, 1, 2, 3):
+            s.put("kick", kick(1.2), bar, b, 0.8)
+        for b in (0, 0.25, 0.5, 0.75, 1.5, 2, 2.25, 2.5, 2.75, 3.5):
+            s.put("snare", snare(210, 1.0, 0.08), bar, b, 0.35 if b % 1 else 0.55, send=0.15)
+        root = ["Bb2", "Bb2", "F2", "Bb2"][bar % 4]
+        s.put("brass", brass([hz(root), hz(midi(root) + 7), hz(midi(root) + 12)], s.beats(4), 0.8), bar, 0, 0.45, send=0.3)
+    bugle = [(0, 0, 0.5, "F4"), (0, 0.5, 0.5, "Bb4"), (0, 1, 1, "D5"), (0, 2, 2, "F5"), (1, 0, 1, "D5"), (1, 1, 1, "Bb4"),
+             (1, 2, 2, "F4"), (2, 0, 0.5, "F4"), (2, 0.5, 0.5, "Bb4"), (2, 1, 1, "D5"), (2, 2, 1, "F5"), (2, 3, 1, "G5"),
+             (3, 0, 4, "F5")]
+    for start in (0, 4):
+        for bo, b, ln, note in bugle:
+            s.put("trumpet", trumpet(hz(note), s.beats(ln)), start + bo, b, 0.4, pan=0.2, send=0.3)
+    return s.render(0.6)
+
+
+def theme_vance():
+    """A dark, slinky minor-key groove in D minor: muted guitar, deep bass and a slow build."""
+    seed(26)
+    s = Song(96, 8)
+    prog = ["D2", "D2", "Bb1", "C2"]
+    for bar in range(8):
+        root = prog[bar % 4]
+        for b in (0, 0.75, 1.5, 2.5, 3, 3.5):
+            s.put("bass", bass(hz(root), s.beats(0.4), 0.8), bar, b, 0.8)
+        for b in (0.5, 1.5, 2.5, 3.5):
+            s.put("gtr", guitar([hz(midi(root) + 24), hz(midi(root) + 27)], s.beats(0.3), mute=True, gain_drive=4.0),
+                  bar, b, 0.35, pan=-0.4, send=0.3)
+        if bar >= 4:
+            s.put("gtrR", guitar(power(midi(root) + 12), s.beats(3.8), gain_drive=10.0), bar, 0, 0.45, pan=0.5, send=0.2)
+    drum_beat(s, 8, [0, 1.75, 2.5], [1, 3], hats=0.5, hat_gain=0.15, crash_on=(4,))
+    return s.render(0.6)
+
+
+def theme_wildfire():
+    """Frantic, full-speed guitar rock in A: a galloping riff and a screaming lead."""
+    seed(27)
+    s = Song(200, 8)
+    for bar in range(8):
+        root = ["A2", "A2", "F2", "G2"][bar % 4]
+        for b in [0, 0.5, 0.75, 1, 1.5, 1.75, 2, 2.5, 2.75, 3, 3.5, 3.75]:  # Gallop.
+            g = guitar(power(midi(root)), s.beats(0.3), mute=b % 0.5 != 0, gain_drive=11.0)
+            s.put("gtrL", g, bar, b, 0.6, pan=-0.6, send=0.08)
+            s.put("gtrR", g, bar, b + 0.01, 0.6, pan=0.6, send=0.08)
+            s.put("bass", bass(hz(midi(root) - 12), s.beats(0.3)), bar, b, 0.7)
+    drum_beat(s, 8, [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5], [1, 3], hats=0.5, hat_gain=0.2, crash_on=(0, 2, 4, 6))
+    mel = [(4, 0, 2, "E5"), (4, 2, 2, "A5"), (5, 0, 2, "F5"), (5, 2, 2, "C5"), (6, 0, 2, "D5"), (6, 2, 2, "G5"),
+           (7, 0, 4, "A5")]
+    for bar, b, ln, note in mel:
+        s.put("lead", lead(hz(note), s.beats(ln), 0.012, drive_=6.0), bar, b, 0.4, send=0.35)
+    fill(s, 7)
+    return s.render(0.6)
+
+
+def theme_hunter():
+    """A heavy, swaggering hard-rock riff in E: big, slow and sure of itself."""
+    seed(28)
+    s = Song(100, 8)
+    riff = [(0, 1, "E2"), (1, 0.5, "G2"), (1.5, 0.5, "E2"), (2, 1, "A2"), (3, 0.5, "G2"), (3.5, 0.5, "D2")]
+    for bar in range(8):
+        for b, ln, note in riff:
+            g = guitar(power(midi(note)), s.beats(ln) * 0.95, gain_drive=10.0, bright=0.85)
+            s.put("gtrL", g, bar, b, 0.75, pan=-0.6, send=0.12)
+            s.put("gtrR", g, bar, b + 0.012, 0.75, pan=0.6, send=0.12)
+            s.put("bass", bass(hz(note), s.beats(ln) * 0.95), bar, b, 0.8)
+    drum_beat(s, 8, [0, 2, 2.5], [1, 3], hats=0.5, hat_gain=0.2, crash_on=(0, 4))
+    for bar in (4, 6):
+        s.put("organ", organ([hz("E3"), hz("B3"), hz("E4")], s.beats(8)), bar, 0, 0.3, send=0.4)
+    fill(s, 7)
+    return s.render(0.65)
+
+
+def theme_glitter():
+    """A slow, glamorous waltz in A minor: organ, strings and a music-box lead."""
+    seed(29)
+    s = Song(84, 16, beats_per_bar=3)
+    prog = ["A2", "A2", "D3", "D3", "E2", "E2", "A2", "A2"]
+    for bar in range(16):
+        root = prog[bar % 8]
+        m = midi(root)
+        s.put("bass", bass(hz(m), s.beats(1)), bar, 0, 0.6)
+        for b in (1, 2):
+            s.put("organ", organ([hz(m + 12), hz(m + 15), hz(m + 19)], s.beats(0.9)), bar, b, 0.25, send=0.3)
+        s.put("strings", strings([hz(m + 12), hz(m + 19)], s.beats(3)), bar, 0, 0.25, send=0.45)
+    mel = ["E5", "C5", "A4", "F5", "D5", "A4", "E5", "B4", "G#4", "A4", "C5", "E5"]
+    for i, note in enumerate(mel):
+        bar = 4 + i
+        s.put("lead", lead(hz(note), s.beats(2), 0.004, kind="tri", drive_=1.0), bar, 0, 0.35, pan=0.2, send=0.5)
+    return s.render(0.7)
+
+
 def main():
     import sys
     songs = {"theme_hank": theme_hank, "theme_duke": theme_duke, "theme_rayo": theme_rayo,
@@ -950,7 +1066,9 @@ def main():
              "theme_santos": theme_santos, "theme_hustle": theme_hustle, "theme_ronan": theme_ronan,
              "theme_hayden": theme_hayden, "theme_mcmann": theme_mcmann, "theme_shay": theme_shay,
              "theme_brent": theme_brent, "theme_johnny": theme_johnny,
-             "theme_spike": theme_spike, "theme_bjorn": theme_bjorn,
+             "theme_spike": theme_spike, "theme_bjorn": theme_bjorn, "theme_creeper": theme_creeper,
+             "theme_sarge": theme_sarge, "theme_vance": theme_vance, "theme_wildfire": theme_wildfire,
+             "theme_hunter": theme_hunter, "theme_glitter": theme_glitter,
              "theme_menu": theme_menu}
     only = sys.argv[1:]
     for name, fn in songs.items():

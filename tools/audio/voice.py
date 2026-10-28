@@ -51,6 +51,12 @@ LINES = {
     "name_johnny": ("Jukebox... Johnny!", 0.75),
     "name_spike": ("Second City... Spike!", 0.75),
     "name_bjorn": ("Byorn... the Beast!", 0.72),  # Spelled the way it sounds.
+    "name_creeper": ("The... Creeper!", 0.7),
+    "name_sarge": ("Sergeant... Smash!", 0.75),
+    "name_vance": ("Vance... the Viper!", 0.75),
+    "name_wildfire": ("The Wildfire... Warrior!", 0.75),
+    "name_hunter": ("Hunter... Kingsley!", 0.75),
+    "name_glitter": ("Glitter... dust!", 0.72),
     "versus": ("Versus!", 0.8),
     "ko_1": ("Knockout!", 0.85),
     "ko_2": ("Outta here!", 0.85),

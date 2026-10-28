@@ -2,7 +2,7 @@ class_name Roster
 extends RefCounted
 ## The wrestlers you can pick on the character select screen. Each one is
 ## plain data: the sprite sheets, a few stats, and the moves they're best at.
-## To add a wrestler, draw a sheet (same 159-frame layout as art/wrestler_p1.png)
+## To add a wrestler, draw a sheet (same 164-frame layout as art/wrestler_p1.png)
 ## and add an entry here.
 ##
 ##  sheets      - main look, then an alternate color used in mirror matches
@@ -250,10 +250,71 @@ const WRESTLERS := {
 		"best": "German Suplex, every throw, Spear", "scale": 1.12, "body": 1.06,
 		"signature": "signature_belly_to_belly", "signature_name": "OVERHEAD BELLY-TO-BELLY", "finisher": "beast_f5",
 	},
+	"creeper": {
+		"name": "The Creeper", "tag": "CREEPER",
+		"align": "face",
+		"bio": "Red and gold face paint, a fistful of worms, and he's coming to get ya.",
+		"sheets": ["res://art/creeper_a.png", "res://art/creeper_b.png"],
+		"weight": 1.12, "speed": 0.94, "jump": 0.96, "jumps": 2, "power": 1.08,
+		"favorites": {"headbutt": 1.3, "stomp": 1.2, "throws": 1.15},
+		"best": "Headbutt, Stomp, every throw", "scale": 1.06,
+		"signature": "signature_club", "signature_name": "CLUBBING BLOW", "finisher": "pumphandle_fallaway",
+	},
+	"sarge": {
+		"name": "Sgt. Smash", "tag": "SARGE",
+		"align": "heel",
+		"bio": "A drill sergeant in a campaign hat. Barks orders, lays in the Sarge Cannon, then the Cobra Clutch.",
+		"sheets": ["res://art/sarge_a.png", "res://art/sarge_b.png"],
+		"weight": 1.15, "speed": 0.9, "jump": 0.92, "jumps": 2, "power": 1.08,
+		"favorites": {"running_lariat": 1.35, "lariat": 1.25, "jab": 1.2},
+		"best": "Running Lariat, Lariat, Jab", "scale": 1.06,
+		"signature": "signature_sarge_cannon", "signature_name": "SARGE CANNON", "finisher": "cobra_clutch_finish",
+		"hold": "cobra_clutch",
+	},
+	"vance": {
+		"name": "Vance the Viper", "tag": "VANCE",
+		"align": "heel",
+		"bio": "The apex predator. Stalks you, coils, and strikes out of nowhere.",
+		"sheets": ["res://art/vance_a.png", "res://art/vance_b.png"],
+		"weight": 1.02, "speed": 1.04, "jump": 1.02, "jumps": 2, "power": 1.04,
+		"favorites": {"ddt": 1.4, "big_boot": 1.25, "stomp": 1.25},
+		"best": "DDT, Big Boot (the punt), Stomp", "scale": 1.02,
+		"signature": "signature_punt", "signature_name": "THE PUNT", "finisher": "viper_rko",
+	},
+	"wildfire": {
+		"name": "The Wildfire Warrior", "tag": "WILDFIRE",
+		"align": "face",
+		"bio": "Face paint, tassels and pure intensity. Sprints to the ring and shakes the ropes.",
+		"sheets": ["res://art/wildfire_a.png", "res://art/wildfire_b.png"],
+		"weight": 1.12, "speed": 1.12, "jump": 1.0, "jumps": 2, "power": 1.1,
+		"favorites": {"running_lariat": 1.3, "gorilla_press": 1.4, "throws": 1.15},
+		"best": "Running Lariat, Gorilla Press, every throw", "scale": 1.08,
+		"signature": "signature_wild_clothesline", "signature_name": "RUNNING CLOTHESLINE", "finisher": "press_and_splash",
+	},
+	"hunter": {
+		"name": "Hunter Kingsley", "tag": "HUNTER",
+		"align": "heel",
+		"bio": "The king of kings. Spits water into the lights, carries a sledgehammer, and ends it with the Pedigree.",
+		"sheets": ["res://art/hunter_a.png", "res://art/hunter_b.png"],
+		"weight": 1.1, "speed": 1.0, "jump": 0.98, "jumps": 2, "power": 1.1,
+		"favorites": {"rising_knee": 1.3, "chair_shot": 1.35, "jab": 1.2},
+		"best": "Rising Knee, Chair Shot, Jab", "scale": 1.06,
+		"signature": "signature_spinebuster", "signature_name": "SPINEBUSTER", "finisher": "pedigree",
+	},
+	"glitter": {
+		"name": "Glitterdust", "tag": "GLITTER",
+		"align": "face",
+		"bio": "Gold from head to toe. Bizarre, theatrical, and the Curtain Call.",
+		"sheets": ["res://art/glitter_a.png", "res://art/glitter_b.png"],
+		"weight": 0.98, "speed": 1.0, "jump": 1.0, "jumps": 2, "power": 1.0,
+		"favorites": {"uppercut": 1.3, "ddt": 1.25, "jab": 1.15},
+		"best": "Uppercut, DDT (the bulldog), Jab", "scale": 1.0,
+		"signature": "signature_bulldog", "signature_name": "RUNNING BULLDOG", "finisher": "curtain_call",
+	},
 }
 const ORDER := ["hank", "duke", "rayo", "boulder", "colossus", "jacques", "clover", "silas", "clint", "digger",
 		"rex", "mangler", "santos", "hayden", "brent", "hustle", "ronan", "mcmann", "shay", "johnny",
-		"spike", "bjorn"]
+		"spike", "bjorn", "creeper", "sarge", "vance", "wildfire", "hunter", "glitter"]
 
 
 ## Make `w` into wrestler `id`. `alt` picks the alternate colors.
