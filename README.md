@@ -598,6 +598,24 @@ constants near the top of `wrestler.gd`.
 breaks, that wrestler is dizzy for 2 seconds. So the rock-paper-scissors is:
 strikes beat grabs (they're faster), shields beat strikes, grabs beat shields.
 
+## Match rating
+Every match (not Training) gets a star rating, 0 to 5 in quarter stars, shown
+in the top-right corner as it goes. It only ever goes up. Points come from:
+
+- **Variety:** each new move is worth a lot; landing the same one again is
+  worth less every time. Big slams and throws count extra.
+- **Near falls:** a kick-out is worth more the later the count, and kicking
+  out of a finisher is the biggest pop there is.
+- **Reversals, comebacks, rope breaks, signatures and finishers.**
+- **Spots:** high flying, tables, announce tables, the cage and the Cell.
+
+Stars come slower near the top, so five stars takes a real match. When it
+ends, a card shows the final rating and the best moments. The final rating
+also looks at how even it was: an even fight gets a quarter star more, a
+squash loses half a star. During a match there are no control reminders on
+screen (the pause menu's move list has them); Steel Cage, Hell in a Cell,
+Backstage and story fights show one line on how to win for a few seconds.
+
 ## Sound
 Everything you hear was made for this game by the scripts in `tools/audio/`,
 so it's all original and free to change.
@@ -683,6 +701,7 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `tools/gen_sprites.py` | The Python script that drew the placeholder art (optional). |
 | `tools/gen_weapons.py` | Draws the backstage weapon sprites (pipe, kendo stick, trash can, extinguisher). |
 | `scripts/audio.gd` | All the sound: effects, crowd, announcer, music and volume buses. It's an autoload called `Audio`. Menu buttons click on their own. |
+| `scripts/match_rating.gd` | The star rating: listens to the wrestlers' signals, draws the stars in the corner and the final card. `main.gd` adds one. |
 | `scripts/match_audio.gd` | Listens to a match (wrestler signals, plus watching their states) and decides what to play and how excited the crowd is. `main.gd` adds one. |
 | `audio/` + `tools/audio/` | The sound files, and the Python scripts that generated them. |
 | `tests/sim_test.gd` | An automated test that plays a few moves and checks the results (see below). |
@@ -754,6 +773,7 @@ godot --headless -s tests/finisher_test.gd
 godot --headless --fixed-fps 60 -s tests/match_types_test.gd
 godot --headless --fixed-fps 60 -s tests/arena_test.gd
 godot --headless --fixed-fps 60 -s tests/story_test.gd
+godot --headless --fixed-fps 60 -s tests/rating_test.gd
 godot --headless --fixed-fps 60 -s tests/story_chapters_test.gd
 godot --headless --fixed-fps 60 -s tests/story_timing.gd
 godot --headless --fixed-fps 60 -s tests/story_unlock_test.gd
