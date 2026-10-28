@@ -450,11 +450,15 @@ Each player has a **meter** under their stocks. It fills as you deal damage
 
 1. **Meter full:** **heavy** on the ground does your **signature** (Hurricane
    Boot, Dazzle Elbow, Rayo Rocket or Boulder Spear). That spends the meter.
-2. **Land the signature** (not blocked) and your **finisher** is ready for 6
-   seconds. The HUD says "FINISHER!" with your button.
-3. **Finisher button** (Y on a pad, R / Numpad 5 for the keyboards) next to
-   them, or while holding them: the finisher. It can't be blocked or escaped,
-   works on someone shielding, dizzy or lying down, and plays as its own
+2. **Land the signature** (not blocked) and you've **earned a finisher**. It
+   stays until you use it (or lose a stock). The HUD says "FINISHER!" with
+   your button.
+3. **Finisher button** (Y on a pad, R / Numpad 5 for the keyboards) throws a
+   quick, telegraphed **finisher strike**. It's not an auto hit: they have to
+   be in reach (about a lariat's range) and it has to connect. Whiff it, or
+   hit a shield, and the finisher is gone ("MISSED!"). You can also press it
+   while holding someone. Once it connects there's no escape, and it plays
+   as its own
    show: a freeze-frame and flash as it starts, the house lights go down
    with one spotlight on the ring, cameras flash in the crowd, the camera
    swings round to a low angle, slow motion at the top of every leap, and a

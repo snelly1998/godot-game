@@ -51,7 +51,8 @@ signal through_shed_door     ## Satan's Shed: in or out of the door.
 signal fell_from_shed(thrown: bool, through_roof: bool)  ## Satan's Shed: came down from the roof, the hard way (or not).
 # For the HUD, the crowd and sound effects:
 signal meter_changed(meter: float)          ## 0 to METER_MAX.
-signal signature_landed(move_name: String)  ## Our finisher is now ready for a few seconds.
+signal signature_landed(move_name: String)  ## We've earned a finisher (it stays until we use it).
+signal finisher_missed                       ## Threw the finisher and didn't connect (or got blocked).
 signal finisher_ready_changed(ready: bool)
 signal finisher_started(move_name: String)
 signal finisher_impact(move_name: String)   ## The moment it lands.
@@ -493,7 +494,8 @@ var signature: String = "signature_boot"         ## Set by Roster.apply().
 var signature_name: String = "SIGNATURE BOOT"
 var finisher: String = "boulder_slam"            ## A key of Finishers.TIMELINES.
 var pose_override: String = ""        ## Set during a finisher: the frame to show (WrestlerView).
-var _finisher_ready_left: float = 0.0
+var _finisher_whiff_told: bool = false
+var has_finisher: bool = false        ## Landed our signature: the finisher button throws the finisher.
 var _cinematic: Dictionary = {}       ## The finisher we're doing (or getting).
 var _cinematic_time: float = 0.0
 var _cinematic_anchor := Vector2.ZERO
@@ -1421,6 +1423,7 @@ func _start_move(move_name: String) -> void:
 	_move_time = 0.0
 	_move_connected = false
 	_hit_ladder = false
+	_finisher_whiff_told = false
 
 	# Let the player turn around as they start a move (not mid-run).
 	var dir := _input_dir()
@@ -1455,7 +1458,11 @@ func _state_attack(delta: float) -> void:
 		hitbox_shape.position = chair_center()  # The chair is the hitbox.
 	if is_hitbox_active() and not _move_connected:
 		_check_hitbox()
-	if _move_time >= active_end + float(_move["recovery"]):
+	if _move_time >= active_end and current_move == "finisher_strike" and not _finisher_whiff_told:
+		_finisher_whiff_told = true
+		if not (_move_connected and state == State.FINISHER):
+			finisher_missed.emit()  # Whiffed or blocked: it's gone.
+	if state == State.ATTACK and _move_time >= active_end + float(_move["recovery"]):
 		state = State.NORMAL
 
 
@@ -1541,6 +1548,15 @@ func _check_hitbox() -> void:
 			continue  # No hitting your own tag partner.
 		if absf(target.depth - depth) > HIT_DEPTH:
 			continue  # Lined up sideways, but they're in front of or behind us.
+		if current_move == "finisher_strike":
+			# The finisher only happens if this connects. A shield stops it cold.
+			if target.state == State.SHIELD:
+				target.receive_hit(_move, self)
+				_move_connected = true
+			elif target.can_be_finished():
+				_move_connected = true
+				_start_finisher(target)
+			return
 		if _move["type"] == "grab":
 			if target.can_be_grabbed():
 				_start_holding(target)
@@ -1556,7 +1572,7 @@ func _check_hitbox() -> void:
 				_hitlag_left = HITLAG + float(move["damage"]) * HITLAG_PER_DAMAGE
 				_move_connected = true
 				if SIGNATURES.has(current_move) and target.state != State.SHIELD:
-					_finisher_ready_left = FINISHER_WINDOW
+					has_finisher = true
 					signature_landed.emit(signature_name)
 					finisher_ready_changed.emit(true)
 				if current_move == "chair_shot" and item:
@@ -1698,8 +1714,14 @@ const SIGNATURES := {
 const METER_MAX := 100.0
 const METER_PER_DAMAGE_DEALT := 1.0
 const METER_PER_DAMAGE_TAKEN := 0.6
-const FINISHER_WINDOW := 6.0          ## Seconds to use the finisher after landing the signature.
-const FINISHER_RANGE := 120.0         ## How close they need to be.
+const FINISHER_RANGE := 90.0          ## The finisher strike's reach (it has to connect).
+## Finisher button with a finisher banked: a quick, telegraphed strike. Only
+## if it connects does the finisher play; whiff it or get blocked and it's gone.
+const FINISHER_STRIKE := {
+	"type": "strike", "startup": 0.16, "active": 0.14, "recovery": 0.45,
+	"damage": 3.0, "base_knockback": 120.0, "knockback_growth": 0.5, "angle": 30.0,
+	"hitbox_offset": Vector2(46, -62), "hitbox_size": Vector2(64, 56), "lunge": 260.0,
+}
 const PIN_RANGE := 90.0               ## How close to a downed opponent to pin or submit them.
 const PIN_COUNT_TIME := 0.85          ## Seconds per count of the 3-count.
 const PIN_ESCAPE := 4.0               ## Presses to kick out at 0%...
@@ -1719,6 +1741,8 @@ const GROUND_HOLD_LOCK := 0.15        ## Seconds after taking the hold before we
 
 ## A move's numbers, from MOVES or SIGNATURES.
 static func move_data(move_name: String) -> Dictionary:
+	if move_name == "finisher_strike":
+		return FINISHER_STRIKE
 	return SIGNATURES[move_name] if SIGNATURES.has(move_name) else MOVES[move_name]
 
 
@@ -1729,36 +1753,30 @@ func set_meter(value: float) -> void:
 		meter_changed.emit(meter)
 
 
-## Landed our signature a moment ago: the finisher button does the finisher.
+## Landed our signature: the finisher button throws the finisher strike.
 func finisher_ready() -> bool:
-	return _finisher_ready_left > 0.0
+	return has_finisher
 
 
-## Seconds left to use the finisher (0 if it isn't ready).
-func finisher_time_left() -> float:
-	return maxf(_finisher_ready_left, 0.0)
-
-
-## Finisher button with the finisher ready: it works on anyone close enough,
-## shielding, lying down or dizzy. It can't be blocked.
+## Finisher button with a finisher banked: throw the strike. It's spent
+## either way; it plays only if the strike connects (see _check_hitbox).
 func _try_finisher() -> void:
-	var best: Wrestler = null
-	var best_d := FINISHER_RANGE
-	for o in foes():
-		if o.state == State.GRABBED or o.state == State.GETUP or absf(o.global_position.y - global_position.y) > 40.0 \
-				or absf(o.depth - depth) > HIT_DEPTH * 1.5:
-			continue
-		var d := absf(o.global_position.x - global_position.x)
-		if d <= best_d:
-			best = o
-			best_d = d
-	if best:
-		_start_finisher(best)
+	has_finisher = false
+	finisher_ready_changed.emit(false)
+	_start_move("finisher_strike")
+
+
+## Can our finisher strike start the show on them? Not someone who's already
+## in one, pinned, held by someone else or just respawned.
+func can_be_finished() -> bool:
+	return _invincible_left <= 0.0 and not state in [State.RESPAWNING, State.OUT, State.APRON, State.GRABBED,
+			State.FINISHER, State.FINISHED, State.PINNING, State.PINNED, State.SUBMITTING, State.SUBMITTED]
 
 
 func _start_finisher(target: Wrestler) -> void:
-	_finisher_ready_left = 0.0
-	finisher_ready_changed.emit(false)
+	if has_finisher:
+		has_finisher = false
+		finisher_ready_changed.emit(false)
 	if _held:
 		_held = null
 	_cinematic = Finishers.TIMELINES[finisher]
@@ -2651,10 +2669,6 @@ func _break_shield() -> void:
 func _update_timers(delta: float) -> void:
 	_tap_left = maxf(_tap_left - delta, 0.0)
 	_fire_left = maxf(_fire_left - delta, 0.0)
-	if _finisher_ready_left > 0.0:
-		_finisher_ready_left -= delta
-		if _finisher_ready_left <= 0.0:
-			finisher_ready_changed.emit(false)
 	_invincible_left = maxf(_invincible_left - delta, 0.0)
 	_flash_left = maxf(_flash_left - delta, 0.0)
 	if state != State.SHIELD:
@@ -2898,8 +2912,8 @@ func _check_blast_zone() -> void:
 
 
 func _lose_stock() -> void:
-	if _finisher_ready_left > 0.0:
-		_finisher_ready_left = 0.0
+	if has_finisher:
+		has_finisher = false  # Lose a stock, lose the finisher you were saving.
 		finisher_ready_changed.emit(false)
 	if not infinite_stocks:
 		stocks -= 1
