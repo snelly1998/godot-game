@@ -66,6 +66,23 @@ var _subtitle: Label
 var _counter: Label
 
 
+## Story CPUs ease you in: through chapter EASY_UNTIL a "normal" foe plays
+## as "easy", and every CPU waits longer between attacks the earlier the
+## chapter is (CpuBrain.calm).
+const EASY_UNTIL := 5
+
+
+## The CPU level to really use for a foe listed as `level` in this chapter.
+func _level(level: String) -> String:
+	return "easy" if level == "normal" and chapter <= EASY_UNTIL else level
+
+
+## Slows a story CPU's attacks down to suit the chapter. Returns it.
+func _pace(b: CpuBrain) -> CpuBrain:
+	b.calm = 2.0 if chapter <= 3 else 1.6 if chapter <= 7 else 1.3 if chapter <= 13 else 1.0
+	return b
+
+
 ## The chapter to play (1, 2...).
 static func create(number: int) -> StoryMode:
 	var index := clampi(number, 1, CHAPTERS.size()) - 1

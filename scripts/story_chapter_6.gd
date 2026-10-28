@@ -117,7 +117,7 @@ func _the_turn() -> void:
 	colossus.partner = null
 	colossus.team = 1
 	colossus.pins_allowed = true
-	var b := CpuBrain.new("normal")
+	var b := _pace(CpuBrain.new(_level("normal")))
 	b.match_type = "standard"
 	_directed.erase(colossus)
 	colossus.brain = b
