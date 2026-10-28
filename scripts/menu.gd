@@ -23,6 +23,7 @@ var _rumble_cpu_button: Button
 var _teams_button: Button
 var _portraits: Array[Control] = []
 var _stocks_button: Button
+var _minutes_button: Button
 var _items_button: Button
 var _entrances_button: Button
 var _pads_button: Button
@@ -78,6 +79,7 @@ func _ready() -> void:
 	_match_button = _button(_vs_page, "", _cycle_match)
 	_stocks_button = _button(_vs_page, "", _cycle_stocks)
 	_entrants_button = _button(_vs_page, "", _cycle_entrants)
+	_minutes_button = _button(_vs_page, "", _cycle_minutes)
 	for i in 4:
 		_slot_buttons.append(_button(_vs_page, "", _cycle_slot.bind(i)))
 	_rumble_cpu_button = _button(_vs_page, "", _cycle_rumble_cpu)
@@ -175,6 +177,12 @@ func _cycle_entrants() -> void:
 	_refresh()
 
 
+func _cycle_minutes() -> void:
+	var options := [3, 5, 10]
+	GameSettings.iron_minutes = options[(options.find(GameSettings.iron_minutes) + 1) % options.size()]
+	_refresh()
+
+
 func _cycle_rumble_cpu() -> void:
 	var types: Array = GameSettings.EXTRA_SLOT_TYPES.slice(1)
 	GameSettings.rumble_cpu = types[(types.find(GameSettings.rumble_cpu) + 1) % types.size()]
@@ -211,13 +219,19 @@ func _refresh() -> void:
 	_match_button.text = "Match:  %s" % GameSettings.MATCH_NAMES[type]
 	for i in 4:
 		_slot_buttons[i].text = "Player %d:  %s" % [i + 1, GameSettings.slot_type(i)]
-		_slot_buttons[i].visible = i < 2 or type != "rumble"
+		_slot_buttons[i].visible = i < 2 or type not in ["rumble", "gauntlet"]
 	_stocks_button.text = "Stocks:  %d" % GameSettings.stocks
-	_stocks_button.visible = type in ["standard", "tag", "backstage", "shed"]
+	_stocks_button.visible = type in ["standard", "tag", "backstage", "shed", "tencount", "tapout"]
 	_entrants_button.text = "Entrants:  %d" % GameSettings.rumble_entrants
-	_entrants_button.visible = type == "rumble"
+	if type == "gauntlet":
+		_entrants_button.text = "Opponents:  %d" % (GameSettings.rumble_entrants - 1)
+	_entrants_button.visible = type in ["rumble", "gauntlet"]
+	_minutes_button.text = "Time limit:  %d min" % GameSettings.iron_minutes
+	_minutes_button.visible = type == "iron"
 	_rumble_cpu_button.text = "Other entrants:  %s" % GameSettings.rumble_cpu
-	_rumble_cpu_button.visible = type == "rumble"
+	if type == "gauntlet":
+		_rumble_cpu_button.text = "Other opponents:  %s" % GameSettings.rumble_cpu
+	_rumble_cpu_button.visible = type in ["rumble", "gauntlet"]
 	_teams_button.text = "Teams:  %s" % ("P1 & P2 vs P3 & P4" if GameSettings.partners_together else "P1 & P3 vs P2 & P4")
 	_teams_button.visible = type == "tag"
 	_items_button.text = "Items:  %s" % ("On" if GameSettings.items else "Off")

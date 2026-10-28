@@ -25,15 +25,30 @@ const EXTRA_SLOT_TYPES := ["Off", "CPU Easy", "CPU Normal", "CPU Hard"]
 ##  shed     - "Hell in a Cell": a roofed steel cell over the ring and ringside.
 ##             Out the door, up the outside, and fight on the roof: get thrown
 ##             off it or through it. Pins and submissions count anywhere.
-const MATCH_TYPES := ["standard", "tag", "rumble", "cash", "cage", "backstage", "shed"]
+## The rest are run by scripts/match_rules.gd:
+##  tencount - "Ten Count": no pins or submissions. Stay down for the
+##             referee's 10 and you lose a stock.
+##  iron     - "Iron Clock": a time limit (iron_minutes). Every pin or
+##             submission is a fall, and the most falls when time runs out wins.
+##  tapout   - "Tap Out": submissions only, pins don't count.
+##  tlc      - "Tables, Ladders & Chairs": a Cash Grab with the ring full of
+##             tables, ladders and chairs.
+##  gauntlet - "Gauntlet": Player 1 fights one opponent after another, with
+##             the damage carrying over. Beat them all to win.
+const MATCH_TYPES := ["standard", "tag", "rumble", "cash", "cage", "backstage", "shed",
+		"tencount", "iron", "tapout", "tlc", "gauntlet"]
 const MATCH_NAMES := {"standard": "Standard", "tag": "Tag Team", "rumble": "Over the Top", "cash": "Cash Grab",
-		"cage": "Steel Cage", "backstage": "Backstage Brawl", "shed": "Hell in a Cell"}
+		"cage": "Steel Cage", "backstage": "Backstage Brawl", "shed": "Hell in a Cell",
+		"tencount": "Ten Count", "iron": "Iron Clock", "tapout": "Tap Out", "tlc": "Tables, Ladders & Chairs",
+		"gauntlet": "Gauntlet"}
 
 var mode: Mode = Mode.VS
 var match_type: String = "standard"
 var slots: Array[String] = ["Human", "Human", "Off", "Off"]   ## Players 1 to 4.
 var rumble_entrants: int = 6   ## Over the Top: how many wrestlers enter in all.
 var rumble_cpu: String = "CPU Normal"  ## ...and how good the extra entrants are.
+## (The Gauntlet uses both too: Player 1 plus rumble_entrants - 1 opponents.)
+var iron_minutes: int = 5  ## Iron Clock: the time limit.
 ## Tag team: false = P1 & P3 vs P2 & P4, true = P1 & P2 vs P3 & P4.
 var partners_together: bool = false
 var stocks: int = 1
@@ -161,8 +176,8 @@ func slot_type(slot: int) -> String:
 func active_slots() -> Array[int]:
 	var list: Array[int] = []
 	for i in slots.size():
-		if match_type == "rumble" and i >= 2:
-			break  # Rumble entrants after the first two come from rumble_cpu.
+		if (match_type == "rumble" or match_type == "gauntlet") and i >= 2:
+			break  # Rumble entrants (and Gauntlet opponents) after the first two come from rumble_cpu.
 		if slot_type(i) != "Off":
 			list.append(i)
 	return list

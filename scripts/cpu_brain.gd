@@ -20,7 +20,7 @@ const ATTACK_RANGE := 70.0
 const LINE_UP := 22.0       ## Get within this much of their depth before swinging.
 
 var difficulty: String
-var match_type: String = "standard"  ## Set by main.gd: "tag", "rumble" and "cash" change the plan.
+var match_type: String = "standard"  ## Set by main.gd: "tag", "rumble" and "cash" change the plan (Tables, Ladders & Chairs plays like "cash").
 var calm: float = 1.0      ## Over 1: waits longer between attacks and backs off more (early story chapters).
 var _cfg: Dictionary
 var _wants_tag: bool = false  ## Tag team: heading to our corner to tag out.
@@ -104,10 +104,10 @@ func think(me: Wrestler, _delta: float) -> void:
 					_tap("attack")  # A few punches first.
 					_cooldown = 20
 					return
-				if foe.toll() > 60.0 and roll < 0.7:
+				if foe.toll() > 60.0 and roll < 0.7 and not me.submissions_only:
 					_hold("down", 3)
 					_tap("grab")
-				elif roll < 0.8:
+				elif roll < 0.8 or me.submissions_only:  # (Tap Out: holds are the only way to win.)
 					_hold(["left", "up", "right"].pick_random(), 3)  # Pick a hold.
 					_tap("heavy")
 				else:
@@ -188,7 +188,7 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 		return
 	# They're down and we're next to them: go for the pin, or grab them
 	# (a ground hold, then a submission or pulling them up).
-	if me.pins_allowed and foe.state == Wrestler.State.KNOCKDOWN and foe._down_on_mat and absf(dx) < Wrestler.PIN_RANGE - 10.0 \
+	if (me.pins_allowed or me.submissions_only) and foe.state == Wrestler.State.KNOCKDOWN and foe._down_on_mat and absf(dx) < Wrestler.PIN_RANGE - 10.0 \
 			and absf(dz) < Wrestler.HIT_DEPTH and me.is_on_floor() and _cooldown <= 0 and randf() < 0.5:
 		if foe.toll() > 60.0 and randf() < 0.75:
 			_hold("down", 3)  # Pin: more likely to stick at high %.
@@ -197,7 +197,7 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 		return
 	# They're down further away: walk over for the cover (pins and submissions
 	# are the only way to take a stock).
-	if me.pins_allowed and foe.state == Wrestler.State.KNOCKDOWN and foe._down_on_mat and me.is_on_floor() \
+	if (me.pins_allowed or me.submissions_only) and foe.state == Wrestler.State.KNOCKDOWN and foe._down_on_mat and me.is_on_floor() \
 			and absf(dx) < 400.0 and randf() < 0.8:
 		if absf(dx) > Wrestler.PIN_RANGE - 30.0:
 			_hold(toward, 3)

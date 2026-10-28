@@ -382,6 +382,11 @@ const DOWN_TIME := 0.5                ## Time on the mat at 0%...
 const DOWN_TIME_PER_PERCENT := 0.012  ## ...plus this much per 1%...
 const DOWN_TIME_MAX := 2.5            ## ...but never longer than this.
 const DOWN_MASH_POWER := 0.12         ## Seconds each button press takes off your time down.
+## Ten Count (long_count): past this toll() you stay down much longer...
+const LONG_COUNT_FROM := 50.0
+const LONG_COUNT_PER_PERCENT := 0.12  ## ...this many extra seconds per 1%...
+const LONG_COUNT_MAX := 14.0          ## ...up to this long...
+const LONG_COUNT_MASH := 0.4          ## ...and mashing does less to get you up.
 const GETUP_TIME := 0.35
 const DIZZY_PERCENT := 100.0          ## Get up at this toll() or more (150% on screen) and you're groggy.
 const DIZZY_AFTER_GETUP := 0.9
@@ -435,8 +440,9 @@ var opponent: Wrestler
 var team: int = 0                       ## Teammates can't hit each other. Set by main.gd.
 var partner: Wrestler = null            ## Tag team: the one on the apron (or in the ring).
 var corner: int = -1                    ## Tag team: our corner, -1 left, 1 right.
-var pins_allowed: bool = true           ## Off in the Rumble and Cash Grab (no pins or submissions there).
+var pins_allowed: bool = true           ## Off in the Rumble and Cash Grab (no pins or submissions there, unless submissions_only).
 var submissions_only: bool = false      ## A submission match: grab on someone who's down always goes for the hold.
+var long_count: bool = false            ## Ten Count: big damage keeps you down for a long time (see LONG_COUNT_*).
 var pin_speed: float = 1.0              ## Our pins count this much faster (a cheat with his feet on the ropes).
 var rope_break_speed: float = ROPE_BREAK_SPEED  ## Lower in the Rumble, so people fly out more.
 var briefcase: Node2D = null            ## Cash Grab: the briefcase hanging over the ring.
@@ -2043,7 +2049,7 @@ func _end_finisher() -> void:
 ## Standing next to an opponent who's flat on the mat?
 ## The downed opponent next to us we could pin, or null.
 func _pin_target() -> Wrestler:
-	if not pins_allowed:
+	if not pins_allowed and not submissions_only:
 		return null
 	for o in foes():
 		if o.state == State.KNOCKDOWN and o._down_on_mat \
@@ -2122,7 +2128,7 @@ func _state_ground_hold(delta: float) -> void:
 		_ground_punch(t)
 	elif _just_pressed("grab"):
 		_release_hold()
-		if _pressed("down"):
+		if _pressed("down") and not submissions_only:
 			_start_pin(t)
 		else:
 			_pull_up(t)
@@ -2843,6 +2849,8 @@ func _knock_down(face_up: bool, bounce: Vector2) -> void:
 	_bounce_time = 0.0
 	# The core rule: the more damage you've taken, the longer you stay down.
 	_down_left = minf(DOWN_TIME + toll() * DOWN_TIME_PER_PERCENT, DOWN_TIME_MAX)
+	if long_count:
+		_down_left = minf(_down_left + maxf(toll() - LONG_COUNT_FROM, 0.0) * LONG_COUNT_PER_PERCENT, LONG_COUNT_MAX)
 	_set_lying(true)
 	lose_item()
 	ladder = null
@@ -2907,7 +2915,7 @@ func _state_knockdown(delta: float) -> void:
 	if can_act:
 		for action in MASH_ACTIONS:
 			if _just_pressed(action):
-				_down_left -= DOWN_MASH_POWER
+				_down_left -= DOWN_MASH_POWER * (LONG_COUNT_MASH if long_count else 1.0)
 	if _down_left <= 0.0:
 		state = State.GETUP
 		_getup_left = GETUP_TIME
