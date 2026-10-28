@@ -6,9 +6,10 @@ tools/audio/ (see the Sound section of the main README):
   voice/  the ring announcer                                                  (tools/audio/voice.py)
   music/  entrance themes and the menu theme                                  (tools/audio/music.py)
 
+The bumps (slam, slam_small, land) and the ring bell are real recordings made
+in a wrestling ring, cut by tools/audio/ring_recordings.py; see CREDITS.txt.
 The announcer's voice comes from Kokoro (an Apache 2.0 licensed text-to-speech
-model). Everything else is synthesized. No samples or recordings from anywhere
-else are used, so it's all yours to keep, change or replace.
+model). Everything else is synthesized.
 
 To swap a sound for your own, save it over the file with the same name.
 Names ending in _1, _2, _3 are variants that get picked at random.

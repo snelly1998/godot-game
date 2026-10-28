@@ -629,8 +629,9 @@ screen (the pause menu's move list has them); Steel Cage, Hell in a Cell,
 Backstage and story fights show one line on how to win for a few seconds.
 
 ## Sound
-Everything you hear was made for this game by the scripts in `tools/audio/`,
-so it's all original and free to change.
+The bumps and the ring bell are real recordings made in a wrestling ring
+(credited in `audio/CREDITS.txt`). Everything else was made for this game by
+the scripts in `tools/audio/`.
 
 - **Hits and moves:** every strike whooshes when you swing and lands with a
   light, medium or heavy smack (picked by its damage). Slams boom off the
@@ -657,6 +658,7 @@ To change a sound, edit its function in `tools/audio/` and run the script
 
 ```
 python3 tools/audio/sfx.py     # effects   -> audio/sfx/*.wav
+python3 tools/audio/ring_recordings.py  # then the real bumps and bell over them (see the top of the file)
 python3 tools/audio/crowd.py   # the crowd -> audio/crowd/*.ogg
 python3 tools/audio/music.py   # themes    -> audio/music/*.ogg
 python3 tools/audio/voice.py   # announcer -> audio/voice/*.ogg (see the top of the file)
