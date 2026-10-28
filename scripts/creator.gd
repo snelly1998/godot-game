@@ -300,6 +300,7 @@ func _row_defs() -> Array:
 				["text", "Name", "name"],
 				["text", "Short name", "tag"],
 				["text", "Catchphrase", "bio"],
+				["cycle", "Alignment", func(): return "Heel (bad guy)" if _align() == "heel" else "Face (good guy)", func(_s): _toggle_align()],
 				["button", "Random name", func(): _set_name(_random_name())],
 				["cycle", "Skin", func(): return _skin_name(), func(s): _step_skin(s)],
 				["cycle", "Hair", func(): return _pick_name(HAIRS, l.get("hair", "top")), func(s): _set_look("hair", _step_pick(HAIRS, l.get("hair", "top"), s))],
@@ -906,6 +907,15 @@ func _step_style(step: int) -> void:
 	var list: Array = [""] + Roster.ORDER
 	entry["style"] = list[posmod(list.find(_style_id()) + step, list.size())]
 	_stats_changed = true
+
+
+## Face or heel: run-ins side with their own kind (scripts/interference.gd).
+func _align() -> String:
+	return "heel" if str(entry.get("align", "face")) == "heel" else "face"
+
+
+func _toggle_align() -> void:
+	entry["align"] = "face" if _align() == "heel" else "heel"
 
 
 func _step_theme(step: int) -> void:

@@ -80,6 +80,7 @@ var rules: MatchRules = null  ## Ten Count, Iron Clock, Tap Out, TLC and Gauntle
 var entrance: Entrance = null  ## The ring entrances, while they're on (scripts/entrance.gd).
 var rating: MatchRating = null  ## The match's star rating (none in Training).
 var tournament: Tournament = null  ## Tournament mode: the bracket this bout is in (scripts/tournament.gd).
+var interference: Interference = null  ## Run-ins from the back (Vs and Tournament, scripts/interference.gd).
 const GOAL_SECONDS := 8.0  ## How long a match's "how to win" line stays up after the bell.
 
 
@@ -154,6 +155,11 @@ func _ready() -> void:
 		rules = MatchRules.new()
 		rules.setup(self)
 		add_child(rules)
+	if settings and not story and not _training and settings.interference > 0 \
+			and Interference.ALLOWED.has(match_type) and use_roster:
+		interference = Interference.new()
+		interference.setup(self, settings.interference)
+		add_child(interference)
 
 	# Sound: hits, the crowd and the announcer (see scripts/match_audio.gd).
 	var match_audio := MatchAudio.new()

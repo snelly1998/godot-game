@@ -448,6 +448,7 @@ var team: int = 0                       ## Teammates can't hit each other. Set b
 var partner: Wrestler = null            ## Tag team: the one on the apron (or in the ring).
 var corner: int = -1                    ## Tag team: our corner, -1 left, 1 right.
 var pins_allowed: bool = true           ## Off in the Rumble and Cash Grab (no pins or submissions there, unless submissions_only).
+var run_in: bool = false                ## Ran in from the back (scripts/interference.gd): not in the match, so pinning them doesn't count.
 var submissions_only: bool = false      ## A submission match: grab on someone who's down always goes for the hold.
 var long_count: bool = false            ## Ten Count: big damage keeps you down for a long time (see LONG_COUNT_*).
 var pin_speed: float = 1.0              ## Our pins count this much faster (a cheat with his feet on the ropes).
@@ -2095,7 +2096,7 @@ func _pin_target() -> Wrestler:
 	if not pins_allowed and not submissions_only:
 		return null
 	for o in foes():
-		if o.state == State.KNOCKDOWN and o._down_on_mat \
+		if o.state == State.KNOCKDOWN and o._down_on_mat and not o.run_in \
 				and absf(o.global_position.x - global_position.x) < PIN_RANGE \
 				and absf(o.depth - depth) < HIT_DEPTH * 1.5 \
 				and absf(o.global_position.y - global_position.y) < 20.0:
