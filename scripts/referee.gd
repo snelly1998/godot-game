@@ -1,0 +1,211 @@
+class_name Referee
+extends Node
+## The referee in the ring. Never fights, never gets hit: hangs back behind
+## the action, slides in to count pins (slapping the mat on 1, 2 and 3),
+## kneels by submissions to ask if they give up, and walks over to break
+## up a pin or hold when someone gets a foot on the ropes.
+##
+## Gameplay is 2D like everything else (feet position + depth); the sprite
+## is a StoryPuppet in the 3D arena. Wrestlers ask ready_for() before the
+## count starts and call_rope_break() instead of breaking a hold themselves.
+
+const SHEET := "res://art/story_ref.png"
+const WALK_SPEED := 220.0        ## Pixels a second, following the action.
+const HURRY_SPEED := 750.0       ## Sliding in for a count or a rope break.
+const BEHIND := 110.0            ## Following: this far behind the wrestlers (in depth)...
+const ASIDE := 130.0             ## ...and off to one side, so he's not in the way.
+const COVER_SPOT := Vector2(72.0, -30.0)   ## Counting: past their head (x, along the pinner's facing) and just behind (depth).
+const HOLD_SPOT := Vector2(30.0, -45.0)    ## Checking a submission.
+const BREAK_TIME := 0.45         ## Rope break: how long he's in there pulling them apart.
+const SLAP_TIME := 0.15          ## How long the hand's on the mat for each count.
+const SIGNAL_TIME := 1.4         ## Calling for the bell after a 3-count or a tap.
+
+var main: Node
+var position := Vector2.ZERO     ## Feet, in the 2D gameplay space.
+var depth := 0.0
+var facing := 1
+var puppet: StoryPuppet
+
+var _call: Wrestler = null       ## Who we're officiating right now (the one on top).
+var _mode := ""                  ## "", "pin", "sub" or "rope".
+var _break_left := 0.0
+var _signal_left := 0.0
+var _signal_pose := ""
+
+
+func _init(match_node: Node = null) -> void:
+	main = match_node
+
+
+func _ready() -> void:
+	puppet = StoryPuppet.new(load(SHEET))
+	main.arena.add_child(puppet)
+	var ring: StageBlock = main.ring
+	position = Vector2(ring.global_position.x, ring.global_position.y)
+	depth = ring.rope_back() + 40.0
+	for w in main.wrestlers:
+		watch(w)
+	_place()
+
+
+## Keep an eye on this wrestler (everyone in the match).
+func watch(w: Wrestler) -> void:
+	w.referee = self
+	if not w.pin_won.is_connected(_call_for_bell):
+		w.pin_won.connect(_call_for_bell.bind("point_up"))
+		w.submission_won.connect(_call_for_bell.bind("wave"))
+
+
+## The pinner asks every frame: is the ref down there counting yet?
+func ready_for(pinner: Wrestler) -> bool:
+	if _mode != "rope" or _call != pinner:
+		_call = pinner
+		_mode = "pin"
+	return _mode == "pin" and _arrived()
+
+
+## Someone on the bottom of a pin or hold has a foot on the ropes: go and
+## break it up. Calling it again while we're on our way does nothing.
+func call_rope_break(holder: Wrestler) -> void:
+	if _mode == "rope" and _call == holder:
+		return
+	_call = holder
+	_mode = "rope"
+	_break_left = BREAK_TIME
+
+
+## Is the ref on the way to (or breaking up) a rope break on `holder`?
+func breaking(holder: Wrestler) -> bool:
+	return _mode == "rope" and _call == holder
+
+
+func _call_for_bell(pose: String) -> void:
+	_signal_left = SIGNAL_TIME
+	_signal_pose = pose
+
+
+func _physics_process(delta: float) -> void:
+	puppet.visible = main._started and main.ring != null
+	_check_call()
+	var to := _spot()
+	var speed := HURRY_SPEED if _mode != "" else WALK_SPEED
+	var gap := Vector2(to.x - position.x, to.z - depth)
+	var step := minf(gap.length(), speed * delta)
+	if step > 0.5:
+		var d := gap.normalized() * step
+		position.x += d.x
+		depth += d.y
+		if absf(d.x) > 0.1:
+			facing = 1 if d.x > 0.0 else -1
+	position.y = to.y
+	_signal_left -= delta
+	_pose(delta, step > 0.5 and gap.length() > 3.0)
+	_place()
+
+
+## Drop the call once it's over (kicked out, let go, thrown...).
+func _check_call() -> void:
+	if _call == null:
+		return
+	if not is_instance_valid(_call):
+		_call = null
+		_mode = ""
+		return
+	match _mode:
+		"pin":
+			if _call.state != Wrestler.State.PINNING:
+				_mode = ""
+		"rope":
+			if _call.state != Wrestler.State.PINNING and _call.state != Wrestler.State.SUBMITTING:
+				_mode = ""
+		"":
+			if _call.state == Wrestler.State.SUBMITTING:
+				_mode = "sub"
+		"sub":
+			if _call.state != Wrestler.State.SUBMITTING:
+				_mode = ""
+	if _mode == "":
+		_call = null
+	# Someone else just went into a submission: go and check on it.
+	if _call == null:
+		for w in main.wrestlers:
+			if is_instance_valid(w) and w.state == Wrestler.State.SUBMITTING:
+				_call = w
+				_mode = "sub"
+				break
+
+
+## Where we're heading: (x, feet y, depth).
+func _spot() -> Vector3:
+	var ring: StageBlock = main.ring
+	if _call and _mode != "" and _call._hold_target:
+		var t: Wrestler = _call._hold_target
+		var off := COVER_SPOT if _mode == "pin" else HOLD_SPOT
+		var x := t.global_position.x + off.x * _call.facing
+		return Vector3(x, t.global_position.y, t.depth + off.y)
+	# Hang back behind whoever's in the ring, on the far side from the camera.
+	var sum := Vector2.ZERO
+	var zs := 0.0
+	var n := 0
+	for w in main.wrestlers:
+		if is_instance_valid(w) and w.is_in_play():
+			sum += w.global_position
+			zs += w.depth
+			n += 1
+	var x := ring.global_position.x
+	var z := ring.rope_back() + 30.0
+	if n > 0:
+		x = sum.x / n
+		x += ASIDE if x < ring.global_position.x else -ASIDE  # The roomier side.
+		z = zs / n - BEHIND
+	x = clampf(x, ring.rope_left() + 30.0, ring.rope_right() - 30.0)
+	z = clampf(z, ring.rope_back() + 25.0, ring.rope_front() - 25.0)
+	return Vector3(x, ring.global_position.y, z)
+
+
+func _arrived() -> bool:
+	var to := _spot()
+	return Vector2(to.x - position.x, to.z - depth).length() < 4.0
+
+
+func _pose(delta: float, moving: bool) -> void:
+	if moving:
+		var to := _spot()
+		puppet.step_toward(Arena.to_3d(Vector2(to.x, to.y), to.z), 0.0, delta)  # (Just the walk cycle: we move ourselves.)
+		return
+	puppet.stop()
+	if _call and _mode == "pin":
+		# Arm up, then down on the mat as each count lands.
+		var t: float = _call._hold_timer
+		var k := fmod(t, Wrestler.PIN_COUNT_TIME)
+		puppet.pose("kneel_over" if t >= Wrestler.PIN_COUNT_TIME and k < SLAP_TIME else "kneel_both")
+		facing = _call.facing
+	elif _call and _mode == "sub":
+		puppet.pose("kneel_both")  # "Ask him, ref!"
+		facing = -_call.facing
+	elif _call and _mode == "rope":
+		_break_left -= delta
+		puppet.pose("point" if _break_left > BREAK_TIME * 0.5 else "grab")
+		facing = _call.facing
+		if _break_left <= 0.0:
+			var holder := _call
+			_call = null
+			_mode = ""
+			holder.ref_broke_hold()
+	elif _signal_left > 0.0:
+		puppet.pose(_signal_pose)
+	else:
+		puppet.pose("idle")
+		var foe_x := 0.0
+		var n := 0
+		for w in main.wrestlers:
+			if is_instance_valid(w) and w.is_in_play():
+				foe_x += w.global_position.x
+				n += 1
+		if n > 0 and absf(foe_x / n - position.x) > 4.0:
+			facing = 1 if foe_x / n > position.x else -1
+
+
+func _place() -> void:
+	puppet.position = Arena.to_3d(position, depth)
+	puppet.facing = facing

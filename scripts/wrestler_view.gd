@@ -17,7 +17,9 @@ enum Frame { IDLE, WALK_A, WALK_B, RUN, AIR, JAB, LARIAT, UPPERCUT, KICK,
 		SPEAR_WIND, STOMP_WIND, GRAB_WIND, ELBOW_WIND, KICK_WIND, LEGDROP_WIND,
 		SWING, SWING_KICK, DOUBLED, SPLASH, SIGN, FLEX, POINT, POINT_UP, PERCH, HULK, CRADLE, SLAM_KNEEL,
 		CHOKE_LIFT, SHUSH, SIT_DROP, STUNNER_GRAB, TOAST, SIT_UP, THROAT_SLASH, KNEEL_BOTH, KNEEL_OVER, PRESENT, JIG,
-		LEG_LOCK, WAVE, SHARPSHOOT, CLAW, STRUT, KNEE_UP, STRUM, GUITAR_UP, GUITAR_SMASH }
+		LEG_LOCK, WAVE, SHARPSHOOT, CLAW, STRUT, KNEE_UP, STRUM, GUITAR_UP, GUITAR_SMASH,
+		JAB_RECOVER, LARIAT_PASS, LARIAT_FOLLOW, LARIAT_RECOVER, UPPERCUT_PASS, UPPERCUT_RECOVER,
+		BOOT_RECOVER, HEADBUTT_RECOVER, GRAB_MISS, HURT_GUT, STAGGER, PUSH_UP, ALL_FOURS, GETUP_RISE }
 
 const WALK_CYCLE := [Frame.WALK_0, Frame.WALK_1, Frame.WALK_2, Frame.WALK_3,
 		Frame.WALK_4, Frame.WALK_5, Frame.WALK_6, Frame.WALK_7]
@@ -74,6 +76,39 @@ const WINDUP_FRAMES := {
 	"signature_shuffle": Frame.JAB_WIND, "signature_legsweep": Frame.SWEEP_WIND,
 	"signature_hip_attack": Frame.JIG,
 }
+## The limb swinging through at the end of a strike's startup, from PASS_FROM
+## of the way through it, so the windup doesn't jump straight to the hit.
+const PASS_FRAMES := {
+	"lariat": Frame.LARIAT_PASS, "running_lariat": Frame.LARIAT_PASS, "finisher_strike": Frame.LARIAT_PASS,
+	"signature_clothesline": Frame.LARIAT_PASS, "signature_chop": Frame.LARIAT_PASS,
+	"signature_backhand": Frame.LARIAT_PASS, "uppercut": Frame.UPPERCUT_PASS,
+}
+const PASS_FROM := 0.6
+## After the hit: the follow-through and settling back, as [pose, until this
+## far through the recovery]. Moves not listed hold their strike pose.
+const LARIAT_AFTER := [[Frame.LARIAT_FOLLOW, 0.5], [Frame.LARIAT_RECOVER, 1.0]]
+const BOOT_AFTER := [[Frame.BIG_BOOT, 0.3], [Frame.BOOT_RECOVER, 1.0]]
+const SWEEP_AFTER := [[Frame.LEG_SWEEP, 0.4], [Frame.SWEEP_WIND, 0.75], [Frame.CROUCH, 1.0]]
+const HEADBUTT_AFTER := [[Frame.HEADBUTT, 0.4], [Frame.HEADBUTT_RECOVER, 1.0]]
+const FOLLOW_FRAMES := {
+	"jab": [[Frame.JAB, 0.3], [Frame.JAB_RECOVER, 1.0]],
+	"lariat": LARIAT_AFTER, "running_lariat": LARIAT_AFTER, "finisher_strike": LARIAT_AFTER,
+	"signature_clothesline": LARIAT_AFTER, "signature_chop": LARIAT_AFTER, "signature_backhand": LARIAT_AFTER,
+	"uppercut": [[Frame.UPPERCUT, 0.35], [Frame.UPPERCUT_RECOVER, 1.0]],
+	"big_boot": BOOT_AFTER, "signature_boot": BOOT_AFTER, "signature_shin": BOOT_AFTER, "signature_superkick": BOOT_AFTER,
+	"headbutt": HEADBUTT_AFTER, "signature_giant_headbutt": HEADBUTT_AFTER,
+	"leg_sweep": SWEEP_AFTER, "signature_legsweep": SWEEP_AFTER,
+	"grab": [[Frame.GRAB, 0.15], [Frame.GRAB_MISS, 1.0]],  # Only a missed grab gets this far.
+}
+## A slam leaves the thrower on the mat: they get back up through these in
+## the second half of the throw's recovery.
+const THROW_GETUP := {
+	Frame.BRIDGE: [[Frame.SIT_UP, 0.75], [Frame.GETUP, 1.0]],
+	Frame.DDT_FALL: [[Frame.SIT_UP, 0.75], [Frame.GETUP, 1.0]],
+	Frame.SLAM_KNEEL: [[Frame.GETUP_RISE, 1.0]],
+}
+const HURT_SNAP_TIME := 0.14           ## Head snapped back (or doubled over) this long, then stagger.
+const SIT_UP_TIME := 0.25              ## Start sitting up (or pushing up) this long before getting up.
 const WALK_CYCLE_TIME := 0.64          ## One full walk cycle (both steps) at top speed.
 const RUN_CYCLE_TIME := 0.42           ## One full stride running off the ropes.
 const BREATHE_TIME := 0.7              ## Idle breathing: in, then out.
@@ -105,6 +140,8 @@ var _was_active: bool = false         ## Our move's hitbox was out last frame.
 var _last_state: int = -1
 var _last_pos := Vector3.ZERO
 var _ghost_left: float = 0.0
+var _hurt_time: float = 0.0           ## Since the last hit landed on us.
+var _hurt_gut: bool = false           ## Hits alternate head snapped back / doubled over.
 
 @onready var pivot: Node3D = $Pivot
 @onready var sprite: Sprite3D = $Pivot/Sprite3D
@@ -129,6 +166,55 @@ func _ready() -> void:
 	hitbox_debug.material_override = hitbox_debug.material_override.duplicate()
 	wrestler.slammed.connect(_on_slammed)
 	wrestler.struck.connect(_on_struck)
+	_build_escape_bar()
+
+
+# --- Escape bar: over the head of anyone grabbed, held down, pinned or in a
+# hold. It fills as they mash (or as the hold runs out): full = free.
+
+const BAR_SIZE := Vector2(0.7, 0.07)
+var _bar_back: MeshInstance3D
+var _bar_fill: MeshInstance3D
+
+
+func _build_escape_bar() -> void:
+	_bar_back = _bar_quad(BAR_SIZE + Vector2(0.04, 0.04), Color(0.05, 0.05, 0.08, 0.85), 10)
+	_bar_fill = _bar_quad(BAR_SIZE, Color(1.0, 0.85, 0.25), 11)
+
+
+func _bar_quad(size: Vector2, color: Color, priority: int) -> MeshInstance3D:
+	var quad := QuadMesh.new()
+	quad.size = size
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.no_depth_test = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = color
+	mat.render_priority = priority
+	quad.material = mat
+	var m := MeshInstance3D.new()
+	m.mesh = quad
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.visible = false
+	add_child(m)
+	return m
+
+
+func _update_escape_bar() -> void:
+	var r := wrestler.escape_meter()
+	var show := r >= 0.0 and not wrestler.is_being_thrown()
+	_bar_back.visible = show
+	_bar_fill.visible = show and r > 0.01
+	if not show:
+		return
+	var y := tag.position.y + 0.22 if not wrestler.is_lying() else 0.6
+	_bar_back.position = Vector3(0, y, 0)
+	_bar_fill.position = Vector3(0, y, 0)
+	var quad := _bar_fill.mesh as QuadMesh
+	quad.size = Vector2(BAR_SIZE.x * r, BAR_SIZE.y)
+	quad.center_offset = Vector3(-BAR_SIZE.x * (1.0 - r) / 2.0, 0, 0)
+	(quad.material as StandardMaterial3D).albedo_color = Color(1.0, 0.85, 0.25).lerp(Color(0.35, 1.0, 0.45), r)
 
 
 func _fx() -> ImpactFx:
@@ -158,6 +244,8 @@ func _on_struck(contact: Vector2, power: float, dir: int, blocked: bool) -> void
 		return
 	var k := clampf(power / 14.0, 0.25, 1.2)
 	_recoil = -dir * 0.45 * k           # Top of the sprite snaps the way the hit went.
+	_hurt_time = 0.0
+	_hurt_gut = not _hurt_gut
 	_shake = 0.03 + 0.05 * k
 	sprite.scale = Vector3(1.0 - 0.18 * k, 1.0 + 0.12 * k, 1.0)
 
@@ -200,12 +288,14 @@ func _process(delta: float) -> void:
 	shield.scale = Vector3.ONE * (0.5 + 0.5 * wrestler.shield_ratio())
 	stars.visible = wrestler.state == Wrestler.State.DIZZY
 	stars.rotation.y += delta * 6.0
+	_update_escape_bar()
 
 	_update_shadow()
 	_update_hitbox_debug()
 
 
 func _pick_frame(delta: float) -> int:
+	_hurt_time += delta
 	if wrestler.pose_override != "":
 		return Frame.get(wrestler.pose_override.to_upper(), Frame.IDLE)  # A finisher's choreography.
 	if wrestler.state == Wrestler.State.NORMAL and wrestler.is_firing():
@@ -218,15 +308,32 @@ func _pick_frame(delta: float) -> int:
 				# Wind up, swing, follow through (matches the chair's arc).
 				var t := wrestler.move_time()
 				return Frame.CHAIR_WINDUP if t < 0.12 else (Frame.CHAIR_SWING if t < 0.24 else Frame.CHAIR_FOLLOW)
-			if wrestler.move_time() < float(Wrestler.move_data(wrestler.current_move)["startup"]):
-				return WINDUP_FRAMES.get(wrestler.current_move, MOVE_FRAMES.get(wrestler.current_move, Frame.JAB))
-			return MOVE_FRAMES.get(wrestler.current_move, Frame.JAB)
+			var move: String = wrestler.current_move
+			var data: Dictionary = Wrestler.move_data(move)
+			var t := wrestler.move_time()
+			var startup := float(data["startup"])
+			if t < startup:
+				if t >= startup * PASS_FROM and PASS_FRAMES.has(move):
+					return PASS_FRAMES[move]
+				return WINDUP_FRAMES.get(move, MOVE_FRAMES.get(move, Frame.JAB))
+			var after := t - startup - float(data["active"])
+			if after > 0.0 and FOLLOW_FRAMES.has(move):
+				var r := after / maxf(float(data["recovery"]), 0.001)
+				for step in FOLLOW_FRAMES[move]:
+					if r < step[1]:
+						return step[0]
+				return FOLLOW_FRAMES[move][-1][0]
+			return MOVE_FRAMES.get(move, Frame.JAB)
 		Wrestler.State.SHIELD:
 			return Frame.BLOCK
 		Wrestler.State.GRABBED:
 			return Frame.CARRIED if wrestler.is_being_thrown() else Frame.HURT
 		Wrestler.State.HITSTUN:
-			return Frame.HURT
+			if wrestler.is_tumbling() or not wrestler.is_on_floor():
+				return Frame.HURT
+			if _hurt_time < HURT_SNAP_TIME:
+				return Frame.HURT_GUT if _hurt_gut else Frame.HURT
+			return Frame.STAGGER
 		Wrestler.State.DIZZY:
 			return Frame.DIZZY
 		Wrestler.State.HOLDING:
@@ -235,6 +342,8 @@ func _pick_frame(delta: float) -> int:
 			var t := wrestler.throw_progress()
 			for step in THROW_POSES.get(wrestler.current_throw, [[Frame.GRAB, 99.0]]):
 				if t < step[1]:
+					if t > 1.0 and THROW_GETUP.has(step[0]):
+						return _throw_getup(step[0], t)
 					return step[0]
 			return Frame.GRAB
 		Wrestler.State.RUNNING:
@@ -245,9 +354,15 @@ func _pick_frame(delta: float) -> int:
 		Wrestler.State.KNOCKDOWN:
 			if wrestler.is_bouncing():
 				return Frame.BOUNCE
+			if wrestler._down_left < SIT_UP_TIME:
+				return Frame.SIT_UP if wrestler.down_face_up else Frame.PUSH_UP
 			return Frame.LIE_UP if wrestler.down_face_up else Frame.LIE_DOWN
 		Wrestler.State.GETUP:
-			return Frame.GETUP
+			# Sat up (or pushed up) already: one knee, hands on knees, up.
+			var g := 1.0 - wrestler._getup_left / Wrestler.GETUP_TIME
+			if not wrestler.down_face_up and g < 0.35:
+				return Frame.ALL_FOURS
+			return Frame.GETUP if g < 0.65 else Frame.GETUP_RISE
 		Wrestler.State.CLIMBING:
 			return Frame.PRESS_UP if wrestler.is_reaching() else Frame.CLIMB
 		Wrestler.State.APRON:
@@ -274,6 +389,18 @@ func _pick_frame(delta: float) -> int:
 		return WALK_CYCLE[int(_cycle * WALK_CYCLE.size()) % WALK_CYCLE.size()]
 	_idle_time += delta
 	return Frame.BREATHE if fmod(_idle_time, BREATHE_TIME * 2.0) > BREATHE_TIME else Frame.IDLE
+
+
+## Climbing back up off the mat in the last half of a slam's recovery.
+func _throw_getup(pose: int, t: float) -> int:
+	var recovery := float(wrestler._throw.get("recovery", 0.0)) / maxf(float(wrestler._throw["duration"]), 0.001)
+	var r := (t - 1.0) / maxf(recovery, 0.001)
+	if r < 0.5:
+		return pose
+	for step in THROW_GETUP[pose]:
+		if r < step[1]:
+			return step[0]
+	return THROW_GETUP[pose][-1][0]
 
 
 ## Takeoffs, landings, double-jump flips and turning around. These only

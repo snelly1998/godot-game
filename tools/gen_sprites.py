@@ -317,6 +317,38 @@ POSES += [
     ("guitar_smash", P(head=(29, 14), neck=(27, 20), hip=(23, 31), fsh=(27, 21), fel=(31, 23), fha=(36, 25),
                     bsh=(25, 21), bel=(29, 25), bha=(35, 26), bkn=(17, 38), bft=(13, 45), fkn=(31, 38), fft=(35, 45),
                     prop="guitar_broken")),
+    # In-betweens, so strikes swing through and settle instead of snapping back.
+    ("jab_recover", P(fel=(33, 21), fha=(37, 17), head=(26, 10), neck=(25, 17))),    # Fist coming back to the guard.
+    ("lariat_pass", P(head=(25, 11), neck=(25, 18), fsh=(26, 19), fel=(25, 25), fha=(30, 25), bsh=(23, 19),   # Arm swinging
+                    bel=(23, 24), bha=(26, 28), bkn=(18, 38), bft=(14, 45), fkn=(30, 38), fft=(33, 45))),  # past the hip.
+    ("lariat_follow", P(head=(31, 13), neck=(29, 19), hip=(24, 31), fsh=(30, 20), fel=(35, 24), fha=(37, 30),  # Swung right
+                    bsh=(27, 20), bel=(21, 25), bha=(17, 28), fkn=(31, 38), fft=(35, 45), bkn=(19, 38), bft=(13, 44))),  # through.
+    ("lariat_recover", P(head=(27, 11), neck=(26, 18), fel=(31, 25), fha=(35, 22), bel=(19, 25), bha=(18, 30),
+                    bkn=(19, 38), bft=(16, 45), fkn=(29, 38), fft=(32, 45))),
+    ("uppercut_pass", P(head=(25, 12), neck=(24, 19), hip=(24, 32), fsh=(26, 20), fel=(31, 22), fha=(32, 15),  # Fist rising
+                    bel=(19, 26), bha=(21, 31), fhip=(25, 33), bhip=(23, 33), fkn=(29, 38), bkn=(20, 39))),      # past the chest.
+    ("uppercut_recover", P(head=(24, 11), fel=(31, 15), fha=(35, 11), bel=(19, 24), bha=(20, 29))),  # Arm coming down.
+    ("boot_recover", P(head=(23, 11), neck=(23, 18), fsh=(25, 19), bsh=(21, 19), fel=(29, 24), fha=(31, 19),  # Leg coming
+                    bel=(17, 24), bha=(14, 28), bkn=(21, 38), bft=(20, 45), fkn=(32, 33), fft=(35, 41))),   # back down.
+    ("headbutt_recover", P(head=(23, 10), neck=(23, 17), fel=(30, 24), fha=(28, 29), bel=(19, 24), bha=(18, 29))),
+    # Grabbed thin air: overreached, arms closing on nothing.
+    ("grab_miss", P(head=(31, 13), neck=(29, 19), hip=(24, 31), fsh=(30, 20), fel=(36, 23), fha=(39, 27),
+                    bsh=(28, 20), bel=(33, 25), bha=(37, 29), bkn=(18, 38), bft=(13, 44), fkn=(31, 38), fft=(35, 45))),
+    # Getting hit: doubled over the gut, and staggering back on their heels.
+    ("hurt_gut",  P(head=(30, 19), neck=(28, 23), hip=(23, 31), fsh=(28, 24), bsh=(26, 24), fel=(31, 29), fha=(28, 31),
+                    bel=(28, 30), bha=(25, 32), bkn=(19, 39), bft=(17, 45), fkn=(28, 39), fft=(30, 45))),
+    ("stagger",   P(head=(21, 11), neck=(22, 18), hip=(24, 31), fsh=(24, 19), bsh=(20, 19), fel=(29, 22), fha=(33, 25),
+                    bel=(15, 22), bha=(12, 26), bkn=(18, 38), bft=(13, 45), fkn=(28, 38), fft=(30, 45))),
+    # Getting up from face down: push up off the mat, then onto hands and knees.
+    ("push_up",   P(head=(37, 34), neck=(32, 37), hip=(17, 42), bsh=(31, 37), fsh=(32, 38), fel=(33, 42), fha=(34, 45),
+                    bel=(31, 42), bha=(32, 45), bhip=(17, 42), bkn=(10, 43), bft=(3, 43), fhip=(17, 43), fkn=(10, 44), fft=(3, 45),
+                    eye=None, hair="top")),
+    ("all_fours", P(head=(35, 26), neck=(31, 29), hip=(19, 34), fsh=(31, 30), bsh=(29, 30), fel=(34, 37), fha=(36, 45),
+                    bel=(32, 37), bha=(33, 45), bhip=(18, 34), bkn=(22, 44), bft=(12, 45), fhip=(20, 34), fkn=(24, 44), fft=(14, 45))),
+    # Nearly up: hands on the knees, catching a breath.
+    ("getup_rise", P(head=(28, 15), neck=(26, 21), hip=(22, 33), fsh=(27, 22), bsh=(25, 22), fel=(30, 28), fha=(29, 35),
+                    bel=(27, 29), bha=(26, 35), fhip=(23, 34), bhip=(21, 34), fkn=(29, 38), fft=(28, 45),
+                    bkn=(18, 39), bft=(17, 45))),
 ]
 
 def cuff(img, el, ha, col):  # A band of wrist tape three quarters of the way down the forearm.

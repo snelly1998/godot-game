@@ -567,8 +567,10 @@ Both work on an opponent who is down on the mat after a knockdown.
   being pinned mashes any button to kick out; the more damage they've taken,
   the more presses it needs. Kick out and the pinner gets shoved back. At 3,
   the pinned wrestler loses a **stock** (in Training the bag just resets).
-- **Grab** puts them in a **ground hold**: you kneel over them and keep them
-  on the mat while they mash to wriggle free (it lasts longer at high %).
+- **Grab** puts them in a **ground hold**, by the **head** or the **legs**
+  depending on which end of them you're standing at. Walk to **drag** them
+  across the mat. They mash to wriggle free (it lasts longer at high %), and
+  a bar over their head shows how close they are.
   From the hold:
   - **Grab** again **pulls them up** into a normal standing hold, ready for
     any throw (suplex, DDT, Irish whip...).
@@ -589,10 +591,21 @@ Both work on an opponent who is down on the mat after a knockdown.
 - The CPU walks over to pin or submit anyone who's down, and mashes out of them.
 - Tune it with the `PIN_...`, `SUB_...` and `GROUND_...` constants in `wrestler.gd`.
 
+## Dragging
+Walk while you're holding someone to **drag** them around the ring (slowly,
+and slower still if they're heavy). They can't be dragged through the ropes.
+How long you can hang on depends on them: about 1.3 s fresh, longer the more
+damage they've taken, and longer again if you grabbed them while they were
+dizzy (or slumped in a corner) or pulled them up off the mat. Mashing still
+gets them out sooner. Tune it with `HOLD_TIME...`, `HOLD_..._BONUS` and
+`DRAG_SPEED` in `wrestler.gd`.
+
 ## Irish whips and the corners
-- Grab, then **grab** whips them into the ropes. Hold **up or down** as you
-  whip and they run diagonally into that corner's **turnbuckle** instead, and
-  slump there for a moment.
+- Grab, then **grab** whips them into the ropes, in any of **8 directions**
+  (the stick picks it): straight ahead with no direction, left or right,
+  up or down the ring into the back or front ropes (they bounce back to
+  you), or a **diagonal** into that corner's **turnbuckle**, where they slump
+  for a moment.
 - Coming back off the ropes, **grab** them for a **back body drop**, or
   **down + grab** for a **spinebuster** (or meet them with a lariat).
 - Slumped in the corner: run at them with a running lariat or spear for a

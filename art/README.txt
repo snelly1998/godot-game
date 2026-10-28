@@ -1,7 +1,7 @@
 Placeholder pixel art (made by tools/gen_sprites.py). Swap in your own!
 
 wrestler_p1.png / wrestler_p2.png
-  One row of 103 frames, each 48x48 pixels, facing RIGHT, feet on the bottom row.
+  One row of 117 frames, each 48x48 pixels, facing RIGHT, feet on the bottom row.
   Frame order (left to right):
     0 idle       1 walk A      2 walk B     3 run        4 in the air
     5 jab        6 lariat      7 uppercut   8 dropkick   9 elbow drop
@@ -30,6 +30,10 @@ wrestler_p1.png / wrestler_p2.png
              92 holding something out (a snake)  93 jig  94 figure four  95 hand wave
              96 sharpshooter  97 claw (with a sock)  98 power walk  99 one knee up (backbreaker)
              100 playing a guitar  101 guitar wound up  102 guitar smashed (if they have one)
+   In-betweens: 103 jab coming back  104 lariat swinging through  105 lariat follow-through
+             106 lariat settling  107 uppercut rising  108 uppercut coming down  109 boot coming down
+             110 headbutt coming back  111 missed grab  112 hurt, doubled over  113 staggering back
+             114 pushing up off the mat  115 hands and knees  116 hands on knees, nearly up
    (1 and 2, the old walk frames, and 3/4, the old run and air frames, are
    no longer used but stay so the numbering doesn't shift.)
   Keep the same size and order and the game picks them up automatically.
@@ -37,7 +41,7 @@ wrestler_p1.png / wrestler_p2.png
   add a name to the Frame list in scripts/wrestler_view.gd.
 
 wrestler_bag.png
-  The Training mode punching bag. Same 103-frame layout as the wrestlers.
+  The Training mode punching bag. Same 117-frame layout as the wrestlers.
 
 item_chair.png / item_table.png / item_ladder.png
   Two frames each: in one piece, then broken (a bent chair, a snapped table).
