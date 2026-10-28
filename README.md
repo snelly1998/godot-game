@@ -261,7 +261,11 @@ After Training or **FIGHT!** comes the character select screen. Each human
 player moves their cursor with **left/right** (**up/down** jumps between the
 two rows) and picks with **jump** or
 **strike**; **grab** un-picks (or goes back to the menu). You can also click or
-tap a wrestler. CPUs pick at random. When everyone's picked, the match starts.
+tap a wrestler. The last card, **Random** (the question mark), gives you
+someone at random when the match starts. Once the first human player has
+picked, they pick for each CPU in turn: the CPU's cursor starts on Random, so
+press jump to leave it random, or move it to choose the CPU's wrestler
+(**grab** goes back a step). When everyone's picked, the match starts.
 If two players pick the same wrestler, the second one wears the other colors.
 With three or four players in the match, everyone gets a smaller panel along
 the bottom, and all the human players pick at once.
