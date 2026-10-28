@@ -206,8 +206,10 @@ func _show_calendar() -> void:
 		_status.text += "\nYou're hurt: rest, or wrestle hurt (you start the match at %d%%)." % int(Career.HURT_PERCENT)
 	var fight := _button("Wrestle hurt" if career.injury > 0 else "FIGHT!", _fight)
 	_button("Sim it", _sim)
-	if career.injury > 0:
+	if career.injury > 0 and not career.card.has("cash_in"):
 		_button("Rest", _rest)
+	if career.can_cash_in():
+		_button("Cash in", _show_cash_in)
 	_button("Training (%d)" % career.points, _show_training)
 	_button("Turn " + ("heel" if career.alignment == "face" else "face"), _turn)
 	_retire_button = _button("Retire", _retire)
@@ -237,6 +239,11 @@ func _people_line() -> String:
 	var story := CareerStory.progress(career)
 	if story != "":
 		bits.append("Storyline: " + story)
+	var holder: String = career.briefcase.get("holder", "")
+	if holder != "":
+		var left := int(career.briefcase["months"])
+		bits.append("Briefcase: %s (%d month%s)" % ["YOU" if holder == career.wrestler else Career.tag_of(holder),
+				left, "" if left == 1 else "s"])
 	var line := "   ·   ".join(bits)
 	if not career.shots.is_empty():
 		var shots: Array[String] = []
@@ -515,6 +522,33 @@ func _show_training() -> void:
 	(first if first and not first.disabled else back).grab_focus()
 
 
+## Cash in the briefcase: pick when.
+func _show_cash_in() -> void:
+	var page := _overlay("CASH IN")
+	var col := VBoxContainer.new()
+	col.position = Vector2(290, 150)
+	col.size = Vector2(700, 0)
+	col.add_theme_constant_override("separation", 10)
+	page.add_child(col)
+	var champ: String = career.champion_of("world")[0]
+	var info := _label("A World title match against %s, now. The later you hit them, the more beaten up they are." % Career.tag_of(champ), 20)
+	info.custom_minimum_size = Vector2(700, 60)
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(info)
+	var first: Button = null
+	for timing in Career.CASH_INS:
+		var how: Dictionary = Career.CASH_INS[timing]
+		var b := _row_button(col, "%s   (they start at %d%%)" % [how["name"], int(how["percent"])], func():
+			career.cash_in(timing)
+			if _audio:
+				_audio.play("ui_lock")
+			get_tree().reload_current_scene())
+		if first == null:
+			first = b
+	_row_button(col, "Not yet", func(): get_tree().reload_current_scene())
+	first.grab_focus()
+
+
 func _train(stat: String) -> void:
 	career.train(stat)
 	if _audio:
@@ -626,7 +660,7 @@ func _portrait(id: String) -> Texture2D:
 func _button(text: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(160, 50)
+	b.custom_minimum_size = Vector2(145, 50)
 	b.add_theme_font_size_override("font_size", 20)
 	b.pressed.connect(action)
 	_buttons.add_child(b)

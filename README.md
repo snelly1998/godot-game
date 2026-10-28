@@ -69,12 +69,24 @@ starts in **May**, so Rasslemadness comes at the end of your first year.
   spot: Opener, Midcard, Upper midcard, Main event. A decent record on
   Normal gets a World title shot in about a year to a year and a half
   (`tests/career_balance.gd` sims careers and prints the numbers).
-- **Belts:** the World Heavyweight, Continental and Tag Team Championships,
-  each held by someone on the roster (and changing hands now and then). Get
-  popular enough (Continental 30, Tag Team 25 with a partner, World 70) and
-  win two in a row for a title shot at the next one-on-one big show. Win
-  **Over the Top** or the **Cash Grab** for a World title shot. Hold a belt
-  and you defend it at the big shows (the Tag Team titles on TV too).
+- **Belts:** the World Heavyweight, TV, House, Tag Team and Hardcore
+  Championships, each held by someone on the roster (and changing hands now
+  and then, the Hardcore title most of all). Get popular enough (House 20,
+  TV 30, Hardcore 35, Tag Team 25 with a partner, World 70) and win two in a
+  row for a title shot. The TV title is on the line on your weekly show, the
+  Hardcore title always in a Hardcore Rules match, the House and World
+  titles at the big shows. You hold one of the TV, House and Hardcore titles
+  at a time, and give it up when you win the World title. Once in a while a
+  big show's title match is a ladder or TLC match: the belt hangs over the
+  ring and whoever pulls it down is champion. Win **Over the Top** (once
+  you're popular enough, 45) for a World title shot.
+- **The Cash Grab briefcase:** from 40 popularity you're in October's ladder
+  match (otherwise a CPU wins it). Win it and you can **Cash in** from the
+  career screen any time in the next 12 months: before the champion's
+  match, during it, after it (they start beaten up) or ambush them
+  backstage, for a World title match right then. A CPU with the briefcase
+  cashes in too: on the CPU champion, or on you right after a big show if
+  you're the champion.
 - **Rivalries:** lose to someone (or get jumped) and it can start. Your rival
   runs in on your next TV match, then you face them at the big show. Beat
   them and it's over; lose and they run in again, then it ends in a gimmick

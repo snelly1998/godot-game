@@ -222,7 +222,7 @@ static func fitting(c: Career) -> Array[String]:
 
 ## The singles belt you hold ("world" first), or "".
 static func held_belt(c: Career) -> String:
-	for belt in ["world", "mid"]:
+	for belt in ["world"] + Career.UNDERCARD:
 		if c.holds(belt):
 			return belt
 	return ""
