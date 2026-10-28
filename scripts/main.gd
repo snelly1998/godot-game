@@ -799,6 +799,7 @@ var _bars_bottom: ColorRect
 var _banner: Label
 var _flash: ColorRect                 ## Full-screen white flash (finisher impacts).
 var _finishing: Wrestler              ## Whoever's doing a finisher right now.
+var _show_time: float = -1.0          ## How far into it the camera and crowd have got.
 var _slow: Array = []                 ## Slow-motion requests: [speed, real seconds left].
 var _flash_fade: float = 1.0          ## How fast the white flash fades (alpha per real second).
 var _call: Label                      ## Finisher callouts ("UNO...", "TO THE TOP!").
@@ -872,15 +873,16 @@ func _connect_finisher(w: Wrestler, i: int) -> void:
 	w.finisher_impact.connect(func(_move_name: String):
 		arena.camera.add_shake(1.0)
 		arena.camera.punch(1.0)
-		arena.cheer()
+		arena.crowd_pop(1.0)
 		_screen_flash(0.85, 0.45)
 		var victim := w.finisher_target()
 		if victim:
 			arena.fx.finisher(Arena.to_3d(victim.global_position, victim.depth))
 		_shake_banner()
 		# Freeze on the impact for a heartbeat, then slow motion.
+		var after: Array = Finishers.TIMELINES[w.finisher].get("impact_slow", [0.3, 0.6])
 		_slow_motion(0.02, 0.14)
-		_slow_motion(0.3, 0.6))
+		_slow_motion(after[0], after[1]))
 
 
 func _build_cinematic_overlay() -> void:
@@ -930,6 +932,7 @@ func _slow_motion(speed: float, seconds: float) -> void:
 func _update_time_scale(delta: float) -> void:
 	var real := delta / maxf(Engine.time_scale, 0.001) if _slowed else delta
 	_update_flash(real)
+	_update_finisher_show()
 	var speed := 1.0
 	if not _slow.is_empty():
 		_slow[0][1] -= real
@@ -952,6 +955,24 @@ func _update_time_scale(delta: float) -> void:
 	elif _slowed:
 		Engine.time_scale = 1.0
 		_slowed = false
+
+
+## The finisher's camera angles ("shots") and the crowd popping on its big
+## moments ("pops"), from the timeline.
+func _update_finisher_show() -> void:
+	var t := _finishing.finisher_time() if _finishing and is_instance_valid(_finishing) else -1.0
+	if t < 0.0:
+		if _show_time >= 0.0:
+			arena.camera.cine_shot = ""
+		_show_time = -1.0
+		return
+	var fin: Dictionary = Finishers.TIMELINES[_finishing.finisher]
+	arena.camera.cine_shot = Finishers.shot(fin, t)
+	for pop in fin.get("pops", []):
+		if _show_time < float(pop[0]) and t >= float(pop[0]):
+			arena.crowd_pop(float(pop[1]))
+			arena.camera.punch(0.3 * float(pop[1]))
+	_show_time = t
 
 
 func _exit_tree() -> void:

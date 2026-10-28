@@ -12,6 +12,9 @@ extends Camera3D
 
 var wrestlers: Array = []                 ## Set by arena.gd.
 var cinematic: bool = false               ## Move in close for a finisher (main.gd).
+## Which angle the finisher is shot from right now (finishers.gd "shots";
+## main.gd sets it): "" is the usual low side angle, see SHOTS for the rest.
+var cine_shot: String = ""
 var extra_points: Array = []              ## More things to keep in shot (the Cash Grab briefcase).
 var max_height: float = 3.0               ## Highest the camera follows anyone up (more on top of Hell in a Cell)...
 var max_z: float = 3.0                    ## ...and how far toward it.
@@ -28,6 +31,22 @@ var _trauma: float = 0.0                  ## 0 to 1. Shake strength, fades out.
 var _punch: float = 0.0                   ## 0 to 1. A quick zoom-in on a big hit, snaps back.
 var _yaw: float = 0.0                     ## Swings round to a low side angle for finishers.
 var _base_fov: float = 45.0
+var _lift_k: float = 1.0                  ## Finisher shots: how high the camera sits (1 = as usual)...
+var _dist_k: float = 1.0                  ## ...how close it is...
+var _look_y: float = 0.1                  ## ...and how far above the wrestlers it looks.
+
+## The finisher angles: "yaw" swings the camera round (radians, + is to the
+## right), "lift" is how high it sits, "dist" how far back and "look" how far
+## above the action it aims.
+const SHOTS := {
+	"": {"yaw": 0.38, "lift": 0.55, "dist": 1.0, "look": 0.1},
+	"low": {"yaw": 0.55, "lift": 0.05, "dist": 0.85, "look": 0.75},     # Down by the mat, looking up at a lift.
+	"high": {"yaw": 0.2, "lift": 1.7, "dist": 1.15, "look": -0.1},     # Up in the rafters for a dive.
+	"tight": {"yaw": 0.3, "lift": 0.45, "dist": 0.62, "look": 0.15},   # Right in their faces.
+	"reverse": {"yaw": -0.5, "lift": 0.4, "dist": 0.9, "look": 0.2},   # Round the other side.
+	"wide": {"yaw": 0.15, "lift": 0.8, "dist": 1.45, "look": 0.1},     # The whole ring.
+	"crash": {"yaw": 0.42, "lift": 0.3, "dist": 0.6, "look": 0.05},    # Slammed in on the impact.
+}
 
 
 func _ready() -> void:
@@ -90,11 +109,18 @@ func _process(delta: float) -> void:
 	_side = lerpf(_side, target_side, t)
 	_tilt = lerpf(_tilt, target_tilt, t)
 
-	# Finishers: swing round to a lower, more dramatic angle.
-	_yaw = lerpf(_yaw, 0.38 if cinematic else 0.0, 1.0 - exp(-2.5 * delta))
-	var lift := (height + _distance * _tilt) * (1.0 - 0.45 * _yaw / 0.38)
-	position = _focus + Vector3(sin(_yaw) * _distance + _side, lift, cos(_yaw) * _distance)
-	look_at(_focus + Vector3(0, 0.1, 0))
+	# Finishers: swing round to a lower, more dramatic angle (or whichever
+	# shot the finisher asks for).
+	var want: Dictionary = SHOTS.get(cine_shot, SHOTS[""]) if cinematic else {"yaw": 0.0, "lift": 1.0, "dist": 1.0, "look": 0.1}
+	var blend := 1.0 - exp(-(6.0 if cinematic and cine_shot == "crash" else 2.5) * delta)
+	_yaw = lerpf(_yaw, want["yaw"], blend)
+	_lift_k = lerpf(_lift_k, want["lift"], blend)
+	_dist_k = lerpf(_dist_k, want["dist"], blend)
+	_look_y = lerpf(_look_y, want["look"], blend)
+	var dist := _distance * _dist_k
+	var lift := (height + dist * _tilt) * _lift_k
+	position = _focus + Vector3(sin(_yaw) * dist + _side, lift, cos(_yaw) * dist)
+	look_at(_focus + Vector3(0, _look_y, 0))
 	_punch = maxf(_punch - delta * 4.0, 0.0)
 	fov = _base_fov * (1.0 - 0.14 * _punch * _punch)
 

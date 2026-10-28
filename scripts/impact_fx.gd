@@ -24,13 +24,16 @@ signal played(method: StringName, args: Array)
 
 static var _star_tex: Texture2D
 static var _ring_tex: Texture2D
+static var _beam_tex: Texture2D
 static var _spark_mesh: Mesh
+var _real_time: bool = false  ## Play on real time, not the slow motion (the finisher's flashes).
 
 
 func _ready() -> void:
 	if _star_tex == null:
 		_star_tex = ImageTexture.create_from_image(_draw_starburst())
 		_ring_tex = ImageTexture.create_from_image(_draw_ring())
+		_beam_tex = ImageTexture.create_from_image(_draw_beam())
 		var box := BoxMesh.new()
 		box.size = Vector3(0.05, 0.05, 0.05)
 		_spark_mesh = box
@@ -73,6 +76,9 @@ func slam(where: Vector3, strength: float) -> void:
 ## The finisher lands. Everything at once, twice as big.
 func finisher(where: Vector3) -> void:
 	played.emit(&"finisher", [where])
+	# The impact goes off in slow motion; the flashes don't, so they pop and
+	# clear and you see the bump.
+	_real_time = true
 	var mat := where + Vector3(0, 0.03, 0)
 	for i in 3:
 		_ring(mat + Vector3(0, i * 0.005, 0), 0.3, 2.2 + i * 1.3, FINISHER_COLOR if i != 1 else SLAM_COLOR, 0.35 + i * 0.12, false)
@@ -81,6 +87,19 @@ func finisher(where: Vector3) -> void:
 	_ring(where + Vector3(0, 0.45, 0), 0.5, 3.2, FINISHER_COLOR, 0.3, true)
 	_sparks(where + Vector3(0, 0.2, 0), 40, 0, FINISHER_COLOR, 6.0)
 	_light(where + Vector3(0, 0.8, 0), Color(1.0, 0.85, 0.5), 9.0, 0.45)
+	# A column of light shooting up off the mat, the canvas dust blown out in
+	# a cloud, sparks spraying sideways, and a second shockwave a beat later.
+	_beam(mat, FINISHER_COLOR, 0.45)
+	_dust(mat + Vector3(0, 0.05, 0), 30)
+	_sparks(where + Vector3(0, 0.15, 0), 12, 1, SLAM_COLOR, 6.0)
+	_sparks(where + Vector3(0, 0.15, 0), 12, -1, SLAM_COLOR, 6.0)
+	var echo := create_tween().set_ignore_time_scale()
+	echo.tween_interval(0.16)
+	echo.tween_callback(func():
+		_real_time = true
+		_ring(mat + Vector3(0, 0.02, 0), 0.5, 5.0, SLAM_COLOR, 0.5, false)
+		_real_time = false)
+	_real_time = false
 
 
 ## A camera flash going off somewhere in the crowd (during finishers).
@@ -99,7 +118,7 @@ func _flash(where: Vector3, size: float, color: Color, life: float, burst := tru
 		quad.scale.x = -1.0  # Mirror half of them so they don't all look the same.
 	var mat: StandardMaterial3D = quad.material_override
 	mat.uv1_scale = Vector3(1.0 / STAR_FRAMES, 1.0, 1.0)
-	var tween := quad.create_tween().set_parallel()
+	var tween := quad.create_tween().set_parallel().set_ignore_time_scale(_real_time)
 	var mirror := Vector3(quad.scale.x, 1, 1)
 	tween.tween_property(quad, "scale", mirror * 1.25, life).from(mirror * 0.6) \
 			.set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
@@ -118,7 +137,7 @@ func _ring(where: Vector3, from: float, to: float, color: Color, life: float, up
 	if not upright:
 		quad.rotation.x = -PI / 2.0
 		mat.no_depth_test = false  # Lies on the mat, so wrestlers stand in front of it.
-	var tween := quad.create_tween().set_parallel()
+	var tween := quad.create_tween().set_parallel().set_ignore_time_scale(_real_time)
 	tween.tween_property(quad, "scale", Vector3.ONE * to, life).from(Vector3.ONE * from) \
 			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tween.tween_property(mat, "albedo_color:a", 0.0, life).from(color.a).set_ease(Tween.EASE_IN)
@@ -160,6 +179,61 @@ func _sparks(where: Vector3, count: int, dir: int, color: Color, speed: float) -
 	get_tree().create_timer(p.lifetime + 0.2, false).timeout.connect(p.queue_free)
 
 
+## A column of light shooting up from the mat, thinning out as it fades.
+func _beam(where: Vector3, color: Color, life: float) -> void:
+	var quad := _quad(_beam_tex, color, true, 1.0)
+	var mat: StandardMaterial3D = quad.material_override
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y  # Stands straight up, turned to the camera.
+	(quad.mesh as QuadMesh).size = Vector2(0.6, 7.0)
+	(quad.mesh as QuadMesh).center_offset = Vector3(0, 3.5, 0)
+	quad.position = where
+	var tween := quad.create_tween().set_parallel().set_ignore_time_scale(_real_time)
+	tween.tween_property(quad, "scale", Vector3(0.15, 1.0, 1.0), life).from(Vector3(1.4, 0.4, 1.0)) \
+			.set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+	tween.tween_property(mat, "albedo_color:a", 0.0, life).from(1.0).set_ease(Tween.EASE_IN)
+	tween.chain().tween_callback(quad.queue_free)
+
+
+## Big chunky puffs of canvas dust rolling out across the mat.
+func _dust(where: Vector3, count: int) -> void:
+	var p := CPUParticles3D.new()
+	add_child(p)
+	p.position = where
+	p.one_shot = true
+	p.explosiveness = 0.9
+	p.amount = count
+	p.lifetime = 0.8
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(0.92, 0.88, 0.8, 0.7)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.14, 0.14, 0.14)
+	mesh.material = mat
+	p.mesh = mesh
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.2
+	p.direction = Vector3(0, 0.25, 0)
+	p.spread = 180.0
+	p.flatness = 0.8  # Out along the mat, not up.
+	p.initial_velocity_min = 1.5
+	p.initial_velocity_max = 4.0
+	p.gravity = Vector3(0, 0.4, 0)
+	p.damping_min = 4.0
+	p.damping_max = 6.0
+	p.scale_amount_min = 0.8
+	p.scale_amount_max = 2.2
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, 0.9))
+	fade.set_color(1, Color(1, 1, 1, 0))
+	p.color_ramp = fade
+	p.emitting = true
+	var done := create_tween()
+	done.tween_interval(p.lifetime + 0.2)
+	done.tween_callback(p.queue_free)
+
+
 ## A quick pop of light, so the flash lights up the ring and the wrestlers.
 func _light(where: Vector3, color: Color, energy: float, life: float) -> void:
 	var light := OmniLight3D.new()
@@ -168,7 +242,7 @@ func _light(where: Vector3, color: Color, energy: float, life: float) -> void:
 	light.light_color = color
 	light.omni_range = 3.5
 	light.shadow_enabled = false
-	var tween := light.create_tween()
+	var tween := light.create_tween().set_ignore_time_scale(_real_time)
 	tween.tween_property(light, "light_energy", 0.0, life).from(energy).set_ease(Tween.EASE_IN)
 	tween.tween_callback(light.queue_free)
 
@@ -238,4 +312,16 @@ static func _draw_ring() -> Image:
 			var r := (Vector2(x + 0.5, y + 0.5) - c).length()
 			if r <= RING_SIZE / 2.0 - 0.5 and r >= RING_SIZE / 2.0 - 3.5:
 				img.set_pixel(x, y, Color(1, 1, 1, 1.0 if r > RING_SIZE / 2.0 - 2.0 else 0.55))
+	return img
+
+
+## A soft column: solid down the middle, fading out to the sides and the top.
+static func _draw_beam() -> Image:
+	var img := Image.create(8, 32, false, Image.FORMAT_RGBA8)
+	for y in 32:
+		for x in 8:
+			var side := 1.0 - absf(x - 3.5) / 4.0
+			var up := 1.0 - y / 32.0  # Row 0 is the top of the quad.
+			var a := side * side * (1.0 - up * up)
+			img.set_pixel(x, y, Color(1, 1, 1, snappedf(a, 0.25)))
 	return img

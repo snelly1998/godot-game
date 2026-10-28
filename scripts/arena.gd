@@ -41,6 +41,7 @@ var _flash_left: float = 0.0          ## Finisher: crowd camera flashes keep goi
 var _next_flash: float = 0.0
 var _spotlight_energy: float = 3.0
 var _dim: float = 0.0                 ## 0 = normal lights, 1 = dark arena with one spotlight (finishers).
+var _pop: float = 0.0                 ## A finisher's big moment: the lights flare, then settle (1 to 0).
 var _fill_energy: Dictionary = {}
 var house_lights: float = 1.0          ## Story mode turns the whole place down with this (1 = normal).
 var _walls := Rect2()                 ## The barricades, in 2D: x, and depth as y.
@@ -268,6 +269,19 @@ func spotlight_on(where: Vector3, seconds: float) -> void:
 	spotlight.position = Vector3(where.x, 7, where.z + 1.5)
 
 
+## The building goes up for a finisher's big moment (`strength` 0 to 1):
+## the crowd jumps, cameras go off all round the stands at once and the
+## lights flare.
+func crowd_pop(strength: float = 1.0) -> void:
+	_cheer = maxf(_cheer, strength)
+	_pop = maxf(_pop, strength)
+	if _crowd.is_empty():
+		return
+	for i in int(10 + 26 * strength):
+		var fans: Sprite3D = _crowd[randi() % _crowd.size()]
+		fx.camera_flash(fans.global_position + Vector3(randf_range(-0.6, 0.6), randf_range(-0.1, 0.3), 0.1))
+
+
 func lights_up() -> void:
 	_flash_left = 0.0
 	create_tween().tween_property(self, "_dim", 0.0, 0.5)
@@ -282,9 +296,10 @@ func _process(delta: float) -> void:
 		_depth_ropes[0].position.z = -wobble
 		_depth_ropes[1].position.z = wobble
 	# Finishers: dim the house lights and pop camera flashes in the stands.
+	_pop = maxf(_pop - delta * 2.2, 0.0)
 	for light in _fill_energy:
-		light.light_energy = _fill_energy[light] * (1.0 - 0.75 * _dim) * house_lights
-	spotlight.light_energy = _spotlight_energy * (1.0 + 0.6 * _dim) * house_lights
+		light.light_energy = _fill_energy[light] * (1.0 - 0.75 * _dim + 0.9 * _pop) * house_lights
+	spotlight.light_energy = _spotlight_energy * (1.0 + 0.6 * _dim + 1.5 * _pop) * house_lights
 	spotlight.spot_angle = lerpf(40.0, 24.0, _dim)
 	if _dim < 0.01:
 		spotlight.position = spotlight.position.lerp(Vector3(0, 7, 1.5), 1.0 - exp(-4.0 * delta))

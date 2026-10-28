@@ -21,9 +21,17 @@ extends RefCounted
 ## "calls" are shouted on screen, [time, text]. "tremble" shakes someone,
 ## [from, to, "attacker"/"victim"]. "slow" are slow-motion windows,
 ## [from, to, speed], for hang time at the top of a jump.
+## "shots" pick the camera angle, [from, to, kind] (see RingCamera.SHOTS:
+## "low" to look up at a lift, "high" for a dive, "tight", "reverse",
+## "wide", "crash"). Right after the impact it crashes in on its own.
+## "pops" are the crowd going up on a big moment, [time, strength 0..1]:
+## camera flashes all round the building and the lights flare.
+## "impact_slow" is the slow motion after the impact, [speed, seconds].
 ## "rope": this finisher needs a rope this far in front of the attacker (or
 ## behind, if negative); it plays toward whichever side of the ring is
 ## nearer. "corner": play it by the back turnbuckle.
+
+const IMPACT_CRASH := 0.4  ## The camera stays slammed in on the impact this long.
 
 const TIMELINES := {
 	# Hank: shrugs off their punches, powers up, three big right hands, whips
@@ -38,6 +46,8 @@ const TIMELINES := {
 		"calls": [[0.55, "HE'S NOT FEELING IT!"], [1.3, "NO... NO... NO!"], [3.7, "LISTEN TO 'EM!"]],
 		"tremble": [[0.15, 1.2, "attacker"]],
 		"slow": [[3.25, 3.36, 0.3], [5.42, 5.7, 0.3]],
+		"shots": [[0.12, 1.2, "tight"], [5.18, 5.85, "low"]],
+		"pops": [[3.3, 0.5], [3.65, 0.3], [3.95, 0.3]],
 		"attacker": [
 			[0.0, Vector2(0, 0), "clinch"],
 			[0.12, Vector2(0, 0), "hulk"],           # Their punches bounce off him...
@@ -112,6 +122,8 @@ const TIMELINES := {
 		"beats": [[0.2, 11.0], [0.5, 9.0, "slam"], [1.8, 2.0, "ropes"]],
 		"calls": [[2.2, "TO THE TOP!"], [5.0, "DAZZLIN'!"]],
 		"slow": [[3.2, 3.55, 0.3]],
+		"shots": [[1.8, 3.0, "low"], [3.0, 3.9, "high"]],
+		"pops": [[2.15, 0.5]],
 		"attacker": [
 			[0.0, Vector2(0, 0), "grab"],
 			[0.12, Vector2(5, 0), "uppercut_wind"],
@@ -160,6 +172,8 @@ const TIMELINES := {
 		"beats": [[0.66, 3.0, "ropes"], [0.98, 7.0], [3.0, 14.0], [3.12, 3.0, "ropes"], [3.4, 4.0, "ropes"]],
 		"calls": [[1.2, "UNO..."], [1.5, "DOS..."], [3.0, "RAYO!"]],
 		"slow": [[2.9, 3.06, 0.25], [3.7, 4.0, 0.3]],
+		"shots": [[1.15, 1.75, "tight"], [2.4, 3.2, "reverse"], [3.4, 4.32, "high"]],
+		"pops": [[3.0, 0.7]],
 		"attacker": [
 			[0.0, Vector2(0, 0), "clinch"],
 			[0.22, Vector2(8, 0), "whip"],           # Into the ropes...
@@ -230,6 +244,8 @@ const TIMELINES := {
 		"calls": [[0.45, "THE EYEBROW IS UP!"]],
 		"tremble": [[1.4, 1.72, "attacker"]],
 		"slow": [[1.75, 1.95, 0.3]],
+		"shots": [[0.45, 0.75, "tight"], [1.15, 1.95, "low"]],
+		"pops": [[0.45, 0.4]],
 		"attacker": [
 			[0.0, Vector2(0, 0), "clinch"],
 			[0.12, Vector2(-2, 0), "crouch"],        # Ducks the lariat...
@@ -277,6 +293,8 @@ const TIMELINES := {
 		"calls": [[0.6, "HE DIDN'T EVEN FLINCH!"], [1.1, "SHHHH..."], [2.35, "BY THE THROAT!"]],
 		"tremble": [[2.35, 3.25, "victim"], [2.6, 3.25, "attacker"]],
 		"slow": [[3.5, 3.72, 0.3]],
+		"shots": [[1.1, 1.55, "tight"], [2.35, 3.6, "low"]],
+		"pops": [[1.75, 0.4], [2.6, 0.5]],
 		"attacker": [
 			[0.0, Vector2(0, 0), "clinch"],
 			[0.12, Vector2(0, 0), "idle"],           # Let them punch...
@@ -329,6 +347,8 @@ const TIMELINES := {
 		"beats": [[0.2, 8.0], [1.48, 8.0], [1.7, 6.0, "slam"], [2.6, 2.0, "ropes"]],
 		"calls": [[0.3, "RIGHT IN THE SHIN!"], [0.75, "HE'S DANCING!"], [3.0, "THE LUCK OF THE IRISH!"]],
 		"slow": [[3.75, 4.05, 0.3]],
+		"shots": [[0.5, 1.25, "tight"], [2.6, 3.65, "low"], [3.65, 4.4, "high"]],
+		"pops": [[2.95, 0.4]],
 		"attacker": [
 			[0.0, Vector2(0, 0), "clinch"],
 			[0.1, Vector2(4, 0), "boot_wind"],
@@ -396,6 +416,8 @@ const TIMELINES := {
 				[3.6, "HE'S GOING FOR THE BAG!"], [4.5, "NOT THE SNAKE!"]],
 		"tremble": [[1.95, 2.15, "victim"]],
 		"slow": [[2.25, 2.45, 0.3]],
+		"shots": [[1.8, 2.4, "tight"], [4.5, 6.45, "tight"]],
+		"pops": [[4.5, 0.6]],
 		"attacker": [
 			[0.0, Vector2(0, 0), "clinch"],
 			[0.12, Vector2(0, 0), "grab"],           # Hold the wrist...
@@ -450,45 +472,55 @@ const TIMELINES := {
 	# head over his shoulder and sits down: the Stunner. They pop up and flop
 	# back down. Then two cans, smashed together, and a long drink.
 	"ice_cold_stunner": {
-		"name": "ICE COLD STUNNER", "duration": 5.8, "impact": 0.95, "damage": 25.0,
-		"beats": [[0.2, 8.0], [1.35, 6.0, "slam"], [2.55, 3.0, "attacker"], [3.6, 3.0, "attacker"]],
-		"calls": [[0.25, "KICK TO THE GUT!"], [0.8, "STUNNER!"], [2.0, "SOMEBODY GIVE HIM A DRINK!"],
-				[4.2, "AND THAT'S THE FINAL WORD!"],
-				[4.9, "'CAUSE ICE COLD SAID SO!"]],
-		"slow": [[0.9, 1.15, 0.25]],
+		"name": "ICE COLD STUNNER", "duration": 6.0, "impact": 0.95, "damage": 25.0,
+		"beats": [[0.2, 8.0], [1.42, 8.0, "slam"], [2.75, 3.0, "attacker"], [3.8, 3.0, "attacker"]],
+		"calls": [[0.25, "KICK TO THE GUT!"], [0.8, "STUNNER!"], [2.2, "SOMEBODY GIVE HIM A DRINK!"],
+				[4.4, "AND THAT'S THE FINAL WORD!"],
+				[5.1, "'CAUSE ICE COLD SAID SO!"]],
+		"slow": [[0.82, 0.95, 0.3], [1.15, 1.42, 0.35]],
+		"impact_slow": [0.22, 0.8],
+		"shots": [[0.4, 0.95, "tight"], [1.12, 1.9, "low"], [2.15, 4.4, "tight"]],
+		"pops": [[2.75, 0.5], [3.8, 0.4], [5.1, 0.7]],
 		"attacker": [
 			[0.0, Vector2(0, 0), "clinch"],
 			[0.1, Vector2(4, 0), "boot_wind"],
-			[0.2, Vector2(16, 0), "big_boot"],       # Kick to the gut...
-			[0.4, Vector2(16, 0), "idle"],
-			[0.5, Vector2(30, 0), "stunner_grab", 0.0, true],  # ...turn, grab the head...
+			[0.2, Vector2(16, 0), "big_boot"],	   # Kick to the gut...
+			[0.32, Vector2(16, 0), "boot_recover"],
+			[0.4, Vector2(18, 0), "idle"],
+			[0.46, Vector2(24, 0), "idle", 0.0, true],		 # ...spin round...
+			[0.52, Vector2(30, 0), "stunner_grab", 0.0, true], # ...grab the head...
 			[0.82, Vector2(32, 0), "stunner_grab", 0.0, true],
-			[0.95, Vector2(32, 0), "sit_drop", 0.0, true],     # ...and sit down. STUNNER.
-			[1.4, Vector2(32, 0), "sit_drop", 0.0, true],
-			[1.55, Vector2(30, 0), "getup"],
-			[1.8, Vector2(28, 0), "idle"],
-			[1.95, Vector2(28, 0), "toast"],         # Two cans from ringside...
-			[2.3, Vector2(28, 0), "toast", 0.0, true],
-			[2.55, Vector2(28, 0), "toast"],         # ...smashed together...
-			[2.75, Vector2(28, 0), "point_up"],      # ...and down the hatch.
-			[3.3, Vector2(28, 0), "toast", 0.0, true],
-			[3.6, Vector2(28, 0), "toast", 0.0, true],
-			[3.8, Vector2(28, 0), "point_up", 0.0, true],
-			[4.3, Vector2(28, 0), "toast"],
-			[4.7, Vector2(28, 0), "flex"],
-			[4.95, Vector2(28, 0), "point"],         # 'Cause he said so.
-			[5.4, Vector2(28, 0), "toast"],
+			[0.95, Vector2(32, 0), "sit_drop", 0.0, true],	 # ...and sit down. STUNNER.
+			[1.5, Vector2(32, 0), "sit_drop", 0.0, true],
+			[1.65, Vector2(30, 0), "getup"],
+			[1.85, Vector2(28, 0), "getup_rise"],
+			[2.0, Vector2(28, 0), "idle"],
+			[2.15, Vector2(28, 0), "toast"],		 # Two cans from ringside...
+			[2.5, Vector2(28, 0), "toast", 0.0, true],
+			[2.75, Vector2(28, 0), "toast"],		 # ...smashed together...
+			[2.95, Vector2(28, 0), "point_up"],	  # ...and down the hatch.
+			[3.5, Vector2(28, 0), "toast", 0.0, true],
+			[3.8, Vector2(28, 0), "toast", 0.0, true],
+			[4.0, Vector2(28, 0), "point_up", 0.0, true],
+			[4.5, Vector2(28, 0), "toast"],
+			[4.9, Vector2(28, 0), "flex"],
+			[5.15, Vector2(28, 0), "point"],		 # 'Cause he said so.
+			[5.6, Vector2(28, 0), "toast"],
 		],
 		"victim": [
 			[0.0, Vector2(60, 0), "hurt"],
-			[0.2, Vector2(58, 0), "hurt"],
-			[0.25, Vector2(56, 0), "doubled"],       # Doubled over...
+			[0.2, Vector2(58, 0), "hurt_gut"],
+			[0.25, Vector2(56, 0), "doubled"],	   # Doubled over...
 			[0.82, Vector2(58, 0), "doubled"],
 			[0.95, Vector2(60, -16), "hurt", -0.05], # ...jaw on his shoulder...
-			[1.15, Vector2(78, -60), "bounce", -0.18, true],  # ...pops up...
-			[1.35, Vector2(98, 0), "lie_up", 0.0, true],      # ...and flops down.
-			[1.4, Vector2(98, -20), "bounce", 0.0, true],
-			[1.55, Vector2(98, 0), "lie_up", 0.0, true],
+			[1.03, Vector2(64, -62), "hurt", -0.1],  # ...shot straight up...
+			[1.15, Vector2(74, -108), "bounce", -0.22, true],   # ...way up...
+			[1.3, Vector2(90, -82), "bounce", -0.32, true],	 # ...and over backwards...
+			[1.42, Vector2(100, 0), "lie_up", 0.0, true],	   # ...flat on their back.
+			[1.48, Vector2(100, -34), "bounce", 0.0, true],
+			[1.62, Vector2(102, 0), "lie_up", 0.0, true],
+			[1.7, Vector2(102, -10), "bounce", 0.0, true],
+			[1.8, Vector2(102, 0), "lie_up", 0.0, true],
 		],
 	},
 	# The Gravedigger: uppercut, they knock him flat... and he sits straight
@@ -501,6 +533,8 @@ const TIMELINES := {
 				[4.9, "REST... IN... PEACE."]],
 		"tremble": [[3.4, 3.75, "attacker"], [1.95, 2.4, "victim"]],
 		"slow": [[3.85, 4.12, 0.35]],
+		"shots": [[1.8, 2.45, "tight"], [2.75, 3.1, "tight"], [3.45, 4.1, "low"]],
+		"pops": [[1.8, 0.6], [4.75, 0.4]],
 		"attacker": [
 			[0.0, Vector2(0, 0), "clinch"],
 			[0.1, Vector2(4, 0), "uppercut_wind"],
@@ -559,6 +593,8 @@ const TIMELINES := {
 				[4.3, "FIGURE FOUR!"], [5.6, "WOOOO!"]],
 		"tremble": [[4.7, 6.4, "victim"], [4.7, 6.4, "attacker"]],
 		"slow": [[2.35, 2.5, 0.4]],
+		"shots": [[0.95, 1.75, "wide"], [2.35, 2.5, "crash"], [4.7, 6.4, "tight"]],
+		"pops": [[0.3, 0.3], [0.72, 0.3], [5.6, 0.5]],
 		"attacker": [
 			[0.0, Vector2(0, 0), "clinch"],
 			[0.15, Vector2(2, 0), "lariat_wind"],
@@ -621,6 +657,8 @@ const TIMELINES := {
 		"calls": [[0.7, "HE'S CHOKING HIM!"], [1.6, "BODY SLAM!"], [3.4, "OH NO..."], [4.35, "HE SAT ON HIM!"]],
 		"tremble": [[0.6, 1.4, "victim"], [1.65, 1.95, "attacker"]],
 		"slow": [[4.05, 4.3, 0.3]],
+		"shots": [[0.65, 1.4, "low"], [1.65, 2.25, "low"], [3.85, 4.3, "high"]],
+		"pops": [[2.25, 0.5]],
 		"attacker": [
 			[0.0, Vector2(0, 0), "clinch"],
 			[0.15, Vector2(0, 0), "headbutt_wind"],
@@ -664,46 +702,55 @@ const TIMELINES := {
 	# The Mangler: double-arm DDT, digs a sock out of his tights, shows it to
 	# everybody, then the claw: they sink to their knees and pass out.
 	"mangler_claw": {
-		"name": "THE MANGLER CLAW", "duration": 6.2, "impact": 3.9, "damage": 25.0,
+		"name": "THE MANGLER CLAW", "duration": 6.4, "impact": 3.95, "damage": 25.0,
 		"beats": [[0.85, 9.0, "slam"]],
-		"calls": [[0.4, "DOUBLE-ARM DDT!"], [1.6, "SAY HELLO TO THE SOCK!"], [2.6, "THE CLAW!"], [4.0, "IT'S OVER!"]],
-		"tremble": [[2.5, 3.9, "victim"], [2.5, 3.9, "attacker"]],
-		"slow": [[0.7, 0.85, 0.4]],
+		"calls": [[0.4, "DOUBLE-ARM DDT!"], [1.6, "SAY HELLO TO THE SOCK!"], [2.6, "THE CLAW!"], [4.1, "IT'S OVER!"]],
+		"tremble": [[2.5, 3.6, "victim"], [2.5, 3.6, "attacker"]],
+		"slow": [[0.66, 0.85, 0.3], [3.55, 3.95, 0.35]],
+		"shots": [[0.15, 0.66, "tight"], [1.3, 2.2, "tight"], [2.5, 3.6, "low"]],
+		"pops": [[1.5, 0.6], [2.9, 0.5]],
 		"attacker": [
 			[0.0, Vector2(0, 0), "clinch"],
-			[0.15, Vector2(8, 0), "headlock"],       # Hooks both arms...
+			[0.15, Vector2(8, 0), "headlock"],	   # Hooks both arms...
 			[0.6, Vector2(8, 0), "headlock"],
-			[0.72, Vector2(6, 0), "ddt_fall"],       # ...and drops back. DDT.
-			[1.0, Vector2(6, 0), "ddt_fall"],
+			[0.68, Vector2(6, -14), "headlock"],	 # ...a hop...
+			[0.76, Vector2(6, 0), "ddt_fall"],	   # ...and drops back. DDT.
+			[1.05, Vector2(6, 0), "ddt_fall"],
 			[1.15, Vector2(8, 0), "getup"],
-			[1.3, Vector2(8, 0), "crouch"],          # Digs around in his tights...
+			[1.3, Vector2(8, 0), "crouch"],		  # Digs around in his tights...
 			[1.5, Vector2(8, 0), "claw", 0.0, true],  # ...the sock!
 			[1.9, Vector2(8, 0), "claw"],
 			[2.2, Vector2(24, 0), "idle"],
-			[2.5, Vector2(34, 0), "claw"],           # Right in the mouth...
-			[3.0, Vector2(36, 0), "claw"],
-			[3.4, Vector2(40, 6), "claw"],           # ...down they go...
-			[3.9, Vector2(42, 8), "claw"],
-			[4.1, Vector2(40, 0), "idle"],
-			[4.4, Vector2(40, 0), "taunt", 0.0, true],
-			[4.9, Vector2(40, 0), "claw", 0.0, true],  # The sock takes a bow.
-			[5.5, Vector2(40, 0), "flex"],
+			[2.5, Vector2(34, 0), "claw"],		   # Right in the mouth...
+			[2.85, Vector2(36, 0), "choke_lift"],	# ...lifted off their feet by it...
+			[3.4, Vector2(36, 0), "choke_lift"],
+			[3.6, Vector2(40, 6), "claw"],		   # ...down they go...
+			[3.95, Vector2(42, 8), "claw"],
+			[4.2, Vector2(40, 0), "idle"],
+			[4.5, Vector2(40, 0), "taunt", 0.0, true],
+			[5.0, Vector2(40, 0), "claw", 0.0, true],  # The sock takes a bow.
+			[5.7, Vector2(40, 0), "flex"],
 		],
 		"victim": [
 			[0.0, Vector2(60, 0), "hurt"],
-			[0.15, Vector2(36, 0), "doubled"],       # Bent over, arms hooked...
+			[0.15, Vector2(36, 0), "doubled"],	   # Bent over, arms hooked...
 			[0.6, Vector2(36, 0), "doubled"],
-			[0.78, Vector2(30, -14), "carried", -0.3],
-			[0.85, Vector2(30, 0), "lie_down"],      # ...face first.
+			[0.68, Vector2(34, -30), "carried", -0.22],
+			[0.78, Vector2(30, -18), "carried", -0.36],
+			[0.85, Vector2(30, 0), "lie_down"],	  # ...face first.
+			[0.9, Vector2(30, -14), "lie_down"],
+			[1.0, Vector2(30, 0), "lie_down"],
 			[1.6, Vector2(30, 0), "lie_down"],
-			[1.7, Vector2(30, 0), "getup"],          # Up, dazed...
+			[1.7, Vector2(30, 0), "push_up"],		# Up, dazed...
+			[1.85, Vector2(36, 0), "getup"],
 			[2.1, Vector2(60, 0), "dizzy"],
-			[2.5, Vector2(62, 0), "hurt"],           # ...clawed...
-			[3.0, Vector2(64, 0), "hurt"],
-			[3.4, Vector2(64, 0), "getup"],          # ...sinking to their knees...
-			[3.9, Vector2(64, 0), "getup"],
-			[3.95, Vector2(74, -8), "bounce", -0.1, true],  # ...out.
-			[4.1, Vector2(84, 0), "lie_up", 0.0, true],
+			[2.5, Vector2(62, 0), "hurt"],		   # ...clawed...
+			[2.85, Vector2(62, -34), "hurt"],		# ...up on the end of his arm...
+			[3.4, Vector2(62, -38), "hurt"],
+			[3.6, Vector2(64, 0), "kneel_both"],	 # ...sinking to their knees...
+			[3.95, Vector2(66, 0), "kneel_both"],
+			[4.0, Vector2(74, -8), "bounce", -0.1, true],  # ...out.
+			[4.15, Vector2(84, 0), "lie_up", 0.0, true],
 		],
 	},
 	# Switchblade Santos: jab, backhand, flicks his toothpick at them, then
@@ -714,6 +761,8 @@ const TIMELINES := {
 		"calls": [[0.85, "FLICKS THE TOOTHPICK!"], [1.7, "HE'S GOT HIM UP!"], [4.3, "SAY HELLO TO THE SWITCHBLADE!"]],
 		"tremble": [[1.6, 2.7, "attacker"]],
 		"slow": [[3.05, 3.3, 0.3]],
+		"shots": [[0.85, 1.2, "tight"], [1.6, 2.8, "low"]],
+		"pops": [[2.0, 0.5]],
 		"attacker": [
 			[0.0, Vector2(0, 0), "clinch"],
 			[0.1, Vector2(2, 0), "jab_wind"],
@@ -759,6 +808,8 @@ const TIMELINES := {
 		"calls": [[1.7, "NOW YOU SEE HIM..."], [2.65, "THE FIVE-FINGER SHUFFLE!"], [4.8, "ADJUSTMENT TIME!"]],
 		"tremble": [[4.75, 5.3, "attacker"]],
 		"slow": [[5.35, 5.6, 0.3]],
+		"shots": [[1.65, 2.45, "tight"], [2.45, 3.05, "wide"], [4.7, 5.4, "low"]],
+		"pops": [[1.65, 0.4], [3.3, 0.5]],
 		"attacker": [
 			[0.0, Vector2(0, 0), "clinch"],
 			[0.1, Vector2(-4, 0), "spear_wind"],
@@ -823,6 +874,8 @@ const TIMELINES := {
 				[5.2, "BOW TO THE RULER!"]],
 		"tremble": [[2.55, 3.0, "attacker"]],
 		"slow": [[4.15, 4.4, 0.3]],
+		"shots": [[1.5, 3.4, "tight"], [3.6, 4.25, "reverse"]],
+		"pops": [[1.7, 0.3], [2.0, 0.3], [2.55, 0.7]],
 		"attacker": [
 			[0.0, Vector2(0, 0), "clinch"],
 			[0.1, Vector2(-10, 0), "crouch"],
@@ -872,6 +925,8 @@ const TIMELINES := {
 		"beats": [[0.2, 7.0], [0.45, 5.0, "slam"], [1.2, 2.0, "ropes"], [2.65, 10.0]],
 		"calls": [[1.5, "TO THE TOP!"], [3.7, "HE'S TUNING UP THE BAND!"], [6.35, "SWEET CHIN SERENADE!"]],
 		"slow": [[6.2, 6.45, 0.25]],
+		"shots": [[1.6, 2.65, "high"], [3.7, 5.3, "tight"], [5.3, 6.3, "reverse"]],
+		"pops": [[3.1, 0.4], [4.6, 0.3], [5.04, 0.4], [5.2, 0.5]],
 		"attacker": [
 			[0.0, Vector2(0, 0), "clinch"],
 			[0.12, Vector2(2, 0), "jab_wind"],
@@ -938,10 +993,13 @@ const TIMELINES := {
 	# Mr. McMann: the power walk, there and back again, a slap that spins
 	# them round twice, "YOU'RE FIRED!", and a cheap elbow on the way out.
 	"pink_slip": {
-		"name": "THE PINK SLIP", "duration": 6.6, "impact": 2.45, "damage": 22.0,
-		"beats": [[3.15, 6.0, "slam"], [4.85, 6.0]],
-		"calls": [[0.3, "THE POWER WALK!"], [2.5, "WHAT A SLAP!"], [3.35, "YOU'RE FIRED!"], [4.95, "AND STAY FIRED!"]],
-		"slow": [[2.4, 2.55, 0.35]],
+		"name": "THE PINK SLIP", "duration": 6.8, "impact": 2.45, "damage": 22.0,
+		"beats": [[3.15, 6.0, "slam"], [4.9, 7.0]],
+		"calls": [[0.3, "THE POWER WALK!"], [2.6, "WHAT A SLAP!"], [3.35, "YOU'RE FIRED!"], [5.0, "AND STAY FIRED!"]],
+		"slow": [[2.36, 2.45, 0.3], [4.66, 4.84, 0.3]],
+		"impact_slow": [0.22, 0.9],
+		"shots": [[0.15, 2.15, "wide"], [2.15, 2.45, "tight"], [3.25, 3.85, "tight"], [4.5, 4.9, "high"]],
+		"pops": [[1.35, 0.3], [3.3, 0.8], [4.9, 0.6]],
 		"attacker": [
 			[0.0, Vector2(0, 0), "clinch"],
 			[0.15, Vector2(-6, 0), "strut", 0.0, true],   # Power walk away...
@@ -950,42 +1008,47 @@ const TIMELINES := {
 			[0.75, Vector2(-54, 0), "idle", 0.0, true],
 			[0.95, Vector2(-70, 0), "strut", 0.0, true],
 			[1.15, Vector2(-74, 0), "point", 0.0, true],
-			[1.35, Vector2(-74, 0), "strut"],        # ...and back.
+			[1.35, Vector2(-74, 0), "strut"],		# ...and back.
 			[1.55, Vector2(-50, 0), "idle"],
 			[1.75, Vector2(-26, 0), "strut"],
 			[1.95, Vector2(-2, 0), "idle"],
 			[2.15, Vector2(20, 0), "strut"],
 			[2.3, Vector2(24, 0), "jab_wind"],
-			[2.45, Vector2(30, 0), "jab"],           # SLAP.
-			[2.7, Vector2(30, 0), "idle"],
-			[3.3, Vector2(30, 0), "point"],          # YOU'RE FIRED!
+			[2.45, Vector2(30, 0), "jab"],		   # SLAP.
+			[2.6, Vector2(30, 0), "jab_recover"],
+			[2.75, Vector2(30, 0), "idle"],
+			[3.3, Vector2(30, 0), "point"],		  # YOU'RE FIRED!
 			[3.8, Vector2(30, 0), "strut", 0.0, true],
 			[4.1, Vector2(30, 0), "strut"],
 			[4.45, Vector2(56, 0), "crouch"],
-			[4.6, Vector2(66, -36), "rise"],
-			[4.85, Vector2(90, -6), "elbow_drop"],   # A cheap elbow on the way out.
-			[5.15, Vector2(90, 0), "elbow_drop"],
-			[5.3, Vector2(86, 0), "getup"],
-			[5.55, Vector2(80, 0), "strut", 0.0, true],
-			[5.85, Vector2(64, 0), "strut", 0.0, true],
-			[6.2, Vector2(60, 0), "point"],
+			[4.58, Vector2(64, -70), "rise"],		# Up...
+			[4.72, Vector2(76, -92), "apex"],
+			[4.82, Vector2(84, -50), "elbow_drop"],  # ...and a cheap elbow on the way out.
+			[4.9, Vector2(90, -6), "elbow_drop"],
+			[5.25, Vector2(90, 0), "elbow_drop"],
+			[5.4, Vector2(86, 0), "getup"],
+			[5.65, Vector2(80, 0), "strut", 0.0, true],
+			[5.95, Vector2(64, 0), "strut", 0.0, true],
+			[6.3, Vector2(60, 0), "point"],
 		],
 		"victim": [
 			[0.0, Vector2(60, 0), "hurt"],
 			[0.4, Vector2(60, 0), "idle"],
-			[0.6, Vector2(60, 0), "point"],          # Laughing at him...
+			[0.6, Vector2(60, 0), "point"],		  # Laughing at him...
 			[1.0, Vector2(60, 0), "taunt", 0.0, true],
 			[1.6, Vector2(60, 0), "idle"],
-			[2.45, Vector2(62, 0), "hurt"],          # ...spun round...
-			[2.55, Vector2(66, 0), "dizzy", 0.0, true],
-			[2.65, Vector2(68, 0), "hurt"],
-			[2.75, Vector2(70, 0), "dizzy", 0.0, true],
-			[2.85, Vector2(72, 0), "hurt"],
-			[3.0, Vector2(82, -24), "bounce", -0.15, true],  # ...and down.
+			[2.45, Vector2(62, 0), "hurt"],		  # ...spun round...
+			[2.52, Vector2(66, -10), "dizzy", 0.0, true],
+			[2.6, Vector2(68, -16), "hurt"],
+			[2.68, Vector2(70, -16), "dizzy", 0.0, true],
+			[2.76, Vector2(72, -12), "hurt"],
+			[2.84, Vector2(74, -6), "dizzy", 0.0, true],
+			[2.92, Vector2(76, 0), "stagger"],
+			[3.0, Vector2(84, -26), "bounce", -0.15, true],  # ...and down.
 			[3.15, Vector2(96, 0), "lie_up", 0.0, true],
-			[4.85, Vector2(96, 0), "lie_up", 0.0, true],
-			[4.9, Vector2(96, -20), "bounce", 0.0, true],
-			[5.05, Vector2(96, 0), "lie_up", 0.0, true],
+			[4.9, Vector2(96, 0), "lie_up", 0.0, true],
+			[4.95, Vector2(96, -24), "bounce", 0.0, true],
+			[5.1, Vector2(96, 0), "lie_up", 0.0, true],
 		],
 	},
 	# Shay McMann: shuffling punches, whips them into the corner where they
@@ -996,6 +1059,8 @@ const TIMELINES := {
 		"beats": [[0.15, 4.0], [0.45, 5.0], [0.75, 7.0], [1.4, 4.0, "ropes"], [2.9, 2.0, "ropes"]],
 		"calls": [[0.3, "SHUFFLE, SHUFFLE..."], [1.6, "HE'S GOING COAST TO COAST!"], [4.4, "COAST TO COAST!"]],
 		"slow": [[3.75, 4.2, 0.45]],
+		"shots": [[3.0, 3.55, "low"], [3.55, 4.35, "wide"]],
+		"pops": [[3.15, 0.5]],
 		"attacker": [
 			[0.0, Vector2(0, 0), "clinch"],
 			[0.1, Vector2(4, -10), "jab_wind"],
@@ -1050,6 +1115,8 @@ const TIMELINES := {
 				[6.9, "THE BEST THERE IS!"]],
 		"tremble": [[4.7, 6.5, "attacker"], [4.7, 6.5, "victim"]],
 		"slow": [[2.3, 2.45, 0.35]],
+		"shots": [[1.6, 2.45, "low"], [4.5, 6.5, "tight"]],
+		"pops": [[4.5, 0.6]],
 		"attacker": [
 			[0.0, Vector2(0, 0), "clinch"],
 			[0.2, Vector2(8, 0), "knee_up"],         # Backbreaker...
@@ -1105,7 +1172,9 @@ const TIMELINES := {
 		"calls": [[0.2, "HE SAYS HE'S THE GREATEST!"], [1.3, "HE'S GOT HIS GUITAR!"], [2.62, "OVER THE HEAD!"],
 				[4.4, "SHIMMY, RATTLE AND ROLL!"], [5.4, "THANK YOU VERY MUCH!"]],
 		"tremble": [[3.55, 3.85, "victim"]],
-		"slow": [[2.55, 2.7, 0.3], [4.2, 4.4, 0.35]],
+		"slow": [[2.52, 2.72, 0.2], [4.15, 4.35, 0.3]],
+		"shots": [[1.2, 2.2, "tight"], [2.4, 2.8, "crash"], [3.9, 4.35, "low"]],
+		"pops": [[1.2, 0.3], [2.6, 0.9], [5.4, 0.4]],
 		"attacker": [
 			[0.0, Vector2(0, 0), "clinch"],
 			[0.15, Vector2(-4, 0), "strut", 0.0, true],  # Shake those hips...
@@ -1124,8 +1193,8 @@ const TIMELINES := {
 			[3.4, Vector2(28, 0), "grab"],
 			[3.55, Vector2(30, 0), "headlock"],          # Side headlock...
 			[3.85, Vector2(30, 0), "headlock"],
-			[4.05, Vector2(36, -10), "headlock", 0.0, true],  # ...swing round...
-			[4.2, Vector2(40, -6), "headlock"],
+			[4.05, Vector2(36, -22), "headlock", 0.0, true],  # ...swing round...
+			[4.2, Vector2(40, -16), "headlock"],
 			[4.35, Vector2(40, 0), "sit_drop"],          # ...and drop. Neckbreaker.
 			[4.8, Vector2(40, 0), "sit_drop"],
 			[4.95, Vector2(36, 0), "getup"],
@@ -1143,62 +1212,74 @@ const TIMELINES := {
 			[1.95, Vector2(62, 0), "run"],               # Charging in...
 			[2.35, Vector2(36, 0), "lariat_wind"],
 			[2.6, Vector2(34, 0), "hurt"],               # ...and a guitar to the head.
-			[2.72, Vector2(44, 0), "dizzy"],
+			[2.66, Vector2(40, -8), "hurt", -0.06],
+			[2.76, Vector2(46, 0), "stagger"],
+			[2.95, Vector2(46, 0), "dizzy"],
 			[3.4, Vector2(52, 0), "dizzy"],
 			[3.55, Vector2(52, 0), "doubled"],           # Head under his arm...
 			[3.85, Vector2(52, 0), "doubled"],
-			[4.05, Vector2(60, -12), "hurt", -0.1],      # ...swung round...
-			[4.2, Vector2(64, -24), "carried", -0.22],
+			[4.05, Vector2(60, -34), "hurt", -0.15],     # ...swung round, feet off the mat...
+			[4.2, Vector2(64, -52), "carried", -0.3],
 			[4.35, Vector2(64, 0), "lie_up"],            # ...flat on their back.
-			[4.4, Vector2(64, -18), "bounce"],
+			[4.4, Vector2(64, -26), "bounce"],
 			[4.55, Vector2(64, 0), "lie_up"],
 		],
 	},
 	# Second City Spike: two kicks to the chest, a word for the crowd, then up
 	# on his shoulders, dropped, and a knee right in the face as they fall.
 	"go_to_sleep": {
-		"name": "GO TO SLEEP", "duration": 5.4, "impact": 3.25, "damage": 25.0,
+		"name": "GO TO SLEEP", "duration": 5.5, "impact": 3.28, "damage": 25.0,
 		"beats": [[0.3, 6.0], [0.85, 7.0]],
-		"calls": [[1.15, "IT'S CLOBBERIN' TIME!"], [2.45, "GO TO SLEEP!"], [4.0, "BEST IN THE WORLD!"]],
+		"calls": [[1.15, "IT'S CLOBBERIN' TIME!"], [2.45, "GO TO SLEEP!"], [4.1, "BEST IN THE WORLD!"]],
 		"tremble": [[2.3, 2.85, "attacker"]],
-		"slow": [[3.12, 3.35, 0.3]],
+		"slow": [[3.08, 3.28, 0.2]],
+		"impact_slow": [0.22, 0.8],
+		"shots": [[1.15, 1.6, "tight"], [1.8, 2.95, "low"], [2.95, 3.28, "tight"]],
+		"pops": [[1.15, 0.4], [2.25, 0.5]],
 		"attacker": [
 			[0.0, Vector2(0, 0), "clinch"],
 			[0.1, Vector2(-2, 0), "boot_wind"],
-			[0.3, Vector2(6, 0), "big_boot"],        # Kick...
+			[0.3, Vector2(6, 0), "big_boot"],		# Kick...
+			[0.42, Vector2(6, 0), "boot_recover"],
 			[0.5, Vector2(6, 0), "idle"],
 			[0.65, Vector2(8, 0), "boot_wind"],
-			[0.85, Vector2(14, 0), "big_boot"],      # ...kick.
+			[0.85, Vector2(14, 0), "big_boot"],	  # ...kick.
+			[0.97, Vector2(14, 0), "boot_recover"],
 			[1.05, Vector2(14, 0), "idle"],
-			[1.15, Vector2(14, 0), "point"],         # A word for the crowd...
+			[1.15, Vector2(14, 0), "point"],		 # A word for the crowd...
 			[1.6, Vector2(14, 0), "idle"],
 			[1.8, Vector2(40, 0), "grab"],
-			[2.0, Vector2(44, 0), "cradle"],         # ...up on the shoulders...
+			[2.0, Vector2(44, 0), "cradle"],		 # ...up on the shoulders...
 			[2.25, Vector2(44, 0), "hulk"],
 			[2.95, Vector2(44, 0), "hulk"],
-			[3.1, Vector2(46, 0), "press_throw"],    # ...drop them...
-			[3.25, Vector2(48, 0), "knee"],          # ...KNEE.
-			[3.6, Vector2(48, 0), "knee"],
-			[3.75, Vector2(46, 0), "idle"],
-			[4.0, Vector2(46, 0), "point"],
-			[4.6, Vector2(46, 0), "point_up"],
+			[3.05, Vector2(46, -8), "press_up"],	 # ...tossed up off them...
+			[3.17, Vector2(48, 0), "crouch"],
+			[3.28, Vector2(50, -12), "knee"],		# ...KNEE.
+			[3.65, Vector2(50, 0), "knee"],
+			[3.8, Vector2(48, 0), "idle"],
+			[4.1, Vector2(48, 0), "point"],
+			[4.7, Vector2(48, 0), "point_up"],
 		],
 		"victim": [
 			[0.0, Vector2(60, 0), "hurt"],
-			[0.3, Vector2(62, 0), "hurt"],
+			[0.3, Vector2(62, 0), "hurt_gut"],
 			[0.36, Vector2(66, 0), "doubled"],
 			[0.6, Vector2(66, 0), "idle"],
-			[0.85, Vector2(68, 0), "hurt"],
+			[0.85, Vector2(68, 0), "hurt_gut"],
 			[0.9, Vector2(72, 0), "doubled"],
 			[1.2, Vector2(70, 0), "dizzy"],
 			[1.8, Vector2(62, 0), "dizzy"],
 			[2.0, Vector2(56, -12), "hurt", 0.1],
 			[2.25, Vector2(46, -66), "carried", 0.25],   # Across his shoulders.
 			[2.95, Vector2(46, -66), "carried", 0.25],
-			[3.1, Vector2(58, -44), "carried", 0.1],     # Dropped...
-			[3.25, Vector2(60, -20), "hurt", -0.05],     # ...face first into the knee...
-			[3.4, Vector2(70, -30), "hurt", -0.15],
-			[3.55, Vector2(78, 0), "lie_down"],          # ...and out cold.
+			[3.08, Vector2(56, -98), "carried", 0.08],   # Tossed up...
+			[3.2, Vector2(60, -48), "hurt", -0.02],	  # ...falling face first...
+			[3.28, Vector2(62, -26), "hurt", -0.05],	 # ...into the knee...
+			[3.36, Vector2(70, -46), "bounce", -0.25],   # ...snapped back...
+			[3.5, Vector2(80, -12), "bounce", -0.15],
+			[3.6, Vector2(84, 0), "lie_down"],		   # ...and out cold.
+			[3.65, Vector2(84, -14), "lie_down"],
+			[3.78, Vector2(84, 0), "lie_down"],
 		],
 	},
 	# Bjorn the Beast: a trip to Suplex City (three German suplexes, each one
@@ -1210,6 +1291,8 @@ const TIMELINES := {
 				[6.4, "F-5!"]],
 		"tremble": [[5.05, 5.55, "attacker"]],
 		"slow": [[0.82, 0.95, 0.4], [5.75, 5.95, 0.3]],
+		"shots": [[0.6, 0.95, "low"], [2.0, 2.45, "reverse"], [3.5, 3.95, "low"], [5.05, 5.95, "low"]],
+		"pops": [[0.95, 0.4], [2.45, 0.5], [3.95, 0.6]],
 		"attacker": [
 			[0.0, Vector2(0, 0), "clinch"],
 			[0.2, Vector2(20, 0), "walk_a"],
@@ -1279,27 +1362,32 @@ const TIMELINES := {
 	# The Creeper: eats a handful of worms, stuffs the rest in their mouth,
 	# lifts them in a pumphandle and falls back with them.
 	"pumphandle_fallaway": {
-		"name": "PUMPHANDLE FALLAWAY SLAM", "duration": 5.8, "impact": 3.6, "damage": 25.0,
+		"name": "PUMPHANDLE FALLAWAY SLAM", "duration": 5.9, "impact": 3.65, "damage": 25.0,
 		"beats": [[1.65, 4.0]],
 		"calls": [[0.3, "I'M THE CREEPER... AND I'M COMING TO GET YA!"], [1.7, "WORMS IN THE MOUTH!"]],
-		"tremble": [[0.2, 1.1, "attacker"], [1.7, 2.3, "victim"]],
-		"slow": [[3.35, 3.6, 0.3]],
+		"tremble": [[0.2, 1.1, "attacker"], [1.7, 2.3, "victim"], [2.65, 3.35, "attacker"]],
+		"slow": [[3.35, 3.62, 0.25]],
+		"impact_slow": [0.25, 0.8],
+		"shots": [[0.15, 1.2, "tight"], [1.5, 2.3, "tight"], [2.65, 3.42, "low"], [3.42, 3.65, "high"]],
+		"pops": [[1.65, 0.6], [3.0, 0.5]],
 		"attacker": [
 			[0.0, Vector2(0, 0), "clinch"],
-			[0.15, Vector2(-4, 0), "worm_eat"],      # A handful of worms...
+			[0.15, Vector2(-4, 0), "worm_eat"],	  # A handful of worms...
 			[1.2, Vector2(-4, 0), "worm_eat"],
 			[1.35, Vector2(20, 0), "walk_a"],
-			[1.5, Vector2(34, 0), "grab"],           # ...and the rest go in their mouth.
+			[1.5, Vector2(34, 0), "grab"],		   # ...and the rest go in their mouth.
 			[2.3, Vector2(34, 0), "grab"],
 			[2.45, Vector2(38, 0), "clinch"],
 			[2.65, Vector2(38, 0), "suplex_lift"],   # Up in the pumphandle...
-			[3.0, Vector2(38, 0), "hulk"],
-			[3.35, Vector2(38, 0), "suplex_lift"],
-			[3.5, Vector2(36, 0), "bridge"],         # ...and falling back.
-			[4.0, Vector2(36, 0), "bridge"],
-			[4.2, Vector2(34, 0), "getup"],
-			[4.5, Vector2(34, 0), "idle"],
-			[4.7, Vector2(34, 0), "worm_eat"],
+			[3.0, Vector2(38, -4), "press_up"],	  # ...all the way up...
+			[3.35, Vector2(38, -4), "press_up"],
+			[3.48, Vector2(34, -10), "suplex_lift"],
+			[3.55, Vector2(36, 0), "bridge"],		# ...and falling back.
+			[4.1, Vector2(36, 0), "bridge"],
+			[4.3, Vector2(34, 0), "getup"],
+			[4.55, Vector2(34, 0), "getup_rise"],
+			[4.7, Vector2(34, 0), "idle"],
+			[4.9, Vector2(34, 0), "worm_eat"],
 		],
 		"victim": [
 			[0.0, Vector2(60, 0), "hurt"],
@@ -1310,11 +1398,12 @@ const TIMELINES := {
 			[1.65, Vector2(56, 0), "doubled"],
 			[2.3, Vector2(54, 0), "dizzy"],
 			[2.65, Vector2(48, -30), "carried", 0.2],
-			[3.0, Vector2(42, -70), "carried", 0.25],
-			[3.35, Vector2(36, -78), "carried", 0.3],
-			[3.6, Vector2(6, 0), "lie_up", 0.0, true],    # Flat on their back behind him.
-			[3.65, Vector2(6, -22), "bounce", 0.0, true],
-			[3.8, Vector2(6, 0), "lie_up", 0.0, true],
+			[3.0, Vector2(42, -100), "carried", 0.25],   # Held way up there...
+			[3.35, Vector2(38, -112), "carried", 0.28],
+			[3.5, Vector2(22, -78), "carried", 0.45],	# ...flung back over his head...
+			[3.65, Vector2(6, 0), "lie_up", 0.0, true],  # ...flat on their back behind him.
+			[3.7, Vector2(6, -26), "bounce", 0.0, true],
+			[3.85, Vector2(6, 0), "lie_up", 0.0, true],
 		],
 	},
 	# Sgt. Smash: a salute, a couple of right hands, the Sarge Cannon, then
@@ -1324,7 +1413,9 @@ const TIMELINES := {
 		"beats": [[1.2, 6.0], [1.45, 7.0], [2.05, 9.0]],
 		"calls": [[0.3, "DROP AND GIVE ME TWENTY!"], [2.1, "SARGE CANNON!"], [3.7, "THE COBRA CLUTCH!"]],
 		"tremble": [[3.7, 5.0, "victim"]],
-		"slow": [[1.95, 2.1, 0.35]],
+		"slow": [[1.95, 2.1, 0.3], [4.6, 5.0, 0.4]],
+		"shots": [[0.15, 1.0, "low"], [1.9, 2.3, "reverse"], [3.7, 5.0, "tight"]],
+		"pops": [[0.2, 0.4], [2.05, 0.7], [4.6, 0.4]],
 		"attacker": [
 			[0.0, Vector2(0, 0), "clinch"],
 			[0.15, Vector2(-2, 0), "salute"],        # Attention!
@@ -1354,9 +1445,12 @@ const TIMELINES := {
 			[1.45, Vector2(70, 0), "hurt"],
 			[1.55, Vector2(74, 0), "dizzy"],
 			[2.05, Vector2(74, 0), "hurt"],
-			[2.12, Vector2(88, -30), "bounce", -0.2],
-			[2.3, Vector2(98, 0), "lie_up"],
-			[2.8, Vector2(98, 0), "getup"],
+			[2.12, Vector2(90, -54), "bounce", -0.25],   # Turned inside out...
+			[2.22, Vector2(104, -40), "bounce", -0.35],
+			[2.32, Vector2(110, 0), "lie_up"],
+			[2.36, Vector2(110, -22), "bounce"],
+			[2.48, Vector2(108, 0), "lie_up"],
+			[2.8, Vector2(104, 0), "getup"],
 			[3.2, Vector2(90, 0), "dizzy", 0.0, true],   # Up, back turned...
 			[3.7, Vector2(78, 0), "hurt", 0.0, true],    # ...caught...
 			[4.4, Vector2(78, 0), "hurt", 0.0, true],
@@ -1367,31 +1461,39 @@ const TIMELINES := {
 	# Vance the Viper: a kick puts them down, he coils on the mat, pounding
 	# it, and when they get up: the RKO, out of nowhere.
 	"viper_rko": {
-		"name": "RKO", "duration": 5.2, "impact": 3.0, "damage": 25.0,
-		"beats": [[0.3, 7.0], [1.3, 2.0, "slam"], [1.8, 2.0, "slam"]],
-		"calls": [[1.2, "HE'S COILED..."], [2.85, "RKO! OUTTA NOWHERE!"]],
-		"tremble": [[1.0, 2.5, "attacker"]],
-		"slow": [[2.72, 2.98, 0.3]],
+		"name": "RKO", "duration": 5.4, "impact": 3.05, "damage": 25.0,
+		"beats": [[0.3, 7.0], [1.3, 2.0, "slam"], [1.8, 2.0, "slam"], [2.15, 2.0, "slam"]],
+		"calls": [[1.2, "HE'S COILED..."], [2.9, "RKO! OUTTA NOWHERE!"]],
+		"tremble": [[1.0, 2.6, "attacker"]],
+		"slow": [[2.7, 2.98, 0.2]],
+		"impact_slow": [0.25, 0.8],
+		"shots": [[0.95, 2.3, "tight"], [2.3, 2.66, "low"], [2.66, 3.05, "low"]],
+		"pops": [[1.3, 0.3], [1.8, 0.4], [2.15, 0.5], [2.75, 0.8]],
 		"attacker": [
 			[0.0, Vector2(0, 0), "clinch"],
 			[0.1, Vector2(-2, 0), "boot_wind"],
-			[0.3, Vector2(8, 0), "big_boot"],        # Down they go.
+			[0.3, Vector2(8, 0), "big_boot"],		# Down they go.
+			[0.45, Vector2(8, 0), "boot_recover"],
 			[0.55, Vector2(8, 0), "idle"],
 			[0.8, Vector2(30, 0), "walk_a"],
-			[1.0, Vector2(40, 0), "all_fours"],      # Coiled on the mat...
-			[1.3, Vector2(40, 0), "crouch"],         # ...pounding it...
+			[1.0, Vector2(40, 0), "all_fours"],	  # Coiled on the mat...
+			[1.3, Vector2(40, 0), "crouch"],		 # ...pounding it...
 			[1.55, Vector2(40, 0), "all_fours"],
 			[1.8, Vector2(40, 0), "crouch"],
-			[2.05, Vector2(40, 0), "all_fours"],
-			[2.4, Vector2(42, 0), "crouch"],
-			[2.6, Vector2(48, 0), "crouch"],
-			[2.75, Vector2(60, -40), "rise"],        # ...STRIKE.
-			[2.88, Vector2(70, -34), "headlock"],
-			[3.0, Vector2(76, 0), "sit_drop"],
-			[3.5, Vector2(76, 0), "sit_drop"],
-			[3.75, Vector2(72, 0), "getup"],
-			[4.0, Vector2(70, 0), "idle"],
-			[4.2, Vector2(70, 0), "taunt"],
+			[2.0, Vector2(40, 0), "all_fours"],
+			[2.15, Vector2(40, 0), "crouch"],
+			[2.35, Vector2(42, 0), "all_fours"],	 # ...waiting...
+			[2.6, Vector2(46, 0), "crouch"],
+			[2.68, Vector2(54, -52), "rise"],		# ...STRIKE, out of nowhere...
+			[2.82, Vector2(68, -96), "apex"],
+			[2.92, Vector2(76, -70), "headlock"],	# ...head caught in mid-air...
+			[3.05, Vector2(84, 0), "sit_drop"],	  # ...and down.
+			[3.55, Vector2(84, 0), "sit_drop"],
+			[3.75, Vector2(80, 0), "push_up"],
+			[3.95, Vector2(78, 0), "getup"],
+			[4.15, Vector2(76, 0), "idle"],
+			[4.35, Vector2(76, 0), "taunt"],
+			[4.9, Vector2(76, 0), "point_up"],
 		],
 		"victim": [
 			[0.0, Vector2(60, 0), "hurt"],
@@ -1401,11 +1503,15 @@ const TIMELINES := {
 			[1.6, Vector2(96, 0), "push_up"],
 			[1.95, Vector2(96, 0), "all_fours"],
 			[2.3, Vector2(94, 0), "getup_rise"],
-			[2.6, Vector2(92, 0), "dizzy"],
-			[2.88, Vector2(90, -10), "hurt", -0.08],
-			[3.0, Vector2(96, 0), "lie_down"],       # Face first.
-			[3.05, Vector2(96, -16), "lie_down"],
-			[3.2, Vector2(96, 0), "lie_down"],
+			[2.6, Vector2(92, 0), "dizzy"],		  # Up, groggy, turning round...
+			[2.82, Vector2(90, 0), "stagger"],
+			[2.92, Vector2(90, -18), "hurt", -0.08], # ...yanked down by the head...
+			[2.99, Vector2(96, -14), "carried", -0.2],
+			[3.05, Vector2(100, 0), "lie_down"],	 # ...face first.
+			[3.1, Vector2(100, -18), "lie_down"],
+			[3.25, Vector2(100, 0), "lie_down"],
+			[3.75, Vector2(100, 0), "lie_down"],
+			[3.85, Vector2(102, 0), "lie_up", 0.0, true],  # Rolls over, out cold.
 		],
 	},
 	# The Wildfire Warrior: shakes the ropes, comes off them with a
@@ -1417,6 +1523,8 @@ const TIMELINES := {
 		"calls": [[0.4, "HE'S SHAKING THE ROPES!"], [2.85, "GORILLA PRESS!"], [4.3, "THE SPLASH!"]],
 		"tremble": [[0.3, 1.2, "attacker"], [2.8, 3.5, "attacker"]],
 		"slow": [[4.4, 4.6, 0.3]],
+		"shots": [[0.3, 1.2, "tight"], [2.75, 3.65, "low"], [4.1, 4.6, "high"]],
+		"pops": [[1.0, 0.4], [3.0, 0.5]],
 		"attacker": [
 			[0.0, Vector2(0, 0), "clinch"],
 			[0.15, Vector2(-30, 0), "run", 0.0, true],
@@ -1468,77 +1576,91 @@ const TIMELINES := {
 	# Hunter Kingsley: spits water into the lights, a sledgehammer to the gut,
 	# then hooks both arms and drops them face first: the Pedigree.
 	"pedigree": {
-		"name": "THE PEDIGREE", "duration": 5.2, "impact": 3.1, "damage": 26.0,
+		"name": "THE PEDIGREE", "duration": 5.4, "impact": 3.15, "damage": 26.0,
 		"beats": [[1.15, 9.0]],
-		"calls": [[0.2, "IT'S TIME TO PLAY THE GAME!"], [2.3, "PEDIGREE!"], [3.8, "THE KING OF KINGS!"]],
-		"tremble": [[1.15, 1.6, "victim"]],
-		"slow": [[2.9, 3.1, 0.3]],
+		"calls": [[0.2, "IT'S TIME TO PLAY THE GAME!"], [2.3, "PEDIGREE!"], [3.9, "THE KING OF KINGS!"]],
+		"tremble": [[1.15, 1.6, "victim"], [2.1, 2.62, "attacker"]],
+		"slow": [[2.78, 3.12, 0.25]],
+		"impact_slow": [0.25, 0.8],
+		"shots": [[0.1, 0.75, "low"], [0.85, 1.3, "tight"], [2.0, 2.7, "tight"], [2.7, 3.15, "low"]],
+		"pops": [[0.35, 0.6], [1.15, 0.4], [4.0, 0.4]],
 		"attacker": [
 			[0.0, Vector2(0, 0), "clinch"],
-			[0.1, Vector2(-4, 0), "spit"],           # Water into the lights...
+			[0.1, Vector2(-4, 0), "spit"],		   # Water into the lights...
 			[0.75, Vector2(-4, 0), "idle"],
-			[0.85, Vector2(-2, 0), "sledge_up"],     # ...the sledgehammer...
+			[0.85, Vector2(-2, 0), "sledge_up"],	 # ...the sledgehammer...
 			[1.15, Vector2(8, 0), "sledge_swing"],
 			[1.5, Vector2(8, 0), "idle"],
 			[1.8, Vector2(30, 0), "grab"],
-			[2.0, Vector2(34, 0), "clinch"],         # ...both arms hooked...
-			[2.6, Vector2(34, 0), "clinch"],
-			[2.85, Vector2(38, 0), "crouch"],
-			[3.1, Vector2(42, 0), "kneel_both"],     # ...face first.
-			[3.6, Vector2(42, 0), "kneel_both"],
-			[3.8, Vector2(40, 0), "idle"],
-			[4.0, Vector2(40, 0), "point"],
-			[4.5, Vector2(40, 0), "flex"],
+			[2.0, Vector2(34, 0), "clinch"],		 # ...both arms hooked behind them...
+			[2.62, Vector2(34, 0), "clinch"],
+			[2.72, Vector2(36, -30), "rise"],		# ...a hop...
+			[2.92, Vector2(40, -22), "crouch"],
+			[3.15, Vector2(42, 0), "kneel_both"],	# ...and face first into the canvas.
+			[3.7, Vector2(42, 0), "kneel_both"],
+			[3.9, Vector2(40, 0), "getup_rise"],
+			[4.05, Vector2(40, 0), "point"],
+			[4.6, Vector2(40, 0), "flex"],
 		],
 		"victim": [
 			[0.0, Vector2(60, 0), "hurt"],
 			[0.2, Vector2(64, 0), "idle"],
-			[1.15, Vector2(60, 0), "hurt"],
-			[1.22, Vector2(62, 0), "doubled"],       # Right in the gut.
-			[2.6, Vector2(58, 0), "doubled"],
-			[2.85, Vector2(60, -14), "hurt", -0.12],
-			[3.1, Vector2(62, 0), "lie_down"],
-			[3.15, Vector2(62, -16), "lie_down"],
-			[3.3, Vector2(62, 0), "lie_down"],
+			[1.15, Vector2(60, 0), "hurt_gut"],
+			[1.22, Vector2(62, 0), "doubled"],	   # Right in the gut.
+			[2.62, Vector2(58, 0), "doubled"],
+			[2.72, Vector2(58, -36), "carried", -0.2],   # Taken up with him...
+			[2.92, Vector2(62, -26), "carried", -0.32],  # ...head first...
+			[3.15, Vector2(64, 0), "lie_down"],
+			[3.2, Vector2(64, -18), "lie_down"],
+			[3.35, Vector2(64, 0), "lie_down"],
 		],
 	},
 	# Glitterdust: presents himself to the crowd, an uppercut, then lifts them
 	# across his back and falls back on them: the Curtain Call.
 	"curtain_call": {
-		"name": "THE CURTAIN CALL", "duration": 5.0, "impact": 2.75, "damage": 24.0,
+		"name": "THE CURTAIN CALL", "duration": 5.2, "impact": 2.85, "damage": 24.0,
 		"beats": [[1.35, 7.0]],
-		"calls": [[0.2, "THE BIZARRE ONE!"], [2.4, "CURTAIN CALL!"]],
-		"tremble": [[2.0, 2.4, "attacker"]],
-		"slow": [[2.5, 2.75, 0.3]],
+		"calls": [[0.2, "THE BIZARRE ONE!"], [2.5, "CURTAIN CALL!"]],
+		"tremble": [[2.0, 2.62, "attacker"]],
+		"slow": [[2.62, 2.85, 0.25]],
+		"impact_slow": [0.25, 0.7],
+		"shots": [[0.1, 1.05, "wide"], [1.8, 2.62, "low"], [2.62, 2.85, "high"]],
+		"pops": [[0.1, 0.4], [2.35, 0.6]],
 		"attacker": [
 			[0.0, Vector2(0, 0), "clinch"],
-			[0.1, Vector2(-4, 0), "present"],        # Look at me...
+			[0.1, Vector2(-4, 0), "present"],		# Look at me...
 			[0.6, Vector2(-4, 0), "strut"],
 			[0.85, Vector2(4, 0), "strut", 0.0, true],
 			[1.05, Vector2(14, 0), "point"],
 			[1.25, Vector2(24, 0), "uppercut_wind"],
-			[1.35, Vector2(32, 0), "uppercut"],      # ...uppercut...
+			[1.35, Vector2(32, 0), "uppercut"],	  # ...uppercut...
+			[1.5, Vector2(34, 0), "uppercut_recover"],
 			[1.6, Vector2(34, 0), "idle"],
 			[1.8, Vector2(44, 0), "clinch", 0.0, true],  # ...back to back...
 			[2.0, Vector2(46, 0), "suplex_lift", 0.0, true],  # ...across his back...
-			[2.4, Vector2(46, 0), "suplex_lift", 0.0, true],
-			[2.75, Vector2(52, 0), "lie_up", 0.0, true],  # ...and down on top of them.
-			[3.3, Vector2(52, 0), "lie_up", 0.0, true],
-			[3.6, Vector2(50, 0), "getup", 0.0, true],
-			[3.9, Vector2(48, 0), "present", 0.0, true],
-			[4.5, Vector2(48, 0), "point", 0.0, true],
+			[2.25, Vector2(46, -4), "press_up", 0.0, true],   # ...all the way up...
+			[2.62, Vector2(46, -4), "press_up", 0.0, true],
+			[2.72, Vector2(50, -26), "bounce", -0.1, true],   # ...and falls back...
+			[2.85, Vector2(52, 0), "lie_up", 0.0, true],	  # ...right down on top of them.
+			[3.4, Vector2(52, 0), "lie_up", 0.0, true],
+			[3.6, Vector2(50, 0), "sit_up", 0.0, true],
+			[3.8, Vector2(50, 0), "getup", 0.0, true],
+			[4.05, Vector2(48, 0), "present", 0.0, true],
+			[4.7, Vector2(48, 0), "point", 0.0, true],
 		],
 		"victim": [
 			[0.0, Vector2(60, 0), "hurt"],
 			[0.3, Vector2(62, 0), "idle"],
 			[1.35, Vector2(58, 0), "hurt"],
-			[1.45, Vector2(62, -8), "dizzy"],
+			[1.45, Vector2(62, -10), "dizzy"],
 			[1.8, Vector2(58, 0), "dizzy", 0.0, true],
 			[2.0, Vector2(52, -40), "carried", -0.2, true],   # Up across his back...
-			[2.4, Vector2(50, -54), "carried", -0.25, true],
-			[2.75, Vector2(62, 0), "lie_up"],                 # ...and flat on theirs.
-			[2.8, Vector2(62, -16), "lie_up"],
-			[2.95, Vector2(62, 0), "lie_up"],
+			[2.25, Vector2(48, -92), "carried", -0.25, true], # ...held up high...
+			[2.62, Vector2(48, -96), "carried", -0.25, true],
+			[2.74, Vector2(56, -58), "carried", -0.4, true],
+			[2.85, Vector2(62, 0), "lie_up"],				 # ...and flat on theirs.
+			[2.9, Vector2(62, -20), "lie_up"],
+			[3.05, Vector2(62, 0), "lie_up"],
 		],
 	},
 }
@@ -1556,6 +1678,15 @@ static func sample(track: Array, t: float) -> Array:
 			return [prev[1].lerp(next[1], u), prev[2], spin, _flip(prev), lerpf(_depth(prev), _depth(next), u)]
 		prev = next
 	return [prev[1], prev[2], _spin(prev), _flip(prev), _depth(prev)]
+
+
+## Which camera angle the finisher is shot from at time `t`.
+static func shot(timeline: Dictionary, t: float) -> String:
+	for window in timeline.get("shots", []):
+		if t >= window[0] and t < window[1]:
+			return window[2]
+	var impact := float(timeline["impact"])
+	return "crash" if t >= impact and t < impact + IMPACT_CRASH else ""
 
 
 ## A shake on top of the timeline ("tremble": powering up, straining under a lift).
