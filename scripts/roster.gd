@@ -250,8 +250,14 @@ static func apply(w: Wrestler, id: String, alt: bool) -> void:
 	w.signature_hold = d.get("hold", "camel_clutch")
 
 
+## Career mode can turn your wrestler: id -> "face" / "heel" for this match.
+static var align_override: Dictionary = {}
+
+
 ## "face" or "heel" (made-up wrestlers saved before there was a choice are faces).
 static func alignment(id: String) -> String:
+	if align_override.has(id):
+		return align_override[id]
 	return "heel" if str(info(id).get("align", "face")) == "heel" else "face"
 
 

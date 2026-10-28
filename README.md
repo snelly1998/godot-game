@@ -40,12 +40,13 @@ Make your own wrestler in **Create a Wrestler**, then pick them on the Career
 screen (it has a **Create a Wrestler** button too, which comes straight
 back). Pick how good your opponents are (**Easy**, **Normal** or **Hard**).
 
-You fight once a month, at that month's show, against wrestlers picked from
-the roster. Win or lose, the career moves on to next month, and after
-December a new year starts. A career starts in **May**, so Rasslemadness
-comes at the end of your first year.
+Every month there's one match on the weekly TV show, **Monday Night Brawl**,
+then that month's big show. Play a match (**FIGHT!**) or **Sim it**: a simmed
+result comes from your popularity, the difficulty and who's in it. Win or
+lose, the career moves on, and after December a new year starts. A career
+starts in **May**, so Rasslemadness comes at the end of your first year.
 
-| Month | Show | Match |
+| Month | Big show | Match |
 |---|---|---|
 | January | New Year's Riot | Standard |
 | February | Over the Top | Over the Top (8 entrants) |
@@ -57,18 +58,43 @@ comes at the end of your first year.
 | August | SummerSmash | Standard |
 | September | No Forgiveness | Ten Count |
 | October | Cash Grab | Cash Grab |
-| November | Survivor Showdown | Tag Team (with a CPU partner) |
+| November | Survivor Showdown | Tag Team |
 | December | End of Days | Hell in a Cell |
 
-Every match is one fall. In Over the Top (and the tag match), once you're
-out the match is over for you. The calendar shows how each show went this
-past year and your record. **Retire** (press it twice) deletes the career.
-**Quit** in the pause menu goes back to the calendar without a result, and
-**Restart Match** replays the same card.
+- **Popularity** (0-100): wins (more at a big show, more again for a title
+  win) and the match's star rating raise it; losses and turning lower it. It
+  sets your spot: Opener, Midcard, Upper midcard, Main event.
+- **Belts:** the World Heavyweight, Continental and Tag Team Championships,
+  each held by someone on the roster (and changing hands now and then). Get
+  popular enough (Continental 30, Tag Team 25 with a partner, World 65) and
+  win two in a row for a title shot at the next one-on-one big show. Win
+  **Over the Top** or the **Cash Grab** for a World title shot. Hold a belt
+  and you defend it at the big shows (the Tag Team titles on TV too).
+- **Rivalries:** lose to someone (or get jumped) and it can start. Your rival
+  runs in on your next TV match, then you face them at the big show. Beat
+  them and it's over; lose and they run in again, then it ends in a gimmick
+  match (Cage, Backstage Brawl, Ten Count, Hell in a Cell or Tap Out).
+- **Manager:** an offer comes up once you're popular. They sometimes come
+  out to help you. Brush them off too often and they run in against you.
+- **Partner:** someone offers to team up. They're with you in tag matches
+  and for the Tag Team titles. Lose with them, or be on the other side
+  (face/heel), and they're more likely to turn on you after a match.
+- **Mr. McMann** runs the company. A popular face he doesn't like gets
+  handicap matches on TV and can find him running in on a title match. A heel
+  he backs gets his help instead. He'll ask you to lose on purpose sometimes.
+- **Turn heel / face** on the career screen, or through the choices. A
+  manager from the other side walks out.
+
+Choices (an offer, McMann's orders, someone jumping you) come up between
+matches and need an answer before the next one. Every match is one fall. In
+Over the Top (and the tag match), once you're out the match is over for you.
+**Retire** (press it twice) deletes the career. **Quit** in the pause menu
+goes back to the career screen without a result, and **Restart Match**
+replays the same card.
 
 The career is saved to `user://career.cfg` (scripts/career.gd), one section
-each for the career, the record, the next card and the history, so
-popularity, titles and storylines can get sections of their own later.
+per part (career, record, popularity, titles, rivalry, manager, partner,
+mcmann, card, events, history), so new parts can get sections of their own.
 
 ## Tournament
 A one-on-one, single-elimination bracket. On the Tournament screen pick:

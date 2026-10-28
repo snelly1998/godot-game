@@ -32,12 +32,17 @@ var _leaving := false
 var _leave_time := 0.0
 var _exit_x := 0.0
 var _done := false
+## Career mode books some run-ins: {id, side ("you": helping Player 1's team,
+## "them": against it)}. Empty for the usual random one.
+var planned: Dictionary = {}
 
 
-## Roll for it: will someone run in this match?
-func setup(the_main: Node, percent: int) -> void:
+## Roll for it: will someone run in this match? With `plan` (see planned),
+## that one comes out for sure.
+func setup(the_main: Node, percent: int, plan: Dictionary = {}) -> void:
 	main = the_main
-	chance = percent
+	chance = 100 if not plan.is_empty() else percent
+	planned = plan
 	if randf() * 100.0 < float(chance):
 		_time_left = randf_range(DELAY.x, DELAY.y)
 	main.match_ended.connect(func(_winner, _how): _leave())
@@ -129,6 +134,8 @@ func run_in() -> Wrestler:
 ## Who comes out, and who they're there for: {id, helping}. Empty if
 ## everyone's already in the match.
 func _pick() -> Dictionary:
+	if not planned.is_empty():
+		return _planned_pick()
 	var in_match := {}
 	var faces: Array[Wrestler] = []
 	var heels: Array[Wrestler] = []
@@ -155,6 +162,22 @@ func _pick() -> Dictionary:
 	if same_side.is_empty():
 		return {"id": spare.pick_random(), "helping": null}  # Nobody of theirs left: whoever's free, against everyone.
 	return {"id": same_side.pick_random(), "helping": ally}
+
+
+## The booked run-in: they help whoever's team they're on, Player 1's or
+## the other side's (whoever's still standing there).
+func _planned_pick() -> Dictionary:
+	var id: String = planned.get("id", "")
+	if not Roster.has(id) or main.wrestlers.any(func(w: Wrestler): return w.character == id):
+		return {}
+	var mine := String(planned.get("side", "them")) == "you"
+	var you: Wrestler = main.wrestlers[0]
+	var ally: Wrestler = null
+	for w: Wrestler in main.wrestlers:
+		if w.state != Wrestler.State.OUT and (w.team == you.team) == mine:
+			ally = w
+			break
+	return {"id": id, "helping": ally}
 
 
 ## Time's up (or the match is over): head for the exit.

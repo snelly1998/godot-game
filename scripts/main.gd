@@ -106,6 +106,8 @@ func _ready() -> void:
 			story = StoryMode.create(settings.story_chapter)
 			match_type = story.match_type()
 			items_enabled = items_enabled and story.items_drop()
+	# Career mode can turn your wrestler heel (or face) for the run-ins.
+	Roster.align_override = {career.wrestler: career.alignment} if career else {}
 
 	if _no_ring():
 		_clear_out_ring()
@@ -162,10 +164,11 @@ func _ready() -> void:
 		rules = MatchRules.new()
 		rules.setup(self)
 		add_child(rules)
-	if settings and not story and not _training and settings.interference > 0 \
+	var booked: Dictionary = career.run_in() if career else {}
+	if settings and not story and not _training and (settings.interference > 0 or not booked.is_empty()) \
 			and Interference.ALLOWED.has(match_type) and use_roster:
 		interference = Interference.new()
-		interference.setup(self, settings.interference)
+		interference.setup(self, settings.interference, booked)  # Career: the booked run-in, if any.
 		add_child(interference)
 
 	# Sound: hits, the crowd and the announcer (see scripts/match_audio.gd).
@@ -1254,7 +1257,7 @@ func _end_career_match(winner: Wrestler, how: String) -> void:
 	await get_tree().create_timer(4.0, false).timeout
 	if not is_inside_tree():
 		return  # Left for the career screen (or restarted) from the pause menu.
-	career.report(won, how)
+	career.report(won, how, rating.final_stars() if rating else 0.0)
 	if career_scene != "":  # Empty in tests.
 		get_tree().change_scene_to_file(career_scene)
 

@@ -1,14 +1,17 @@
 extends Control
 ## Career mode's screen. With no career yet: pick one of the wrestlers you
-## made (or go and make one), and how good the opponents are. With one: the
-## year's twelve shows, how each went, and "FIGHT!" for this month's.
+## made (or go and make one), and how good the opponents are. With one:
+## your popularity, the belts, the year's twelve big shows and how the TV
+## match and the show went each month, your rival, manager and partner,
+## what's happened since the last match, and the next match: play it
+## ("FIGHT!") or sim it. A choice that comes up has to be answered first.
 ## main.tscn comes back here after each match.
 
 @export_file("*.tscn") var match_scene: String = "res://scenes/main.tscn"
 @export_file("*.tscn") var menu_scene: String = "res://scenes/menu.tscn"
 @export_file("*.tscn") var creator_scene: String = "res://scenes/creator.tscn"
 
-const BOX := Vector2(280, 110)
+const BOX := Vector2(280, 78)
 const GOLD := Color(1.0, 0.8, 0.25)
 const WIN := Color(0.4, 0.9, 0.45)
 const LOSS := Color(1.0, 0.4, 0.35)
@@ -27,10 +30,6 @@ func _ready() -> void:
 	_audio = get_node_or_null("/root/Audio")
 	career = Career.load_saved()
 	GameSettings.career = career
-	var title := _label("CAREER", 44)
-	title.position = Vector2(0, 18)
-	title.size = Vector2(1280, 56)
-	add_child(title)
 	_status = _label("", 22)
 	_status.position = Vector2(0, 590)
 	_status.size = Vector2(1280, 34)
@@ -57,6 +56,10 @@ func _unhandled_input(event: InputEvent) -> void:
 # --- A new career ---
 
 func _show_new() -> void:
+	var title := _label("CAREER", 44)
+	title.position = Vector2(0, 18)
+	title.size = Vector2(1280, 56)
+	add_child(title)
 	var sub := _label("Pick your wrestler. Your career starts in %s." % Career.month_name(Career.START_MONTH), 20)
 	sub.modulate = Color(1, 1, 1, 0.65)
 	sub.position = Vector2(0, 70)
@@ -133,32 +136,119 @@ func _start(id: String) -> void:
 # --- The calendar ---
 
 func _show_calendar() -> void:
-	var sub := _label("%s   ·   Year %d   ·   Record %d-%d" % [Roster.info(career.wrestler)["name"], career.year,
-			career.wins, career.losses], 22)
-	sub.modulate = Color(1, 1, 1, 0.8)
-	sub.position = Vector2(0, 70)
-	sub.size = Vector2(1280, 30)
-	add_child(sub)
 	var face := TextureRect.new()
 	face.texture = _portrait(career.wrestler)
 	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
-	face.size = Vector2(96, 96)
-	face.position = Vector2(40, 10)
+	face.size = Vector2(110, 110)
+	face.position = Vector2(30, 6)
 	add_child(face)
+	var name_label := _label(Career.name_of(career.wrestler).to_upper(), 34)
+	name_label.position = Vector2(0, 8)
+	name_label.size = Vector2(1280, 44)
+	add_child(name_label)
+	var sub := _label("%s   ·   %s   ·   Year %d   ·   Record %d-%d   ·   Popularity %d" % [career.alignment.capitalize(),
+			career.spot(), career.year, career.wins, career.losses, career.popularity], 19)
+	sub.modulate = Color(1, 1, 1, 0.8)
+	sub.position = Vector2(0, 52)
+	sub.size = Vector2(1280, 26)
+	add_child(sub)
+	var bar := ColorRect.new()  # Popularity.
+	bar.color = Color(1, 1, 1, 0.12)
+	bar.position = Vector2(440, 82)
+	bar.size = Vector2(400, 8)
+	add_child(bar)
+	var fill := ColorRect.new()
+	fill.color = GOLD
+	fill.size = Vector2(400.0 * career.popularity / 100.0, 8)
+	bar.add_child(fill)
+	var belts: Array[String] = []
+	for belt in Career.BELTS:
+		belts.append("%s: %s" % [Career.BELT_SHORT[belt], career.champion_line(belt)])
+	var belt_line := _label("   ·   ".join(belts), 18)
+	belt_line.position = Vector2(0, 98)
+	belt_line.size = Vector2(1280, 26)
+	if Career.BELTS.any(func(b): return career.holds(b)):
+		belt_line.add_theme_color_override("font_color", GOLD)
+	add_child(belt_line)
 	for m in range(1, 13):
 		_month_box(m)
-	var ppv := career.show()
-	_status.text = "%s:   %s   ·   %s   ·   %s" % [Career.month_name(career.month), ppv["name"],
-			GameSettings.MATCH_NAMES.get(ppv["match"], ppv["match"]), career.card_line()]
+	var people := _label(_people_line(), 18)
+	people.modulate = Color(1, 1, 1, 0.75)
+	people.position = Vector2(0, 412)
+	people.size = Vector2(1280, 50)
+	add_child(people)
+	var news := _label("\n".join(career.news.slice(0, 3)), 18)
+	news.add_theme_color_override("font_color", Color(0.8, 0.9, 1.0))
+	news.position = Vector2(0, 466)
+	news.size = Vector2(1280, 80)
+	add_child(news)
+	_status.position = Vector2(0, 556)
+	_status.size = Vector2(1280, 70)
+	_buttons.add_theme_constant_override("separation", 14)
+	if not career.event.is_empty():
+		_show_event()
+		return
+	_status.text = "Next:   %s   ·   %s   ·   %s   ·   %s" % [_when(), career.show_name(),
+			GameSettings.MATCH_NAMES.get(career.match_type(), career.match_type()), career.card_line()]
+	var note: String = career.card.get("note", "")
+	if note != "":
+		_status.text += "\n" + note
 	var fight := _button("FIGHT!", _fight)
+	_button("Sim it", _sim)
+	_button("Turn " + ("heel" if career.alignment == "face" else "face"), _turn)
 	_retire_button = _button("Retire", _retire)
 	_button("Main menu", _quit)
 	fight.grab_focus()
 
 
-## One box per month, three rows of four: the show, its match, and how it went.
+## "May, week 2" (the TV match) or "May" (the big show).
+func _when() -> String:
+	return Career.month_name(career.month) + ("" if career.is_ppv() else ", TV")
+
+
+## Your rival, manager, partner, the boss, and any title shots.
+func _people_line() -> String:
+	var bits: Array[String] = []
+	if career.rival != "":
+		bits.append("Rival: %s" % Career.tag_of(career.rival))
+	if career.manager != "":
+		bits.append("Manager: %s" % Career.tag_of(career.manager))
+	if career.partner != "":
+		bits.append("Partner: %s" % Career.tag_of(career.partner))
+	bits.append("Mr. McMann %s" % career.boss_mood())
+	var line := "   ·   ".join(bits)
+	if not career.shots.is_empty():
+		var shots: Array[String] = []
+		for belt in career.shots:
+			shots.append(Career.BELT_SHORT[belt])
+		line += "\nTitle shots earned: " + ", ".join(shots)
+	return line
+
+
+## Something's come up: answer it before the next match.
+func _show_event() -> void:
+	_status.text = career.event["text"]
+	_status.add_theme_color_override("font_color", GOLD)
+	var first: Button = null
+	var choices: Array = career.event["choices"]
+	for i in choices.size():
+		var b := _button(choices[i], _answer.bind(i))
+		if first == null:
+			first = b
+	first.grab_focus()
+
+
+func _answer(choice: int) -> void:
+	career.answer(choice)
+	if _audio:
+		_audio.play("ui_lock")
+	get_tree().reload_current_scene()
+
+
+## One box per month, three rows of four: the big show, its match, and how
+## the TV match and the show went.
 func _month_box(m: int) -> void:
 	var ppv: Dictionary = Career.SHOWS[m - 1]
 	var box := Panel.new()
@@ -168,42 +258,63 @@ func _month_box(m: int) -> void:
 	style.set_corner_radius_all(5)
 	style.border_color = Color(1, 1, 1, 0.15)
 	var now := m == career.month
-	var result: Variant = career.result_for(m)
+	var results := career.results_for(m)
+	var show_result: Variant = results["ppv"]
 	if now:
 		style.border_color = GOLD
 		style.set_border_width_all(4)
-	elif result != null:
-		style.border_color = (WIN if result else LOSS).darkened(0.3)
+	elif show_result != null:
+		style.border_color = (WIN if show_result else LOSS).darkened(0.3)
 	box.add_theme_stylebox_override("panel", style)
 	box.size = BOX
-	box.position = Vector2(50 + ((m - 1) % 4) * (BOX.x + 20), 130 + ((m - 1) / 4) * (BOX.y + 24))
+	box.position = Vector2(50 + ((m - 1) % 4) * (BOX.x + 20), 134 + ((m - 1) / 4) * (BOX.y + 10))
 	add_child(box)
-	var month := _label(Career.month_name(m).to_upper(), 15)
+	var month := _label(Career.month_name(m).to_upper(), 14)
 	month.modulate = Color(1, 1, 1, 0.55)
-	month.position = Vector2(0, 10)
-	month.size = Vector2(BOX.x, 20)
+	month.position = Vector2(0, 4)
+	month.size = Vector2(BOX.x, 18)
 	box.add_child(month)
-	var name_label := _label(ppv["name"], 22)
-	name_label.position = Vector2(0, 36)
-	name_label.size = Vector2(BOX.x, 30)
+	var name_label := _label(ppv["name"], 20)
+	name_label.position = Vector2(0, 22)
+	name_label.size = Vector2(BOX.x, 28)
 	if now:
 		name_label.add_theme_color_override("font_color", GOLD)
 	box.add_child(name_label)
 	var line: String = GameSettings.MATCH_NAMES.get(ppv["match"], ppv["match"])
-	if result != null:
-		line += "   ·   " + ("WON" if result else "LOST")
+	if results["tv"] != null or show_result != null:
+		line = "TV %s   ·   Show %s" % [_result_text(results["tv"]), _result_text(show_result)]
 	elif now:
 		line += "   ·   NEXT"
-	var info := _label(line, 16)
-	info.position = Vector2(0, 76)
-	info.size = Vector2(BOX.x, 22)
-	if result != null:
-		info.add_theme_color_override("font_color", WIN if result else LOSS)
+	var info := _label(line, 15)
+	info.position = Vector2(0, 52)
+	info.size = Vector2(BOX.x, 20)
+	if show_result != null:
+		info.add_theme_color_override("font_color", WIN if show_result else LOSS)
 	box.add_child(info)
 	if now:
 		var tween := create_tween().set_loops()
 		tween.tween_property(box, "modulate", Color(1.25, 1.15, 0.9), 0.5)
 		tween.tween_property(box, "modulate", Color.WHITE, 0.5)
+
+
+func _result_text(r: Variant) -> String:
+	return "-" if r == null else ("W" if r else "L")
+
+
+func _sim() -> void:
+	var won := career.sim()
+	if _audio:
+		_audio.play("ui_lock")
+	career.news.push_front("You %s (simmed)." % ("won" if won else "lost"))
+	career.save()
+	get_tree().reload_current_scene()
+
+
+func _turn() -> void:
+	career.turn()
+	if _audio:
+		_audio.play("ui_lock")
+	get_tree().reload_current_scene()
 
 
 func _fight() -> void:
@@ -250,7 +361,7 @@ func _portrait(id: String) -> Texture2D:
 func _button(text: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(240, 50)
+	b.custom_minimum_size = Vector2(210, 50)
 	b.add_theme_font_size_override("font_size", 24)
 	b.pressed.connect(action)
 	_buttons.add_child(b)
