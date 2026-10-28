@@ -20,6 +20,7 @@ signal cage_escaped(w: Wrestler)                     ## Steel Cage: they got out
 @export var bag_sprite_sheet: Texture2D   ## What the training punching bag looks like.
 @export_file("*.tscn") var menu_scene: String = "res://scenes/menu.tscn"
 @export_file("*.tscn") var tournament_scene: String = "res://scenes/bracket.tscn"  ## Where a tournament bout goes back to.
+@export_file("*.tscn") var career_scene: String = "res://scenes/career.tscn"  ## Where a career match goes back to.
 @export var use_roster: bool = true           ## Off in scripted tests: default stats, no character picks.
 @export var items_enabled: bool = true         ## Chairs, tables and ladders drop in (menu can turn this off).
 @export var item_spawn_time := Vector2(7.0, 12.0)  ## Seconds between drops (random in this range).
@@ -80,6 +81,7 @@ var rules: MatchRules = null  ## Ten Count, Iron Clock, Tap Out, TLC and Gauntle
 var entrance: Entrance = null  ## The ring entrances, while they're on (scripts/entrance.gd).
 var rating: MatchRating = null  ## The match's star rating (none in Training).
 var tournament: Tournament = null  ## Tournament mode: the bracket this bout is in (scripts/tournament.gd).
+var career: Career = null  ## Career mode: this month's show (scripts/career.gd).
 var interference: Interference = null  ## Run-ins from the back (Vs and Tournament, scripts/interference.gd).
 const GOAL_SECONDS := 8.0  ## How long a match's "how to win" line stays up after the bell.
 
@@ -95,10 +97,17 @@ func _ready() -> void:
 		if settings.mode == settings.Mode.TOURNAMENT and settings.tournament:
 			tournament = settings.tournament
 			match_type = tournament.bout_match_type()
+		if settings.mode == settings.Mode.CAREER and settings.career:
+			career = settings.career
+			match_type = career.match_type()
+			if career_scene != "":
+				menu_scene = career_scene  # The pause menu's Quit goes back to the career.
 		if settings.mode == settings.Mode.STORY:
 			story = StoryMode.create(settings.story_chapter)
 			match_type = story.match_type()
 			items_enabled = items_enabled and story.items_drop()
+	# Career mode can turn your wrestler heel (or face) for the run-ins.
+	Roster.align_override = {career.wrestler: career.alignment} if career else {}
 
 	if _no_ring():
 		_clear_out_ring()
@@ -116,7 +125,11 @@ func _ready() -> void:
 	for i in lineup.size():
 		var w: Wrestler = p1 if i == 0 else (p2 if i == 1 else _new_wrestler(i))
 		_setup_wrestler(w, lineup[i], i, settings)
+	if career:
+		career.apply_to(wrestlers[0])  # Training, learned moves, wrestling hurt.
 	_layout_hud(count)
+	if career and wrestlers[0].percent > 0.0:
+		wrestlers[0].percent_changed.emit(wrestlers[0].percent)
 	for i in range(wrestlers.size(), count):
 		_placeholder_panel(i, _rumble_queue[i - wrestlers.size()])
 	if story:
@@ -155,10 +168,11 @@ func _ready() -> void:
 		rules = MatchRules.new()
 		rules.setup(self)
 		add_child(rules)
-	if settings and not story and not _training and settings.interference > 0 \
+	var booked: Dictionary = career.run_in() if career else {}
+	if settings and not story and not _training and (settings.interference > 0 or not booked.is_empty()) \
 			and Interference.ALLOWED.has(match_type) and use_roster:
 		interference = Interference.new()
-		interference.setup(self, settings.interference)
+		interference.setup(self, settings.interference, booked)  # Career: the booked run-in, if any.
 		add_child(interference)
 
 	# Sound: hits, the crowd and the announcer (see scripts/match_audio.gd).
@@ -193,6 +207,8 @@ func _lineup(settings: Node) -> Array[Dictionary]:
 		return story.lineup()
 	if tournament:
 		return tournament.bout_lineup()
+	if career:
+		return career.lineup()
 	if settings == null or _training:
 		for i in 2:
 			list.append({"slot": i, "level": "", "character": "", "team": i})
@@ -262,7 +278,7 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 		w.player_prefix = "p%d_" % (slot + 1)
 		w.tag = "P%d" % (slot + 1)
 	if settings and not _training:
-		w.stocks = 1 if match_type == "rumble" or match_type == "gauntlet" else settings.stocks
+		w.stocks = 1 if match_type == "rumble" or match_type == "gauntlet" or career else settings.stocks
 	w.infinite_stocks = match_type in ["cash", "cage", "tlc", "iron"]
 	_apply_look(w, info["character"])
 	if _training and i == 1:
@@ -1060,7 +1076,7 @@ func _process(delta: float) -> void:
 		_update_struggle_bar()
 	if _training and Input.is_action_just_pressed("restart"):
 		_reset_bag()
-	elif _game_over and not tournament and Input.is_action_just_pressed("restart"):
+	elif _game_over and not tournament and not career and Input.is_action_just_pressed("restart"):
 		get_tree().reload_current_scene()
 	# F1 swaps to the flat 2D view, handy for checking hitboxes.
 	if Input.is_action_just_pressed("toggle_view"):
@@ -1166,6 +1182,8 @@ func _on_stock_lost(w: Wrestler) -> void:
 func _check_winner() -> void:
 	if _game_over or story:
 		return  # (The story decides for itself when the fight's over.)
+	if career and _career_player_out():
+		return
 	if not _rumble_queue.is_empty() and not (match_type == "gauntlet" and wrestlers[0].state == Wrestler.State.OUT):
 		return  # More to come (unless the Gauntlet's runner is beaten).
 	var teams := {}
@@ -1189,6 +1207,9 @@ func _end_match(winner: Wrestler, how: String) -> void:
 		return
 	if tournament:
 		_end_bout(winner, how)
+		return
+	if career:
+		_end_career_match(winner, how)
 		return
 	var who := _display_name(winner)
 	if match_type == "tag":
@@ -1222,6 +1243,46 @@ func _end_bout(winner: Wrestler, how: String) -> void:
 	tournament.report(int(winner.get_meta("entrant", -1)))
 	if tournament_scene != "":  # Empty in tests.
 		get_tree().change_scene_to_file(tournament_scene)
+
+
+## Career: once you (and your tag partner) are out, the show's over for
+## you, so don't make you watch the computer finish an Over the Top.
+func _career_player_out() -> bool:
+	var others: Wrestler = null
+	for w in wrestlers:
+		if w.team == 0 and w.state != Wrestler.State.OUT:
+			return false
+		if w.team != 0 and w.state != Wrestler.State.OUT and others == null:
+			others = w
+	if others == null:
+		return false  # Everyone's out at once: let the usual check sort it.
+	_end_match(others, "ELIMINATED" if match_type == "rumble" else _last_fall)
+	return true
+
+
+## Career: write the result down, then it's back to the calendar.
+func _end_career_match(winner: Wrestler, how: String) -> void:
+	var won := winner.team == 0
+	var wins := ("WIN" if match_type == "tag" else "WINS") + ("" if how == "" else " BY " + how)
+	if how == "OVER THE TOP":
+		wins = "WINS OVER THE TOP"
+	elif how == "BRIEFCASE":
+		wins = "GRABS THE BRIEFCASE"
+	elif how == "ESCAPE":
+		wins = "ESCAPES THE CAGE"
+	var who := _team_name(winner.team) if match_type == "tag" else _display_name(winner)
+	if how == "ELIMINATED":  # You went out, with others still in it.
+		who = _display_name(wrestlers[0])
+		wins = "IS ELIMINATED"
+	var record := "Record: %d-%d" % [career.wins + (1 if won else 0), career.losses + (0 if won else 1)]
+	_show_message("%s %s!\n%s" % [who, wins, record])
+	match_ended.emit(winner, how)
+	await get_tree().create_timer(4.0, false).timeout
+	if not is_inside_tree():
+		return  # Left for the career screen (or restarted) from the pause menu.
+	career.report(won, how, rating.final_stars() if rating else 0.0)
+	if career_scene != "":  # Empty in tests.
+		get_tree().change_scene_to_file(career_scene)
 
 
 ## The briefcase hangs over the ring until someone pulls it down; then it's

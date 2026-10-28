@@ -2,7 +2,7 @@ class_name Roster
 extends RefCounted
 ## The wrestlers you can pick on the character select screen. Each one is
 ## plain data: the sprite sheets, a few stats, and the moves they're best at.
-## To add a wrestler, draw a sheet (same 117-frame layout as art/wrestler_p1.png)
+## To add a wrestler, draw a sheet (same 159-frame layout as art/wrestler_p1.png)
 ## and add an entry here.
 ##
 ##  sheets      - main look, then an alternate color used in mirror matches
@@ -19,6 +19,8 @@ extends RefCounted
 ##  signature   - full meter + heavy (a move in Wrestler.SIGNATURES)
 ##  finisher    - ready after landing the signature (Finishers.TIMELINES)
 ##  hold        - optional: their own submission (Wrestler.SUBMISSIONS), camel clutch if left out
+##  style       - optional: whose fighting style (stance, walk, strikes) they use,
+##                from WrestlerView.STYLES; a built-in wrestler's own by default
 ##  align       - "face" (a good guy) or "heel" (a bad guy). Run-ins side with
 ##                their own kind (scripts/interference.gd)
 
@@ -253,10 +255,17 @@ static func apply(w: Wrestler, id: String, alt: bool) -> void:
 	w.signature_hold = d.get("hold", "camel_clutch")
 	w.no_sell_chance = d.get("no_sell", 0.0)
 	w.sits_up = d.get("sits_up", false)
+	w.move_style = d.get("style", id)
+
+
+## Career mode can turn your wrestler: id -> "face" / "heel" for this match.
+static var align_override: Dictionary = {}
 
 
 ## "face" or "heel" (made-up wrestlers saved before there was a choice are faces).
 static func alignment(id: String) -> String:
+	if align_override.has(id):
+		return align_override[id]
 	return "heel" if str(info(id).get("align", "face")) == "heel" else "face"
 
 

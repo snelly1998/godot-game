@@ -7,6 +7,8 @@ extends Control
 @export_file("*.tscn") var menu_scene: String = "res://scenes/menu.tscn"
 
 const ROW_H := 44.0
+## The same colors as character select: Players 1 to 4.
+const PLAYER_COLORS := [Color(1.0, 0.35, 0.3), Color(0.4, 0.65, 1.0), Color(0.35, 0.9, 0.4), Color(1.0, 0.85, 0.25)]
 
 var _buttons := {}          ## [slot, control, is_key] -> Button
 var _waiting: Array = []    ## The [slot, control, is_key] being rebound, or empty.
@@ -17,7 +19,8 @@ var _page_button: Button
 
 
 func _ready() -> void:
-	var title := _label("CONTROLS", 40)
+	var title := _label("CONTROLS", 42)
+	title.theme_type_variation = &"Title"
 	title.position = Vector2(0, 16)
 	title.size = Vector2(1280, 50)
 	add_child(title)
@@ -29,13 +32,26 @@ func _ready() -> void:
 	for slot in GameSettings.PLAYERS:
 		var page := _pages[slot / 2]
 		var x := 60.0 + (slot % 2) * 600.0
-		var head := _label("Player %d" % (slot + 1), 24)
+		# A panel behind each player's column, with a stripe of their color.
+		var back := Panel.new()
+		var back_style := StyleBoxFlat.new()
+		back_style.bg_color = Color(0.07, 0.05, 0.12, 0.85)
+		back_style.border_color = PLAYER_COLORS[slot]
+		back_style.border_width_top = 4
+		back_style.set_corner_radius_all(6)
+		back.add_theme_stylebox_override("panel", back_style)
+		back.position = Vector2(x - 14, 64)
+		back.size = Vector2(588, 70 + ROW_H * GameSettings.CONTROLS.size())
+		back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		page.add_child(back)
+		var head := _label("PLAYER %d" % (slot + 1), 24)
+		head.add_theme_color_override("font_color", PLAYER_COLORS[slot])
 		head.position = Vector2(x, 70)
 		head.size = Vector2(560, 30)
 		page.add_child(head)
 		for col in 2:
 			var sub := _label("Keyboard" if col == 0 else "Controller", 16)
-			sub.modulate = Color(1, 1, 1, 0.6)
+			sub.add_theme_color_override("font_color", UiStyle.TEXT_DIM)
 			sub.position = Vector2(x + 170 + col * 200, 100)
 			sub.size = Vector2(190, 24)
 			page.add_child(sub)
@@ -65,7 +81,7 @@ func _ready() -> void:
 	back.position = Vector2(790, 590)
 	back.size = Vector2(270, 50)
 	_hint = _label("", 18)
-	_hint.modulate = Color(1, 1, 1, 0.7)
+	_hint.add_theme_color_override("font_color", UiStyle.TEXT_DIM)
 	_hint.position = Vector2(0, 650)
 	_hint.size = Vector2(1280, 30)
 	add_child(_hint)

@@ -53,6 +53,7 @@ signal through_shed_door     ## Hell in a Cell: in or out of the door.
 signal fell_from_shed(thrown: bool, through_roof: bool)  ## Hell in a Cell: came down from the roof, the hard way (or not).
 # For the HUD, the crowd and sound effects:
 signal meter_changed(meter: float)          ## 0 to METER_MAX.
+signal taunted                               ## Started playing to the crowd.
 signal signature_landed(move_name: String)  ## We've earned a finisher (it stays until we use it).
 signal finisher_missed                       ## Threw the finisher and didn't connect (or got blocked).
 signal finisher_ready_changed(ready: bool)
@@ -114,6 +115,7 @@ enum State {
 	APRON,       ## Tag team: waiting outside the ropes in our corner for a tag.
 	GROUND_HOLD, ## Kneeling over a downed opponent, holding them on the mat.
 	GROUND_HELD, ## Held down on the mat. Mash to wriggle free.
+	TAUNT,       ## Playing to the crowd (their own poses). Wide open, then a little meter.
 }
 
 # @export variables show up in the Inspector, so you can tweak each wrestler
@@ -504,6 +506,7 @@ var item: Item = null                   ## The chair we're carrying, if any.
 var loading_gun: bool = false           ## Holding grab to load the pistol right now.
 var _fire_left: float = 0.0             ## Arm out after a gunshot (the 3D view shows it).
 var character: String = ""              ## Roster id ("hank", ...), empty for the default look.
+var move_style: String = ""             ## Whose stance, walk and strikes we use (WrestlerView.STYLES). Set by Roster.apply().
 var ladder: Item = null                 ## The ladder we're on (CLIMBING).
 var _ladder_side: int = -1              ## Which of its legs: -1 left, 1 right.
 var _air_peak_y: float = 0.0          ## Highest point of this trip into the air (smallest y).
@@ -513,6 +516,9 @@ var _ladder_dive: bool = false        ## Jumped off a ladder and haven't landed 
 var _jumps_left: int = 2
 var _fast_falling: bool = false
 var _rising_knee_used: bool = false
+var _taunt_time: float = 0.0           ## How long we've been taunting.
+var _taunt_poses: Array = []           ## [pose, until this many seconds in], from the entrance poses.
+var _taunt_cooldown: float = 0.0       ## Taunting again before this runs out earns no meter.
 var _run_left: float = 0.0
 var _whipped: bool = false            ## Running because we got Irish whipped.
 
@@ -655,6 +661,7 @@ func _physics_process(delta: float) -> void:
 		State.NORMAL: _state_normal(delta)
 		State.ATTACK: _state_attack(delta)
 		State.SHIELD: _state_shield(delta)
+		State.TAUNT: _state_taunt(delta)
 		State.RUNNING: _state_running(delta)
 		State.HITSTUN, State.DIZZY: _state_stunned(delta)
 		State.KNOCKDOWN: _state_knockdown(delta)
@@ -846,6 +853,8 @@ func _state_normal(delta: float) -> void:
 			_start_move("flying_elbow")
 	elif _just_pressed("finisher") and is_on_floor() and finisher_ready():
 		_try_finisher()
+	elif _just_pressed("taunt") and is_on_floor():
+		_start_taunt()
 	elif _just_pressed("heavy"):
 		if is_on_floor() and meter >= METER_MAX:
 			set_meter(0.0)
@@ -2577,6 +2586,52 @@ func _state_shield(delta: float) -> void:
 		state = State.NORMAL
 
 
+# ------------------------------------------------------------------ taunts
+# The taunt button: play to the crowd with our own poses (the end of our
+# entrance). Wide open the whole time; finish it and the crowd fills a bit
+# of meter, unless we only just taunted.
+
+const TAUNT_TIME := 1.4               ## Seconds a taunt takes.
+const TAUNT_METER := 12.0             ## Meter for finishing one...
+const TAUNT_COOLDOWN := 6.0           ## ...if we haven't taunted in this long.
+
+
+func _start_taunt() -> void:
+	state = State.TAUNT
+	_taunt_time = 0.0
+	_taunt_poses = []
+	var poses: Array = Entrance.entrance_of(character)["poses"]
+	var total := 0.0
+	for p in poses:
+		total += float(p[1])
+	var t := 0.0
+	for p in poses:  # Their entrance poses, sped up to fit.
+		t += float(p[1]) / maxf(total, 0.001) * TAUNT_TIME
+		_taunt_poses.append([str(p[0]), t])
+	taunted.emit()
+
+
+func _state_taunt(delta: float) -> void:
+	velocity.x = move_toward(velocity.x, 0.0, ground_accel * delta)
+	depth_velocity = move_toward(depth_velocity, 0.0, ground_accel * delta)
+	_taunt_time += delta
+	if not is_on_floor():
+		state = State.NORMAL
+	elif _taunt_time >= TAUNT_TIME:
+		if _taunt_cooldown <= 0.0:
+			set_meter(meter + TAUNT_METER)
+		_taunt_cooldown = TAUNT_COOLDOWN
+		state = State.NORMAL
+
+
+## The pose to show while taunting (a WrestlerView frame name).
+func taunt_pose() -> String:
+	for p in _taunt_poses:
+		if _taunt_time < p[1]:
+			return p[0]
+	return _taunt_poses[-1][0] if not _taunt_poses.is_empty() else "taunt"
+
+
 func _state_stunned(delta: float) -> void:
 	# Friction on the ground, a little air drag while flying.
 	var drag := ground_accel if is_on_floor() else 250.0
@@ -3251,7 +3306,7 @@ func _hit_corner(side: int) -> void:
 
 func can_be_grabbed() -> bool:
 	# RUNNING counts, so you can catch someone coming off the ropes.
-	var grabbable_state := state == State.NORMAL or state == State.ATTACK \
+	var grabbable_state := state == State.NORMAL or state == State.ATTACK or state == State.TAUNT \
 			or state == State.SHIELD or state == State.DIZZY or state == State.RUNNING
 	return grabbable_state and is_on_floor() and _invincible_left <= 0.0
 
@@ -3294,6 +3349,7 @@ func _update_timers(delta: float) -> void:
 	_tap_left = maxf(_tap_left - delta, 0.0)
 	_fire_left = maxf(_fire_left - delta, 0.0)
 	_invincible_left = maxf(_invincible_left - delta, 0.0)
+	_taunt_cooldown = maxf(_taunt_cooldown - delta, 0.0)
 	_flash_left = maxf(_flash_left - delta, 0.0)
 	_fired_up_left = maxf(_fired_up_left - delta, 0.0)
 	_no_sell_cooldown = maxf(_no_sell_cooldown - delta, 0.0)

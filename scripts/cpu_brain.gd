@@ -22,6 +22,7 @@ const SUB_ROPE_CLEARANCE := 220.0  ## Tap Out: only crank a hold with them at le
 const LINE_UP := 22.0       ## Get within this much of their depth before swinging.
 const TABLE_SEEK := 320.0  ## Grab someone this close to a table and we take them to it.
 const WEAPON_SEEK := 420.0 ## Go and fetch a weapon lying this close.
+const TAUNT_CHANCE := 0.012 ## Each frame a CPU could taunt over a downed foe.
 
 var difficulty: String
 var match_type: String = "standard"  ## Set by main.gd: "tag", "rumble" and "cash" change the plan (Tables, Ladders & Chairs plays like "cash").
@@ -146,6 +147,12 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	var toward := "right" if dx > 0.0 else "left"
 	var away := "left" if dx > 0.0 else "right"
 	var ring := me.ring
+
+	# Knocked them flat with time to spare: play to the crowd now and then.
+	if foe.state == Wrestler.State.KNOCKDOWN and foe._down_left > Wrestler.TAUNT_TIME + 0.3 \
+			and me.state == Wrestler.State.NORMAL and me.is_on_floor() and absf(dx) > 50.0 and randf() < TAUNT_CHANCE:
+		_tap("taunt")
+		return
 
 	# 0. Stood on one spot for two seconds (walking into a wall, after
 	# something we can't reach): give up on the plan and go after them.
@@ -396,8 +403,11 @@ func _table_plan(me: Wrestler, foe: Wrestler) -> bool:
 		# Lined up with its side: whip them into it (it lays them out on top).
 		var side := 1 if block.global_position.x > x else -1
 		var gap := absf(block.global_position.x - x) - block.width / 2.0
+		# (Always whip if we're the one between them and it: dragging would only
+		# walk us into the table, and the hold would run out.)
+		var in_the_way := absf(block.global_position.x - me.global_position.x) < absf(block.global_position.x - x)
 		if absf(z - block.depth_center) < block.depth / 2.0 - 12.0 and gap > 0.0 and gap < 450.0 \
-				and _cooldown <= 0 and randf() < 0.5:
+				and (in_the_way or me.hold_left_ratio() < 0.45 or (_cooldown <= 0 and randf() < 0.5)):
 			_whip(side)
 			_table = null
 			_cooldown = _cfg["think"]

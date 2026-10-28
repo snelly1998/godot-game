@@ -31,6 +31,8 @@ var _side_ropes: Array[Node3D] = []   ## Left and right rope sets, which wobble.
 var _depth_ropes: Array[Node3D] = []  ## Back and front rope sets.
 var _ring: StageBlock
 var _crowd: Array[Sprite3D] = []
+var _crowd_row: Array[int] = []       ## Which row each crowd sprite is in (0 = front).
+var crowd_signs: CrowdSigns           ## Fans holding up signs (scripts/crowd_signs.gd).
 var _cheer: float = 0.0
 var _briefcase: Node2D
 var _briefcase_view: Node3D
@@ -83,6 +85,10 @@ func setup(ring: StageBlock, ringside_floor: StageBlock, wrestlers: Array, walls
 	camera.wrestlers = []
 	for w in wrestlers:
 		add_wrestler(w)
+	if not _crowd.is_empty():
+		crowd_signs = CrowdSigns.new()
+		add_child(crowd_signs)
+		crowd_signs.build(_crowd, _crowd_row, wrestlers, 22)
 
 
 ## Show a wrestler (main.gd calls this for Over the Top's late entrants too).
@@ -295,6 +301,8 @@ func _process(delta: float) -> void:
 	for i in _crowd.size():
 		var row_bob := absf(sin(t * (2.0 + _cheer * 8.0) + i * 1.7)) * (0.03 + _cheer * 0.25)
 		_crowd[i].position.y = _crowd[i].get_meta("base_y") + row_bob
+	if crowd_signs:
+		crowd_signs.excite = maxf(minf(_cheer * 1.5, 1.0), _dim)  # Signs go up on big moments.
 	for block in _prop_views:
 		var views: Array = _prop_views[block]
 		(views[0] as Node3D).visible = not block.broken
@@ -621,6 +629,7 @@ func _build_crowd(ringside_floor: StageBlock) -> void:
 			fans.set_meta("base_y", y)
 			add_child(fans)
 			_crowd.append(fans)
+			_crowd_row.append(row)
 			x += strip_width
 	# Stands along both sides too, rising away from the barricades.
 	var side_x := (_walls.end.x - ORIGIN_2D.x) / PIXELS_PER_METER
@@ -642,6 +651,7 @@ func _build_crowd(ringside_floor: StageBlock) -> void:
 				fans.set_meta("base_y", y)
 				add_child(fans)
 				_crowd.append(fans)
+				_crowd_row.append(row + 1)
 				z += 0.7
 
 
