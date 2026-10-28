@@ -4,6 +4,7 @@ extends CanvasLayer
 ##  - Resume, restart, quit to the menu.
 ##  - Move list: every move the wrestler has, with your own buttons, and a
 ##    looping preview that draws the hitboxes over the move.
+##  - Instant replay of the last few seconds (scripts/replay.gd).
 ##  - Hitboxes on/off in the match itself.
 ##  - Training only: drop a steel chair, table or ladder in front of you,
 ##    clear them away, turn the random drops off, reset the bag.
@@ -86,6 +87,8 @@ var main: Node            ## The match (main.gd).
 var _slot: int = 0        ## Whose moves the move list shows.
 var _dropped: Array = []  ## Training: items dropped from here, oldest first.
 var _main_page: Control
+var _dim: ColorRect
+var _replay_button: Button
 var _moves_page: Control
 var _hitbox_button: Button
 var _drops_button: Button
@@ -142,6 +145,8 @@ func open() -> void:
 func resume() -> void:
 	if not visible:
 		return
+	if main.replay:
+		main.replay.stop()
 	visible = false
 	_preview.playing = false
 	main.get_node("HUD").show()
@@ -159,6 +164,8 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			open()
 		return
+	if main.replay and main.replay.active:
+		return  # The replay has its own buttons.
 	# Esc / Start / Back steps out one page; so does B (nothing else to do with it while paused).
 	if event.is_action_pressed("menu") or event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
@@ -171,10 +178,10 @@ func _input(event: InputEvent) -> void:
 # ------------------------------------------------------------ main page
 
 func _build_main_page() -> void:
-	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.7)
-	dim.size = Vector2(1280, 720)
-	add_child(dim)
+	_dim = ColorRect.new()
+	_dim.color = Color(0, 0, 0, 0.7)
+	_dim.size = Vector2(1280, 720)
+	add_child(_dim)
 	_main_page = Control.new()
 	add_child(_main_page)
 	var title := _label("PAUSED", 48)
@@ -190,6 +197,7 @@ func _build_main_page() -> void:
 	_main_page.add_child(col)
 	_button(col, "Resume", resume)
 	_button(col, "Move List", _show_moves)
+	_replay_button = _button(col, "Instant Replay", _show_replay)
 	_hitbox_button = _button(col, "", _toggle_hitboxes)
 	if not training:
 		_button(col, "Restart Match", func():
@@ -249,6 +257,19 @@ func _show_main() -> void:
 	# Land back on the button you came from.
 	var col: Control = _main_page.get_child(1)
 	(col.get_child(1 if from_moves else 0) as Control).grab_focus()
+
+
+## Play back the last few seconds; Back (or Esc) comes back here.
+func _show_replay() -> void:
+	if main.replay == null or not main.replay.has_footage():
+		_status.text = "Nothing to replay yet."
+		return
+	_main_page.hide()
+	_dim.hide()
+	main.replay.start(func():
+		_dim.show()
+		_main_page.show()
+		_replay_button.grab_focus())
 
 
 func _toggle_hitboxes() -> void:

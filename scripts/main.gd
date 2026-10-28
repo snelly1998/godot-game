@@ -72,6 +72,7 @@ const SHED_DOOR_X := 1000.0
 @onready var gameplay: Node2D = $Gameplay
 @onready var training_info: Label = $HUD/TrainingInfo
 var pause_menu: PauseMenu  ## Esc / Start: move list, hitboxes, training weapons.
+var replay: Replay  ## The pause menu's instant replay of the last few seconds.
 var story: StoryMode = null  ## Story mode: the chapter being played (scripts/story.gd).
 var entrance: Entrance = null  ## The ring entrances, while they're on (scripts/entrance.gd).
 
@@ -148,6 +149,9 @@ func _ready() -> void:
 	pause_menu = PauseMenu.new()
 	pause_menu.setup(self)
 	add_child(pause_menu)
+	replay = Replay.new()
+	replay.setup(self)
+	add_child(replay)  # After the pause menu, so it gets Esc first while it's playing.
 	if story:
 		add_child(story)  # Plays the opening cut-scene, then starts the fight.
 	else:
