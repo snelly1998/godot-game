@@ -84,6 +84,9 @@ func _listen_to(w: Wrestler) -> void:
 	w.kicked_out.connect(_on_kicked_out.bind(w))
 	w.tapped_out.connect(_on_tapped_out.bind(w))
 	w.reversal.connect(_on_reversal.bind(w))
+	w.no_sold.connect(func():
+		_audio.crowd("pop")
+		_add_heat(0.2))
 	w.springboarded.connect(func():
 		_play("rope", w, -2.0, 1.15)
 		_play("whoosh_medium", w))
