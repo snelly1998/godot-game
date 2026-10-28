@@ -499,6 +499,25 @@ drawn in the game by `scripts/sprite_maker.gd`, the same drawing code as
 `art/poses.json` and `art/looks.json` for it). Made-up wrestlers don't have
 an announcer voice for their name.
 
+## Venues
+
+Matches are held in one of four venues. They play the same (same ring,
+ringside and runway), but the crowd, lights and surroundings change:
+
+| Venue | What it looks like |
+|---|---|
+| **Small Gym** | A school gym: wooden court and bleachers, a thin crowd, basketball hoops, pennants, strip lights and a curtained doorway for the entrances. A quieter crowd. |
+| **TV Arena** | The weekly show: a packed arena, a lighting truss over the ring and the big screen over the tunnel. |
+| **Big Show Arena** | Wider stands, an upper deck, side screens either side of the tunnel and colored spotlights sweeping the crowd. |
+| **Rasslemadness Stadium** | Open to the night sky: a huge stage with scaffolding towers, a giant screen, floodlight towers, a deep upper deck and "RASSLEMADNESS" on the apron and over the stage. |
+
+Pick one with **Venue** on the Vs and Tournament screens (or Random).
+Career picks by the show: weekly TV in the TV arena, big shows in the big
+arena, Rasslemadness in the stadium, with the show's name on the apron.
+Training is in the gym, and the story's Rasslemadness Royale is in the
+stadium. The venues are data in `scripts/venue.gd` (`Venue.VENUES`), so
+they're easy to tweak or add to.
+
 ## Entrances
 Before a match from character select, everyone makes their entrance: the
 house lights go down, their music hits, their name comes up, and they walk
@@ -1032,6 +1051,7 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `scenes/wrestler.tscn` + `scripts/wrestler.gd` | One wrestler: movement, every move, grabs, throws, rope bounces, knockback, stocks and respawning. Both players use this scene. |
 | `scripts/stage_block.gd` | The 2D ring (with ropes) and ringside floor, plus the solid props you can stand on (announce tables; backstage, crates and road cases). `main.gd` places the props (`_build_venue()`), and breakable ones give way when someone's slammed on them. Each prop gets its own physics layer, so standing on one doesn't bump you into another behind it. |
 | `scenes/arena.tscn` + `scripts/arena.gd` | The 3D arena: builds the ring, ropes, floor and crowd. Lights, fog and blur are nodes in the scene you can tweak. |
+| `scripts/venue.gd` | The venues (gym, TV arena, big show arena, stadium): crowd size, lights, sky, and what's built round the stands. |
 | `scenes/wrestler_view.tscn` + `scripts/wrestler_view.gd` | One wrestler's pixel sprite, shadow, shield bubble and name tag. Picks the sprite frame from what the wrestler is doing. |
 | `scripts/story.gd` | Story mode's shared tools: dialogue box, camera shots, skipping, puppets, the TV overlay, the belt, the gunshot, end cards. |
 | `scripts/story_chapter_1.gd` / `_2.gd` / `_3.gd` | The chapters: the street ambush and the gang's "two at a time" fighting; the hospital, the Hardcore Gun Match (and Hank's CPU going for the gun) and the coffin; the vacant title and the Gravedigger. |

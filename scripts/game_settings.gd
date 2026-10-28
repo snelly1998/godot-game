@@ -65,6 +65,7 @@ var partners_together: bool = false
 ## tests can still set it.
 var stocks: int = 1
 var items: bool = true  ## Chairs, tables and ladders drop into the match.
+var venue: String = "tv"  ## Vs and Tournament: a Venue id (scripts/venue.gd), or "random".
 var entrances: bool = true  ## Ring entrances before the match (scripts/entrance.gd).
 ## The chance (in %) that someone from the back runs in during a Vs or
 ## Tournament match (scripts/interference.gd). 0 turns it off.

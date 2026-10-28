@@ -33,6 +33,8 @@ var _portraits: Array[Control] = []
 var _minutes_button: Button
 var _items_button: Button
 var _entrances_button: Button
+var _venue_button: Button
+var _t_venue_button: Button
 var _interference_button: Button
 var _title_button: Button
 var _t_interference_button: Button
@@ -104,6 +106,7 @@ func _ready() -> void:
 	_rumble_cpu_button = _button(_vs_page, "", _cycle_rumble_cpu)
 	_teams_button = _button(_vs_page, "", _toggle_teams)
 	_items_button = _button(_vs_page, "", _toggle_items)
+	_venue_button = _button(_vs_page, "", _cycle_venue)
 	_entrances_button = _button(_vs_page, "", _toggle_entrances)
 	_interference_button = _button(_vs_page, "", _cycle_interference)
 	_pads_button = _button(_vs_page, "", _swap_pads)
@@ -123,6 +126,7 @@ func _ready() -> void:
 		_t_slot_buttons.append(_button(_tournament_page, "", _cycle_slot.bind(i)))
 	_t_cpu_button = _button(_tournament_page, "", _cycle_tournament_cpu)
 	_t_interference_button = _button(_tournament_page, "", _cycle_interference)
+	_t_venue_button = _button(_tournament_page, "", _cycle_venue)
 	_t_pads_button = _button(_tournament_page, "", _swap_pads)
 	_button(_tournament_page, "START!", _on_tournament)
 	_button(_tournament_page, "Back", _show_main)
@@ -281,6 +285,12 @@ func _swap_pads() -> void:
 	_refresh()
 
 
+func _cycle_venue() -> void:
+	var ids: Array = Venue.IDS + ["random"]
+	GameSettings.venue = ids[(ids.find(GameSettings.venue) + 1) % ids.size()]
+	_refresh()
+
+
 func _toggle_entrances() -> void:
 	GameSettings.entrances = not GameSettings.entrances
 	_refresh()
@@ -337,6 +347,9 @@ func _refresh() -> void:
 	_items_button.text = "Items:  %s" % ("On" if GameSettings.items else "Off")
 	_entrances_button.text = "Entrances:  %s" % ("On" if GameSettings.entrances else "Off")
 	_entrances_button.visible = type != "backstage"
+	_venue_button.text = "Venue:  %s" % Venue.display_name(GameSettings.venue)
+	_venue_button.visible = type != "backstage"
+	_t_venue_button.text = _venue_button.text
 	var run_ins := "Interference:  " + ("Off" if GameSettings.interference == 0 else "%d%%" % GameSettings.interference)
 	_interference_button.text = run_ins
 	_interference_button.visible = Interference.ALLOWED.has(type)

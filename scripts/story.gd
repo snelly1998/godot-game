@@ -113,6 +113,11 @@ func walls() -> Variant:
 	return null
 
 
+## Where the chapter is held (a Venue id). The finale is in the stadium.
+func venue() -> String:
+	return "tv"
+
+
 ## Called once main.gd has made the wrestlers, before their 3D views exist.
 func setup(main: Node) -> void:
 	_main = main
