@@ -29,8 +29,15 @@ extends Node2D
 ##                  fires it (Wrestler.gun_fired; story mode decides who's hit).
 ##                  Unloaded, strike is a pistol-whip. Drop it, or get hit,
 ##                  before it's loaded and the loading starts over.
+##
+## The Staple Gun and Barbed Wire matches have theirs:
+##  Staple gun    - a short jab that barely moves them, but it leaves them
+##                  frozen in pain for a moment (STAPLE_STUN). A few staples in it.
+##  Barbed wire bat - a baseball bat wrapped in wire. Hits hard.
+##  Barbed wire board - a plank wrapped in wire: heavy, and breaks up quicker.
 
-enum Kind { CHAIR, TABLE, LADDER, TURNBUCKLE, PIPE, KENDO, TRASH_CAN, EXTINGUISHER, GUN, GUITAR }  ## Turnbuckles are the ring's corners: always there, never drawn.
+enum Kind { CHAIR, TABLE, LADDER, TURNBUCKLE, PIPE, KENDO, TRASH_CAN, EXTINGUISHER, GUN, GUITAR,
+		STAPLE_GUN, BARBED_BAT, BARBED_BOARD }  ## Turnbuckles are the ring's corners: always there, never drawn.
 enum Mode { FALLING, RESTING, CARRIED, THROWN, BROKEN, TOPPLING }
 
 signal toppled                         ## A ladder hit the mat.
@@ -40,7 +47,8 @@ signal toppled                         ## A ladder hit the mat.
 const SIZES := {Kind.CHAIR: Vector2(55, 55), Kind.TABLE: Vector2(150, 58), Kind.LADDER: Vector2(130, 240),
 		Kind.TURNBUCKLE: Vector2(20, 110), Kind.PIPE: Vector2(80, 10), Kind.KENDO: Vector2(100, 10),
 		Kind.TRASH_CAN: Vector2(40, 50), Kind.EXTINGUISHER: Vector2(24, 55), Kind.GUN: Vector2(24, 12),
-		Kind.GUITAR: Vector2(90, 28)}
+		Kind.GUITAR: Vector2(90, 28), Kind.STAPLE_GUN: Vector2(24, 16), Kind.BARBED_BAT: Vector2(85, 12),
+		Kind.BARBED_BOARD: Vector2(95, 20)}
 ## Everything you can pick up and swing. "swing" changes the chair shot's
 ## damage and knockback (Wrestler.MOVES["chair_shot"], same swing and timing);
 ## "hits" is how many shots it takes to wreck it.
@@ -58,7 +66,14 @@ const WEAPONS := {
 		"swing": {"damage": 7.0, "base_knockback": 240.0, "knockback_growth": 4.5}},
 	Kind.GUITAR: {"name": "GUITAR", "hits": 1,
 		"swing": {"damage": 18.0, "base_knockback": 400.0, "knockback_growth": 8.0}},
+	Kind.STAPLE_GUN: {"name": "STAPLE GUN", "hits": 6,
+		"swing": {"damage": 7.0, "base_knockback": 60.0, "knockback_growth": 0.8}},
+	Kind.BARBED_BAT: {"name": "BARBED WIRE BAT", "hits": 5,
+		"swing": {"damage": 15.0, "base_knockback": 340.0, "knockback_growth": 7.0}},
+	Kind.BARBED_BOARD: {"name": "BARBED WIRE BOARD", "hits": 3,
+		"swing": {"damage": 17.0, "base_knockback": 360.0, "knockback_growth": 7.5}},
 }
+const STAPLE_STUN := 0.9               ## Stapled: frozen in pain this long (a free shot).
 const SPRAY_RANGE := 170.0             ## The extinguisher's cloud reaches this far in front...
 const SPRAY_DAZE := 1.4                ## ...and leaves you seeing nothing for this long.
 const SPRAYS := 3                      ## Sprays in an extinguisher.

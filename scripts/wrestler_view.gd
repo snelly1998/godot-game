@@ -343,6 +343,9 @@ func _process(delta: float) -> void:
 	if _flip_left > 0.0:
 		pivot.rotation.z -= wrestler.facing * TAU * (1.0 - _flip_left / FLIP_TIME)
 	sprite.flip_h = wrestler.facing < 0
+	var sheet := wrestler.belt_sheet if wrestler.wearing_belt and wrestler.belt_sheet else wrestler.sprite_sheet
+	if sprite.texture != sheet:
+		sprite.texture = sheet  # A champion with the belt on, or off.
 	sprite.frame = _pick_frame(delta)
 	# Squash and stretch ease back to normal, scaled from the feet.
 	sprite.scale = sprite.scale.lerp(Vector3.ONE, 1.0 - exp(-16.0 * delta))
@@ -367,6 +370,8 @@ func _process(delta: float) -> void:
 
 	shield.visible = wrestler.state == Wrestler.State.SHIELD
 	shield.scale = Vector3.ONE * (0.5 + 0.5 * wrestler.shield_ratio())
+	if wrestler.is_parrying():
+		shield.scale *= 1.25  # The parry window: a quick flare of the shield.
 	stars.visible = wrestler.state == Wrestler.State.DIZZY
 	stars.rotation.y += delta * 6.0
 	_update_escape_bar()
@@ -415,6 +420,8 @@ func _pick_frame(delta: float) -> int:
 			return MOVE_FRAMES.get(move, Frame.JAB)
 		Wrestler.State.SHIELD:
 			return Frame.BLOCK
+		Wrestler.State.PARRY_WHIFF:
+			return Frame.STAGGER  # Parried thin air: off balance.
 		Wrestler.State.TAUNT:
 			return Frame.get(wrestler.taunt_pose().to_upper(), Frame.TAUNT)
 		Wrestler.State.GRABBED:

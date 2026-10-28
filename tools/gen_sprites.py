@@ -475,6 +475,31 @@ def ink(img, a, b, col, ks=(0.25, 0.55, 0.85)):  # Tattoo ink: a few marks down 
 def cuff(img, el, ha, col):  # A band of wrist tape three quarters of the way down the forearm.
     disc(img, el[0] + (ha[0] - el[0]) * 0.75, el[1] + (ha[1] - el[1]) * 0.75, 2.2, col)
 
+BELTS = {  # Same as Titles.LOOKS: strap, plate, plate shadow, stone, edge stitching.
+    "world": ((28, 24, 32, 255), (240, 198, 64, 255), (168, 122, 28, 255), (220, 30, 44, 255), (200, 150, 40, 255)),
+    "tv": ((40, 80, 190, 255), (205, 212, 226, 255), (118, 128, 146, 255), (90, 200, 255, 255), None),
+    "house": ((110, 66, 36, 255), (214, 140, 80, 255), (140, 84, 44, 255), (70, 170, 80, 255), None),
+    "tag": ((150, 24, 32, 255), (240, 198, 64, 255), (168, 122, 28, 255), (240, 240, 246, 255), None),
+    "hardcore": ((44, 40, 40, 255), (160, 164, 170, 255), (92, 94, 100, 255), (170, 20, 24, 255), (150, 150, 146, 255)),
+}
+def belt(img, neck, hip, torso, cols):  # Strap round the waist, plate on the front, stone in the middle.
+    strap, plate, plate_d, gem, trim = cols
+    L = max(math.hypot(neck[0] - hip[0], neck[1] - hip[1]), 1.0)
+    ux, uy = (neck[0] - hip[0]) / L, (neck[1] - hip[1]) / L
+    fx, fy = -uy, ux
+    half = torso / 2.0
+    for y in range(S):
+        for x in range(S):
+            a = (x - hip[0]) * ux + (y - hip[1]) * uy
+            c = (x - hip[0]) * fx + (y - hip[1]) * fy
+            if 1.5 <= a <= 6.5 and half - 4.5 <= c <= half + 1.0:
+                rim = a < 2.5 or a > 5.5 or c < half - 3.5
+                stone = 3.5 <= a < 4.5 and half - 2.5 <= c < half - 1.0
+                img.putpixel((x, y), gem if stone else (plate_d if rim else plate))
+            elif 2.5 <= a <= 5.5 and abs(c) <= half + 0.6:
+                edge = trim and (a < 3.3 or a > 4.7)  # Gold stitching, so a black strap shows on black trunks.
+                img.putpixel((x, y), trim if edge else strap)
+
 def draw(pose, trunks, boots, mask, look=None):
     look = look or {}
     skin, skin_d = look.get("skin", SKIN), look.get("skin_d", SKIN_D)
@@ -517,6 +542,8 @@ def draw(pose, trunks, boots, mask, look=None):
     leg = trunks if look.get("pants") else skin
     seg(img, p["fhip"], p["fkn"], 5, leg); seg(img, p["fkn"], p["fft"], 5, leg); seg(img, ((p["fkn"][0]+p["fft"][0])/2, (p["fkn"][1]+p["fft"][1])/2), p["fft"], 5, boots)
     seg(img, p["fhip"], (p["fhip"][0] + (p["fkn"][0] - p["fhip"][0]) * 0.3, p["fhip"][1] + (p["fkn"][1] - p["fhip"][1]) * 0.3), 5, trunks)
+    if look.get("belt") in BELTS:  # A champion: the title round the waist (scripts/titles.gd has the colors).
+        belt(img, p["neck"], p["hip"], torso, BELTS[look["belt"]])
     disc(img, p["head"][0], p["head"][1], 4.6, mask if mask else look.get("paint", skin))  # paint: face paint
     hx, hy = p["head"]
     eye = p.get("eye", (2, -1))

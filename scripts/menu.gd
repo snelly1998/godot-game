@@ -9,6 +9,7 @@ extends Control
 @export_file("*.tscn") var controls_scene: String = "res://scenes/controls_menu.tscn"
 @export_file("*.tscn") var creator_scene: String = "res://scenes/creator.tscn"
 @export_file("*.tscn") var career_scene: String = "res://scenes/career.tscn"
+@export_file("*.tscn") var highlights_scene: String = "res://scenes/highlights.tscn"
 ## Story mode skips character select: you play the story's hero.
 @export_file("*.tscn") var match_scene: String = "res://scenes/main.tscn"
 @export var p1_sheet: Texture2D
@@ -23,18 +24,19 @@ var _t_slot_buttons: Array[Button] = []   ## The tournament page's own Player 1-
 var _t_size_button: Button
 var _t_match_button: Button
 var _t_cpu_button: Button
-var _t_stocks_button: Button
 var _t_pads_button: Button
 var _match_button: Button
 var _entrants_button: Button
 var _rumble_cpu_button: Button
 var _teams_button: Button
 var _portraits: Array[Control] = []
-var _stocks_button: Button
 var _minutes_button: Button
 var _items_button: Button
 var _entrances_button: Button
+var _venue_button: Button
+var _t_venue_button: Button
 var _interference_button: Button
+var _title_button: Button
 var _t_interference_button: Button
 var _pads_button: Button
 var _pads_label: Label
@@ -63,8 +65,12 @@ func _ready() -> void:
 	_button(_main_page, "Vs", _show_vs)
 	_button(_main_page, "Tournament", _show_tournament)
 	_button(_main_page, "Create a Wrestler", func(): get_tree().change_scene_to_file(creator_scene))
+	_button(_main_page, "Highlights", func(): get_tree().change_scene_to_file(highlights_scene))
 	_button(_main_page, "Controls", func(): get_tree().change_scene_to_file(controls_scene))
 	_button(_main_page, "Quit", func(): get_tree().quit())
+	_main_page.add_theme_constant_override("separation", 7)  # Nine buttons: a bit tighter.
+	for b: Button in _main_page.get_children():
+		b.custom_minimum_size.y = 46
 
 	# Story: pick a chapter (three columns of them, the Road to Rasslemadness).
 	_story_page = GridContainer.new()
@@ -87,12 +93,12 @@ func _ready() -> void:
 	# Two columns of buttons. Ones that don't apply to the match type are hidden.
 	_vs_page = GridContainer.new()
 	_vs_page.columns = 2
-	_vs_page.position = Vector2(252, 205)
+	_vs_page.position = Vector2(252, 180)
 	_vs_page.add_theme_constant_override("h_separation", 16)
-	_vs_page.add_theme_constant_override("v_separation", 10)
+	_vs_page.add_theme_constant_override("v_separation", 8)
 	add_child(_vs_page)
 	_match_button = _button(_vs_page, "", _cycle_match)
-	_stocks_button = _button(_vs_page, "", _cycle_stocks)
+	_title_button = _button(_vs_page, "", _cycle_title)
 	_entrants_button = _button(_vs_page, "", _cycle_entrants)
 	_minutes_button = _button(_vs_page, "", _cycle_minutes)
 	for i in 4:
@@ -100,6 +106,7 @@ func _ready() -> void:
 	_rumble_cpu_button = _button(_vs_page, "", _cycle_rumble_cpu)
 	_teams_button = _button(_vs_page, "", _toggle_teams)
 	_items_button = _button(_vs_page, "", _toggle_items)
+	_venue_button = _button(_vs_page, "", _cycle_venue)
 	_entrances_button = _button(_vs_page, "", _toggle_entrances)
 	_interference_button = _button(_vs_page, "", _cycle_interference)
 	_pads_button = _button(_vs_page, "", _swap_pads)
@@ -118,8 +125,8 @@ func _ready() -> void:
 	for i in 4:
 		_t_slot_buttons.append(_button(_tournament_page, "", _cycle_slot.bind(i)))
 	_t_cpu_button = _button(_tournament_page, "", _cycle_tournament_cpu)
-	_t_stocks_button = _button(_tournament_page, "", _cycle_stocks)
 	_t_interference_button = _button(_tournament_page, "", _cycle_interference)
+	_t_venue_button = _button(_tournament_page, "", _cycle_venue)
 	_t_pads_button = _button(_tournament_page, "", _swap_pads)
 	_button(_tournament_page, "START!", _on_tournament)
 	_button(_tournament_page, "Back", _show_main)
@@ -229,8 +236,8 @@ func _cycle_tournament_cpu() -> void:
 
 
 ## Each slot cycles Human -> CPU Easy -> CPU Normal -> CPU Hard -> Human.
-## Players 3 and 4 cycle Off -> Human -> CPU Easy -> ... (a tag match skips
-## Off; Over the Top only has Off and Human, the rest come from "Other entrants").
+## Players 3 and 4 cycle Off -> Human -> CPU Easy -> ... (a tag match,
+## Triple Threat (Player 3) and Fatal 4-Way skip Off; Over the Top only has Off and Human, the rest come from "Other entrants").
 ## In a tournament Player 2 can be Off too.
 func _cycle_slot(slot: int) -> void:
 	var tournament := GameSettings.mode == GameSettings.Mode.TOURNAMENT
@@ -239,8 +246,8 @@ func _cycle_slot(slot: int) -> void:
 		types = ["Off", "Human"]
 	var current := _slot_text(slot)
 	var next := (types.find(current) + 1) % types.size()
-	if types[next] == "Off" and GameSettings.match_type == "tag" and not tournament:
-		next = 1
+	if types[next] == "Off" and slot < GameSettings.players_needed() and not tournament:
+		next = 1  # A tag match, Tornado Tag, Triple Threat or Fatal 4-Way can't leave them out.
 	GameSettings.slots[slot] = types[next]
 	_refresh()
 
@@ -257,7 +264,7 @@ func _cycle_entrants() -> void:
 
 
 func _cycle_minutes() -> void:
-	var options := [3, 5, 10]
+	var options: Array = GameSettings.IRON_MINUTES
 	GameSettings.iron_minutes = options[(options.find(GameSettings.iron_minutes) + 1) % options.size()]
 	_refresh()
 
@@ -278,6 +285,12 @@ func _swap_pads() -> void:
 	_refresh()
 
 
+func _cycle_venue() -> void:
+	var ids: Array = Venue.IDS + ["random"]
+	GameSettings.venue = ids[(ids.find(GameSettings.venue) + 1) % ids.size()]
+	_refresh()
+
+
 func _toggle_entrances() -> void:
 	GameSettings.entrances = not GameSettings.entrances
 	_refresh()
@@ -295,8 +308,11 @@ func _cycle_interference() -> void:
 	_refresh()
 
 
-func _cycle_stocks() -> void:
-	GameSettings.stocks = GameSettings.stocks % 5 + 1
+## Vs title matches: none, or one of the belts that fits the match type.
+func _cycle_title() -> void:
+	var choices := Titles.choices(GameSettings.match_type)
+	var i := choices.find(GameSettings.title_match)
+	GameSettings.title_match = choices[(i + 1) % choices.size()]
 	_refresh()
 
 
@@ -305,30 +321,37 @@ func _refresh() -> void:
 	_match_button.text = "Match:  %s" % GameSettings.MATCH_NAMES[type]
 	for i in 4:
 		_slot_buttons[i].text = "Player %d:  %s" % [i + 1, _slot_text(i)]
-		_slot_buttons[i].visible = i < 2 or type != "gauntlet"
+		_slot_buttons[i].visible = i < 2 or not (type == "gauntlet" or (type == "triple" and i == 3))
 		_t_slot_buttons[i].text = "Player %d:  %s" % [i + 1, GameSettings.slots[i]]
 	_t_size_button.text = "Entrants:  %d" % GameSettings.tournament_size
 	var t_match := GameSettings.tournament_match
 	_t_match_button.text = "Match:  %s" % ("Mixed" if t_match == "mixed" else GameSettings.MATCH_NAMES.get(t_match, t_match))
 	_t_cpu_button.text = "Other entrants:  %s" % GameSettings.tournament_cpu
-	_t_stocks_button.text = "Stocks:  %d" % GameSettings.stocks
-	_stocks_button.text = "Stocks:  %d" % GameSettings.stocks
-	_stocks_button.visible = type in ["standard", "tag", "backstage", "shed", "tencount", "tapout"]
+	if not Titles.choices(type).has(GameSettings.title_match):
+		GameSettings.title_match = ""
+	var belt := GameSettings.title_match
+	_title_button.text = "Title:  %s" % ("None" if belt == "" else Titles.SHORT[belt])
+	_title_button.visible = Titles.choices(type).size() > 1
 	_entrants_button.text = "Entrants:  %d" % GameSettings.rumble_entrants
 	if type == "gauntlet":
 		_entrants_button.text = "Opponents:  %d" % (GameSettings.rumble_entrants - 1)
-	_entrants_button.visible = type in ["rumble", "gauntlet"]
+	if type == "chamber":
+		_entrants_button.text = "Entrants:  %d" % mini(GameSettings.rumble_entrants, MatchRules.CHAMBER_PODS + 2)
+	_entrants_button.visible = type in ["rumble", "gauntlet", "chamber"]
 	_minutes_button.text = "Time limit:  %d min" % GameSettings.iron_minutes
 	_minutes_button.visible = type == "iron"
 	_rumble_cpu_button.text = "Other entrants:  %s" % GameSettings.rumble_cpu
 	if type == "gauntlet":
 		_rumble_cpu_button.text = "Other opponents:  %s" % GameSettings.rumble_cpu
-	_rumble_cpu_button.visible = type in ["rumble", "gauntlet"]
+	_rumble_cpu_button.visible = type in ["rumble", "gauntlet", "chamber"]
 	_teams_button.text = "Teams:  %s" % ("P1 & P2 vs P3 & P4" if GameSettings.partners_together else "P1 & P3 vs P2 & P4")
-	_teams_button.visible = type == "tag"
+	_teams_button.visible = type in ["tag", "tornado"]
 	_items_button.text = "Items:  %s" % ("On" if GameSettings.items else "Off")
 	_entrances_button.text = "Entrances:  %s" % ("On" if GameSettings.entrances else "Off")
 	_entrances_button.visible = type != "backstage"
+	_venue_button.text = "Venue:  %s" % Venue.display_name(GameSettings.venue)
+	_venue_button.visible = type != "backstage"
+	_t_venue_button.text = _venue_button.text
 	var run_ins := "Interference:  " + ("Off" if GameSettings.interference == 0 else "%d%%" % GameSettings.interference)
 	_interference_button.text = run_ins
 	_interference_button.visible = Interference.ALLOWED.has(type)

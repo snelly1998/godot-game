@@ -27,6 +27,8 @@ extends StaticBody2D
 		queue_redraw()
 ## Front to back, in pixels (the same scale as `width`). The ring is about square.
 @export var depth: float = 600.0
+## Barbed Wire match: the ropes are wrapped in wire (they cut instead of bouncing you back).
+@export var barbed: bool = false
 ## Where the block's middle is in depth (+ toward the camera). The ring and the
 ## floor sit on the fighting line (0); props like the announce tables don't.
 @export var depth_center: float = 0.0

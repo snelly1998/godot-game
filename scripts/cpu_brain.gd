@@ -8,14 +8,14 @@ extends RefCounted
 ## smart its choices are. "bag" never presses anything (training dummy).
 
 const SETTINGS := {
-	#  think every N frames, shield chance, mash per frame, mistakes, smart throws,
+	#  think every N frames, shield chance, parry chance (a well-timed tap of shield), mash per frame, mistakes, smart throws,
 	#  recovers with knee, chance to jump with a grabbed opponent for an air throw,
 	#  chance to back off and catch a breath after an attack,
 	#  chance to take a grabbed opponent to a nearby table, chance to go and fetch a weapon
-	"easy":   {"think": 34, "shield": 0.0,  "mash": 0.04, "mistakes": 0.5,  "smart": false, "knee": false, "air_throw": 0.1,  "rest": 0.4, "tables": 0.35, "weapons": 0.3},
-	"normal": {"think": 12, "shield": 0.25, "mash": 0.08, "mistakes": 0.2,  "smart": false, "knee": true,  "air_throw": 0.25, "rest": 0.1, "tables": 0.8,  "weapons": 0.6},
-	"hard":   {"think": 5,  "shield": 0.55, "mash": 0.15, "mistakes": 0.05, "smart": true,  "knee": true,  "air_throw": 0.4,  "rest": 0.0, "tables": 0.95, "weapons": 0.8},
-	"bag":    {"think": 9999, "shield": 0.0, "mash": 0.0, "mistakes": 1.0,  "smart": false, "knee": false, "air_throw": 0.0, "rest": 0.0, "tables": 0.0, "weapons": 0.0},
+	"easy":   {"think": 34, "shield": 0.0,  "parry": 0.03, "mash": 0.04, "mistakes": 0.5,  "smart": false, "knee": false, "air_throw": 0.1,  "rest": 0.4, "tables": 0.35, "weapons": 0.3},
+	"normal": {"think": 12, "shield": 0.25, "parry": 0.1, "mash": 0.08, "mistakes": 0.2,  "smart": false, "knee": true,  "air_throw": 0.25, "rest": 0.1, "tables": 0.8,  "weapons": 0.6},
+	"hard":   {"think": 5,  "shield": 0.55, "parry": 0.25, "mash": 0.15, "mistakes": 0.05, "smart": true,  "knee": true,  "air_throw": 0.4,  "rest": 0.0, "tables": 0.95, "weapons": 0.8},
+	"bag":    {"think": 9999, "shield": 0.0, "parry": 0.0, "mash": 0.0, "mistakes": 1.0,  "smart": false, "knee": false, "air_throw": 0.0, "rest": 0.0, "tables": 0.0, "weapons": 0.0},
 }
 const ATTACK_RANGE := 70.0
 const SUB_ROPE_CLEARANCE := 220.0  ## Tap Out: only crank a hold with them at least this far from the ropes.
@@ -23,6 +23,7 @@ const LINE_UP := 22.0       ## Get within this much of their depth before swingi
 const TABLE_SEEK := 320.0  ## Grab someone this close to a table and we take them to it.
 const WEAPON_SEEK := 420.0 ## Go and fetch a weapon lying this close.
 const TAUNT_CHANCE := 0.012 ## Each frame a CPU could taunt over a downed foe.
+const PARRY_LEAD := 0.04    ## Tap shield this long before their strike comes out.
 
 var difficulty: String
 var match_type: String = "standard"  ## Set by main.gd: "tag", "rumble" and "cash" change the plan (Tables, Ladders & Chairs plays like "cash").
@@ -36,6 +37,8 @@ var _cooldown: int = 0     ## Frames until the next decision.
 var _still_frames: int = 0       ## How long we've stood on the same spot (to notice being stuck).
 var _last_spot := Vector2.ZERO
 var _saw_attack: bool = false  ## Already decided how to react to their current attack.
+var _parry_foe: Wrestler = null   ## Going to parry this wrestler's strike: tap shield just before it lands.
+var parry_tap: bool = false       ## This shield press is a parry try (Wrestler._start_shield() reads it).
 var _escape_wall := Vector2.ZERO  ## Steel Cage: the wall we're making for ((1, 0) right...).
 var _use_door: bool = false       ## ...or the door.
 var _go_up: bool = false          ## Hell in a Cell: taking it up to the roof...
@@ -44,6 +47,11 @@ var _table: Node2D = null         ## Holding someone: the table we're taking the
 var _was_holding: bool = false
 var _fetch: Item = null           ## The weapon we're walking over to pick up.
 var _fetch_think: int = 0         ## Frames until we next think about fetching one.
+var _break_up: Wrestler = null    ## Triple Threat / Fatal 4-Way: the one covering someone else, who we're stopping...
+var _break_up_seen: Wrestler = null  ## ...and the last cover we decided about (once each).
+var _trip_in: int = randi_range(900, 1800)  ## No Holds Barred: frames until we think about taking it backstage (or back)...
+var _heading_out: int = 0         ## ...frames left on the way to the gate (or the door)...
+var _trip_exit := Vector2.INF     ## ...and where it is (a new one means we went through).
 
 
 func _init(level: String = "normal") -> void:
@@ -74,14 +82,21 @@ func depth_axis() -> float:
 
 func think(me: Wrestler, _delta: float) -> void:
 	_advance_buttons()
+	parry_tap = false  # Only counts the frame we tap.
 	if difficulty == "bag" or not me.can_act or me.opponent == null:
 		return
 	var foe := me.opponent
 	_cooldown -= 1
+	if me._escaping:
+		return  # Over the cage and dropping outside: hands off, or we'd steer back in.
+	if _parry_foe and _try_parry(me):
+		return
 	# Just got hold of someone: is there a table nearby to put them through?
 	var holding := me.state == Wrestler.State.HOLDING
 	if holding and not _was_holding:
 		_table = _nearest_table(me) if randf() < float(_cfg["tables"]) / calm else null
+		if match_type == "casket" and foe.toll() >= 30.0 and randf() < 0.85:
+			_table = _casket(me)  # Into the casket with them!
 	_was_holding = holding
 
 	match me.state:
@@ -119,6 +134,10 @@ func think(me: Wrestler, _delta: float) -> void:
 			if me.submissions_only and me.rope_breaks and me.ring and _rope_dist(foe) < SUB_ROPE_CLEARANCE \
 					and me._hold_timer < me._ground_hold_left * 0.6:
 				_drag_to_middle(me)
+				return
+			if match_type == "casket" and _cooldown <= 0:
+				_tap("grab")  # Haul them up and over to the casket.
+				_cooldown = _cfg["think"]
 				return
 			if _cooldown <= 0:
 				var roll := randf()
@@ -168,12 +187,18 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 		return
 
 	# 1. Falling toward the pit: get back.
-	if not me.in_shed() and not me.is_on_floor() and (me.global_position.x < 120.0 or me.global_position.x > 1160.0
+	if not me.in_shed() and not me.is_on_floor() and (me.global_position.x < me.walls.position.x + 80.0 or me.global_position.x > me.walls.end.x - 80.0
 			or me.global_position.y > 600.0 or me.depth > 620.0):
 		_recover(me)
 		return
 
 	if match_type == "shed" and _shed_plan(me, foe):
+		return
+	if me.break_ups and _break_up_plan(me):
+		return
+	if match_type == "nhb" and _nhb_plan(me, foe):
+		return
+	if match_type == "casket" and _casket_plan(me, foe):
 		return
 
 	# 2. Down on the ringside floor while they're in the ring: climb back in.
@@ -206,7 +231,8 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 		return
 
 	# Laid out on a table: jump up and drop a leg on them, through it.
-	if foe._laid_on and foe.is_lying() and is_instance_valid(foe._laid_on) and me.is_on_floor():
+	if foe._laid_on and foe.is_lying() and is_instance_valid(foe._laid_on) and me.is_on_floor() \
+			and not (foe._laid_on is StageBlock and (foe._laid_on as StageBlock).kind == "casket"):
 		_drop_through_table(me, dx, dz)
 		return
 
@@ -221,7 +247,8 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 		return
 	# They're down and we're next to them: go for the pin, or grab them
 	# (a ground hold, then a submission or pulling them up).
-	if (me.pins_allowed or me.submissions_only) and foe.state == Wrestler.State.KNOCKDOWN and foe._down_on_mat and absf(dx) < Wrestler.PIN_RANGE - 10.0 \
+	var hold_down := me.pins_allowed or me.submissions_only or match_type == "casket"  # (Casket: grab them, to haul them over to it.)
+	if hold_down and foe.state == Wrestler.State.KNOCKDOWN and foe._down_on_mat and absf(dx) < Wrestler.PIN_RANGE - 10.0 \
 			and absf(dz) < Wrestler.HIT_DEPTH and me.is_on_floor() and _cooldown <= 0 and randf() < 0.5:
 		if foe.toll() > 60.0 and randf() < 0.75:
 			_hold("down", 3)  # Pin: more likely to stick at high %.
@@ -230,7 +257,7 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 		return
 	# They're down further away: walk over for the cover (pins and submissions
 	# are the only way to take a stock).
-	if (me.pins_allowed or me.submissions_only) and foe.state == Wrestler.State.KNOCKDOWN and foe._down_on_mat and me.is_on_floor() \
+	if hold_down and foe.state == Wrestler.State.KNOCKDOWN and foe._down_on_mat and me.is_on_floor() \
 			and absf(dx) < 400.0 and randf() < 0.8:
 		if absf(dx) > Wrestler.PIN_RANGE - 30.0:
 			_hold(toward, 3)
@@ -261,6 +288,9 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	var foe_striking := foe.state == Wrestler.State.ATTACK and foe.current_move != "grab"
 	if foe_striking and not _saw_attack and absf(dx) < 140.0 and me.is_on_floor():
 		_saw_attack = true
+		if randf() < float(_cfg.get("parry", 0.0)) / calm:
+			_parry_foe = foe  # Read it: wait for the moment and tap shield (see _try_parry()).
+			return
 		if randf() < float(_cfg["shield"]):
 			_hold("shield", 18)
 			_cooldown = 18
@@ -352,9 +382,80 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 			_tap("heavy")  # Uppercut
 
 
+## Casket Match: the casket (a prop by the ring), or null.
+func _casket(me: Wrestler) -> StageBlock:
+	for block in me._props():
+		if block.kind == "casket":
+			return block
+	return null
+
+
+## Casket Match: they're lying in the casket, so go and stand by it (that
+## shuts the lid). Returns true while doing that.
+func _casket_plan(me: Wrestler, foe: Wrestler) -> bool:
+	var c := _casket(me)
+	if c == null or not foe.is_lying() or not c.covers(foe.global_position.x, foe.depth) \
+			or absf(foe.global_position.y - c.global_position.y) > 8.0 or _on_ring(me):
+		return false
+	var side := 1.0 if me.global_position.x > c.global_position.x else -1.0
+	_walk_to(me, Vector2(c.global_position.x + side * (c.width / 2.0 + 40.0), c.depth_center))
+	return true
+
+
+## No Holds Barred: now and then, with them down (or just because), head
+## for the way out (the gate behind the ring, or the corridor's ARENA door)
+## and walk into it: the fight goes through with us. Returns true while
+## heading there.
+func _nhb_plan(me: Wrestler, foe: Wrestler) -> bool:
+	_trip_in -= 1
+	var exit: Vector2 = me.get_meta("exit", Vector2.INF)
+	if exit == Vector2.INF:
+		return false
+	if exit != _trip_exit:
+		_trip_exit = exit  # (Just went through: forget about it for now.)
+		_heading_out = 0
+	if _heading_out <= 0:
+		if _trip_in > 0 or not me.is_on_floor() or (foe.state != Wrestler.State.KNOCKDOWN and randf() > 0.01):
+			return false
+		_trip_in = randi_range(1500, 3000)
+		_heading_out = 600
+	_heading_out -= 1
+	var ring := me.ring
+	var x := me.global_position.x
+	if _on_ring(me):
+		# Out under the back ropes first (walking into them rolls us under).
+		_walk_to(me, Vector2(clampf(x, ring.rope_left() + 60.0, ring.rope_right() - 60.0), ring.rope_back() - 60.0))
+		return true
+	# The ring's in the way of the gate: round the side of it first.
+	if ring.width > 0.0 and absf(x - ring.global_position.x) < ring.width / 2.0 + 50.0 and me.depth > ring.rope_back() - 40.0 \
+			and absf(exit.x - ring.global_position.x) < ring.width / 2.0:
+		var side := 1.0 if x > ring.global_position.x else -1.0
+		_walk_to(me, Vector2(ring.global_position.x + side * (ring.width / 2.0 + 90.0), me.depth - 40.0))
+		return true
+	_walk_to(me, Vector2(exit.x, exit.y))
+	if absf(x - exit.x) < 50.0:
+		_hold("up", 3)
+	return true
+
+
 ## The nearest unbroken table to us, down on the floor with it: an announce
 ## table (or a crate, backstage) or a table item standing there. Null if
 ## there isn't one within TABLE_SEEK, or we're up in the ring.
+## Waiting to parry: tap shield a moment before their strike comes out.
+## True while we're still waiting (so nothing else gets pressed).
+func _try_parry(me: Wrestler) -> bool:
+	var foe := _parry_foe
+	if not is_instance_valid(foe) or foe.state != Wrestler.State.ATTACK or me.state != Wrestler.State.NORMAL \
+			or not me.is_on_floor():
+		_parry_foe = null
+		return false
+	if foe.move_time() >= float(foe._move.get("startup", 0.0)) - PARRY_LEAD:
+		_parry_foe = null
+		parry_tap = true
+		_tap("shield")
+	return true
+
+
 func _nearest_table(me: Wrestler) -> Node2D:
 	if not me.is_on_floor() or (me.ring and _on_ring(me)):
 		return null
@@ -512,6 +613,44 @@ func _weapon_near(me: Wrestler) -> Item:
 
 
 ## Walk toward their depth (up is away from the camera, down toward it).
+## Triple Threat / Fatal 4-Way / Tornado Tag: someone else is pinning (or
+## holding) a third wrestler (our partner, in a Tornado Tag), and that pin
+## wins them the match. Run over and stomp them
+## off it. (Easy CPUs don't always notice.)
+const BREAK_UP_CHANCE := {"easy": 0.4, "normal": 0.8, "hard": 1.0}
+
+func _break_up_plan(me: Wrestler) -> bool:
+	var pinner: Wrestler = null
+	for w in me.foes():
+		if w.state in [Wrestler.State.PINNING, Wrestler.State.SUBMITTING, Wrestler.State.GROUND_HOLD] \
+				and w._hold_target != me:
+			pinner = w
+			break
+	if pinner == null:
+		_break_up = null
+		_break_up_seen = null
+		return false
+	if pinner != _break_up_seen:
+		_break_up_seen = pinner
+		_break_up = pinner if randf() < float(BREAK_UP_CHANCE.get(difficulty, 0.8)) else null
+	if _break_up == null:
+		return false
+	var dx := pinner.global_position.x - me.global_position.x
+	var dz := pinner.depth - me.depth
+	if not me.is_on_floor():
+		return true
+	_line_up(dz)
+	if absf(dx) > 45.0 or absf(dz) > LINE_UP:
+		_hold("right" if dx > 0.0 else "left", 2)
+		return true
+	if signf(dx) != me.facing and absf(dx) > 8.0:
+		_hold("right" if dx > 0.0 else "left", 2)
+		return true
+	_hold("down", 3)
+	_tap("heavy")  # Stomp them off it.
+	return true
+
+
 func _line_up(dz: float) -> void:
 	if absf(dz) > 6.0:
 		_hold("down" if dz > 0.0 else "up", 2)
@@ -902,7 +1041,7 @@ func _briefcase_ladder(me: Wrestler) -> Item:
 
 
 func _recover(me: Wrestler) -> void:
-	var to_center := "right" if me.global_position.x < 640.0 else "left"
+	var to_center := "right" if me.global_position.x < me.walls.get_center().x else "left"
 	_hold(to_center, 3)
 	_line_up(-me.depth)
 	if me.velocity.y > 0.0 and me._jumps_left > 0:

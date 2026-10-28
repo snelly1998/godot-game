@@ -10,10 +10,16 @@ extends RefCounted
 ##  - Popularity (0-100): wins, big wins and good matches (the star rating)
 ##    raise it, losses lower it. It decides your spot on the card and your
 ##    title shots.
-##  - Belts: the World, Continental and Tag Team titles, each held by
-##    someone on the roster. Get popular enough (and win a couple in a row)
-##    for a shot at a big show; win it and you defend it at the next ones.
-##    Win Over the Top or the Cash Grab for a World title shot.
+##  - Belts: the World, TV, House, Tag Team and Hardcore titles, each held
+##    by someone on the roster. Get popular enough (and win a couple in a
+##    row) for a shot; win it and you defend it. The TV title is on the line
+##    on your weekly show, the Hardcore title in Hardcore Rules matches, the
+##    rest at the big shows. Win Over the Top (once you're popular enough)
+##    for a World title shot.
+##  - The Cash Grab briefcase: whoever wins the Cash Grab can cash it in for
+##    a World title match any time in the next BRIEFCASE_MONTHS months:
+##    before or after the champion's match, during it, or backstage. A CPU
+##    with the briefcase cashes in too, on you if you're the champion.
 ##  - Rivalries: lose to someone (or get jumped) and it starts. They run in
 ##    on your weekly match, you face them at the next big show, and if they
 ##    beat you there it ends in a gimmick match.
@@ -34,6 +40,15 @@ extends RefCounted
 ##  - Stables: join (or start) a group, and they run in for you.
 ##  - Year-end awards (Match of the Year, Wrestler of the Year), and when you
 ##    retire, a career summary and maybe the Hall of Fame (saved in HALL_FILE).
+##  - Storylines that run over a few months (scripts/career_story.gd), with
+##    short scenes before and after their matches. One ends, there's a break,
+##    and another starts.
+##
+## Popularity is balanced so that a decent record (winning more than you
+## lose, on Normal) gets a World title shot in about a year to a year and a
+## half (tests/career_balance.gd sims it): wins give a little, losses take
+## less, gains shrink the more popular you are, and above POP_DRIFT_FROM you
+## lose POP_DRIFT a month if you don't keep it up.
 ##
 ## scripts/career_screen.gd shows it, main.gd plays the matches.
 ## Saved to user://career.cfg (FILE), one section per part (see save()), so
@@ -50,7 +65,7 @@ const MONTH_NAMES := ["January", "February", "March", "April", "May", "June", "J
 const SHOWS := [
 	{"name": "New Year's Riot", "match": "standard", "foes": 1},
 	{"name": "Over the Top", "match": "rumble", "foes": 7},
-	{"name": "Elimination Cage", "match": "cage", "foes": 1},
+	{"name": "Elimination Cage", "match": "chamber", "foes": 5},
 	{"name": "Rasslemadness", "match": "standard", "foes": 1},
 	{"name": "Blowback", "match": "standard", "foes": 1},
 	{"name": "King of the Canvas", "match": "gauntlet", "foes": 3},
@@ -62,19 +77,28 @@ const SHOWS := [
 	{"name": "End of Days", "match": "shed", "foes": 1},
 ]
 const LEVELS := ["easy", "normal", "hard"]
-const BELTS := ["world", "mid", "tag"]
-const BELT_NAMES := {"world": "World Heavyweight Championship", "mid": "Continental Championship",
-		"tag": "Tag Team Championship"}
-const BELT_SHORT := {"world": "World", "mid": "Continental", "tag": "Tag Team"}
+## The same ids as scripts/titles.gd (the belts the champions wear).
+const BELTS := ["world", "tv", "house", "tag", "hardcore"]
+const BELT_NAMES := {"world": "World Heavyweight Championship", "tv": "Television Championship",
+		"house": "House Championship", "tag": "Tag Team Championship", "hardcore": "Hardcore Championship"}
+const BELT_SHORT := {"world": "World", "tv": "TV", "house": "House", "tag": "Tag Team", "hardcore": "Hardcore"}
+## The singles belts under the World title: you hold one of them at a time,
+## and give it up when you win the World title.
+const UNDERCARD := ["tv", "house", "hardcore"]
 ## The popularity a title shot needs (and SHOT_STREAK wins in a row).
-const SHOT_AT := {"mid": 30, "tag": 25, "world": 65}
+const SHOT_AT := {"house": 20, "tv": 30, "hardcore": 35, "tag": 25, "world": 70}
+const HARDCORE_MATCH := "backstage"  ## The Hardcore title is always on the line in this.
+## Once in a while a big show's title match is a ladder match: the belt hangs
+## over the ring and whoever pulls it down is the champion.
+const LADDER_TITLE := 0.15
+const LADDER_TYPES := ["cash", "tlc"]
 const SHOT_STREAK := 2
 ## One-on-one match types a title match or a grudge match can be.
-const SINGLES := ["standard", "cage", "backstage", "tencount", "shed", "tapout", "iron"]
+const SINGLES := ["standard", "cage", "backstage", "tencount", "shed", "tapout", "iron", "nhb", "casket"]
 ## The blowoff of a rivalry is one of these.
-const GIMMICKS := ["cage", "backstage", "tencount", "shed", "tapout"]
+const GIMMICKS := ["cage", "backstage", "tencount", "shed", "tapout", "nhb", "casket", "staple", "barbed"]
 const SPOTS := [[0, "Opener"], [25, "Midcard"], [50, "Upper midcard"], [75, "Main event"]]
-const RUN_IN_TYPES := ["standard", "tag", "cash", "backstage", "tencount", "iron", "tapout", "tlc"]  ## = Interference.ALLOWED
+const RUN_IN_TYPES := ["standard", "tag", "cash", "backstage", "tencount", "iron", "tapout", "tlc", "nhb", "casket", "staple", "barbed"]  ## = Interference.ALLOWED
 const MANAGER_RUN_IN := 0.35  ## The chance your manager comes out to help.
 const STABLE_RUN_IN := 0.3
 const BRANDS := ["RARE", "Smackking"]
@@ -85,9 +109,34 @@ const MAX_STAT := 5
 const FINISHER_COST := 5
 const SIGNATURE_COST := 3
 ## Match types rough enough to hurt someone more often.
-const BRUTAL := ["cage", "backstage", "shed", "tlc", "tencount", "rumble"]
+const BRUTAL := ["cage", "backstage", "shed", "tlc", "tencount", "rumble", "nhb", "staple", "barbed", "chamber"]
 const HURT_PERCENT := 40.0  ## Wrestling hurt: you start the match at this %.
 const HALL_FILE := "user://hall_of_fame.cfg"
+## Popularity from a match: [TV, big show]. A title win adds POP_TITLE, and
+## a played match adds half its star rating (rounded down).
+const POP_WIN := [2, 4]
+const POP_LOSS := [-1, -2]
+const POP_TITLE := 4
+const POP_DRIFT_FROM := 60
+const POP_DRIFT := 2
+## Winning Over the Top earns a World title shot only once you're this
+## popular (before that it's just a big win).
+const BIG_WIN_SHOT_POP := 45
+## You're only in the Cash Grab ladder match once you're this popular.
+const CASH_GRAB_POP := 40
+const BRIEFCASE_MONTHS := 12
+## Cashing in: when, and how beaten up the champion is by then (their %).
+const CASH_INS := {
+	"before": {"name": "Before their match", "percent": 20.0, "match": "standard"},
+	"during": {"name": "During their match", "percent": 55.0, "match": "standard"},
+	"after": {"name": "After their match", "percent": 80.0, "match": "standard"},
+	"backstage": {"name": "Ambush them backstage", "percent": 45.0, "match": "backstage"},
+}
+## A CPU with the briefcase cashes in on you after a big show you win as
+## World champion this often (and always before it runs out), and you're
+## this beaten up when they do.
+const CPU_CASH_IN := 0.3
+const CASHED_ON_PERCENT := 70.0
 
 static var save_path := FILE  ## Tests point this somewhere else.
 static var hall_path := HALL_FILE
@@ -136,6 +185,13 @@ var peak: int = 10             ## Best popularity so far.
 ## Title reigns: {belt, from ("May, Year 1"), to ("" while you hold it), defenses}.
 var reigns: Array[Dictionary] = []
 var awards: Array[Dictionary] = []  ## {year, award, detail}: the ones you won.
+## The storyline going on (scripts/career_story.gd): {id, beat, cast}, or empty.
+var arc: Dictionary = {}
+var arc_break: int = 1         ## Months until the next storyline starts.
+var arcs_done: Array[String] = []  ## Storylines you've had (they come round again once you've had them all).
+var scene: Array = []          ## Scene lines still to show ([speaker id, text]), after a storyline match.
+## The Cash Grab briefcase: {holder (a Roster id, or yours), months (left)}, or empty.
+var briefcase: Dictionary = {}
 
 
 ## A new career for `id`, starting in month 5 of year 1.
@@ -173,6 +229,12 @@ static func load_saved() -> Career:
 	c.popularity = clampi(int(cfg.get_value("popularity", "value", 10)), 0, 100)
 	c.belts = cfg.get_value("titles", "belts", {})
 	c.shots.assign(cfg.get_value("titles", "shots", []))
+	if c.belts.has("mid"):  # Before the TV title, there was the Continental title.
+		c.belts["tv"] = c.belts["mid"]
+		c.belts.erase("mid")
+	if "mid" in c.shots:
+		c.shots.erase("mid")
+		c.shots.append("tv")
 	c.rival = String(cfg.get_value("rivalry", "rival", ""))
 	c.heat = int(cfg.get_value("rivalry", "heat", 0))
 	c.manager = String(cfg.get_value("manager", "id", ""))
@@ -197,9 +259,20 @@ static func load_saved() -> Career:
 	c.moves = cfg.get_value("training", "moves", {})
 	c.peak = maxi(c.popularity, int(cfg.get_value("popularity", "peak", c.popularity)))
 	for r in cfg.get_value("titles", "reigns", []):
+		if r.get("belt", "") == "mid":
+			r["belt"] = "tv"
 		c.reigns.append(r)
+	c.briefcase = cfg.get_value("briefcase", "briefcase", {})
+	if not c.briefcase.is_empty() and not Roster.has(c.briefcase.get("holder", "")):
+		c.briefcase = {}
 	for a in cfg.get_value("awards", "won", []):
 		c.awards.append(a)
+	c.arc = cfg.get_value("story", "arc", {})
+	c.arc_break = int(cfg.get_value("story", "break", 1))
+	c.arcs_done.assign(cfg.get_value("story", "done", []))
+	c.scene = cfg.get_value("story", "scene", [])
+	if not c.arc.is_empty() and not CareerStory.ARCS.has(c.arc.get("id", "")):
+		c.arc = {}
 	c._split_brands()  # Anyone new on the roster gets a brand.
 	if not c.stable.is_empty():
 		var members: Array = c.stable.get("members", []).filter(func(id): return Roster.has(id))
@@ -267,11 +340,16 @@ func save() -> void:
 	cfg.set_value("training", "stats", stats)
 	cfg.set_value("training", "moves", moves)
 	cfg.set_value("awards", "won", awards)
+	cfg.set_value("story", "arc", arc)
+	cfg.set_value("story", "break", arc_break)
+	cfg.set_value("story", "done", arcs_done)
+	cfg.set_value("story", "scene", scene)
+	cfg.set_value("briefcase", "briefcase", briefcase)
 	cfg.save(save_path)
 
 
 func _card_ok() -> bool:
-	if card.is_empty() or String(card.get("kind", "")) != ("ppv" if is_ppv() else "tv"):
+	if card.is_empty() or String(card.get("kind", "")) != ("ppv" if is_ppv() else "tv") and not card.has("cash_in"):
 		return false
 	var people: Array = card.get("foes", []).duplicate()
 	if card.get("partner", "") != "":
@@ -373,20 +451,44 @@ func _pick_foes(n: int, taken: Array = [], on_brand: String = "") -> Array:
 	return out
 
 
-## Which singles title is on the line for you at this big show ("" for none):
-## defending one you hold comes first, then a shot you've earned.
-func _singles_title() -> String:
-	for belt in ["world", "mid"]:
+## Which singles title is on the line for you ("" for none): the World
+## title first, then the others (one you hold, or a shot you've earned). The
+## TV title is on the line on the weekly show, the others at the big shows.
+func _singles_title(big_show: bool) -> String:
+	for belt in (["world", "hardcore", "house"] if big_show else ["tv"]):
 		if holds(belt) or belt in shots:
 			return belt
 	return ""
 
 
-## Pick the next match.
+## A singles title match (or a defense) for `title`.
+func _book_title(c: Dictionary, title: String) -> void:
+	c["title"] = title
+	if title == "hardcore":
+		c["match"] = HARDCORE_MATCH
+	elif c["kind"] == "ppv" and randf() < LADDER_TITLE:
+		c["match"] = LADDER_TYPES.pick_random()
+	elif not c["match"] in SINGLES:
+		c["match"] = "standard"
+	if holds(title):
+		c["foes"] = [rival] if rival != "" and not _holds_any(rival) else _pick_foes(1, _all_champions())
+		c["note"] = "%s title defense" % BELT_SHORT[title]
+	else:
+		c["foes"] = [champion_of(title)[0]]
+		c["note"] = "%s title match" % BELT_SHORT[title]
+	if c["match"] in LADDER_TYPES:
+		c["note"] += ": the belt hangs over the ring, pull it down to win"
+
+
+## Pick the next match (a cash-in waiting to happen stays next).
 func pick_card() -> void:
+	if card.has("cash_in"):
+		return
 	var c := {"kind": "ppv" if is_ppv() else "tv", "match": "standard", "foes": [], "partner": "",
 			"title": "", "run_in": {}, "note": ""}
-	if is_ppv():
+	if CareerStory.due(self):
+		CareerStory.book(self, c)
+	elif is_ppv():
 		_book_ppv(c)
 	else:
 		_book_tv(c)
@@ -399,11 +501,19 @@ func _book_ppv(c: Dictionary) -> void:
 	var type: String = ppv["match"]
 	c["match"] = type
 	match type:
-		"rumble", "cash", "gauntlet":
+		"rumble", "gauntlet", "chamber":
 			c["foes"] = _pick_foes(int(ppv["foes"]))
-			if type != "gauntlet":
+			if type in ["rumble", "chamber"] and popularity >= BIG_WIN_SHOT_POP and not holds("world"):
 				c["note"] = "The winner gets a World title shot"
 			return
+		"cash":
+			if popularity >= CASH_GRAB_POP and not holds("world") and briefcase.get("holder", "") != wrestler:
+				c["foes"] = _pick_foes(1, _all_champions())
+				c["note"] = "The winner gets the briefcase: a World title match any time in the next %d months" % BRIEFCASE_MONTHS
+				return
+			# Not in the ladder match (not popular enough yet, or the champion): a regular match on the show.
+			type = "standard"
+			c["match"] = type
 		"tag":
 			_book_tag(c, true)
 			if c["title"] == "":
@@ -412,17 +522,9 @@ func _book_ppv(c: Dictionary) -> void:
 				c["foes"] = _pick_foes(2, [c["partner"]], other)
 				c["note"] = "%s vs %s" % [brand, other]
 			return
-	var title := _singles_title()
+	var title := _singles_title(true)
 	if title != "":
-		c["title"] = title
-		if not type in SINGLES:
-			c["match"] = "standard"
-		if holds(title):
-			c["foes"] = [rival] if rival != "" and not _holds_any(rival) else _pick_foes(1, _all_champions())
-			c["note"] = "%s title defense" % BELT_SHORT[title]
-		else:
-			c["foes"] = [champion_of(title)[0]]
-			c["note"] = "%s title match" % BELT_SHORT[title]
+		_book_title(c, title)
 		return
 	if rival != "" and heat in [2, 4]:
 		c["foes"] = [rival]
@@ -459,6 +561,12 @@ func _book_tag(c: Dictionary, big_show: bool) -> void:
 
 
 func _book_tv(c: Dictionary) -> void:
+	var title := _singles_title(false)
+	if title != "":
+		_book_title(c, title)
+		if rival != "" and heat in [1, 3] and not c["foes"].has(rival):
+			c["run_in"] = {"id": rival, "side": "them"}
+		return
 	if rival != "" and heat in [1, 3]:
 		c["foes"] = _pick_foes(1, [rival], brand)
 		c["run_in"] = {"id": rival, "side": "them"}
@@ -524,7 +632,7 @@ func lineup() -> Array[Dictionary]:
 	var type := match_type()
 	var f := foes()
 	for i in f.size():
-		list.append({"slot": i + 1, "level": level, "character": f[i], "team": i + 1 if type == "rumble" else 1})
+		list.append({"slot": i + 1, "level": level, "character": f[i], "team": i + 1 if type in ["rumble", "chamber"] else 1})
 	if type == "tag":
 		list.insert(2, {"slot": 4, "level": level, "character": card["partner"], "team": 0})
 	return list
@@ -540,14 +648,16 @@ func run_in() -> Dictionary:
 ## The chance of winning a simmed match.
 func win_odds() -> float:
 	var type := match_type()
-	var o := 0.5 + (popularity - 40) / 200.0
-	o += {"easy": 0.15, "normal": 0.0, "hard": -0.15}.get(level, 0.0)
-	if foes().size() >= 2 and type != "tag" and type != "gauntlet" and type != "rumble":
+	var o := 0.5 + (popularity - 30) / 250.0
+	o += {"easy": 0.15, "normal": 0.0, "hard": -0.12}.get(level, 0.0)
+	if foes().size() >= 2 and not type in ["tag", "gauntlet", "rumble", "chamber"]:
 		o -= 0.2  # Handicap.
 	if type == "gauntlet":
 		o -= 0.1
 	if type == "rumble":
 		o = 0.1 + popularity / 400.0
+	if type == "chamber":
+		o = 0.12 + popularity / 350.0
 	if String(card.get("title", "")) != "" and not holds(card["title"]):
 		o -= 0.1
 	if not run_in().is_empty():
@@ -555,6 +665,7 @@ func win_odds() -> float:
 	o += 0.01 * (int(stats["strength"]) + int(stats["speed"]) + int(stats["stamina"]))
 	if injury > 0:
 		o -= 0.15
+	o += (float(card.get("foe_percent", 0.0)) - float(card.get("you_percent", 0.0))) / 200.0  # Cash-ins.
 	return clampf(o, 0.05, 0.9)
 
 
@@ -571,10 +682,11 @@ func report(won: bool, how: String, stars: float = 0.0) -> void:
 	var c := card
 	var ppv := is_ppv()
 	var title: String = c.get("title", "")
+	var show_was: String = c.get("show", show_name())
 	news.clear()
-	history.append({"year": year, "month": month, "week": week, "show": show_name(), "match": match_type(),
+	history.append({"year": year, "month": month, "week": week, "show": show_was, "match": match_type(),
 			"foes": foes().duplicate(), "partner": c.get("partner", ""), "title": title, "won": won, "how": how,
-			"stars": stars})
+			"stars": stars, "cash_in": c.has("cash_in")})
 	if won:
 		wins += 1
 		streak += 1
@@ -582,17 +694,26 @@ func report(won: bool, how: String, stars: float = 0.0) -> void:
 	else:
 		losses += 1
 		streak = 0
-	var gain := (8 if ppv else 5) if won else (-4 if ppv else -2)
+	var gain: int = POP_WIN[int(ppv)] if won else POP_LOSS[int(ppv)]
 	if won and title != "":
-		gain += 6
-	gain += int(stars)
-	_add_popularity(gain)
+		gain += POP_TITLE
+	gain += int(stars / 2.0)
+	_gain(gain)
+	if c.has("cash_in"):
+		_cash_in_result(won, c)
+		return
 
 	if title != "":
 		_title_result(title, won, c)
-	if won and match_type() in ["rumble", "cash"] and not holds("world") and not "world" in shots:
-		shots.append("world")
-		news.append("You've earned a World title shot.")
+	if ppv and show()["match"] == "cash":
+		_briefcase_result(won)
+	if won and match_type() in ["rumble", "chamber"] and not holds("world") and not "world" in shots:
+		if popularity >= BIG_WIN_SHOT_POP:
+			shots.append("world")
+			news.append("You've earned a World title shot.")
+		else:
+			_gain(3)
+			news.append("A big win, but the office doesn't think you're ready for a World title shot yet.")
 	_rivalry_result(won, c)
 	_manager_result(c)
 	_partner_result(won, c)
@@ -605,16 +726,31 @@ func report(won: bool, how: String, stars: float = 0.0) -> void:
 		news.append("You ran in to help %s, and %s has your back." % [tag_of(mate), stable["name"]])
 		_add_popularity(1)
 
+	CareerStory.result(self, won)
+
 	week += 1
 	if week > 1:
 		_next_month()
 	if ppv:
 		_other_title_changes()
 	_earn_shots()
+	CareerStory.tick(self)
 	if event.is_empty():
 		_roll_event()
 	pick_card()
+	var holder: String = briefcase.get("holder", "")
+	if ppv and holds("world") and holder != "" and holder != wrestler \
+			and ((won and randf() < CPU_CASH_IN) or int(briefcase["months"]) <= 0):
+		_cpu_cash_in(show_was)
 	save()
+
+
+## Popularity earned: the more popular you are, the less a win adds
+## (x1.2 at 0, x0.35 at 85 and up). Losses aren't scaled.
+func _gain(n: int) -> void:
+	if n > 0:
+		n = maxi(1, roundi(n * maxf(0.35, 1.2 - popularity / 100.0)))
+	_add_popularity(n)
 
 
 func _add_popularity(n: int) -> void:
@@ -627,11 +763,18 @@ func _add_popularity(n: int) -> void:
 func _next_month() -> void:
 	week = 0
 	month += 1
+	if popularity > POP_DRIFT_FROM:
+		_add_popularity(-POP_DRIFT)  # The crowd wants more from you.
+	if arc.is_empty() and arc_break > 0:
+		arc_break -= 1
 	if injury > 0:
 		injury -= 1
 		if injury == 0:
 			news.append("You're cleared to wrestle again.")
 	contract -= 1
+	if not briefcase.is_empty():
+		briefcase["months"] = int(briefcase["months"]) - 1
+		_briefcase_month()
 	if month > 12:
 		_year_end_awards()
 		month = 1
@@ -658,6 +801,7 @@ func rest() -> void:
 	news.append("You took time off to heal.")
 	_add_popularity(-2)
 	_next_month()  # (Takes a month off the injury.)
+	CareerStory.tick(self)
 	if event.is_empty():
 		_roll_event()
 	pick_card()
@@ -672,6 +816,13 @@ func _title_result(title: String, won: bool, c: Dictionary) -> void:
 		news.append("You won the %s!" % belt)
 		reigns.append({"belt": title, "from": when(), "to": "", "defenses": 0,
 				"partner": c["partner"] if title == "tag" else ""})
+		if title == "world":
+			for b in UNDERCARD:
+				shots.erase(b)
+				if holds(b):
+					_end_reign(b)
+					_crown(b)
+					news.append("You gave up the %s. It goes to %s." % [BELT_NAMES[b], champion_line(b)])
 	elif won:
 		news.append("You kept the %s." % belt)
 		var r := _reign(title)
@@ -717,7 +868,7 @@ func _rivalry_result(won: bool, c: Dictionary) -> void:
 				rival = ""
 				heat = 0
 		return
-	if won or foes().is_empty() or match_type() in ["rumble", "gauntlet"]:
+	if won or foes().is_empty() or match_type() in ["rumble", "gauntlet", "chamber"] or not arc.is_empty():
 		return
 	var winner: String = foes()[0]
 	if winner != BOSS and winner != c.get("partner", "") and randf() < 0.5:
@@ -764,7 +915,7 @@ func _partner_result(won: bool, c: Dictionary) -> void:
 ## Belts you don't hold change hands at the big shows sometimes.
 func _other_title_changes() -> void:
 	for belt in BELTS:
-		if holds(belt) or randf() >= 0.1:
+		if holds(belt) or randf() >= (0.25 if belt == "hardcore" else 0.1):
 			continue
 		var old := champion_line(belt)
 		var taken := champion_of(belt).duplicate()
@@ -782,10 +933,110 @@ func _earn_shots() -> void:
 			continue
 		if belt == "tag" and partner == "":
 			continue
-		if belt == "mid" and holds("world"):
-			continue
+		if belt in UNDERCARD and (holds("world") or UNDERCARD.any(func(b): return holds(b) or b in shots)):
+			continue  # One of those at a time.
 		shots.append(belt)
 		news.append("You've earned a %s title shot." % BELT_SHORT[belt])
+
+
+# --- The Cash Grab briefcase ---
+
+## The Cash Grab is over: you won the briefcase, or someone else did.
+func _briefcase_result(won: bool) -> void:
+	var winner := ""
+	if match_type() == "cash":
+		winner = wrestler if won else String(foes()[0])
+	else:
+		var pool := _free(_all_champions())
+		if pool.is_empty():
+			return
+		winner = pool[0]
+	briefcase = {"holder": winner, "months": BRIEFCASE_MONTHS + 1}  # (A month comes off straight away, at the end of the show.)
+	if winner == wrestler:
+		news.append("You won the Cash Grab briefcase! Cash it in for a World title match any time in the next %d months." % BRIEFCASE_MONTHS)
+	else:
+		news.append("%s won the Cash Grab briefcase." % tag_of(winner))
+
+
+func has_briefcase() -> bool:
+	return briefcase.get("holder", "") == wrestler
+
+
+## You can cash in any time you're not the champion (and not in the middle
+## of a choice, or already cashing in).
+func can_cash_in() -> bool:
+	return has_briefcase() and not holds("world") and not champion_of("world").is_empty() \
+			and event.is_empty() and not card.has("cash_in")
+
+
+## Cash in now (`timing`: a CASH_INS key): the next match is for the World
+## title, against a champion who's beaten up already (or jumped backstage).
+## The match that was next comes after it.
+func cash_in(timing: String) -> void:
+	if not can_cash_in() or not CASH_INS.has(timing):
+		return
+	var how: Dictionary = CASH_INS[timing]
+	var champ: String = champion_of("world")[0]
+	briefcase = {}
+	card = {"kind": card.get("kind", "tv"), "match": how["match"], "foes": [champ], "partner": "", "title": "world",
+			"run_in": {}, "note": "Cashing in the briefcase: %s" % String(how["name"]).to_lower(), "cash_in": timing,
+			"foe_percent": how["percent"], "show": show_name(), "was": card}
+	news.clear()
+	news.append("You're cashing in the Cash Grab briefcase on %s!" % tag_of(champ))
+	save()
+
+
+## A CPU with the briefcase runs down after your match: you start beaten up.
+func _cpu_cash_in(at_show: String) -> void:
+	var holder: String = briefcase["holder"]
+	briefcase = {}
+	news.append("%s is cashing in the Cash Grab briefcase on you!" % tag_of(holder))
+	card = {"kind": card.get("kind", "tv"), "match": "standard", "foes": [holder], "partner": "", "title": "world",
+			"run_in": {}, "note": "%s cashes in the briefcase on you, right after your match" % tag_of(holder),
+			"cash_in": "them", "you_percent": CASHED_ON_PERCENT, "show": at_show, "was": card}
+
+
+func _cash_in_result(won: bool, c: Dictionary) -> void:
+	_title_result("world", won, c)
+	if c["cash_in"] == "them" and not won:
+		news.push_front("%s cashed in on you." % tag_of(foes()[0]))
+	elif c["cash_in"] != "them" and not won:
+		news.push_front("The cash-in failed.")
+	# Then the match that was next (a title match gets booked again: the champion may have changed).
+	var was: Dictionary = c.get("was", {})
+	card = was
+	if was.is_empty() or String(was.get("title", "")) != "" or not _card_ok():
+		pick_card()
+	save()
+
+
+## A month off the briefcase. Yours runs out; a CPU cashes in on a CPU
+## champion sometimes (always before it runs out). On you, it's after a big
+## show (report()).
+func _briefcase_month() -> void:
+	var holder: String = briefcase["holder"]
+	var left := int(briefcase["months"])
+	if holder == wrestler:
+		if left <= 0:
+			briefcase = {}
+			news.append("Your Cash Grab briefcase ran out.")
+		elif left == 1:
+			news.append("One month left to cash in your briefcase.")
+		return
+	if holds("world"):
+		return
+	if champion_of("world").has(holder) or champion_of("world").is_empty():
+		briefcase = {}
+		return
+	if left > 0 and randf() >= 0.15:
+		return
+	var old := champion_line("world")
+	briefcase = {}
+	if randf() < 0.75:
+		belts["world"] = [holder]
+		news.append("%s cashed in the Cash Grab briefcase on %s and won the World title!" % [tag_of(holder), old])
+	else:
+		news.append("%s cashed in the Cash Grab briefcase on %s, and came up short." % [tag_of(holder), old])
 
 
 # --- Choices that come up between matches ---
@@ -885,6 +1136,13 @@ func answer(choice: int) -> void:
 		"brand_offer":
 			if yes:
 				_switch_brand()
+		"arc_turn_offer":
+			if yes:
+				turn()
+				CareerStory.start(self, "boss_corner")
+			else:
+				news.append("You turned Mr. McMann down.")
+				CareerStory.start(self, "boss_feud")
 		"contract_up":
 			contract = CONTRACT_MONTHS
 			if yes:
@@ -964,7 +1222,7 @@ func results_for(m: int) -> Dictionary:
 	var out := {"tv": null, "ppv": null}
 	var y := year if m < month or (m == month and week == 1) else year - 1
 	for h in history:
-		if int(h["month"]) == m and int(h["year"]) == y:
+		if int(h["month"]) == m and int(h["year"]) == y and not h.get("cash_in", false):
 			out["ppv" if int(h.get("week", 1)) == 1 else "tv"] = bool(h["won"])
 	return out
 
@@ -976,7 +1234,7 @@ func card_line() -> String:
 	for id in foes():
 		names.append(tag_of(id))
 	var line := "vs " + " & ".join(names)
-	if type == "rumble":
+	if type == "rumble" or type == "chamber":
 		line = "%d-man %s" % [foes().size() + 1, GameSettings.MATCH_NAMES[type]]
 	elif type == "gauntlet":
 		line = "vs " + ", then ".join(names)
@@ -1055,6 +1313,12 @@ func apply_to(w: Wrestler) -> void:
 		w.signature_name = moves.get("signature_name", w.signature_name)
 	if injury > 0:
 		w.percent = HURT_PERCENT
+	w.percent = maxf(w.percent, float(card.get("you_percent", 0.0)))  # Cashed in on.
+
+
+## A cash-in: the champion (Player 2) has already been through a match.
+func apply_to_foe(w: Wrestler) -> void:
+	w.percent = maxf(w.percent, float(card.get("foe_percent", 0.0)))
 
 
 # --- Awards, retirement and the Hall of Fame ---

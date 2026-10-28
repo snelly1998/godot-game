@@ -370,6 +370,8 @@ static func stat_bars(id: String) -> Dictionary:
 # ones above, plus:
 #  look, alt_look - what they look like (see SpriteMaker): the sheets are
 #                   drawn from these instead of loaded from "sheets"
+#  outfits        - optional: their extra outfits, whole looks with a "name"
+#                   (see Outfits); built-ins get theirs from Outfits.EXTRA
 #  theme          - entrance music (a Roster id: "theme_<id>.ogg")
 #  entrance       - entrance style (see Entrance.STYLES) and "pyro" color
 #  build          - the editor's own settings (size, stat points), so it can
@@ -386,6 +388,10 @@ static var _edited: Dictionary = {}      ## Built-in id -> the edited entry.
 static var _loaded := false
 static var _sheets: Dictionary = {}      ## Look hash -> ImageTexture, drawn this session.
 static var save_path := SAVE_FILE        ## Tests point this somewhere else (use_save_file()).
+## Create a Wrestler's "Watch entrance": the wrestler as they are in the
+## editor (not saved), under PREVIEW_ID. Not on the select screen.
+const PREVIEW_ID := "cw_preview"
+static var _preview: Dictionary = {}
 
 
 ## Everyone on the select screen: the built-ins, then the ones you made.
@@ -396,7 +402,7 @@ static func ids() -> Array:
 
 static func has(id: String) -> bool:
 	_load()
-	return WRESTLERS.has(id) or _created.has(id)
+	return WRESTLERS.has(id) or _created.has(id) or (id == PREVIEW_ID and not _preview.is_empty())
 
 
 static func is_custom(id: String) -> bool:
@@ -412,6 +418,8 @@ static func is_edited(id: String) -> bool:
 ## Everything about wrestler `id` (with any edits).
 static func info(id: String) -> Dictionary:
 	_load()
+	if id == PREVIEW_ID and not _preview.is_empty():
+		return _preview
 	if _created.has(id):
 		return _created[id]
 	if _edited.has(id):
@@ -426,10 +434,17 @@ static func original(id: String) -> Dictionary:
 	return WRESTLERS[id]
 
 
-## Their sprite sheet: loaded from art/, or drawn from their look.
-static func sheet(id: String, alt: bool = false) -> Texture2D:
+## Their sprite sheet: loaded from art/, or drawn from their look. With a
+## `belt` (a Titles belt), it's drawn with the belt round their waist.
+static func sheet(id: String, alt: bool = false, belt: String = "") -> Texture2D:
 	var d := info(id)
 	var key := "alt_look" if alt else "look"
+	if belt != "":
+		var look := look_of(id, alt)
+		if look.get("look") == null:
+			look["look"] = {}
+		look["look"]["belt"] = belt
+		return look_texture(look)
 	if d.has(key):
 		return look_texture(d[key])
 	return load(d["sheets"][1 if alt else 0])
@@ -444,6 +459,64 @@ static func look_of(id: String, alt: bool = false) -> Dictionary:
 	return SpriteMaker.builtin_look((d["sheets"][1 if alt else 0] as String).get_file().get_basename())
 
 
+## How many outfits they have: main gear, alternate, then Outfits.extras.
+static func outfit_count(id: String) -> int:
+	return 2 + _extras(id).size()
+
+
+static func outfit_name(id: String, n: int) -> String:
+	n = posmod(n, outfit_count(id))
+	return Outfits.BASE_NAMES[n] if n < 2 else _extras(id)[n - 2][0]
+
+
+## Outfit `n`'s look (0 and 1 are look_of's main and alternate).
+static func outfit_look(id: String, n: int) -> Dictionary:
+	n = posmod(n, outfit_count(id))
+	if n < 2:
+		return look_of(id, n == 1)
+	return (_extras(id)[n - 2][1] as Dictionary).duplicate(true)
+
+
+## Outfit `n`'s sprite sheet. The extras are drawn the first time (then kept).
+static func outfit_sheet(id: String, n: int) -> Texture2D:
+	n = posmod(n, outfit_count(id))
+	if n < 2:
+		return sheet(id, n == 1)
+	return look_texture(_extras(id)[n - 2][1])
+
+
+## Outfit `n` with `belt` worn round the waist (champions on the way to the ring).
+static func outfit_belt_sheet(id: String, n: int, belt: String) -> Texture2D:
+	if posmod(n, outfit_count(id)) < 2:
+		return sheet(id, posmod(n, outfit_count(id)) == 1, belt)
+	var look := outfit_look(id, n)
+	if look.get("look") == null:
+		look["look"] = {}
+	look["look"]["belt"] = belt
+	return look_texture(look)
+
+
+## Just outfit `n`'s standing frame (quick, for the select screen).
+static func outfit_portrait(id: String, n: int) -> Texture2D:
+	n = posmod(n, outfit_count(id))
+	if n < 2:
+		return sheet(id, n == 1)
+	var hash := JSON.stringify(_extras(id)[n - 2][1], "", true).md5_text()
+	if _sheets.has(hash):
+		return _sheets[hash]
+	if not _portraits.has(hash):
+		_portraits[hash] = ImageTexture.create_from_image(SpriteMaker.frame(_extras(id)[n - 2][1], 0))
+	return _portraits[hash]
+
+
+static var _portraits: Dictionary = {}   ## Look hash -> one standing frame.
+
+
+static func _extras(id: String) -> Array:
+	var d := info(id)
+	return Outfits.extras(id, look_of(id), d.get("outfits"))
+
+
 ## Entrance music track (Audio.play_music).
 static func theme(id: String) -> String:
 	return "theme_" + str(info(id).get("theme", id))
@@ -451,6 +524,8 @@ static func theme(id: String) -> String:
 
 ## The announcer saying their name (only the built-ins have one).
 static func voice(id: String) -> String:
+	if id == PREVIEW_ID:
+		id = str(_preview.get("of", ""))
 	return "name_" + id if WRESTLERS.has(id) else ""
 
 
@@ -471,6 +546,12 @@ static func look_texture(look: Dictionary) -> Texture2D:
 	var tex := ImageTexture.create_from_image(img)
 	_sheets[hash] = tex
 	return tex
+
+
+## Set (or, with {}, clear) the wrestler being previewed as PREVIEW_ID: a
+## whole entry, like a made-up wrestler's. "of" is who they are in the editor.
+static func set_preview(entry: Dictionary) -> void:
+	_preview = entry
 
 
 ## Save a made-up wrestler (id "" = a new one). Returns its id.

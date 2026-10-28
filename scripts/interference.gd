@@ -16,7 +16,7 @@ extends Node
 
 ## The match types it can happen in. (Not the Rumble or the Gauntlet, where
 ## people keep coming anyway, or inside a locked cage or cell.)
-const ALLOWED := ["standard", "tag", "cash", "backstage", "tencount", "iron", "tapout", "tlc"]
+const ALLOWED := ["standard", "tag", "cash", "backstage", "tencount", "iron", "tapout", "tlc", "triple", "fatal4", "tornado", "nhb", "casket", "staple", "barbed"]
 const DELAY := Vector2(30.0, 75.0)  ## Seconds into the fight they come out.
 const STAY := Vector2(15.0, 22.0)   ## How long they brawl before leaving.
 const LEAVE_TIME := 10.0            ## If they can't get to the exit by then, they're gone anyway.
@@ -86,14 +86,15 @@ func run_in() -> Wrestler:
 	wrestler = w
 	var side := [-1.0, 1.0].pick_random() as float
 	_exit_x = 640.0 + side * (Wrestler.BARRICADE_X - 60.0)
-	if main._no_ring():
+	if main._no_ring() or (main.rules and main.rules.backstage):  # (No Holds Barred: they find you backstage.)
 		_exit_x = (main.walls.position.x + 60.0) if side < 0.0 else (main.walls.end.x - 60.0)
-		w.position = Vector2(_exit_x, main._start_y())
+		w.position = Vector2(_exit_x, main._start_y() if main._no_ring() else main.get_node("Gameplay/Floor").global_position.y)
 	else:
 		w.position = Vector2(_exit_x, main.get_node("Gameplay/Floor").global_position.y)
 	w.start_facing = -int(side)
 	w.facing = w.start_facing
 	w.blast_zone = main.blast_zone
+	w.set_meta("exit", main.p1.get_meta("exit", Vector2.INF))
 	w.respawn_position = w.position
 	w.ring = main.ring
 	w.ringside = main.get_node("Gameplay/Floor")

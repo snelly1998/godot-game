@@ -3,7 +3,8 @@ extends Control
 ##
 ## Each human player moves their cursor with left/right (and up/down between
 ## rows, once the roster needs two) and locks in with
-## jump or strike. Grab un-picks (or, if you haven't picked, goes back to the
+## jump or strike. Heavy changes their outfit (or click their picture in your
+## panel). Grab un-picks (or, if you haven't picked, goes back to the
 ## menu). The last card is Random: you get someone at random when the match
 ## starts. Once the first human player has picked, they pick for each CPU in
 ## turn (the CPU's cursor starts on Random, so just lock in to keep it random).
@@ -30,6 +31,7 @@ const PLAYER_COLORS := [Color(1.0, 0.35, 0.3), Color(0.4, 0.65, 1.0), Color(0.35
 ## Indexed by slot (Player 1 to 4).
 var _cursor: Array[int] = [0, 1, 2, 3]
 var _ready_flags: Array[bool] = [false, false, false, false]
+var _outfit: Array[int] = [0, 0, 0, 0]     ## The outfit each cursor's wrestler wears (Roster.outfit_sheet).
 var _picking: Array[bool] = [true, true, true, true]   ## false for a CPU (or the training bag).
 var _cpu: Array[bool] = [false, false, false, false]   ## A CPU someone picks for (not the training bag).
 var _chooser := -1                         ## The human who picks for the CPUs (-1: no humans).
@@ -63,6 +65,8 @@ func _ready() -> void:
 			_cursor[i] = _random
 		else:
 			_cursor[i] = maxi(_ids.find(GameSettings.characters[i]), 0)
+			if _ids[_cursor[i]] == GameSettings.characters[i]:
+				_outfit[i] = GameSettings.outfits[i]  # Wearing what they had on last time.
 			if _chooser < 0:
 				_chooser = i
 	if _chooser < 0:
@@ -143,6 +147,8 @@ func _process(_delta: float) -> void:
 				_move_row(i, -1)
 			elif Input.is_action_just_pressed(p + "jump") or Input.is_action_just_pressed(p + "attack"):
 				_pick(i)
+			elif Input.is_action_just_pressed(p + "heavy"):
+				_next_outfit(i)
 			elif Input.is_action_just_pressed(p + "grab"):
 				if i == h:
 					_back()
@@ -183,6 +189,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _move(i: int, step: int) -> void:
 	_cursor[i] = posmod(_cursor[i] + step, _card_count())
+	_outfit[i] = 0
 	_refresh()
 	if _audio:
 		_audio.play("ui_move")
@@ -196,10 +203,21 @@ func _move_row(i: int, step: int) -> void:
 	var rows := ceili(float(count) / _per_row)
 	var row := posmod(_cursor[i] / _per_row + step, rows)
 	_cursor[i] = mini(row * _per_row + _cursor[i] % _per_row, count - 1)
+	_outfit[i] = 0
 	_refresh()
 	if _audio:
 		_audio.play("ui_move")
 		_play_theme(_cursor[i])
+
+
+## Their next outfit (round to the first again).
+func _next_outfit(i: int) -> void:
+	if _cursor[i] == _random:
+		return
+	_outfit[i] = posmod(_outfit[i] + 1, Roster.outfit_count(_ids[_cursor[i]]))
+	_refresh()
+	if _audio:
+		_audio.play("ui_move")
 
 
 func _pick(i: int) -> void:
@@ -244,6 +262,8 @@ func _maybe_start() -> void:
 		# gets someone random.
 		var on_random := not (i in _players) or _cursor[i] == _random
 		GameSettings.characters[i] = _ids.pick_random() if on_random else _ids[_cursor[i]]
+		# Random wears anything.
+		GameSettings.outfits[i] = randi() % Roster.outfit_count(GameSettings.characters[i]) if on_random else _outfit[i]
 	var tournament := GameSettings.mode == GameSettings.Mode.TOURNAMENT
 	if tournament:
 		GameSettings.tournament = Tournament.create(GameSettings)
@@ -261,6 +281,8 @@ func _on_card_clicked(event: InputEvent, n: int) -> void:
 	var i := _target(_chooser)  # Player 1, or the CPU they're picking for.
 	if i < 0:
 		return
+	if _cursor[i] != n:
+		_outfit[i] = 0
 	_cursor[i] = n
 	_pick(i)
 
@@ -298,7 +320,7 @@ func _refresh() -> void:
 	if waiting.is_empty() and cpu >= 0 and _cpu[cpu]:
 		waiting.append("P%d to pick for CPU %d" % [_chooser + 1, cpu + 1])
 	if not waiting.is_empty():
-		_status.text = ("Arrows" if _per_row < _card_count() else "Left / Right") + " to choose,  Jump or Strike to pick,  Grab to go back   (waiting on %s)" % ", ".join(waiting)
+		_status.text = ("Arrows" if _per_row < _card_count() else "Left / Right") + " to choose,  Heavy for outfits,  Jump or Strike to pick,  Grab to go back   (waiting on %s)" % ", ".join(waiting)
 
 
 func _shows_cursor(i: int) -> bool:
@@ -316,8 +338,10 @@ func _fill_info(i: int) -> void:
 	var random := _cursor[i] == _random
 	ui["portrait"].visible = not random
 	ui["question"].visible = random
+	ui["belt"].visible = false
 	ui["best"].visible = not random
 	ui["align"].visible = not random
+	ui["outfit"].visible = not random
 	for stat in ui["bars"]:
 		ui["bars"][stat].visible = not random
 	if random:
@@ -333,25 +357,45 @@ func _fill_info(i: int) -> void:
 	align.add_theme_color_override("font_color", ALIGN_COLORS[Roster.alignment(id)])
 	align.position.x = ui["who"].position.x + ui["who"].get_minimum_size().x + 14.0
 	ui["name"].text = d["name"]
+	var belt := _belt_of(id)
+	var icon: TextureRect = ui["belt"]
+	icon.visible = belt != ""
+	if belt != "":  # A champion: the belt after their name.
+		icon.texture = Titles.held_texture(belt)
+		icon.position = Vector2(ui["name"].position.x + ui["name"].get_minimum_size().x + 10.0, ui["name"].position.y + 6.0)
+		icon.tooltip_text = Titles.NAMES[belt]
 	ui["bio"].text = d["bio"]
 	ui["best"].text = "Best at: %s\nFinisher: %s" % [d["best"], Finishers.TIMELINES[d["finisher"]]["name"].capitalize()]
 	var bars := Roster.stat_bars(id)
 	for stat in bars:
 		ui["bars"][stat].size.x = float(ui["bar_width"]) * bars[stat]
 	var portrait: TextureRect = ui["portrait"]
-	(portrait.texture as AtlasTexture).atlas = _sheet(id, i)
+	var outfit := _worn(i)
+	(portrait.texture as AtlasTexture).atlas = Roster.outfit_portrait(id, outfit)
+	ui["outfit"].text = "Outfit %d/%d: %s" % [outfit + 1, Roster.outfit_count(id), Roster.outfit_name(id, outfit)]
 
 
-## Mirror matches: the second one on a wrestler wears the alternate colors
-## (same as in the match).
-func _sheet(id: String, i: int) -> Texture2D:
-	var before := 0
+## The outfit slot `i` will wear. Mirror matches: if someone before them has
+## the same one on, they get the next one nobody has (as in the match).
+func _worn(i: int) -> int:
+	var used := {}
 	for j in _players:
+		if _cursor[j] == _random:
+			continue
+		var id: String = _ids[_cursor[j]]
+		var count := Roster.outfit_count(id)
+		var o := posmod(_outfit[j], count)
+		if used.get("%s:%d" % [id, o], 0) > 0:
+			var fewest := o
+			for k in count:
+				var next := (o + 1 + k) % count
+				if used.get("%s:%d" % [id, next], 0) < used.get("%s:%d" % [id, fewest], 0):
+					fewest = next
+			o = fewest
 		if j == i:
-			break
-		if _cursor[j] == _cursor[i] and _cursor[i] != _random:
-			before += 1
-	return Roster.sheet(id, before % 2 == 1)
+			return o
+		used["%s:%d" % [id, o]] = used.get("%s:%d" % [id, o], 0) + 1
+	return 0
 
 
 # --- Building the UI in code (like the menu) ---
@@ -415,6 +459,12 @@ func _add_card(n: int, pos: Vector2) -> void:
 		var align := _alignment_label(_ids[n], 10 if small else 13)
 		align.position = Vector2(pad + 2.0, (4.0 if small else 6.0) + 2.0)
 		card.add_child(align)
+	# A champion's belt along the bottom of the picture.
+	var belt := "" if random else _belt_of(_ids[n])
+	if belt != "":
+		var icon := _belt_rect(belt, Vector2(side * 0.6, side * 0.6 * 15.0 / 38.0))
+		icon.position = Vector2(pad + side * 0.4 - 2.0, (4.0 if small else 6.0) + side - icon.size.y)
+		card.add_child(icon)
 
 
 ## Slot `i`'s panel, `k`th along the bottom. Two players get big panels
@@ -446,6 +496,8 @@ func _add_info_panel(i: int, k: int, pos: Vector2, is_bag: bool) -> Dictionary:
 	var portrait := _portrait(Roster.sheet(_ids[0]), Vector2(100, 100) if _compact else Vector2(170, 170))
 	portrait.position = Vector2(0, 60) if _compact else (Vector2(370, 50) if right else Vector2(0, 50))
 	portrait.flip_h = right
+	portrait.mouse_filter = Control.MOUSE_FILTER_STOP  # Click (or tap) it for their next outfit.
+	portrait.gui_input.connect(_on_portrait_clicked.bind(i))
 	box.add_child(portrait)
 	ui["portrait"] = portrait
 	var mark := _question(portrait.size.x)  # In the portrait's place when on Random.
@@ -485,9 +537,42 @@ func _add_info_panel(i: int, k: int, pos: Vector2, is_bag: bool) -> Dictionary:
 	if _compact:
 		x = 0.0  # Under the portrait, across the panel.
 		y = 166.0
+	ui["belt"] = _belt_rect("world", Vector2(57, 22) if _compact else Vector2(76, 30))
+	ui["belt"].visible = false
+	box.add_child(ui["belt"])
 	ui["best"] = _left_label(box, Vector2(x, y + 2), 15 if _compact else 18)
 	ui["best"].add_theme_color_override("font_color", UiStyle.GOLD)
+	# Under the portrait: which outfit they've got on.
+	ui["outfit"] = _label("", 13 if _compact else 15)
+	ui["outfit"].position = portrait.position + Vector2(-20, portrait.size.y - 16 if _compact else portrait.size.y + 2)
+	ui["outfit"].size = Vector2(portrait.size.x + 40, 20)
+	ui["outfit"].add_theme_constant_override("outline_size", 5)
+	box.add_child(ui["outfit"])
 	return ui
+
+
+## The belt `id` holds in Vs (and tournaments), or "".
+func _belt_of(id: String) -> String:
+	if GameSettings.mode == GameSettings.Mode.TRAINING:
+		return ""
+	return Titles.belt_of(id, Titles.vs_belts())
+
+
+func _belt_rect(belt: String, dims: Vector2) -> TextureRect:
+	var rect := TextureRect.new()
+	rect.texture = Titles.held_texture(belt)
+	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	rect.size = dims
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return rect
+
+
+func _on_portrait_clicked(event: InputEvent, i: int) -> void:
+	var tapped: bool = event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT
+	if tapped and not _starting and not _ready_flags[i] and (_picking[i] or _cpu[i]):
+		_next_outfit(i)
 
 
 const ALIGN_COLORS := {"face": Color(0.45, 0.75, 1.0), "heel": Color(1.0, 0.4, 0.35)}
