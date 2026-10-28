@@ -158,6 +158,12 @@ func _spot() -> Vector3:
 		x = sum.x / n
 		x += ASIDE if x < ring.global_position.x else -ASIDE  # The roomier side.
 		z = zs / n - BEHIND
+	if main.rules and main.rules.backstage:
+		# No Holds Barred: he's followed them out the back, onto the floor.
+		var walls: Rect2 = main.walls
+		x = clampf(x, walls.position.x + 40.0, walls.end.x - 40.0)
+		z = clampf(z, walls.position.y + 30.0, walls.end.y - 30.0)
+		return Vector3(x, main.get_node("Gameplay/Floor").global_position.y, z)
 	x = clampf(x, ring.rope_left() + 30.0, ring.rope_right() - 30.0)
 	z = clampf(z, ring.rope_back() + 25.0, ring.rope_front() - 25.0)
 	return Vector3(x, ring.global_position.y, z)

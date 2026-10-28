@@ -344,8 +344,8 @@ Top they're **Off** or **Human**: a human Player 3 or 4 comes out as entrant
   ring and the whole fight goes backstage, to a corridor with crates, road
   cases and more weapons; walk Up into its **ARENA** door to bring it back.
   CPUs take it back there now and then too.
-- **Casket Match:** no pins and no stocks. A casket sits on the floor to the
-  right of the ring. Slam someone beside it or whip them into it and they're
+- **Casket Match:** no pins and no stocks. A casket sits on the floor in front
+  of the ring, on the right. Slam someone beside it or whip them into it and they're
   laid out inside; stand next to it and the lid closes (2 seconds). Get up
   before it shuts and you climb out. The more beaten up you are, the longer
   you stay down in there.

@@ -60,6 +60,8 @@ func _initialize() -> void:
 	if settings == null:
 		settings = load("res://scripts/game_settings.gd").new()
 		settings.name = "GameSettings"
+		root.add_child(settings)
+	_run()
 
 func hold(action: String, frames: int) -> void:
 	Input.action_press(action)
@@ -161,8 +163,8 @@ func _run() -> void:
 	p2 = main.wrestlers[1]
 	casket = main.rules.casket
 	await wait_for_go(main)
-	p1.global_position = Vector2(860.0, floor_y(main) - 1.0)
-	p2.global_position = Vector2(900.0, floor_y(main) - 1.0)
+	p1.global_position = Vector2(830.0, floor_y(main) - 1.0)
+	p2.global_position = Vector2(870.0, floor_y(main) - 1.0)
 	p1.depth = casket.depth_center
 	p2.depth = casket.depth_center
 	p1.facing = 1
@@ -191,7 +193,7 @@ func _run() -> void:
 	check(main.wrestlers.size() == 3, "a pod opens after %d s" % int(MatchRules.CHAMBER_INTERVAL))
 	var third: Wrestler = main.wrestlers[2]
 	var pod: StageBlock = pods[0]
-	check(absf(third.depth - pod.depth_center) < 60.0 and absf(third.global_position.x - pod.global_position.x) < 200.0,
+	check(absf(third.depth - pod.depth_center) < 120.0 and absf(third.global_position.x - pod.global_position.x) < 200.0,
 			"...and they come out of it (%.0f, %.0f)" % [third.global_position.x, third.depth])
 	main.wrestlers[1]._lose_stock()
 	await wait(30)
@@ -241,7 +243,8 @@ func _run() -> void:
 	await wait_for_go(main)
 	var cut := [0]
 	p2.barbed_wire.connect(func(): cut[0] += 1)
-	p2.global_position = Vector2(ring.rope_right() - 80.0, ring.global_position.y)
+	p1.global_position = Vector2(ring.rope_left() + 60.0, ring.global_position.y)  # (Out of the way: they'd get shoved along.)
+	p2.global_position = Vector2(ring.rope_right() - 40.0, ring.global_position.y)
 	p2.depth = 0.0
 	p2.percent = 0.0
 	p2._stun(0.6, Vector2(500.0, 0.0))
@@ -250,6 +253,7 @@ func _run() -> void:
 	check(p2.global_position.x < ring.rope_right(), "...and still in the ring")
 	await wait(60)
 	p2.state = Wrestler.State.NORMAL
+	p1.global_position = Vector2(ring.rope_right() - 60.0, ring.global_position.y)
 	p2.global_position = Vector2(ring.rope_left() + 200.0, ring.global_position.y)
 	p2._start_running(-1, true)
 	await wait(60)

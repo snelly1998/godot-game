@@ -44,7 +44,7 @@ var _table: Node2D = null         ## Holding someone: the table we're taking the
 var _was_holding: bool = false
 var _fetch: Item = null           ## The weapon we're walking over to pick up.
 var _fetch_think: int = 0         ## Frames until we next think about fetching one.
-var _trip_in: int = randi_range(1500, 2700)  ## No Holds Barred: frames until we think about taking it backstage (or back)...
+var _trip_in: int = randi_range(900, 1800)  ## No Holds Barred: frames until we think about taking it backstage (or back)...
 var _heading_out: int = 0         ## ...frames left on the way to the gate (or the door)...
 var _trip_exit := Vector2.INF     ## ...and where it is (a new one means we went through).
 
@@ -400,17 +400,17 @@ func _nhb_plan(me: Wrestler, foe: Wrestler) -> bool:
 		_trip_exit = exit  # (Just went through: forget about it for now.)
 		_heading_out = 0
 	if _heading_out <= 0:
-		if _trip_in > 0 or not me.is_on_floor() or _on_ring(me) or (foe.state != Wrestler.State.KNOCKDOWN and randf() > 0.01):
+		if _trip_in > 0 or not me.is_on_floor() or (foe.state != Wrestler.State.KNOCKDOWN and randf() > 0.01):
 			return false
 		_trip_in = randi_range(1500, 3000)
 		_heading_out = 600
 	_heading_out -= 1
-	var dx := foe.global_position.x - me.global_position.x
-	if _on_ring(me) or (not foe.is_lying() and absf(dx) < 90.0 and absf(foe.depth - me.depth) < Wrestler.HIT_DEPTH):
-		_heading_out = 0  # They're on us: fight.
-		return false
 	var ring := me.ring
 	var x := me.global_position.x
+	if _on_ring(me):
+		# Out under the back ropes first (walking into them rolls us under).
+		_walk_to(me, Vector2(clampf(x, ring.rope_left() + 60.0, ring.rope_right() - 60.0), ring.rope_back() - 60.0))
+		return true
 	# The ring's in the way of the gate: round the side of it first.
 	if ring.width > 0.0 and absf(x - ring.global_position.x) < ring.width / 2.0 + 50.0 and me.depth > ring.rope_back() - 40.0 \
 			and absf(exit.x - ring.global_position.x) < ring.width / 2.0:

@@ -24,7 +24,7 @@ extends Node
 ##             corridor off to one side of the arena; the ARENA door at the
 ##             back of it brings everyone back.
 ##  casket   - no pins or submissions. Whoever's knocked down inside the
-##             casket at ringside (slammed or whipped into it) gets the lid
+##             casket at ringside (front right) (slammed or whipped into it) gets the lid
 ##             closed on them by anyone standing beside it. Get up before
 ##             it shuts, and you climb out. Shut it, and you've won.
 ##  chamber  - a steel chamber round ringside with glass pods. Two start,
@@ -59,7 +59,7 @@ const BACKSTAGE_DOOR_X := 1060.0 + BACKSTAGE_SHIFT  ## The ARENA door in its bac
 const EXIT_WIDTH := 70.0           ## Half the width of the gate (or the door) you walk into...
 const EXIT_TIME := 0.4             ## ...and how long you walk into it to go through.
 const TRAVEL_COOLDOWN := 3.0       ## Not straight back again.
-const CASKET_X := 1130.0           ## Casket Match: the casket, on the floor right of the ring...
+const CASKET_SPOT := Vector2(1100.0, 430.0)  ## Casket Match: the casket, on the floor in front of the ring (x, depth)...
 const CASKET_SIZE := Vector3(170.0, 40.0, 70.0)  ## ...this long, high and deep (2D pixels).
 const LID_TIME := 2.0              ## Seconds standing by it to shut the lid.
 const CASKET_REACH := 90.0         ## How close to the casket counts as beside it.
@@ -162,8 +162,8 @@ static func build_venue(m: Node, floor_y: float) -> bool:
 		"barbed":
 			m.ring.barbed = true
 		"casket":
-			m._add_prop("casket", Vector2(CASKET_X, floor_y - CASKET_SIZE.y), Vector2(CASKET_SIZE.x, CASKET_SIZE.y),
-					0.0, CASKET_SIZE.z, false)
+			m._add_prop("casket", Vector2(CASKET_SPOT.x, floor_y - CASKET_SIZE.y), Vector2(CASKET_SIZE.x, CASKET_SIZE.y),
+					CASKET_SPOT.y, CASKET_SIZE.z, false)
 		"chamber":
 			# No announce tables in here: pods instead, one for everyone still to come.
 			var waiting: Array = m._rumble_queue

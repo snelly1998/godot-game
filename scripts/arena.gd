@@ -216,7 +216,7 @@ func add_shed(shed: Rect2, top_y: float, door_x: float, floor_y: float) -> void:
 
 
 ## The Chamber: chain link all the way round ringside (where the barricades
-## are, `walls` in 2D) up to a steel roof frame. The front is faint so the
+## are, `walls` in 2D) up to a steel frame. The front is faint so the
 ## camera sees through it.
 func add_chamber(walls: Rect2, floor_y: float) -> void:
 	var node := Node3D.new()
@@ -241,14 +241,13 @@ func add_chamber(walls: Rect2, floor_y: float) -> void:
 			var post := _box(Vector3(0.16, h, 0.16), Vector3(x, mid.y, z), steel, node)
 			if z == z1:
 				_see_through(post, 0.5)
-	# The roof: a grid of girders (you can't get up there).
-	for i in 5:
-		var z := lerpf(z0, z1, i / 4.0)
+	# A steel frame round the top (no girders across it: they'd be in the camera's way).
+	for z in [z0, z1]:
 		var beam := _box(Vector3(x1 - x0, 0.14, 0.14), Vector3(mid.x, roof, z), steel, node)
-		if i == 4:
+		if z == z1:
 			_see_through(beam, 0.5)
-	for i in 7:
-		_box(Vector3(0.12, 0.12, z1 - z0), Vector3(lerpf(x0, x1, i / 6.0), roof, mid.z), steel, node)
+	for x in [x0, x1]:
+		_box(Vector3(0.14, 0.14, z1 - z0), Vector3(x, roof, mid.z), steel, node)
 
 
 ## Casket Match: a black casket with gold handles, red satin inside, and its

@@ -59,6 +59,8 @@ func _initialize() -> void:
 	if settings == null:
 		settings = load("res://scripts/game_settings.gd").new()
 		settings.name = "GameSettings"
+		root.add_child(settings)
+	_run()
 
 func _run() -> void:
 	settings.stocks = 1
@@ -69,6 +71,7 @@ func _run() -> void:
 	for type in ["nhb", "casket", "chamber", "staple", "barbed"]:
 		if only != "" and only != type:
 			continue
+		settings.stocks = 2 if type == "nhb" else 1  # (Long enough for a trip out the back.)
 		var main = await start_match(type, ["CPU Hard", "CPU Normal", "Off", "Off"], true)
 		await wait_for_go(main)
 		var trips := [0]

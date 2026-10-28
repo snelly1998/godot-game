@@ -47,12 +47,17 @@ const PLAYERS := 4
 ##             with pods round the floor. Two start, another one's let out
 ##             of a pod every so often (rumble_entrants in all), and pins
 ##             and submissions eliminate. Last one left wins.
+##  staple   - "Staple Gun": hardcore rules, staple guns about. A staple
+##             freezes them in pain for a moment.
+##  barbed   - "Barbed Wire": the ropes are barbed wire (they cut, no
+##             bounce), with barbed wire bats and boards.
 const MATCH_TYPES := ["standard", "tag", "rumble", "cash", "cage", "backstage", "shed",
-		"tencount", "iron", "tapout", "tlc", "gauntlet", "nhb", "casket", "chamber"]
+		"tencount", "iron", "tapout", "tlc", "gauntlet", "nhb", "casket", "chamber", "staple", "barbed"]
 const MATCH_NAMES := {"standard": "Standard", "tag": "Tag Team", "rumble": "Over the Top", "cash": "Cash Grab",
 		"cage": "Steel Cage", "backstage": "Backstage Brawl", "shed": "Hell in a Cell",
 		"tencount": "Ten Count", "iron": "Iron Clock", "tapout": "Tap Out", "tlc": "Tables, Ladders & Chairs",
-		"gauntlet": "Gauntlet", "nhb": "No Holds Barred", "casket": "Casket Match", "chamber": "The Chamber"}
+		"gauntlet": "Gauntlet", "nhb": "No Holds Barred", "casket": "Casket Match", "chamber": "The Chamber",
+		"staple": "Staple Gun", "barbed": "Barbed Wire"}
 
 var mode: Mode = Mode.VS
 var match_type: String = "standard"
