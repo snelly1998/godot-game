@@ -214,13 +214,14 @@ func _lineup(settings: Node) -> Array[Dictionary]:
 			list.append({"slot": i, "level": "", "character": "", "team": i})
 		if settings:
 			list[0]["character"] = settings.characters[0]
+			list[0]["outfit"] = settings.outfits[0]
 		return list
 	for slot in settings.active_slots():
 		var team: int = settings.team_of(slot) if match_type == "tag" else slot
 		if match_type == "gauntlet":
 			team = 0 if list.is_empty() else 1  # Player 1 against everyone else.
 		list.append({"slot": slot, "level": settings.cpu_difficulty(slot),
-				"character": settings.characters[slot], "team": team})
+				"character": settings.characters[slot], "outfit": settings.outfits[slot], "team": team})
 	if match_type == "rumble" or match_type == "gauntlet":
 		var level: String = settings.rumble_cpu.trim_prefix("CPU ").to_lower()
 		while list.size() < settings.rumble_entrants:
@@ -280,7 +281,7 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 	if settings and not _training:
 		w.stocks = 1 if match_type == "rumble" or match_type == "gauntlet" or career else settings.stocks
 	w.infinite_stocks = match_type in ["cash", "cage", "tlc", "iron"]
-	_apply_look(w, info["character"])
+	_apply_look(w, info["character"], int(info.get("outfit", 0)))
 	if _training and i == 1:
 		# Player 2 becomes a punching bag: never moves, never runs out of stocks.
 		w.brain = CpuBrain.new("bag")
@@ -328,19 +329,28 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 	_connect_pins(w)
 
 
-## The wrestler they picked (or a random one). The first two wearing a look
-## get its main and alternate colors; after that they get tinted too.
-func _apply_look(w: Wrestler, id: String) -> void:
+## The wrestler they picked (or a random one), in the outfit they picked.
+## Two wearing the same outfit: the second gets the next one nobody has on
+## (mirror matches); once they're all taken, they get tinted too.
+func _apply_look(w: Wrestler, id: String, outfit: int = 0) -> void:
 	if not use_roster or not Roster.has(id):
 		return
-	var alt := false
-	var main_used: int = _looks_used.get(id + ":0", 0)
-	var alt_used: int = _looks_used.get(id + ":1", 0)
-	alt = alt_used < main_used
-	var key := id + (":1" if alt else ":0")
+	var count := Roster.outfit_count(id)
+	outfit = posmod(outfit, count)
+	if _looks_used.get("%s:%d" % [id, outfit], 0) > 0:
+		var fewest := outfit
+		for k in count:
+			var o := (outfit + 1 + k) % count
+			if _looks_used.get("%s:%d" % [id, o], 0) < _looks_used.get("%s:%d" % [id, fewest], 0):
+				fewest = o
+		outfit = fewest
+	var key := "%s:%d" % [id, outfit]
 	var n: int = _looks_used.get(key, 0)
 	_looks_used[key] = n + 1
-	Roster.apply(w, id, alt)
+	Roster.apply(w, id, outfit == 1)
+	if outfit > 1:
+		w.sprite_sheet = Roster.outfit_sheet(id, outfit)
+	w.set_meta("outfit", outfit)
 	if n > 0:
 		w.tint = LOOK_TINTS[(n - 1) % LOOK_TINTS.size()]
 
