@@ -1107,6 +1107,11 @@ func _update_time_scale(delta: float) -> void:
 			for window in Finishers.TIMELINES[_finishing.finisher].get("slow", []):
 				if t >= window[0] and t < window[1]:
 					speed = window[2]
+	# Game Speed (GameSettings.game_speed) while the bell is live.
+	if _started and not _game_over:
+		var settings := get_node_or_null("/root/GameSettings")
+		if settings:
+			speed *= settings.game_speed
 	# Only touch the clock while we're slowing it (so scripts can set their own).
 	if speed < 1.0:
 		Engine.time_scale = speed

@@ -191,6 +191,9 @@ Press **Esc** or **P** (or **Start** / **Back** on a controller) during a match 
   goes back to the pause menu. The replay has no sound yet. **Save Highlight**
   keeps it for the menu's Highlights screen.
 - **Hitboxes: On/Off** for the match itself.
+- **Game Speed: 60% to 100%** (80% by default, saved). It slows the whole fight
+  together: walking, strikes, knockback, falls and the CPUs. Entrances, the
+  countdown and menus stay at full speed.
 - **Restart Match** and **Quit to Menu**.
 - In **Training**: drop a steel chair, table or ladder in front of you, clear
   them away, turn the random drops off, or reset the bag.

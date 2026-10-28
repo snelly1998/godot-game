@@ -98,6 +98,7 @@ var _dim: ColorRect
 var _replay_button: Button
 var _moves_page: Control
 var _hitbox_button: Button
+var _speed_button: Button
 var _drops_button: Button
 var _status: Label
 var _moves_title: Label
@@ -145,6 +146,7 @@ func open() -> void:
 	Engine.time_scale = 1.0  # Out of any slow motion (main.gd puts it back when we unpause).
 	main.get_node("HUD").hide()
 	_hitbox_button.text = "Hitboxes: " + ("On" if _settings().show_hitboxes else "Off")
+	_speed_button.text = _speed_text()
 	_status.text = ""
 	_show_main()
 
@@ -207,6 +209,7 @@ func _build_main_page() -> void:
 	_button(col, "Move List", _show_moves)
 	_replay_button = _button(col, "Instant Replay", _show_replay)
 	_hitbox_button = _button(col, "", _toggle_hitboxes)
+	_speed_button = _button(col, "", _cycle_speed)
 	if not training:
 		_button(col, "Restart Match", func():
 			get_tree().paused = false
@@ -284,6 +287,16 @@ func _toggle_hitboxes() -> void:
 	_settings().show_hitboxes = not _settings().show_hitboxes
 	main.apply_hitbox_setting()
 	_hitbox_button.text = "Hitboxes: " + ("On" if _settings().show_hitboxes else "Off")
+
+
+## Game Speed: slower or faster fights (takes hold when you resume).
+func _cycle_speed() -> void:
+	_settings().cycle_game_speed()
+	_speed_button.text = _speed_text()
+
+
+func _speed_text() -> String:
+	return "Game Speed: %d%%" % roundi(_settings().game_speed * 100.0)
 
 
 ## Training: drop an item in front of Player 1. It falls in when you resume.

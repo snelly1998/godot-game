@@ -84,6 +84,13 @@ var stocks: int = 1
 var items: bool = true  ## Chairs, tables and ladders drop into the match.
 var venue: String = "tv"  ## Vs and Tournament: a Venue id (scripts/venue.gd), or "random".
 var entrances: bool = true  ## Ring entrances before the match (scripts/entrance.gd).
+## How fast the fight runs, 1.0 = full speed. main.gd slows the whole match
+## clock (Engine.time_scale) by this while the bell is live, so walking,
+## strikes, knockback, falls and the CPUs all slow down together. Pause
+## menu > Game Speed, saved in OPTIONS_FILE. Test scripts run at 1.0.
+var game_speed: float = 1.0 if _under_test() else 0.8
+const GAME_SPEEDS := [0.6, 0.7, 0.8, 0.9, 1.0]
+const OPTIONS_FILE := "user://options.cfg"
 ## The chance (in %) that someone from the back runs in during a Vs or
 ## Tournament match (scripts/interference.gd). 0 turns it off.
 var interference: int = 20
@@ -149,9 +156,38 @@ func _ready() -> void:
 	add_extra_player_actions()
 	load_controls()
 	load_story()
+	load_options()
 	# Plugging a controller in (or out) changes the device numbers, so re-map.
 	Input.joy_connection_changed.connect(func(_id, _connected): apply_pad_mapping())
 	apply_pad_mapping()
+
+
+## A test script (`-s tests/...`) is the main loop: keep its timings at full speed.
+static func _under_test() -> bool:
+	var loop := Engine.get_main_loop()
+	return loop != null and loop.get_script() != null
+
+
+func load_options() -> void:
+	if _under_test():
+		return
+	var cfg := ConfigFile.new()
+	if cfg.load(OPTIONS_FILE) == OK:
+		game_speed = clampf(float(cfg.get_value("options", "game_speed", game_speed)), 0.5, 1.0)
+
+
+func save_options() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(OPTIONS_FILE)
+	cfg.set_value("options", "game_speed", game_speed)
+	cfg.save(OPTIONS_FILE)
+
+
+## Pause menu: the next Game Speed step (wraps round), saved.
+func cycle_game_speed() -> void:
+	var i := GAME_SPEEDS.find(snappedf(game_speed, 0.1))
+	game_speed = GAME_SPEEDS[(i + 1) % GAME_SPEEDS.size()]
+	save_options()
 
 
 func load_story() -> void:
