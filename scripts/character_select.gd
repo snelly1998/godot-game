@@ -378,9 +378,10 @@ func _add_card(n: int, pos: Vector2) -> void:
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(title)
 	# FACE or HEEL in the top corner.
-	var align := _alignment_label(id, 11 if small else 15)
-	align.position = Vector2(pad, 2.0)
-	card.add_child(align)
+	if not random:
+		var align := _alignment_label(_ids[n], 11 if small else 15)
+		align.position = Vector2(pad, 2.0)
+		card.add_child(align)
 
 
 ## Slot `i`'s panel, `k`th along the bottom. Two players get big panels
