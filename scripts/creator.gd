@@ -1072,7 +1072,9 @@ func _back() -> void:
 		return
 	if _audio:
 		_audio.play("ui_back")
-	get_tree().change_scene_to_file(menu_scene)
+	var back_to := GameSettings.creator_return if GameSettings.creator_return != "" else menu_scene
+	GameSettings.creator_return = ""
+	get_tree().change_scene_to_file(back_to)
 
 
 func _say(text: String) -> void:

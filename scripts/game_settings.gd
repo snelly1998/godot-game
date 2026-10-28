@@ -3,7 +3,7 @@ extends Node
 ## "autoload" (Project Settings > Globals), so every scene can read
 ## GameSettings.mode and friends.
 
-enum Mode { VS, TRAINING, STORY, TOURNAMENT }
+enum Mode { VS, TRAINING, STORY, TOURNAMENT, CAREER }
 
 ## What sits in each player slot. HUMAN reads that player's keys/gamepad.
 const SLOT_TYPES := ["Human", "CPU Easy", "CPU Normal", "CPU Hard"]
@@ -85,6 +85,11 @@ var story_retry: bool = false
 ## chapter unlocks the next. Saved to STORY_FILE.
 var story_unlocked: int = 1
 const STORY_FILE := "user://story.cfg"
+## Career mode: the career being played (scripts/career.gd, saved on its own).
+var career: Career = null
+## Where Create a Wrestler's Back goes ("" = the title menu). Career sets it
+## so you come straight back after making your wrestler.
+var creator_return: String = ""
 
 
 ## Everything a player can rebind on the Controls screen, with the names shown.

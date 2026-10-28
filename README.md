@@ -21,6 +21,7 @@ The game opens on a menu. Use the mouse, the arrow keys and Enter, or a
 controller (stick/d-pad to move, **A** to pick, **B** to go back).
 
 - **Story:** see "Story mode" below.
+- **Career:** see "Career" below.
 - **Training:** you against a punching bag. It never fights back, never runs
   out of stocks and gets back up after every pin or submission. The screen shows your
   current combo (hits in a row before the bag recovers), the damage it did and
@@ -33,6 +34,88 @@ controller (stick/d-pad to move, **A** to pick, **B** to go back).
   - Normal CPUs shield sometimes, mash out of grabs and use the rising knee to get back.
   - Hard CPUs react fast, shield often, mash hard and save the hip toss for when you're at a high %.
 - **Tournament:** see "Tournament" below.
+
+## Career
+Make your own wrestler in **Create a Wrestler**, then pick them on the Career
+screen (it has a **Create a Wrestler** button too, which comes straight
+back). Pick how good your opponents are (**Easy**, **Normal** or **Hard**).
+
+The roster is split between two brands, **RARE** and **Smackking**. Every
+month there's one match on your brand's weekly show, then that month's big
+show (both brands). Play a match (**FIGHT!**) or **Sim it**: a simmed
+result comes from your popularity, the difficulty and who's in it. Win or
+lose, the career moves on, and after December a new year starts. A career
+starts in **May**, so Rasslemadness comes at the end of your first year.
+
+| Month | Big show | Match |
+|---|---|---|
+| January | New Year's Riot | Standard |
+| February | Over the Top | Over the Top (8 entrants) |
+| March | Elimination Cage | Steel Cage |
+| April | Rasslemadness | Standard |
+| May | Blowback | Standard |
+| June | King of the Canvas | Gauntlet (3 opponents) |
+| July | Hardcore Rules | Backstage Brawl |
+| August | SummerSmash | Standard |
+| September | No Forgiveness | Ten Count |
+| October | Cash Grab | Cash Grab |
+| November | Survivor Showdown | Tag Team, RARE vs Smackking |
+| December | End of Days | Hell in a Cell |
+
+- **Popularity** (0-100): wins (more at a big show, more again for a title
+  win) and the match's star rating raise it; losses and turning lower it. It
+  sets your spot: Opener, Midcard, Upper midcard, Main event.
+- **Belts:** the World Heavyweight, Continental and Tag Team Championships,
+  each held by someone on the roster (and changing hands now and then). Get
+  popular enough (Continental 30, Tag Team 25 with a partner, World 65) and
+  win two in a row for a title shot at the next one-on-one big show. Win
+  **Over the Top** or the **Cash Grab** for a World title shot. Hold a belt
+  and you defend it at the big shows (the Tag Team titles on TV too).
+- **Rivalries:** lose to someone (or get jumped) and it can start. Your rival
+  runs in on your next TV match, then you face them at the big show. Beat
+  them and it's over; lose and they run in again, then it ends in a gimmick
+  match (Cage, Backstage Brawl, Ten Count, Hell in a Cell or Tap Out).
+- **Manager:** an offer comes up once you're popular. They sometimes come
+  out to help you. Brush them off too often and they run in against you.
+- **Partner:** someone offers to team up. They're with you in tag matches
+  and for the Tag Team titles. Lose with them, or be on the other side
+  (face/heel), and they're more likely to turn on you after a match.
+- **Mr. McMann** runs the company. A popular face he doesn't like gets
+  handicap matches on TV and can find him running in on a title match. A heel
+  he backs gets his help instead. He'll ask you to lose on purpose sometimes.
+- **Turn heel / face** on the career screen, or through the choices. A
+  manager (or a stable) from the other side walks out.
+- **Injuries:** a rough match (Cage, Backstage, Hell in a Cell, TLC, Ten
+  Count, Over the Top) or a loss can hurt you. **Rest** sits out the month;
+  **Wrestle hurt** starts the match at 40% (simmed: worse odds), and it can
+  make the injury worse.
+- **Training:** wins earn points (more at the big shows, for titles and for
+  awards). Spend them on **Strength** (damage), **Speed** (running) and
+  **Stamina** (harder to throw around, fewer injuries), or to learn any
+  finisher or signature move in the game.
+- **Contracts:** a year at a time. When it's up, re-sign or jump to the other
+  brand; once you're popular the other brand makes offers too.
+- **Stables:** an invitation to join a group comes up. Your stable mates
+  run in to help you, team with you when you have no partner, and are never
+  booked against you.
+- **Year-end awards:** after December, Match of the Year (your best match, if
+  it's 4 stars or more) and Wrestler of the Year (a big year, or the World
+  title).
+- **Retire** (press it twice) shows your career: title reigns, best matches,
+  awards and record. A main-eventer, a World champion, three title reigns or
+  two awards gets you into the **Hall of Fame**, which is kept (in
+  `user://hall_of_fame.cfg`) and shown on the Career screen.
+
+Choices (an offer, McMann's orders, someone jumping you) come up between
+matches and need an answer before the next one. Every match is one fall. In
+Over the Top (and the tag match), once you're out the match is over for you.
+**Quit** in the pause menu
+goes back to the career screen without a result, and **Restart Match**
+replays the same card.
+
+The career is saved to `user://career.cfg` (scripts/career.gd), one section
+per part (career, record, popularity, titles, rivalry, manager, partner,
+mcmann, brand, stable, injury, training, awards, card, events, history), so new parts can get sections of their own.
 
 ## Tournament
 A one-on-one, single-elimination bracket. On the Tournament screen pick:
@@ -882,6 +965,7 @@ godot --headless --fixed-fps 60 -s tests/rating_test.gd
 godot --headless --fixed-fps 60 -s tests/story_chapters_test.gd
 godot --headless --fixed-fps 60 -s tests/story_timing.gd
 godot --headless --fixed-fps 60 -s tests/story_unlock_test.gd
+godot --headless --fixed-fps 60 -s tests/career_test.gd
 godot --headless --fixed-fps 60 -s tests/story_tag_partner_test.gd
 godot --headless --fixed-fps 60 -s tests/story_road_test.gd
 godot --headless -s tests/creator_test.gd
