@@ -23,14 +23,12 @@ var _t_slot_buttons: Array[Button] = []   ## The tournament page's own Player 1-
 var _t_size_button: Button
 var _t_match_button: Button
 var _t_cpu_button: Button
-var _t_stocks_button: Button
 var _t_pads_button: Button
 var _match_button: Button
 var _entrants_button: Button
 var _rumble_cpu_button: Button
 var _teams_button: Button
 var _portraits: Array[Control] = []
-var _stocks_button: Button
 var _minutes_button: Button
 var _items_button: Button
 var _entrances_button: Button
@@ -92,7 +90,6 @@ func _ready() -> void:
 	_vs_page.add_theme_constant_override("v_separation", 10)
 	add_child(_vs_page)
 	_match_button = _button(_vs_page, "", _cycle_match)
-	_stocks_button = _button(_vs_page, "", _cycle_stocks)
 	_entrants_button = _button(_vs_page, "", _cycle_entrants)
 	_minutes_button = _button(_vs_page, "", _cycle_minutes)
 	for i in 4:
@@ -118,7 +115,6 @@ func _ready() -> void:
 	for i in 4:
 		_t_slot_buttons.append(_button(_tournament_page, "", _cycle_slot.bind(i)))
 	_t_cpu_button = _button(_tournament_page, "", _cycle_tournament_cpu)
-	_t_stocks_button = _button(_tournament_page, "", _cycle_stocks)
 	_t_interference_button = _button(_tournament_page, "", _cycle_interference)
 	_t_pads_button = _button(_tournament_page, "", _swap_pads)
 	_button(_tournament_page, "START!", _on_tournament)
@@ -229,8 +225,8 @@ func _cycle_tournament_cpu() -> void:
 
 
 ## Each slot cycles Human -> CPU Easy -> CPU Normal -> CPU Hard -> Human.
-## Players 3 and 4 cycle Off -> Human -> CPU Easy -> ... (a tag match skips
-## Off; Over the Top only has Off and Human, the rest come from "Other entrants").
+## Players 3 and 4 cycle Off -> Human -> CPU Easy -> ... (a tag match,
+## Triple Threat (Player 3) and Fatal 4-Way skip Off; Over the Top only has Off and Human, the rest come from "Other entrants").
 ## In a tournament Player 2 can be Off too.
 func _cycle_slot(slot: int) -> void:
 	var tournament := GameSettings.mode == GameSettings.Mode.TOURNAMENT
@@ -239,8 +235,8 @@ func _cycle_slot(slot: int) -> void:
 		types = ["Off", "Human"]
 	var current := _slot_text(slot)
 	var next := (types.find(current) + 1) % types.size()
-	if types[next] == "Off" and GameSettings.match_type == "tag" and not tournament:
-		next = 1
+	if types[next] == "Off" and slot < GameSettings.players_needed() and not tournament:
+		next = 1  # A tag match, Triple Threat or Fatal 4-Way can't leave them out.
 	GameSettings.slots[slot] = types[next]
 	_refresh()
 
@@ -257,7 +253,7 @@ func _cycle_entrants() -> void:
 
 
 func _cycle_minutes() -> void:
-	var options := [3, 5, 10]
+	var options: Array = GameSettings.IRON_MINUTES
 	GameSettings.iron_minutes = options[(options.find(GameSettings.iron_minutes) + 1) % options.size()]
 	_refresh()
 
@@ -295,25 +291,17 @@ func _cycle_interference() -> void:
 	_refresh()
 
 
-func _cycle_stocks() -> void:
-	GameSettings.stocks = GameSettings.stocks % 5 + 1
-	_refresh()
-
-
 func _refresh() -> void:
 	var type := GameSettings.match_type
 	_match_button.text = "Match:  %s" % GameSettings.MATCH_NAMES[type]
 	for i in 4:
 		_slot_buttons[i].text = "Player %d:  %s" % [i + 1, _slot_text(i)]
-		_slot_buttons[i].visible = i < 2 or type != "gauntlet"
+		_slot_buttons[i].visible = i < 2 or not (type == "gauntlet" or (type == "triple" and i == 3))
 		_t_slot_buttons[i].text = "Player %d:  %s" % [i + 1, GameSettings.slots[i]]
 	_t_size_button.text = "Entrants:  %d" % GameSettings.tournament_size
 	var t_match := GameSettings.tournament_match
 	_t_match_button.text = "Match:  %s" % ("Mixed" if t_match == "mixed" else GameSettings.MATCH_NAMES.get(t_match, t_match))
 	_t_cpu_button.text = "Other entrants:  %s" % GameSettings.tournament_cpu
-	_t_stocks_button.text = "Stocks:  %d" % GameSettings.stocks
-	_stocks_button.text = "Stocks:  %d" % GameSettings.stocks
-	_stocks_button.visible = type in ["standard", "tag", "backstage", "shed", "tencount", "tapout"]
 	_entrants_button.text = "Entrants:  %d" % GameSettings.rumble_entrants
 	if type == "gauntlet":
 		_entrants_button.text = "Opponents:  %d" % (GameSettings.rumble_entrants - 1)

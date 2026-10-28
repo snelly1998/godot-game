@@ -77,7 +77,7 @@ var pause_menu: PauseMenu  ## Esc / Start: move list, hitboxes, training weapons
 var replay: Replay  ## The pause menu's instant replay of the last few seconds.
 var referee: Referee = null  ## The ref in the ring (only when pins count).
 var story: StoryMode = null  ## Story mode: the chapter being played (scripts/story.gd).
-var rules: MatchRules = null  ## Ten Count, Iron Clock, Tap Out, TLC and Gauntlet (scripts/match_rules.gd).
+var rules: MatchRules = null  ## Ten Count, Iron Man, Tap Out, TLC, Gauntlet, Triple Threat and Fatal 4-Way (scripts/match_rules.gd).
 var entrance: Entrance = null  ## The ring entrances, while they're on (scripts/entrance.gd).
 var rating: MatchRating = null  ## The match's star rating (none in Training).
 var tournament: Tournament = null  ## Tournament mode: the bracket this bout is in (scripts/tournament.gd).
@@ -256,8 +256,8 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 	w.set_meta("entrant", info.get("entrant", -1))  # Tournament: who they are in the bracket.
 	var slot: int = info.get("slot", i)
 	w.body_color = TEAM_COLORS[w.team] if match_type == "tag" else PLAYER_COLORS[i % PLAYER_COLORS.size()]
-	w.pins_allowed = match_type in ["standard", "tag", "backstage", "shed", "iron", "gauntlet"]
-	w.rope_breaks = match_type in ["standard", "tag", "iron", "tapout", "gauntlet"]  # No DQ anywhere else: the ropes don't save you.
+	w.pins_allowed = match_type in ["standard", "tag", "backstage", "shed", "iron", "gauntlet", "triple", "fatal4"]
+	w.rope_breaks = match_type in ["standard", "tag", "iron", "tapout", "gauntlet", "triple", "fatal4"]  # No DQ anywhere else: the ropes don't save you.
 	if match_type == "shed":
 		w.shed = shed
 		w.shed_top = SHED_TOP
@@ -265,6 +265,7 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 		w.respawn_position = Vector2(640.0, 300.0)  # Under the roof.
 		w.wall_name = "STEEL"
 	w.cage = match_type == "cage"
+	w.break_ups = match_type in ["triple", "fatal4"]
 	if match_type == "rumble":
 		w.rope_break_speed = rumble_rope_break
 	var level: String = info["level"]
@@ -279,7 +280,7 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 		w.tag = "P%d" % (slot + 1)
 	if settings and not _training:
 		w.stocks = 1 if match_type == "rumble" or match_type == "gauntlet" or career else settings.stocks
-	w.infinite_stocks = match_type in ["cash", "cage", "tlc", "iron"]
+	w.infinite_stocks = match_type in ["cash", "cage", "tlc", "iron", "triple", "fatal4"]
 	_apply_look(w, info["character"])
 	if _training and i == 1:
 		# Player 2 becomes a punching bag: never moves, never runs out of stocks.
@@ -683,8 +684,8 @@ func _connect_panel(w: Wrestler, i: int) -> void:
 		(panel["stocks"] as Label).modulate = w.body_color.lightened(0.2)
 	if match_type == "tag":
 		(panel["name"] as Label).add_theme_color_override("font_color", w.body_color.lightened(0.4))
-	if match_type == "rumble":
-		(panel["stocks"] as Label).hide()
+	if match_type == "rumble" or w.stocks <= 1:
+		(panel["stocks"] as Label).hide()  # (One fall and you're done: nothing to count.)
 	_connect_hud(w, panel["percent"], panel["stocks"])
 	_connect_finisher(w, i)
 

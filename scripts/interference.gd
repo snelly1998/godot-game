@@ -16,7 +16,7 @@ extends Node
 
 ## The match types it can happen in. (Not the Rumble or the Gauntlet, where
 ## people keep coming anyway, or inside a locked cage or cell.)
-const ALLOWED := ["standard", "tag", "cash", "backstage", "tencount", "iron", "tapout", "tlc"]
+const ALLOWED := ["standard", "tag", "cash", "backstage", "tencount", "iron", "tapout", "tlc", "triple", "fatal4"]
 const DELAY := Vector2(30.0, 75.0)  ## Seconds into the fight they come out.
 const STAY := Vector2(15.0, 22.0)   ## How long they brawl before leaving.
 const LEAVE_TIME := 10.0            ## If they can't get to the exit by then, they're gone anyway.

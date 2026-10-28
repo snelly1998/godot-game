@@ -71,6 +71,7 @@ signal pulled_up                            ## Dragged a downed opponent up into
 signal ground_strike                        ## Punched someone we're holding on the mat.
 signal corner_splash                        ## Ran into someone slumped in the corner.
 signal submission_won                       ## They tapped: they lose a stock.
+signal hold_broken_up(by: Wrestler)        ## Someone else hit us off our pin or hold (break_ups).
 # ...and whoever is pinned or in the hold emits these:
 signal springboarded                        ## Jumped off the ropes.
 signal kicked_out
@@ -569,6 +570,7 @@ var _whip_depth_dir: float = 0.0       ## Whipped straight up or down the ring (
 var current_hold: String = ""          ## Which submission we're cranking (see SUBMISSIONS).
 var signature_hold: String = "camel_clutch"  ## Our own hold: neutral + heavy, and it's stronger. Set by Roster.apply().
 var rope_breaks: bool = false          ## Ropes break pins and submissions (standard and tag matches).
+var break_ups: bool = false            ## Triple Threat / Fatal 4-Way: anyone else can hit us off a pin or hold.
 var _in_corner: bool = false           ## Slumped in the turnbuckle after a whip there.
 var _corner_hold: bool = false         ## Grabbed them out of the corner: strike does a superplex.
 var _whip_corner: float = 0.0          ## Whipping toward a corner: -1 back, +1 front, 0 straight.
@@ -2906,6 +2908,13 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 		return false
 	if state == State.GRABBED and not is_throw:
 		return false
+	if break_ups and state in [State.PINNING, State.SUBMITTING, State.GROUND_HOLD] and _hold_target \
+			and attacker != _hold_target:
+		# A third wrestler breaks it up: we're off them, and we take the hit.
+		var t := _hold_target
+		_let_go(t)
+		t._down_left = 1.0
+		hold_broken_up.emit(attacker)
 	if state in [State.FINISHER, State.FINISHED, State.PINNING, State.PINNED, State.SUBMITTING, State.SUBMITTED,
 			State.GROUND_HOLD, State.GROUND_HELD]:
 		return false  # Nothing interrupts a finisher (or a pin, or a hold).
