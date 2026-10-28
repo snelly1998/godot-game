@@ -647,6 +647,14 @@ gets them out sooner. Tune it with `HOLD_TIME...`, `HOLD_..._BONUS` and
 - Kick out of a pin or reverse a submission above 120% and you're **fired
   up**: the crowd pops, you get meter, and for 6 seconds you're faster and
   hit harder.
+- **No-sells** (rare): fired up, a strike has about a one-in-three chance
+  of bouncing off you (once per comeback). You stand tall, take almost no
+  damage, and the striker reels long enough for a free hit. The Colossus and
+  Jacques do it now and then too, but only while they're still fresh (under
+  90%). The Gravedigger sometimes sits straight up after a knockdown instead.
+  15 seconds between no-sells. CPUs do all of it as well. Tune it with the
+  `NO_SELL_...` and `SIT_UP_...` constants, and `"no_sell"` / `"sits_up"` in
+  `roster.gd`.
 - Tune it with the `CORNER_...`, `WEAR_...` and `COMEBACK_...` constants,
   and the `SUBMISSIONS` table, in `wrestler.gd`.
 

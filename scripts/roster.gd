@@ -66,6 +66,7 @@ const WRESTLERS := {
 		"favorites": {"jab": 1.3, "lariat": 1.25, "headbutt": 1.2},
 		"best": "Jab, Lariat, Headbutt", "scale": 1.3, "body": 1.2,
 		"signature": "signature_knockout", "signature_name": "KNOCKOUT PUNCH", "finisher": "colossus_chokeslam",
+		"no_sell": 0.1,
 	},
 	"clover": {
 		"name": "Wee Clover", "tag": "CLOVER",
@@ -102,6 +103,7 @@ const WRESTLERS := {
 		"favorites": {"uppercut": 1.3, "throws": 1.15},
 		"best": "Uppercut, every throw", "scale": 1.14, "body": 1.08,
 		"signature": "signature_old_school", "signature_name": "OLD SCHOOL", "finisher": "tombstone_drop",
+		"sits_up": true,
 	},
 	"rex": {
 		"name": "Dandy Rex Royal", "tag": "REX",
@@ -120,6 +122,7 @@ const WRESTLERS := {
 		"favorites": {"headbutt": 1.4, "throws": 1.2},
 		"best": "Headbutt, every throw", "scale": 1.42, "body": 1.25,
 		"signature": "signature_giant_headbutt", "signature_name": "GIANT HEADBUTT", "finisher": "giant_sitdown",
+		"no_sell": 0.12,
 	},
 	"mangler": {
 		"name": "The Mangler", "tag": "MANGLER",
@@ -226,6 +229,8 @@ static func apply(w: Wrestler, id: String, alt: bool) -> void:
 	w.signature_name = d["signature_name"]
 	w.finisher = d["finisher"]
 	w.signature_hold = d.get("hold", "camel_clutch")
+	w.no_sell_chance = d.get("no_sell", 0.0)
+	w.sits_up = d.get("sits_up", false)
 
 
 ## 0..1 bars for the select screen.
