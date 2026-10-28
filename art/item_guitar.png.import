@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dgy7642ip2wml"
-path="res://.godot/imported/story_digger.png-4b0551780e6a16fd7ab5466607db45f5.ctex"
+uid="uid://bnyb4yuoxkgr5"
+path="res://.godot/imported/item_guitar.png-9d5119e265f39f97a4029edc4be91299.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/story_digger.png"
-dest_files=["res://.godot/imported/story_digger.png-4b0551780e6a16fd7ab5466607db45f5.ctex"]
+source_file="res://art/item_guitar.png"
+dest_files=["res://.godot/imported/item_guitar.png-9d5119e265f39f97a4029edc4be91299.ctex"]
 
 [params]
 

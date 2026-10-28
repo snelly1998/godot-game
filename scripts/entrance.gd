@@ -1,0 +1,515 @@
+class_name Entrance
+extends Node
+## Ring entrances before a match: the house lights go down, the music hits,
+## and each wrestler walks out from the back, climbs in and plays to the
+## crowd while the pyro goes off and their name comes up on screen.
+##
+## main.gd adds one of these and awaits run() before the 3-2-1 (only when
+## the match was started from character select, so a rematch or a test
+## goes straight to the bell). Strike / Jump / Enter skips the wrestler who's
+## coming out, Start / Esc skips the rest.
+##
+## The wrestler is walked about by hand (state FINISHED, like the victim of
+## a finisher), so nothing in the match can touch them on the way.
+
+## Entrance styles. Created wrestlers pick one in Create a Wrestler.
+##  walk    - walking speed (pixels a second); "run" runs instead
+##  dim     - how dark the house gets (0 = normal, 1 = one spotlight)
+##  pyro    - fire off every ring post when they pose
+##  sparks  - sparks raining from the rafters instead
+##  stomp   - the camera shakes with every step
+##  glass   - a crash and a white flash when the music hits
+##  flip    - flips over the top rope instead of climbing in
+##  gong    - a gong, flames on the posts, and it's dark
+const STYLES := {
+	"pyro": {"name": "Pyro", "desc": "Walks out, poses, and fire shoots off every ring post.",
+			"walk": 170.0, "dim": 0.7, "pyro": true, "poses": [["taunt", 0.9], ["flex", 1.1]]},
+	"showman": {"name": "Showman", "desc": "Struts to the ring, plays to the crowd, and gold sparks rain down.",
+			"walk": 150.0, "dim": 0.6, "sparks": true, "strut": true, "poses": [["point", 0.8], ["taunt", 0.8], ["point_up", 0.9]]},
+	"glass": {"name": "Glass Shatter", "desc": "CRASH! A flash of white, a fast stomp to the ring, then a toast.",
+			"walk": 230.0, "dim": 0.5, "glass": true, "pyro": true, "poses": [["point_up", 0.7], ["toast", 1.1]]},
+	"dark": {"name": "Lights Out", "desc": "A gong, then darkness. One slow walk in the spotlight. Flames on the posts.",
+			"walk": 115.0, "dim": 1.0, "gong": true, "poses": [["throat_slash", 1.0], ["point_up", 1.2]]},
+	"flyer": {"name": "High Flyer", "desc": "Sprints out and flips over the top rope. Sparks everywhere.",
+			"walk": 330.0, "run": true, "dim": 0.6, "flip": true, "sparks": true, "poses": [["point_up", 0.8], ["sign", 0.9]]},
+	"giant": {"name": "Giant", "desc": "Every step shakes the building. Steps over the top rope like it isn't there.",
+			"walk": 105.0, "dim": 0.7, "stomp": true, "pyro": true, "poses": [["hulk", 1.0], ["flex", 1.1]]},
+	"boss": {"name": "The Boss", "desc": "A power walk. No pyro: who do you think pays for it?",
+			"walk": 140.0, "dim": 0.35, "strut": true, "poses": [["strut", 0.6], ["point", 1.2]]},
+}
+const STYLE_ORDER := ["pyro", "showman", "glass", "dark", "flyer", "giant", "boss"]
+const PYRO_COLORS := {
+	"Fire": [255, 140, 40], "Gold": [255, 210, 70], "Red": [240, 40, 40], "Blue": [70, 140, 255],
+	"Green": [70, 230, 90], "Purple": [190, 80, 255], "Pink": [255, 100, 190], "White": [235, 240, 255],
+}
+const PYRO_ORDER := ["Fire", "Gold", "Red", "Blue", "Green", "Purple", "Pink", "White"]
+## Poses to pick from for the end of the entrance (frame names, WrestlerView).
+const POSES := {
+	"": "The style's own", "flex": "Double biceps", "taunt": "Arms up", "point": "Point", "point_up": "Point to the sky",
+	"sign": "Hand signs", "hulk": "Power up", "toast": "Toast", "throat_slash": "Throat slash", "shush": "Shhh",
+	"wave": "You can't see me", "jig": "Jig", "strut": "Strut", "present": "Show off the snake", "strum": "Guitar",
+	"claw": "The claw", "choke_lift": "Choke", "sit_up": "Sit up",
+}
+
+## The built-in wrestlers' entrances: style, pyro color and their own poses.
+const BUILTIN := {
+	"hank": {"style": "pyro", "pyro": "Gold", "poses": [["hulk", 0.8], ["taunt", 0.7], ["point", 0.9]]},
+	"duke": {"style": "showman", "pyro": "Pink", "poses": [["point", 0.7], ["sign", 1.2]]},
+	"rayo": {"style": "flyer", "pyro": "Blue", "poses": [["point_up", 0.8], ["flex", 0.8]]},
+	"boulder": {"style": "pyro", "pyro": "Fire", "poses": [["point", 0.8], ["point_up", 1.1]]},
+	"colossus": {"style": "giant", "pyro": "Fire", "poses": [["hulk", 1.0], ["choke_lift", 1.0]]},
+	"jacques": {"style": "giant", "pyro": "White", "poses": [["hulk", 1.2], ["taunt", 1.0]]},
+	"clover": {"style": "showman", "pyro": "Green", "poses": [["jig", 1.2], ["point", 0.8]]},
+	"silas": {"style": "dark", "pyro": "Green", "poses": [["present", 1.6], ["shush", 0.8]]},
+	"clint": {"style": "glass", "pyro": "Blue", "poses": [["point", 0.6], ["toast", 1.4]]},
+	"digger": {"style": "dark", "pyro": "Purple", "poses": [["sit_up", 0.9], ["throat_slash", 1.2]]},
+	"rex": {"style": "showman", "pyro": "Gold", "poses": [["strut", 0.8], ["taunt", 1.0]]},
+	"mangler": {"style": "dark", "pyro": "Fire", "poses": [["claw", 1.2], ["taunt", 0.8]]},
+	"santos": {"style": "boss", "pyro": "Gold", "poses": [["point", 0.8], ["flex", 1.0]]},
+	"hayden": {"style": "pyro", "pyro": "Pink", "poses": [["point_up", 0.9], ["taunt", 0.9]]},
+	"brent": {"style": "pyro", "pyro": "Pink", "poses": [["point", 0.8], ["flex", 0.9]]},
+	"hustle": {"style": "showman", "pyro": "Green", "poses": [["wave", 1.0], ["point_up", 0.9]]},
+	"ronan": {"style": "pyro", "pyro": "Blue", "poses": [["point_up", 0.9], ["hulk", 1.0]]},
+	"mcmann": {"style": "boss", "pyro": "Gold", "poses": [["strut", 0.7], ["point", 1.3]]},
+	"shay": {"style": "flyer", "pyro": "Red", "poses": [["jig", 1.0], ["point", 0.8]]},
+	"johnny": {"style": "showman", "pyro": "Gold", "poses": [["strum", 1.4], ["jig", 0.8]]},
+}
+
+const WALK_CYCLE_TIME := 0.9      ## Seconds per walk cycle (8 frames)...
+const RUN_CYCLE_TIME := 0.5       ## ...and run cycle (6 frames).
+const CURTAIN_X := 590.0          ## The way in from the back: this far left/right of the ring's middle...
+const CURTAIN_DEPTH := -420.0     ## ...in the back corner.
+
+var main: Node                    ## main.gd.
+var skipped_all := false
+var _skip := false                ## Skip the one coming out now.
+var _arena: Arena
+var _ring: StageBlock
+var _floor_y := 620.0
+var _audio: Node
+var _ui: CanvasLayer
+var _card: Control
+var _name_label: Label
+var _style_label: Label
+var _bio_label: Label
+var _bar: ColorRect
+var _hint: Label
+var _flash: ColorRect
+var _flames: Array[CPUParticles3D] = []
+var _curtains: Array[Node3D] = []
+var _house := 1.0                 ## The arena's house lights before we started.
+var _following: Wrestler = null   ## The camera keeps this one in shot.
+
+
+## How `id` comes to the ring: {"style", "pyro", "poses"}.
+static func entrance_of(id: String) -> Dictionary:
+	var e: Dictionary = {}
+	if id != "" and Roster.has(id):
+		e = (Roster.info(id).get("entrance", BUILTIN.get(id, {})) as Dictionary).duplicate(true)
+	var style: String = e.get("style", "pyro")
+	if not STYLES.has(style):
+		style = "pyro"
+	e["style"] = style
+	if not PYRO_COLORS.has(e.get("pyro", "")):
+		e["pyro"] = "Fire"
+	var poses: Array = e.get("poses", [])
+	if e.get("pose", "") != "":  # One pose picked in the editor: theirs, then the style's last one.
+		poses = [[e["pose"], 1.2], STYLES[style]["poses"][-1]]
+	if poses.is_empty():
+		poses = STYLES[style]["poses"]
+	e["poses"] = poses
+	return e
+
+
+func _init(match_node: Node = null) -> void:
+	main = match_node
+
+
+func _ready() -> void:
+	_arena = main.arena
+	_ring = main.ring
+	_floor_y = main.get_node("Gameplay/Floor").global_position.y
+	_audio = get_node_or_null("/root/Audio")
+	_house = _arena.house_lights
+	_build_ui()
+	_build_set()
+
+
+## Bring everyone out, one at a time. Awaits until they're all in the ring.
+func run(list: Array) -> void:
+	var rest := {}
+	for w: Wrestler in list:
+		rest[w] = {"pos": w.global_position, "depth": w.depth, "facing": w.facing, "state": w.state}
+		w.state = Wrestler.State.OUT  # Not out here yet: hidden.
+	if main.pause_menu:
+		main.pause_menu.set_process_input(false)
+	main.get_node("HUD").visible = false
+	for c in _arena.get_children():
+		if c is WrestlerView:
+			(c as WrestlerView).tag.visible = false
+	for i in list.size():
+		var w: Wrestler = list[i]
+		w.state = Wrestler.State.FINISHED
+		if not skipped_all:
+			await _bring_out(w, i, rest[w])
+		_restore(w, rest[w])
+	_finish()
+
+
+func _restore(w: Wrestler, r: Dictionary) -> void:
+	w.pose_override = ""
+	w.carry_rotation = 0.0
+	w.global_position = r["pos"]
+	w.depth = r["depth"]
+	w.facing = r["facing"]
+	w.velocity = Vector2.ZERO
+	w.depth_velocity = 0.0
+	w.state = r["state"]
+
+
+func _finish() -> void:
+	_arena.lights_up()
+	_arena.camera.shot = {}
+	create_tween().tween_property(_arena, "house_lights", _house, 0.6)
+	for f in _flames:
+		f.emitting = false
+	if _audio:
+		_audio.stop_music()
+	if main.pause_menu:
+		main.pause_menu.set_process_input(true)
+	main.get_node("HUD").visible = true
+	for c in _arena.get_children():
+		if c is WrestlerView:
+			(c as WrestlerView).tag.visible = true
+	_ui.queue_free()
+	for c in _curtains:
+		c.queue_free()
+	queue_free()
+
+
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed("menu") or event.is_action_pressed("ui_cancel"):
+		_skip = true
+		skipped_all = true
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_accept") or event.is_action_pressed("p1_attack") or event.is_action_pressed("p1_jump") \
+			or event.is_action_pressed("p2_attack") or event.is_action_pressed("p2_jump"):
+		_skip = true
+		get_viewport().set_input_as_handled()
+
+
+## Skip the one coming out (or, with `all`, everyone left). For tests too.
+func skip(all := false) -> void:
+	_skip = true
+	skipped_all = skipped_all or all
+
+
+# ------------------------------------------------------------ one entrance
+
+func _bring_out(w: Wrestler, i: int, r: Dictionary) -> void:
+	_skip = false
+	var id := w.character
+	var e := entrance_of(id)
+	var style: Dictionary = STYLES[e["style"]]
+	var pyro := _pyro_color(e["pyro"])
+	var side := -1.0 if i % 2 == 0 else 1.0   # Player 1 (and 3) from the left, 2 (and 4) from the right.
+	var info := Roster.info(id) if id != "" and Roster.has(id) else {"name": w.tag, "bio": ""}
+	var to_apron: bool = r["state"] == Wrestler.State.APRON
+
+	# Where they walk: out from the back, round to the ring, in, and to their spot.
+	var mid_x := _ring.global_position.x
+	var half := _ring.width / 2.0
+	var start := Vector3(mid_x + side * CURTAIN_X, _floor_y, CURTAIN_DEPTH)
+	var spot_depth := clampf(r["depth"], -_ring.depth / 2.0 + 40.0, _ring.depth / 2.0 - 40.0)
+	# Down the side, by the barricade (round the announce table), then over to the ring.
+	var aisle := Vector3(mid_x + side * (CURTAIN_X - 15.0), _floor_y, clampf(spot_depth + 60.0, -20.0, 250.0))
+	var ringside := Vector3(mid_x + side * (half + 36.0), _floor_y, spot_depth)
+	var apron := Vector3(mid_x + side * (half + 4.0), _ring.global_position.y, spot_depth)
+	var inside := Vector3(mid_x + side * (half - 60.0), _ring.global_position.y, spot_depth)
+	var spot := Vector3(r["pos"].x, _ring.global_position.y, r["depth"])
+	_place(w, start, -int(side))
+
+	# Lights down, music up, name on screen.
+	_arena.spotlight_on(Arena.to_3d(Vector2(start.x, start.y), start.z), 1.0)
+	create_tween().tween_property(_arena, "house_lights", _house * (1.0 - 0.7 * float(style["dim"])), 0.5)
+	_show_card(info, e, pyro)
+	_follow(w, 4.2, true)
+	if _audio:
+		_audio.play_music(Roster.theme(id) if id != "" else "theme_menu", 0.0)
+		_audio.crowd("pop", -4.0)
+	if style.get("gong"):
+		if _audio:
+			_audio.play("gong")
+		for f in _flames:
+			_tint_flame(f, pyro)
+		await _wait(1.0)
+	if style.get("glass"):
+		if _audio:
+			_audio.play("shield_break")
+			_audio.play("table_break", null, -4.0)
+		_flash.color.a = 0.9
+		create_tween().tween_property(_flash, "color:a", 0.0, 0.5)
+		_arena.camera.add_shake(0.5)
+		await _wait(0.5)
+	await _wait(0.4)
+
+	# Out from the back and down to the ring.
+	var speed: float = style["walk"]
+	await _walk(w, start, aisle, speed, style)
+	await _walk(w, aisle, ringside, speed, style)
+	if to_apron:
+		_card_out()
+		return
+	if style.get("flip"):
+		await _arc(w, ringside, inside, 150.0, 0.7, ["crouch", "tuck", "fall"], -side)
+	elif style.get("stomp"):
+		await _arc(w, ringside, apron, 30.0, 0.35, ["crouch", "rise", "crouch"])
+		await _arc(w, apron, inside, 40.0, 0.4, ["stomp", "stomp", "idle"])  # Just steps over.
+	else:
+		await _arc(w, ringside, apron, 30.0, 0.35, ["crouch", "rise", "crouch"])
+		await _arc(w, apron, inside, 70.0, 0.45, ["rise", "apex", "crouch"])
+	if _skip:
+		_card_out()
+		return
+	if _audio:
+		_audio.play("land_1", Vector2(inside.x, inside.y))
+	await _walk(w, inside, spot, speed * 0.8, style)
+
+	# Play to the crowd.
+	w.facing = int(signf(mid_x - w.global_position.x)) if absf(mid_x - w.global_position.x) > 1.0 else int(-side)
+	_arena.camera.shot = {"focus": (_at(w) + Arena.to_3d(_ring.global_position, 0.0)) / 2.0 + Vector3(0, 0.5, 0),
+			"distance": 6.2, "tilt": 0.3, "speed": 2.5}
+	_following = null  # Hold the shot: the posts are in it, for the pyro.
+	_celebrate(w, style, pyro)
+	for p in e["poses"]:
+		if _skip:
+			break
+		w.pose_override = p[0]
+		await _wait(float(p[1]))
+	w.pose_override = "idle"
+	await _wait(0.35)
+	_card_out()
+
+
+func _place(w: Wrestler, at: Vector3, facing: int) -> void:
+	w.global_position = Vector2(at.x, at.y)
+	w.depth = at.z
+	w.facing = facing
+	w.velocity = Vector2.ZERO
+	w.carry_rotation = 0.0
+	w.pose_override = "idle"
+
+
+## Walk (or run) in a straight line, animating the walk cycle.
+func _walk(w: Wrestler, from: Vector3, to: Vector3, speed: float, style: Dictionary) -> void:
+	var run: bool = style.get("run", false)
+	var cycle := RUN_CYCLE_TIME if run else WALK_CYCLE_TIME
+	var frames := 6 if run else 8
+	var length := Vector2(to.x - from.x, to.z - from.z).length()
+	var seconds := length / maxf(speed, 1.0)
+	if absf(to.x - from.x) > 1.0:
+		w.facing = int(signf(to.x - from.x))
+	var t := 0.0
+	var last_step := -1
+	while t < seconds and not _skip and is_inside_tree():
+		var k := t / seconds
+		w.global_position = Vector2(lerpf(from.x, to.x, k), lerpf(from.y, to.y, k))
+		w.depth = lerpf(from.z, to.z, k)
+		var f := int(fposmod(t / cycle, 1.0) * frames)
+		if style.get("strut") and f % 4 == 1:
+			w.pose_override = "strut"   # A swagger in every step.
+		else:
+			w.pose_override = ("run_%d" if run else "walk_%d") % f
+		if f % 4 == 0 and f != last_step:   # A foot comes down.
+			if style.get("stomp"):
+				_arena.camera.add_shake(0.22)
+				if _audio:
+					_audio.play("slam_small_1", w.global_position, -6.0)
+			elif _audio:
+				_audio.play("step_1", w.global_position, -10.0)
+		last_step = f
+		_keep_spotlight(w)
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	w.global_position = Vector2(to.x, to.y)
+	w.depth = to.z
+	w.pose_override = "idle"
+
+
+## A hop (onto the apron, over the ropes): an arc `height` pixels high.
+## `spin` turns them over (a flip) that way.
+func _arc(w: Wrestler, from: Vector3, to: Vector3, height: float, seconds: float, poses: Array, spin := 0.0) -> void:
+	var t := 0.0
+	if absf(to.x - from.x) > 1.0:
+		w.facing = int(signf(to.x - from.x))
+	if _audio:
+		_audio.play("jump", w.global_position, -6.0)
+	while t < seconds and not _skip and is_inside_tree():
+		var k := t / seconds
+		var y := lerpf(from.y, to.y, sqrt(k) if to.y < from.y else k) - height * 4.0 * k * (1.0 - k)  # Up fast, a little float.
+		w.global_position = Vector2(lerpf(from.x, to.x, k), y)
+		w.depth = lerpf(from.z, to.z, k)
+		w.pose_override = poses[mini(int(k * poses.size()), poses.size() - 1)]
+		w.carry_rotation = spin * TAU * smoothstep(0.15, 0.85, k) if spin != 0.0 else 0.0
+		_keep_spotlight(w)
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	w.carry_rotation = 0.0
+	w.global_position = Vector2(to.x, to.y)
+	w.depth = to.z
+	w.pose_override = "idle"
+
+
+## The pyro, the sparks, the crowd.
+func _celebrate(w: Wrestler, style: Dictionary, pyro: Color) -> void:
+	_arena.cheer()
+	_arena.spotlight_on(_at(w), 2.5)  # Camera flashes all round the arena.
+	if _audio:
+		_audio.crowd("cheer")
+	if style.get("pyro") or style.get("gong"):
+		for f in _flames:
+			_tint_flame(f, pyro)
+			f.restart()
+			f.emitting = true
+			var glow: OmniLight3D = f.get_node("Glow")
+			glow.light_color = pyro
+			var tween := glow.create_tween()
+			tween.tween_property(glow, "light_energy", 3.0, 0.1)
+			tween.tween_property(glow, "light_energy", 0.0, 1.0)
+		if _audio:
+			_audio.play("whoosh_heavy_1", null, -2.0)
+			_audio.play("slam_1", null, -8.0)
+		_arena.camera.add_shake(0.35)
+		get_tree().create_timer(0.9).timeout.connect(func():
+			for f in _flames:
+				if is_instance_valid(f):
+					f.emitting = false)
+	if style.get("sparks") or style.get("pyro"):
+		for k in 6:
+			var where := _at(w) + Vector3(randf_range(-3.0, 3.0), randf_range(2.5, 3.5), randf_range(-1.5, 0.5))
+			get_tree().create_timer(k * 0.12).timeout.connect(func():
+				if is_instance_valid(_arena):
+					_arena.fx._sparks(where, 14, 0, pyro, 3.5)
+					_arena.fx._flash(where, 0.8, pyro, 0.2))
+
+
+func _keep_spotlight(w: Wrestler) -> void:
+	var p := _at(w)
+	_arena.spotlight.position = Vector3(p.x, 7.0, p.z + 1.5)
+	_arena._flash_left = maxf(_arena._flash_left, 0.3)
+
+
+func _follow(w: Wrestler, distance: float, cut: bool) -> void:
+	var shot := {"focus": _at(w) + Vector3(0, 0.3, 0), "distance": distance, "tilt": 0.28, "speed": 3.0}
+	if cut:
+		shot["cut"] = true
+	_arena.camera.shot = shot
+	_following = w
+
+
+func _process(_delta: float) -> void:
+	if _following and is_instance_valid(_following) and not _arena.camera.shot.is_empty():
+		_arena.camera.shot["focus"] = _at(_following) + Vector3(0, 0.3, 0)
+
+
+func _at(w: Wrestler) -> Vector3:
+	return Arena.to_3d(w.global_position, w.depth)
+
+
+func _wait(seconds: float) -> void:
+	var left := seconds
+	while left > 0.0 and not _skip and is_inside_tree():
+		await get_tree().process_frame
+		left -= get_process_delta_time()
+
+
+func _pyro_color(name: String) -> Color:
+	var c: Array = PYRO_COLORS.get(name, PYRO_COLORS["Fire"])
+	return Color8(c[0], c[1], c[2])
+
+
+func _tint_flame(f: CPUParticles3D, c: Color) -> void:
+	var ramp := Gradient.new()
+	ramp.set_color(0, c.lerp(Color.WHITE, 0.6))
+	ramp.set_color(1, Color(c.r * 0.8, c.g * 0.3, c.b * 0.3, 0.0))
+	ramp.add_point(0.4, c)
+	f.color_ramp = ramp
+
+
+# ------------------------------------------------------------ the set and the screen
+
+## A jet of fire on every ring post, and a curtain at each way in.
+func _build_set() -> void:
+	if _ring:
+		var top := _ring.global_position.y - 120.0
+		for x in [_ring.rope_left(), _ring.rope_right()]:
+			for z in [_ring.rope_back(), _ring.rope_front()]:
+				_flames.append(StorySets.flame(_arena, Arena.to_3d(Vector2(x, top), z)))
+	var mid_x := _ring.global_position.x if _ring else 640.0
+	for side in [-1.0, 1.0]:
+		var root := Node3D.new()
+		root.position = Arena.to_3d(Vector2(mid_x + side * (CURTAIN_X + 25.0), _floor_y), CURTAIN_DEPTH - 30.0)
+		_arena.add_child(root)
+		_curtains.append(root)
+		# A black curtain in a lit frame, like the way out to the ring.
+		StorySets.box(root, Vector3(0.12, 2.6, 1.6), Vector3(0, 1.3, 0), Color(0.05, 0.05, 0.07))
+		StorySets.box(root, Vector3(0.18, 0.14, 1.8), Vector3(0, 2.65, 0), Color(0.9, 0.8, 0.5), 2.0)
+		for z in [-0.85, 0.85]:
+			StorySets.box(root, Vector3(0.18, 2.7, 0.1), Vector3(0, 1.35, z), Color(0.9, 0.8, 0.5), 2.0)
+
+
+func _build_ui() -> void:
+	_ui = CanvasLayer.new()
+	_ui.layer = 5
+	add_child(_ui)
+	_flash = ColorRect.new()
+	_flash.color = Color(1, 1, 1, 0)
+	_flash.size = Vector2(1280, 720)
+	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui.add_child(_flash)
+	_card = Control.new()
+	_card.position = Vector2(-700, 520)
+	_ui.add_child(_card)
+	var back := ColorRect.new()
+	back.color = Color(0, 0, 0, 0.72)
+	back.size = Vector2(640, 130)
+	_card.add_child(back)
+	_bar = ColorRect.new()
+	_bar.size = Vector2(10, 130)
+	_card.add_child(_bar)
+	_style_label = _label(18, Vector2(28, 10))
+	_name_label = _label(48, Vector2(28, 30))
+	_bio_label = _label(17, Vector2(28, 92))
+	_bio_label.modulate = Color(1, 1, 1, 0.8)
+	_bio_label.size = Vector2(600, 30)
+	_bio_label.clip_text = true
+	_hint = Label.new()
+	_hint.text = "Strike / Jump: skip    Start: skip all"
+	_hint.add_theme_font_size_override("font_size", 16)
+	_hint.modulate = Color(1, 1, 1, 0.55)
+	_hint.position = Vector2(960, 20)
+	_ui.add_child(_hint)
+
+
+func _label(font_size: int, pos: Vector2) -> Label:
+	var l := Label.new()
+	l.position = pos
+	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_color_override("font_outline_color", Color.BLACK)
+	l.add_theme_constant_override("outline_size", 8)
+	_card.add_child(l)
+	return l
+
+
+func _show_card(info: Dictionary, e: Dictionary, color: Color) -> void:
+	_name_label.text = str(info.get("name", "")).to_upper()
+	_bio_label.text = str(info.get("bio", ""))
+	_style_label.text = "MAKING THEIR WAY TO THE RING..."
+	_style_label.add_theme_color_override("font_color", color)
+	_bar.color = color
+	var tween := create_tween()
+	tween.tween_property(_card, "position:x", 40.0, 0.35).from(-700.0).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _card_out() -> void:
+	create_tween().tween_property(_card, "position:x", -700.0, 0.25)

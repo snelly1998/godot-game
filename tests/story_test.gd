@@ -133,6 +133,8 @@ func _init() -> void:
 	await start_story()
 	story.skip()
 	await until(func(): return story.phase == StoryMode.Phase.FIGHT, 5.0)
+	check(story.hero.stocks == 1, "Story fights are one stock (%d)" % story.hero.stocks)
+	story.hero.stocks = 3  # one stock by default; give a spare to test losing one
 	knock_out(story.hero)
 	story.hero.percent = 160.0
 	await until(func(): return story.hero.stocks == 2, 3.0)

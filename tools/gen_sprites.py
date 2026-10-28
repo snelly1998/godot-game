@@ -1,7 +1,7 @@
 # Optional: regenerate the placeholder art. Needs Python 3 + Pillow (pip install pillow).
 # Run from the project folder:  python3 tools/gen_sprites.py art
 # Generates placeholder pixel-art sprite sheets for the wrestlers + a crowd strip.
-import sys, math, random
+import sys, math, random, json
 from PIL import Image
 OUT = sys.argv[1]
 S = 48
@@ -459,7 +459,9 @@ def draw(pose, trunks, boots, mask, look=None):
             disc(img, a[0] + (b[0] - a[0]) * 0.75, a[1] + (b[1] - a[1]) * 0.75, 2.2, look["cuffs"])
     return outline(img)
 
+LOOKS = {}  # Every sheet's colors and look, saved to looks.json for the in-game wrestler maker.
 def sheet(name, trunks, boots, mask=None, look=None):
+    LOOKS[name] = {"trunks": trunks, "boots": boots, "mask": mask, "look": look or {}}
     out = Image.new("RGBA", (S * len(POSES), S), (0, 0, 0, 0))
     for i, (_, pose) in enumerate(POSES):
         out.paste(draw(pose, trunks, boots, mask, look), (i * S, 0))
@@ -558,6 +560,13 @@ JOHNNY = {"skin": (234, 180, 140, 255), "skin_d": (190, 134, 98, 255), "hair": "
 sheet("johnny_a", (240, 238, 230, 255), (30, 30, 36, 255), look=JOHNNY)
 sheet("johnny_b", (40, 40, 48, 255), (240, 238, 230, 255), look=dict(JOHNNY, jacket=(40, 40, 48, 255), guitar=(240, 200, 60, 255)))
 print("poses:", ", ".join(f"{i}={n}" for i, (n, _) in enumerate(POSES)))
+# The poses and looks as data: scripts/sprite_maker.gd draws sheets in the game
+# from these (Create a Wrestler), with the same drawing code as above.
+with open(f"{OUT}/poses.json", "w") as f:
+    json.dump({"size": S, "skin": SKIN, "skin_d": SKIN_D, "hair": HAIR, "outline": OUTLINE,
+               "poses": [[n, p] for n, p in POSES]}, f, separators=(",", ":"))
+with open(f"{OUT}/looks.json", "w") as f:
+    json.dump(LOOKS, f, indent=1)
 
 # Crowd: a strip of little pixel fans (heads and shoulders).
 random.seed(7)

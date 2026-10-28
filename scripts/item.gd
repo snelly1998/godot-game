@@ -21,14 +21,16 @@ extends Node2D
 ##  Extinguisher  - a heavy swing, and heavy sprays a cloud that leaves
 ##                  whoever's in front of you dazed.
 ##
-## The Hardcore Gun Match (story mode) has one more:
+## Story mode has two more. Jukebox Johnny's acoustic guitar:
+##  Guitar        - one almighty swing, and it smashes to pieces.
+## And the Hardcore Gun Match's:
 ##  Pistol        - picked up like a chair, but it starts empty. Hold grab
 ##                  (standing still) for GUN_LOAD_TIME to load it, then strike
 ##                  fires it (Wrestler.gun_fired; story mode decides who's hit).
 ##                  Unloaded, strike is a pistol-whip. Drop it, or get hit,
 ##                  before it's loaded and the loading starts over.
 
-enum Kind { CHAIR, TABLE, LADDER, TURNBUCKLE, PIPE, KENDO, TRASH_CAN, EXTINGUISHER, GUN }  ## Turnbuckles are the ring's corners: always there, never drawn.
+enum Kind { CHAIR, TABLE, LADDER, TURNBUCKLE, PIPE, KENDO, TRASH_CAN, EXTINGUISHER, GUN, GUITAR }  ## Turnbuckles are the ring's corners: always there, never drawn.
 enum Mode { FALLING, RESTING, CARRIED, THROWN, BROKEN, TOPPLING }
 
 signal toppled                         ## A ladder hit the mat.
@@ -37,7 +39,8 @@ signal toppled                         ## A ladder hit the mat.
 ## A folding chair, a full-size wrestling table, and an A-frame ladder well over a wrestler's height.
 const SIZES := {Kind.CHAIR: Vector2(55, 55), Kind.TABLE: Vector2(150, 58), Kind.LADDER: Vector2(130, 240),
 		Kind.TURNBUCKLE: Vector2(20, 110), Kind.PIPE: Vector2(80, 10), Kind.KENDO: Vector2(100, 10),
-		Kind.TRASH_CAN: Vector2(40, 50), Kind.EXTINGUISHER: Vector2(24, 55), Kind.GUN: Vector2(24, 12)}
+		Kind.TRASH_CAN: Vector2(40, 50), Kind.EXTINGUISHER: Vector2(24, 55), Kind.GUN: Vector2(24, 12),
+		Kind.GUITAR: Vector2(90, 28)}
 ## Everything you can pick up and swing. "swing" changes the chair shot's
 ## damage and knockback (Wrestler.MOVES["chair_shot"], same swing and timing);
 ## "hits" is how many shots it takes to wreck it.
@@ -53,6 +56,8 @@ const WEAPONS := {
 		"swing": {"damage": 14.0, "base_knockback": 330.0, "knockback_growth": 7.0}},
 	Kind.GUN: {"name": "PISTOL", "hits": 999,
 		"swing": {"damage": 7.0, "base_knockback": 240.0, "knockback_growth": 4.5}},
+	Kind.GUITAR: {"name": "GUITAR", "hits": 1,
+		"swing": {"damage": 18.0, "base_knockback": 400.0, "knockback_growth": 8.0}},
 }
 const SPRAY_RANGE := 170.0             ## The extinguisher's cloud reaches this far in front...
 const SPRAY_DAZE := 1.4                ## ...and leaves you seeing nothing for this long.

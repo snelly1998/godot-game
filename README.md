@@ -46,8 +46,10 @@ Press **Esc** or **P** (or **Start** / **Back** on a controller) during a match 
 ## Story mode
 Wrestling is real in here: the story never winks at the camera.
 
-Pick a chapter from **Story** on the title screen. It's meant to be funny:
-over-the-top promos, and the language isn't family-friendly.
+Pick a chapter from **Story** on the title screen. The story is called
+**Road to Rasslemadness**: 22 chapters, one fight against each wrestler on the
+roster, and a finale against all of them at once. Over-the-top promos, and the
+language isn't family-friendly. Every cut-scene runs under a minute.
 
 **Chapter 1: Ambushed.** Cole Carter, a babyface on the rise, leaves the arena
 after a big main-event win, and the Wrecking Crew (Hurricane Hank and five more
@@ -75,6 +77,48 @@ coffin's still sitting at ringside. Win, hold the belt up... and the lights go
 out, fire shoots off the turnbuckles, a gong sounds, and the Gravedigger sits up
 in the coffin holding a Cash Grab briefcase.
 
+**Chapter 4: Rest in Pieces.** The Gravedigger cashes in on a hurt Cole. Pin
+him once and he sits straight up: you have to put him down twice. McMann opens
+a binder labelled THE GAUNTLET.
+
+**Act 2, McMann's Gauntlet (chapters 5 to 13).** Every week, someone worse:
+- **5, Wee Problem:** Wee Clover hides under the ring and pops out somewhere else.
+- **6, The Big Turn:** a tag match with the Colossus as your partner. When you go
+  for the winning pin he breaks it up, turns on you, and it's you vs. him.
+- **7, Snake Eyes:** Silas the Serpent, with a snake bag at ringside. Wee Clover
+  trips you from under the ring.
+- **8, Robes and Regrets:** Dandy Rex Royal cheats (fast pins, eye gouges). Jacques
+  and the Colossus run in, and Brent Hartley makes the save with a chair.
+- **9, The Bodyslam Challenge:** Over the Top tag team, you and Brent vs. Jacques
+  and the Colossus.
+- **10, Sock It to Me:** Hell in a Cell (Satan's Shed) vs. the Mangler, two falls.
+- **11, Hey, Yo, Ladder:** Santos and Jukebox Johnny jump you in the locker room,
+  then a Cash Grab ladder match. Johnny runs in with a guitar.
+- **12, One Hit Wonder:** tag team with Brent vs. Johnny and Santos. Johnny pulls
+  an acoustic guitar from under the ring (a weapon that breaks on the first hit).
+- **13, Back Alley Beer Bash:** a street fight with Ice Cold Clint in the chapter 1
+  alley. He drives in on a beer truck and hoses McMann down.
+
+**Act 3, The Road (chapters 14 to 21).**
+- **14, Heartbreak Kid Gloves:** tag team with Brent vs. Heartthrob Hayden and Rex.
+  When you reach for the tag, Brent walks out, and it's 2 on 1.
+- **15, Rulebook:** a submission match vs. Brent. Pins don't count.
+- **16, Lightning in a Cage:** a steel cage. The ref locked in with you is El Rayo.
+- **17, Lights, Camera, Boulder:** a Backstage Brawl on the Boulder's movie set.
+  Dazzlin' Duke elbow drops you off a crate.
+- **18, Dazzled:** Duke jumps you in the parking lot, then a Hardcore match.
+- **19, Acknowledge Me:** Ronan the Ruler and his two cousins, 1 vs. 3. Pin Ronan
+  to win. Shay McMann hits you with a chair after the bell.
+- **20, Hostile Takeover:** a Cash Grab vs. Shay for 51% of the company. The
+  cousins come out to hold the ladder.
+- **21, You're Fired:** a Backstage Brawl through Mr. McMann's office. Security
+  piles in.
+
+**Chapter 22: Rasslemadness Royale.** Over the Top with all 21 entrants: Cole is
+#1, the Wrecking Crew come in together, and Hurricane Hank is last, out of the
+coffin. Up to six are in the ring at once; when someone's thrown out, the next
+one comes out from the floor.
+
 - The cut-scenes are played in the engine with the same sprites, camera and
   letterbox bars as the finishers. **Enter / A / Strike** moves the dialogue on
   (it moves on by itself too), and **Esc / Start** skips the whole scene.
@@ -91,7 +135,11 @@ in the coffin holding a Cash Grab briefcase.
   move a wrestler, `_puppet()` / `_walk_puppet()` for someone who's only in
   the cut-scenes, `_shot()` for the camera, `_wait()` for a pause, `_tv_on()`
   for watching it on TV. Every one of them already handles being skipped. Add
-  the new script to `StoryMode.CHAPTERS`.
+  the new script to `StoryMode.CHAPTERS` and its name to `CHAPTER_NAMES`.
+- Chapters 4 on extend `scripts/story_bout.gd` (`StoryBout`), which runs one
+  match: `cast_list()` says who's in it, `falls_to_win` / `falls_to_lose` how
+  it ends, `_twist(condition, scene, required)` plays a scene mid-match (a
+  run-in, a turn), and `_intro()` / `_outro()` are the cut-scenes either side.
 
 ## Match types
 On the Vs screen, **Match** picks the kind of match. Players 3 and 4 are
@@ -152,7 +200,7 @@ always CPUs (there are two sets of controls), and can be switched **Off**.
   fight, pin and submit like anywhere else, but: knock someone **off the
   roof** and they fall to the floor outside for **22%** (walk off on purpose
   and it's only 6%, plus the commentators laughing at you). **Slam** someone
-  on the roof once they're at **70%** or more and they go **through it**,
+  on the roof once they're at **105%** or more and they go **through it**,
   down into the ring, leaving a hole anyone can drop through. Before the bell
   you get a "previously on..." from the commentary team, Gord and Dennis,
   explaining (badly) why these two hate each other, and they keep talking
@@ -194,14 +242,68 @@ If both players pick the same wrestler, Player 2 wears the other colors.
 All original parody characters, loosely inspired by wrestling legends.
 Their "best at" moves do extra damage. The stats live in `scripts/roster.gd`.
 
+Wrestlers you make in **Create a Wrestler** show up after these (a third row,
+or longer rows, once there are enough of them).
+
+## Create a Wrestler
+**Create a Wrestler** on the main menu makes your own wrestler, or edits
+anyone on the roster. Pick who at the top (**New wrestler**, then the ones
+you've made, then the 20 built-ins), then go through the tabs:
+
+- **Look:** name, the short name over their head, a catchphrase, skin, hair
+  and hair color, beard and/or mustache, the Eyebrow. **Random name** and
+  **Random look** if you're stuck.
+- **Gear:** a luchador mask or a cowboy hat (with a trim), glasses, trunks,
+  long pants or a suit and tie, boots, wrist tape, and a prop that shows up
+  in their poses: beer cans, a snake, a sock puppet or a guitar.
+- **Body:** size (Tiny to Giant: how big they look, their hurtbox, weight and
+  speed), build, and 10 points to spend on Power, Speed and Air (5 in Air
+  gives a triple jump).
+- **Moves:** their three best moves (extra damage, like the built-ins), the
+  signature move and its name, and the finisher: any of the 20.
+- **Entrance:** their music (any wrestler's theme), the entrance style, the
+  pyro color and the pose they hit in the ring.
+
+The wrestler on the left is drawn live from your choices. Every row is a
+button: press it, or **left/right** on it. **Shield/Grab** flip tabs, **Esc**
+goes back. **Save** puts them on the character select screen. Editing a
+built-in keeps only what you changed (untouched stats stay exactly the same,
+and an untouched look keeps the original art); **Reset to original** throws
+the edits away. **Delete** removes one you made (press it twice).
+
+Everything is saved in `user://wrestlers.json` (in Godot's user data folder),
+and their drawn sprite sheets are cached in `user://sheets/`. The sprites are
+drawn in the game by `scripts/sprite_maker.gd`, the same drawing code as
+`tools/gen_sprites.py` (which also writes the poses and the built-in looks to
+`art/poses.json` and `art/looks.json` for it). Made-up wrestlers don't have
+an announcer voice for their name.
+
+## Entrances
+Before a match from character select, everyone makes their entrance: the
+house lights go down, their music hits, their name comes up, and they walk
+out from the back, climb in (or flip over the top rope, or step over it if
+they're a giant) and play to the crowd while the pyro goes off. Each built-in
+wrestler has their own (the Gravedigger's gong and darkness, Clint's glass
+shatter and toast, El Rayo's flip, the Colossus shaking the building, the
+boss's cheap power walk...). **Strike/Jump** skips the one coming out,
+**Start/Esc** skips the rest. Turn them off with **Entrances** on the Vs
+screen. A rematch goes straight to the bell, and the Backstage Brawl (no
+ring) and Training have none.
+
+Styles are in `Entrance.STYLES` (`scripts/entrance.gd`), and who does what
+in `Entrance.BUILTIN`.
+
 ## How you win
-- Hits raise your **damage %**. The higher it is, the further you fly.
+- Hits raise your **damage %**. The higher it is, the further you fly, the
+  longer you stay down and the harder it is to kick out. Wrestlers are tough:
+  150% hits like 100% does in Smash (`Wrestler.TOUGHNESS`).
 - Nobody gets thrown out of the arena: there are **barricades** all the way
   round the ringside floor, and the roof stops you going up. A big launch
   slams you into the barricade (or the wall backstage) and hurts, then you
   bounce off. Nothing knocks you out.
 - The only way to lose a **stock** is a **pinfall** (a 3-count) or a
-  **submission** (they tap). Everyone starts with 3 stocks.
+  **submission** (they tap). Matches are one stock by default (one fall, like a
+  real match); the Vs screen can set up to 5.
 - Last wrestler with stocks left wins. Press **R** (or Enter / Start) to play again.
 
 ## Controls
@@ -461,7 +563,7 @@ Both work on an opponent who is down on the mat after a knockdown.
 
 ## Wear and comebacks
 - The more damage you've taken, the slower you walk (down to 80% at 150%).
-- Kick out of a pin or reverse a submission above 80% and you're **fired
+- Kick out of a pin or reverse a submission above 120% and you're **fired
   up**: the crowd pops, you get meter, and for 6 seconds you're faster and
   hit harder.
 - Tune it with the `CORNER_...`, `WEAR_...` and `COMEBACK_...` constants,
@@ -476,7 +578,7 @@ lands without jumping or attacking first.
 - **Mash any button** to get up sooner.
 - While someone is down, only **low attacks** reach them: the **stomp**,
   **elbow drop**, **leg drop**, dropkick or spear. Jabs and lariats go right over them.
-- Getting up gives a moment of safety, but at **100% or more** you get up
+- Getting up gives a moment of safety, but at **150% or more** you get up
   **groggy** (dizzy) for almost a second.
 
 All the numbers are the `DOWN_TIME...`, `SLAM_BOUNCE...` and `DIZZY...`
@@ -554,11 +656,19 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `scenes/wrestler_view.tscn` + `scripts/wrestler_view.gd` | One wrestler's pixel sprite, shadow, shield bubble and name tag. Picks the sprite frame from what the wrestler is doing. |
 | `scripts/story.gd` | Story mode's shared tools: dialogue box, camera shots, skipping, puppets, the TV overlay, the belt, the gunshot, end cards. |
 | `scripts/story_chapter_1.gd` / `_2.gd` / `_3.gd` | The chapters: the street ambush and the gang's "two at a time" fighting; the hospital, the Hardcore Gun Match (and Hank's CPU going for the gun) and the coffin; the vacant title and the Gravedigger. |
-| `scripts/story_puppet.gd` / `scripts/story_sets.gd` | Cut-scene-only characters (a sprite that poses and walks), and the hospital room, the coffin and the turnbuckle flames. |
+| `scripts/story_bout.gd` | `StoryBout`, the base for chapters 4 to 22: the cast, falls, mid-match twists and run-ins, ringside entrances. |
+| `scripts/story_chapter_4.gd` to `_22.gd` | The rest of Road to Rasslemadness (see Story mode above). Chapter 22 re-dresses seven bodies as 21 Royale entrants. |
+| `scripts/story_puppet.gd` / `scripts/story_sets.gd` | Cut-scene-only characters (a sprite that poses and walks), and the sets: hospital room, office, locker room, parking lot, coffin, turnbuckle flames, beer truck, stretcher, confetti, movie set. |
 | `scripts/street_set.gd` | The story's night street: shop fronts, a parked car, streetlamps, the wall and the fence. |
 | `tools/gen_story.py` + `tools/audio/story_sfx.py` | Draw the story's sprites (Cole, the Wrecking Crew, the boss, the ref, Big Jon Hustle, the Gravedigger, the belt, the mic, the pistol), and make the gunshot and the gong. |
 | `tests/story_test.gd` / `tests/story_chapters_test.gd` / `tests/story_showcase.gd` | Test chapter 1, and chapters 2 and 3 (the scenes, loading and firing the gun, the CPU going for it, the title match, losing and trying again), and record a clip of any chapter. |
+| `tests/story_road_test.gd` / `tests/story_timing.gd` | Play chapters 4 to 22 through (opening, the match, every twist, the ending, losing and trying again), and time every cut-scene in chapters 1 to 3 (none over a minute). Pass chapter numbers to `story_road_test.gd` to run only those. |
 | `scripts/ring_camera.gd` | Follows both wrestlers, zooms out when they're apart, shakes on big hits. |
+| `scenes/creator.tscn` + `scripts/creator.gd` | Create a Wrestler: the editor screen, its options (colors, sizes, stat points) and saving. |
+| `scripts/roster.gd` | The built-in wrestlers, plus loading and saving made-up and edited ones (`Roster.info()`, `Roster.ids()`, `Roster.sheet()`). |
+| `scripts/sprite_maker.gd` | Draws a full sprite sheet from a look, in the game (the same drawing as `tools/gen_sprites.py`). |
+| `scripts/entrance.gd` | Ring entrances: the walk-out, music, lights, pyro and the name card. |
+| `tests/creator_test.gd` / `tests/entrance_test.gd` / `tests/creator_showcase.gd` | Test Create a Wrestler (drawing, saving, character select, editing and resetting a built-in) and the entrances (skipping, tag team, rematches), and record a clip of both. |
 | `art/` | Placeholder sprite sheets and crowd. See `art/README.txt` to swap in your own pixel art. |
 | `tools/gen_sprites.py` | The Python script that drew the placeholder art (optional). |
 | `tools/gen_weapons.py` | Draws the backstage weapon sprites (pipe, kendo stick, trash can, extinguisher). |
@@ -633,6 +743,10 @@ godot --headless --fixed-fps 60 -s tests/match_types_test.gd
 godot --headless --fixed-fps 60 -s tests/arena_test.gd
 godot --headless --fixed-fps 60 -s tests/story_test.gd
 godot --headless --fixed-fps 60 -s tests/story_chapters_test.gd
+godot --headless --fixed-fps 60 -s tests/story_timing.gd
+godot --headless --fixed-fps 60 -s tests/story_road_test.gd
+godot --headless -s tests/creator_test.gd
+godot --headless --fixed-fps 60 -s tests/entrance_test.gd
 ```
 
 It plays through walking, double jumps, a jab, a blocked lariat, a grab

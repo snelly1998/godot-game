@@ -210,9 +210,9 @@ const ORDER := ["hank", "duke", "rayo", "boulder", "colossus", "jacques", "clove
 ## Make `w` into wrestler `id`. `alt` picks the alternate colors.
 ## Call it once, before the wrestler is added to the arena.
 static func apply(w: Wrestler, id: String, alt: bool) -> void:
-	var d: Dictionary = WRESTLERS[id]
+	var d := info(id)
 	w.character = id
-	w.sprite_sheet = load(d["sheets"][1 if alt else 0])
+	w.sprite_sheet = sheet(id, alt)
 	w.weight = d["weight"]
 	w.run_speed *= d["speed"]
 	w.jump_velocity *= d["jump"]
@@ -230,10 +230,202 @@ static func apply(w: Wrestler, id: String, alt: bool) -> void:
 
 ## 0..1 bars for the select screen.
 static func stat_bars(id: String) -> Dictionary:
-	var d: Dictionary = WRESTLERS[id]
+	var d := info(id)
 	return {
 		"Power": clampf((d["power"] - 0.8) / 0.4, 0.05, 1.0),
 		"Speed": clampf((d["speed"] - 0.8) / 0.4, 0.05, 1.0),
 		"Weight": clampf((d["weight"] - 0.7) / 0.6, 0.05, 1.0),
 		"Air": clampf((d["jump"] - 0.9) / 0.2 * 0.6 + (d["jumps"] - 2) * 0.4, 0.05, 1.0),
 	}
+
+
+# ------------------------------------------------------------ made in the game
+#
+# Create a Wrestler (scripts/creator.gd) saves new wrestlers, and edits to the
+# ones above, to SAVE_FILE. A saved wrestler is the same kind of entry as the
+# ones above, plus:
+#  look, alt_look - what they look like (see SpriteMaker): the sheets are
+#                   drawn from these instead of loaded from "sheets"
+#  theme          - entrance music (a Roster id: "theme_<id>.ogg")
+#  entrance       - entrance style (see Entrance.STYLES) and "pyro" color
+#  build          - the editor's own settings (size, stat points), so it can
+#                   open them again the way they were made
+# Made-up wrestlers get ids starting with "cw_". An edited built-in keeps its
+# id, and "Reset" deletes the edit.
+
+const SAVE_FILE := "user://wrestlers.json"
+const SHEET_CACHE := "user://sheets/"
+const CUSTOM_PREFIX := "cw_"
+
+static var _created: Dictionary = {}     ## id -> entry, in the order they were made.
+static var _edited: Dictionary = {}      ## Built-in id -> the edited entry.
+static var _loaded := false
+static var _sheets: Dictionary = {}      ## Look hash -> ImageTexture, drawn this session.
+static var save_path := SAVE_FILE        ## Tests point this somewhere else (use_save_file()).
+
+
+## Everyone on the select screen: the built-ins, then the ones you made.
+static func ids() -> Array:
+	_load()
+	return ORDER + _created.keys()
+
+
+static func has(id: String) -> bool:
+	_load()
+	return WRESTLERS.has(id) or _created.has(id)
+
+
+static func is_custom(id: String) -> bool:
+	_load()
+	return _created.has(id)
+
+
+static func is_edited(id: String) -> bool:
+	_load()
+	return _edited.has(id)
+
+
+## Everything about wrestler `id` (with any edits).
+static func info(id: String) -> Dictionary:
+	_load()
+	if _created.has(id):
+		return _created[id]
+	if _edited.has(id):
+		var d: Dictionary = WRESTLERS[id].duplicate(true)
+		d.merge(_edited[id], true)
+		return d
+	return WRESTLERS[id]
+
+
+## The built-in wrestler as they shipped (no edits).
+static func original(id: String) -> Dictionary:
+	return WRESTLERS[id]
+
+
+## Their sprite sheet: loaded from art/, or drawn from their look.
+static func sheet(id: String, alt: bool = false) -> Texture2D:
+	var d := info(id)
+	var key := "alt_look" if alt else "look"
+	if d.has(key):
+		return look_texture(d[key])
+	return load(d["sheets"][1 if alt else 0])
+
+
+## Their look as the editor sees it: built-ins come from art/looks.json.
+static func look_of(id: String, alt: bool = false) -> Dictionary:
+	var d := info(id)
+	var key := "alt_look" if alt else "look"
+	if d.has(key):
+		return (d[key] as Dictionary).duplicate(true)
+	return SpriteMaker.builtin_look((d["sheets"][1 if alt else 0] as String).get_file().get_basename())
+
+
+## Entrance music track (Audio.play_music).
+static func theme(id: String) -> String:
+	return "theme_" + str(info(id).get("theme", id))
+
+
+## The announcer saying their name (only the built-ins have one).
+static func voice(id: String) -> String:
+	return "name_" + id if WRESTLERS.has(id) else ""
+
+
+## A sheet drawn from `look`. Drawing takes most of a second, so each one is
+## kept (in memory and in SHEET_CACHE) and drawn only once.
+static func look_texture(look: Dictionary) -> Texture2D:
+	var hash := JSON.stringify(look, "", true).md5_text()
+	if _sheets.has(hash):
+		return _sheets[hash]
+	var path := SHEET_CACHE + hash + ".png"
+	var img: Image = null
+	if FileAccess.file_exists(path):
+		img = Image.load_from_file(path)
+	if img == null or img.get_width() != SpriteMaker.poses().size() * 48:
+		img = SpriteMaker.sheet(look)
+		DirAccess.make_dir_recursive_absolute(SHEET_CACHE)
+		img.save_png(path)
+	var tex := ImageTexture.create_from_image(img)
+	_sheets[hash] = tex
+	return tex
+
+
+## Save a made-up wrestler (id "" = a new one). Returns its id.
+static func save_created(id: String, entry: Dictionary) -> String:
+	_load()
+	if id == "" or not _created.has(id):
+		var n := 1
+		while _created.has(CUSTOM_PREFIX + str(n)):
+			n += 1
+		id = CUSTOM_PREFIX + str(n)
+	_created[id] = entry
+	_save()
+	return id
+
+
+## Save edits to a built-in wrestler.
+static func save_edit(id: String, entry: Dictionary) -> void:
+	_load()
+	_edited[id] = entry
+	_save()
+
+
+## Delete a made-up wrestler, or throw away the edits to a built-in.
+static func remove(id: String) -> void:
+	_load()
+	_created.erase(id)
+	_edited.erase(id)
+	_save()
+
+
+## Save to (and load from) another file: tests use their own.
+static func use_save_file(path: String) -> void:
+	save_path = path
+	reload_saves()
+
+
+## Read the save file again (tests, or after it changed on disk). Not
+## "reload": Roster.reload() would reload the script itself.
+static func reload_saves() -> void:
+	_loaded = false
+	_load()
+
+
+static func _load() -> void:
+	if _loaded:
+		return
+	_loaded = true
+	_created = {}
+	_edited = {}
+	if not FileAccess.file_exists(save_path):
+		return
+	var data = JSON.parse_string(FileAccess.get_file_as_string(save_path))
+	if not data is Dictionary:
+		push_warning("Roster: couldn't read " + save_path)
+		return
+	for entry in data.get("created", []):
+		if entry is Dictionary and entry.has("id") and entry.has("look"):
+			_created[entry["id"]] = _fix_numbers(entry)
+	var edited: Dictionary = data.get("edited", {})
+	for id in edited:
+		if WRESTLERS.has(id):
+			_edited[id] = _fix_numbers(edited[id])
+
+
+## JSON has no whole numbers: put back the ones the game counts with.
+static func _fix_numbers(entry: Dictionary) -> Dictionary:
+	if entry.has("jumps"):
+		entry["jumps"] = int(entry["jumps"])
+	return entry
+
+
+static func _save() -> void:
+	var created: Array = []
+	for id in _created:
+		var entry: Dictionary = _created[id]
+		entry["id"] = id
+		created.append(entry)
+	var f := FileAccess.open(save_path, FileAccess.WRITE)
+	if f == null:
+		push_warning("Roster: couldn't save " + save_path)
+		return
+	f.store_string(JSON.stringify({"created": created, "edited": _edited}, "\t"))

@@ -193,6 +193,24 @@ func _build_lamp(at: Vector3, flickers: bool) -> void:
 ## What the gameplay props look like on the street (arena.gd's _build_prop
 ## asks for these kinds): a dumpster you can climb on.
 static func build_prop(kind: String, top: Vector3, size: Vector3, whole: Node3D) -> bool:
+	if kind == "desk":
+		# McMann's desk (story mode): dark wood, a green-shaded lamp, papers.
+		var wood := Color(0.3, 0.18, 0.1)
+		_add_box(whole, Vector3(size.x, 0.08, size.z), top + Vector3(0, -0.04, 0), wood)
+		_add_box(whole, Vector3(size.x - 0.1, size.y - 0.08, size.z - 0.1), top + Vector3(0, -size.y / 2.0 - 0.04, 0), wood.darkened(0.2))
+		_add_box(whole, Vector3(0.3, 0.02, 0.2), top + Vector3(-0.3, 0.01, 0.1), Color(0.9, 0.9, 0.85))
+		_add_box(whole, Vector3(0.25, 0.15, 0.25), top + Vector3(0.4, 0.3, -0.1), Color(0.2, 0.45, 0.25))
+		_add_box(whole, Vector3(0.04, 0.25, 0.04), top + Vector3(0.4, 0.12, -0.1), Color(0.8, 0.7, 0.3))
+		return true
+	if kind == "car":
+		# A prop car on the movie set: a body and a roof to stand on.
+		var paint := Color(0.75, 0.1, 0.1)
+		_add_box(whole, Vector3(size.x, size.y * 0.55, size.z), top + Vector3(0, -size.y * 0.72, 0), paint)
+		_add_box(whole, Vector3(size.x * 0.55, size.y * 0.45, size.z * 0.95), top + Vector3(0, -size.y * 0.22, 0), paint.darkened(0.15))
+		_add_box(whole, Vector3(size.x * 0.5, size.y * 0.32, size.z * 0.97), top + Vector3(0, -size.y * 0.22, 0), Color(0.1, 0.13, 0.18))
+		for x in [-size.x * 0.32, size.x * 0.32]:
+			_add_box(whole, Vector3(0.55, 0.55, size.z + 0.05), top + Vector3(x, -size.y + 0.27, 0), Color(0.05, 0.05, 0.05))
+		return true
 	if kind != "dumpster":
 		return false
 	var green := Color(0.16, 0.32, 0.2)

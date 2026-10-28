@@ -52,7 +52,7 @@ func _run() -> void:
 	menu._cycle_slot(1); menu._cycle_slot(1)
 	check(settings.slots[1] == "CPU Hard", "...then CPU Hard (%s)" % settings.slots[1])
 	menu._cycle_stocks()
-	check(settings.stocks == 4, "stocks button cycles (%d)" % settings.stocks)
+	check(settings.stocks == 2, "stocks button cycles (%d)" % settings.stocks)
 
 	# CPU vs CPU on Hard
 	settings.mode = settings.Mode.VS

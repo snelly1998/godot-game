@@ -250,14 +250,14 @@ func _run() -> void:
 	await wait(150)
 
 	# Wear and comebacks: hurt wrestlers slow down; a late kick-out fires you up.
-	await floor_p2(120.0)
-	check(p2.wear_speed() < 0.9, "at 120%% they're slower (%.2f)" % p2.wear_speed())
+	await floor_p2(130.0)
+	check(p2.wear_speed() < 0.9, "at 130%% they're slower (%.2f)" % p2.wear_speed())
 	var fired := [false]
 	p2.comeback.connect(func(): fired[0] = true)
 	Input.action_press("p1_down"); await tap("p1_grab"); Input.action_release("p1_down")
-	for i in 30: await tap("p2_attack")
+	for i in 40: await tap("p2_attack")
 	await wait(4)
-	check(fired[0] and p2.is_fired_up() and p2.wear_speed() > 1.0, "kick out at 120%%: fired up, and faster (%.2f)" % p2.wear_speed())
+	check(fired[0] and p2.is_fired_up() and p2.wear_speed() > 1.0, "kick out at 130%%: fired up, and faster (%.2f)" % p2.wear_speed())
 	await wait(int(Wrestler.COMEBACK_TIME * 60.0) + 10)
 	check(not p2.is_fired_up(), "and it wears off")
 

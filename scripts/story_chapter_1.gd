@@ -121,7 +121,6 @@ func _run_intro() -> void:
 	_walk(hero, Vector2(470, 40))
 	await _wait(0.8)
 	await _say("COLE", "Main event's done. Title shot next week. Life is fucking GOOD.")
-	await _say("COLE", "Car's right there. Nobody ever gets jumped walking down a dark alley at 2 AM, right?")
 	await _until_arrived(hero, 4.0)
 	await _say("???", "Hey! Mister Main Event!")
 
@@ -130,25 +129,21 @@ func _run_intro() -> void:
 	_shot(_at(hank) + Vector3(-0.6, 0.5, 0), 4.6, {"side": -0.8})
 	await _wait(0.6)
 	_walk(hank, Vector2(730, -60))
-	await _say("HANK", "Big win tonight, Cole. The fans love you, brother. They chant your name.")
-	await _say("HANK", "Shame there's no cameras back here, dude. Nobody chants in an alley.")
+	await _say("HANK", "Shame there's no cameras back here, brother.")
 	# The rest of the Crew come out of the shadows and surround him.
 	_shot(Vector3(0.0, 0.2, 0.0) + Arena.to_3d(Vector2(640, _floor_y)) * Vector3(1, 1, 0), 7.6)
 	for i in range(1, crew.size()):
 		_walk_path(crew[i], _surround_path(i))
-	await _say("COLE", "Hurricane Hank and the Wrecking Crew. Six on one? Really?")
-	await _say("COLE", "You assholes couldn't win a tag match if you had five partners. Oh wait. You do.")
+	await _say("COLE", "Hurricane Hank and the Wrecking Crew. Six on one?")
 	await _say("TANK", "No referee out here, pretty boy.")
-	await _say("SPIDER", "Yeah! And no... uh... rules! Or ref! He said ref. No rules!")
 	_shot(_between(hero, hank), 4.0, {"side": 0.4})
 	_walk(hank, Vector2(hero.global_position.x + 75.0, hero.depth))
-	await _say("HANK", "That title shot belongs to the Hurricane, brother. And your wallet. And that sweet-ass jacket.")
+	await _say("HANK", "That title shot belongs to the Hurricane, brother.")
 	await _until_arrived(hank, 2.0)
 	await _press(hank, "attack")  # A cheap shot to the jaw.
 	await _wait(0.9)
 	_shot(_at(hero) + Vector3(0, 0.3, 0), 3.4, {"side": -0.5})
-	await _say("COLE", "...Alright. No ref. No rules. No dental plan.")
-	await _say("COLE", "Who wants their ass kicked first?")
+	await _say("COLE", "...Alright. No ref, no rules. Who wants their ass kicked first?")
 	_end_cutscene()
 	_start_fight()
 
@@ -195,16 +190,13 @@ func _run_outro() -> void:
 	hero.brain = ScriptBrain.new()
 	_shot(_at(hero) + Vector3(0, 0.3, 0), 3.8, {"side": 0.5})
 	await _wait(0.8)
-	await _say("COLE", "That's the Wrecking Crew? I've been hit harder by a catering table.")
-	await _wait(0.5)
 
 	var hank := crew[0]
 	_shot(_at(hank) + Vector3(0, 0.2, 0), 3.6, {"side": -0.6})
 	await _wait(0.9)
 	_stand_up(hank)
 	await _wait(0.9)
-	await _say("HANK", "You still don't get it, brother.")
-	await _say("HANK", "This ain't the ring, dude.")
+	await _say("HANK", "You still don't get it, brother. This ain't the ring.")
 	# He squares up a few steps away from Cole, on the roomier side.
 	var side := 1.0 if hero.global_position.x < 640.0 else -1.0
 	var mark := Vector2(hero.global_position.x + side * 280.0, hero.depth)
@@ -223,7 +215,7 @@ func _run_outro() -> void:
 	await _say("HANK", "Out here, there's no three count.")
 	hero.pose_override = "block"  # Hands up.
 	_shot(_at(hero) + Vector3(0, 0.35, 0), 3.0, {"side": -0.6 * hank.facing, "speed": 5.0})
-	await _say("COLE", "Whoa. WHOA. Hank, a GUN? That's not even legal in a hardcore match!")
+	await _say("COLE", "Whoa. WHOA. Hank, a GUN?!")
 	_hide_box()
 	_shot(_between(hero, hank) + Vector3(0, 0.2, 0), 5.0, {"tilt": 0.2})
 	await _wait(1.4)
@@ -240,9 +232,6 @@ func _run_outro() -> void:
 	hank.pose_override = ""
 	_walk(hank, Vector2(1230, hank.depth))
 	await _wait(1.6)
-	await _say("MOUSE", "...Hank? Hank, you were my ride. HANK?!")
-	_hide_box()
-	await _wait(0.4)
 	_fade.color = Color(0, 0, 0, _fade.color.a)
 	await _fade_to(1.0, 2.0)
 	_show_end_card("TO BE CONTINUED...", "Chapter 1 complete")  # (Stays dark: no going back to the fight's HUD.)

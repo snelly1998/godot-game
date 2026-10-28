@@ -368,7 +368,7 @@ const SHED_DOOR_WIDTH := 90.0
 const SHED_FALL_HEIGHT := 300.0       ## Fall further than this (off the roof, or through it) and it hurts:
 const SHED_FALL_DAMAGE := 22.0        ## ...thrown off or through...
 const SHED_DROP_DAMAGE := 6.0         ## ...or a lot less if you jumped like an idiot on purpose.
-const ROOF_BREAK_PERCENT := 70.0      ## Slammed on the roof at this % or more: straight through it.
+const ROOF_BREAK_PERCENT := 70.0      ## Slammed on the roof at this toll() or more (105% on screen): straight through it.
 const APRON_DEPTH := -260.0           ## Tag partners wait by the back post.
 const TUMBLE_KNOCKBACK := 600.0       ## Launched harder than this? You land in a knockdown.
 const SLAM_BOUNCE := 380.0            ## How high a slam pops you off the canvas...
@@ -378,7 +378,7 @@ const DOWN_TIME_PER_PERCENT := 0.012  ## ...plus this much per 1%...
 const DOWN_TIME_MAX := 2.5            ## ...but never longer than this.
 const DOWN_MASH_POWER := 0.12         ## Seconds each button press takes off your time down.
 const GETUP_TIME := 0.35
-const DIZZY_PERCENT := 100.0          ## Get up at this % or more and you're groggy.
+const DIZZY_PERCENT := 100.0          ## Get up at this toll() or more (150% on screen) and you're groggy.
 const DIZZY_AFTER_GETUP := 0.9
 const MASH_ACTIONS := ["attack", "heavy", "grab", "jump", "shield", "left", "right", "up", "down"]
 const STAND_HURTBOX := Rect2(-22, -100, 44, 100)
@@ -414,6 +414,10 @@ const LADDER_PUNCH := {
 
 var state: State = State.NORMAL
 var percent: float = 0.0
+## Wrestlers take more punishment than the % shows: everything that grows
+## with damage (knockback, time down, getting dizzy, kicking out) goes by
+## toll(), which is percent / TOUGHNESS. So 150% now hits like 100% used to.
+const TOUGHNESS := 1.5
 var facing: int = 1
 var can_act: bool = false             ## main.gd turns this on after "GO!".
 ## Who we're fighting right now: the nearest wrestler on another team.
@@ -423,6 +427,8 @@ var team: int = 0                       ## Teammates can't hit each other. Set b
 var partner: Wrestler = null            ## Tag team: the one on the apron (or in the ring).
 var corner: int = -1                    ## Tag team: our corner, -1 left, 1 right.
 var pins_allowed: bool = true           ## Off in the Rumble and Cash Grab (no pins or submissions there).
+var submissions_only: bool = false      ## A submission match: grab on someone who's down always goes for the hold.
+var pin_speed: float = 1.0              ## Our pins count this much faster (a cheat with his feet on the ropes).
 var rope_break_speed: float = ROPE_BREAK_SPEED  ## Lower in the Rumble, so people fly out more.
 var briefcase: Node2D = null            ## Cash Grab: the briefcase hanging over the ring.
 var briefcase_pull: float = 0.0         ## Seconds spent pulling it down (BRIEFCASE_PULL_TIME wins).
@@ -801,7 +807,7 @@ func _state_normal(delta: float) -> void:
 		elif downed:
 			# Grab someone who's down: hold them on the mat (then pick what
 			# to do with them). Hold down too to go straight for the pin.
-			if _pressed("down"):
+			if _pressed("down") and not submissions_only:
 				_start_pin(downed)
 			else:
 				_start_ground_hold(downed)
@@ -1762,9 +1768,9 @@ const CORNER_STUN := 1.4              ## Seconds slumped in the corner at 0%...
 const CORNER_STUN_PER_PERCENT := 0.006  ## ...plus this many per %.
 const CORNER_DAMAGE := 3.0
 const CORNER_SPLASH_BONUS := 1.4      ## Running attacks on someone in the corner hit this much harder.
-const WEAR_PERCENT := 150.0           ## At this much damage you've slowed down all the way...
+const WEAR_PERCENT := 100.0           ## At this toll() (150% damage) you've slowed down all the way...
 const WEAR_SLOWEST := 0.8             ## ...to this fraction of your speed.
-const COMEBACK_PERCENT := 80.0        ## Kick out (or reverse a hold) above this % to fire up.
+const COMEBACK_PERCENT := 80.0        ## Kick out (or reverse a hold) with toll() above this (120% damage) to fire up.
 const COMEBACK_TIME := 6.0            ## Seconds fired up.
 const COMEBACK_BOOST := 1.15          ## Speed and damage while fired up.
 const COMEBACK_METER := 35.0
@@ -1995,7 +2001,7 @@ func _pin_target() -> Wrestler:
 
 func _start_pin(target: Wrestler) -> void:
 	_begin_hold(target, State.PINNING, State.PINNED,
-			PIN_ESCAPE + target.percent * PIN_ESCAPE_PER_PERCENT)
+			PIN_ESCAPE + target.toll() * PIN_ESCAPE_PER_PERCENT)
 	# Lie across them for the cover.
 	global_position = target.global_position + Vector2(0, -10)
 	pose_override = "lie_down"
@@ -2007,7 +2013,7 @@ func _start_submission(target: Wrestler, hold: String = "camel_clutch") -> void:
 	current_hold = hold if SUBMISSIONS.has(hold) else "camel_clutch"
 	var h: Dictionary = SUBMISSIONS[current_hold]
 	_begin_hold(target, State.SUBMITTING, State.SUBMITTED,
-			(SUB_ESCAPE + target.percent * SUB_ESCAPE_PER_PERCENT) * float(h["escape"]))
+			(SUB_ESCAPE + target.toll() * SUB_ESCAPE_PER_PERCENT) * float(h["escape"]))
 	var at: Vector2 = h["at"]
 	global_position = target.global_position + Vector2(at.x * facing, at.y)
 	pose_override = h["pose"]
@@ -2031,8 +2037,8 @@ func hold_name() -> String:
 ## down + grab covers them, and heavy cranks a submission.
 func _start_ground_hold(target: Wrestler) -> void:
 	_begin_hold(target, State.GROUND_HOLD, State.GROUND_HELD,
-			GROUND_ESCAPE + target.percent * GROUND_ESCAPE_PER_PERCENT)
-	_ground_hold_left = GROUND_HOLD_TIME + target.percent * GROUND_HOLD_PER_PERCENT
+			GROUND_ESCAPE + target.toll() * GROUND_ESCAPE_PER_PERCENT)
+	_ground_hold_left = GROUND_HOLD_TIME + target.toll() * GROUND_HOLD_PER_PERCENT
 	global_position = target.global_position + Vector2(-34.0 * facing, 0)
 	pose_override = "kneel_over"
 	target.pose_override = "lie_up" if target.down_face_up else "lie_down"
@@ -2186,7 +2192,7 @@ func _state_pinning(delta: float) -> void:
 		t.kicked_out.emit()
 		_stun(0.35, Vector2(-facing * 160.0, -220.0))
 		return
-	_hold_timer += delta
+	_hold_timer += delta * pin_speed
 	var count := int(_hold_timer / PIN_COUNT_TIME)
 	if count > _hold_count:
 		_hold_count = count
@@ -2251,7 +2257,7 @@ func _state_submitting(delta: float) -> void:
 
 ## Kicked out or fought out of a hold late in the match: fire up.
 func _check_comeback(_from: Wrestler) -> void:
-	if percent < COMEBACK_PERCENT or is_fired_up():
+	if toll() < COMEBACK_PERCENT or is_fired_up():
 		return
 	_fired_up_left = COMEBACK_TIME
 	set_meter(meter + COMEBACK_METER)
@@ -2266,7 +2272,7 @@ func is_fired_up() -> bool:
 func wear_speed() -> float:
 	if is_fired_up():
 		return COMEBACK_BOOST
-	return lerpf(1.0, WEAR_SLOWEST, clampf(percent / WEAR_PERCENT, 0.0, 1.0))
+	return lerpf(1.0, WEAR_SLOWEST, clampf(toll() / WEAR_PERCENT, 0.0, 1.0))
 
 
 func _release_hold() -> void:
@@ -2391,7 +2397,7 @@ func _start_holding(target: Wrestler) -> void:
 	depth_velocity = 0.0
 	_corner_hold = target.in_corner()
 	# Higher percent = harder to escape, like in Smash.
-	_hold_left = 0.9 + target.percent * 0.01
+	_hold_left = 0.9 + target.toll() * 0.01
 	target.become_grabbed(self)
 
 
@@ -2590,7 +2596,7 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 
 	# The core Smash formula: more percent = more knockback.
 	var knockback: float = (float(move["base_knockback"])
-			+ percent * float(move["knockback_growth"])) / weight
+			+ toll() * float(move["knockback_growth"])) / weight
 	var angle := deg_to_rad(float(move["angle"]))
 	velocity = Vector2(cos(angle) * attacker.facing, -sin(angle)) * knockback
 	# Hit from a little in front or behind? The launch leans that way too,
@@ -2658,7 +2664,7 @@ func get_slammed(throw: Dictionary, attacker: Wrestler) -> void:
 	if away == 0.0:
 		away = -attacker.facing
 	facing = -int(away)
-	var pop := SLAM_BOUNCE + percent * SLAM_BOUNCE_PER_PERCENT
+	var pop := SLAM_BOUNCE + toll() * SLAM_BOUNCE_PER_PERCENT
 	_slammed_down = true
 	_knock_down(throw["knockdown"] == "face_up", Vector2(away * 60.0, -pop))
 	_slammed_down = false
@@ -2683,7 +2689,7 @@ func _knock_down(face_up: bool, bounce: Vector2) -> void:
 	_down_on_mat = false
 	_bounce_time = 0.0
 	# The core rule: the more damage you've taken, the longer you stay down.
-	_down_left = minf(DOWN_TIME + percent * DOWN_TIME_PER_PERCENT, DOWN_TIME_MAX)
+	_down_left = minf(DOWN_TIME + toll() * DOWN_TIME_PER_PERCENT, DOWN_TIME_MAX)
 	_set_lying(true)
 	lose_item()
 	ladder = null
@@ -2706,7 +2712,7 @@ func _knock_down(face_up: bool, bounce: Vector2) -> void:
 	for block in _props():
 		if block.breakable and block.covers(global_position.x, depth) \
 				and absf(global_position.y - block.global_position.y) < 30.0:
-			if block.kind == "roof" and (percent < ROOF_BREAK_PERCENT or not _slammed_down):
+			if block.kind == "roof" and (toll() < ROOF_BREAK_PERCENT or not _slammed_down):
 				continue  # The shed roof holds... for now.
 			if block.kind == "roof":
 				_through_roof = true
@@ -2750,7 +2756,7 @@ func _state_getup(delta: float) -> void:
 	_getup_left -= delta
 	if _getup_left > 0.0:
 		return
-	if percent >= DIZZY_PERCENT:
+	if toll() >= DIZZY_PERCENT:
 		state = State.DIZZY  # Groggy: a free hit for whoever is waiting.
 		_stun_left = DIZZY_AFTER_GETUP
 	else:
@@ -2810,7 +2816,7 @@ func _hit_corner(side: int) -> void:
 	_corner_bound = false
 	state = State.DIZZY
 	_in_corner = true
-	_stun_left = CORNER_STUN + percent * CORNER_STUN_PER_PERCENT
+	_stun_left = CORNER_STUN + toll() * CORNER_STUN_PER_PERCENT
 	velocity = Vector2.ZERO
 	facing = -side  # Back against the buckle, looking out at the ring.
 	percent += CORNER_DAMAGE
@@ -3164,6 +3170,11 @@ func _respawn() -> void:
 	_tumbling = false
 	_set_lying(false)
 	state = State.NORMAL
+
+
+## How beaten up we really are, for anything that scales with damage (see TOUGHNESS).
+func toll() -> float:
+	return percent / TOUGHNESS
 
 
 ## Helpers the 3D view reads to pick sprites and effects.

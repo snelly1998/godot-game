@@ -175,20 +175,9 @@ BLOND = (250, 225, 120, 255)
 sheet("thug_hank", {"top": (25, 25, 28, 255), "sleeves": "none", "pants": (40, 40, 45, 255), "hair": "sides",
                     "hair_color": BLOND, "mustache": BLOND, "head_rag": (20, 20, 22, 255), "brow": True,
                     "skin": (226, 158, 108, 255), "torso": 12, "shoes": (230, 230, 230, 255)})
-# The referee and the boss, Mr. McMann (suit, tie, slicked-back grey hair).
+# The referee. (The boss, Big Jon Hustle and the Gravedigger use their roster sheets.)
 sheet("story_ref", {"top": (235, 235, 235, 255), "stripes": (25, 25, 28, 255), "sleeves": "short",
                     "pants": (30, 30, 34, 255), "hair": "short", "hair_color": (60, 45, 35, 255)})
-sheet("story_boss", {"top": (30, 32, 48, 255), "stripe": (235, 235, 240, 255), "tie": (170, 30, 40, 255),
-                     "pants": (30, 32, 48, 255), "hair": "slick", "hair_color": (175, 175, 180, 255), "brow": True,
-                     "skin": (236, 186, 150, 255), "torso": 12, "shoes": (15, 15, 15, 255)})
-# Chapter 3. Big Jon Hustle: bright t-shirt, jorts, sweatbands and a cap.
-sheet("story_hustle", {"top": (120, 200, 60, 255), "sleeves": "short", "pants": (90, 120, 170, 255),
-                       "beanie": (240, 130, 30, 255), "skin": (226, 172, 130, 255), "torso": 12,
-                       "shoes": (240, 240, 245, 255)})
-# The Gravedigger: long black coat, black hat, long black hair, deathly pale.
-sheet("story_digger", {"top": (22, 20, 26, 255), "pants": (18, 16, 20, 255), "hair": "sides",
-                       "hair_color": (12, 10, 14, 255), "beanie": (14, 12, 16, 255), "brow": True,
-                       "skin": (214, 204, 200, 255), "torso": 13, "shoes": (10, 10, 12, 255)})
 # Cole in his ring gear for the match: red trunks, white boots.
 out = Image.new("RGBA", (S * len(g.POSES), S), (0, 0, 0, 0))
 for i, (_, pose) in enumerate(g.POSES):
@@ -251,4 +240,68 @@ item.paste(held, (24 + 7, 14), held)       # Grip over the middle, barrel forwar
 item.paste(lying, (48 + 4, 14), lying)
 item.paste(held, (72 + 7, 14), held)
 item.save(f"{OUT}/item_gun.png")
+# Chapters 11 and 12: Jukebox Johnny's acoustic guitar (art/item_guitar.png),
+# 4 44x44 frames like the kendo stick: lying on the mat, held by the neck
+# (body at the top), then the same two smashed (neck snapped, strings loose).
+WOOD = (196, 120, 50, 255); WOOD_D = (140, 80, 30, 255); NECK = (90, 55, 30, 255)
+HOLE = (35, 22, 14, 255); STRING = (225, 225, 210, 255)
+
+
+def guitar(broken):
+    """Upright, 44x44: neck from the bottom up, body on top."""
+    im = Image.new("RGBA", (44, 44), (0, 0, 0, 0))
+    def body_px(x, y):
+        # Two overlapping circles: the lower bout and the smaller upper one.
+        return ((x - 22) ** 2 + (y - 12) ** 2 <= 49) or ((x - 22) ** 2 + (y - 5) ** 2 <= 20)
+    for y in range(0, 20):
+        for x in range(14, 31):
+            if body_px(x, y):
+                im.putpixel((x, y), WOOD if (x + y) % 7 else WOOD_D)
+    for y in range(10, 14):
+        for x in range(21, 24):
+            im.putpixel((x, y), HOLE)
+    neck_top = 19 if not broken else 30
+    for y in range(neck_top, 44):
+        for x in (21, 22):
+            im.putpixel((x, y), NECK)
+    for y in range(40, 44):  # The headstock.
+        for x in range(20, 24):
+            im.putpixel((x, y), WOOD_D)
+    if broken:
+        for y in range(19, 27):  # A splintered stub, and a string flapping.
+            im.putpixel((21 + (y % 2), y), NECK if y < 23 else (0, 0, 0, 0))
+        for y in range(16, 30):
+            im.putpixel((25 + (y // 4) % 2, y), STRING)
+        for x, y in ((16, 6), (17, 7), (27, 14), (28, 15)):  # Cracks.
+            im.putpixel((x, y), HOLE)
+    else:
+        for y in range(4, 40):
+            im.putpixel((22, y), STRING) if y % 3 == 0 and not (10 <= y <= 13) else None
+    out = im.copy()
+    for y in range(44):
+        for x in range(44):
+            if im.getpixel((x, y))[3] == 0:
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    nx, ny = x + dx, y + dy
+                    if 0 <= nx < 44 and 0 <= ny < 44 and im.getpixel((nx, ny))[3] > 0:
+                        out.putpixel((x, y), g.OUTLINE); break
+    return out
+
+
+def lying(upright):
+    """Tipped over to lie along the bottom of the frame."""
+    flat = upright.rotate(90, expand=False)
+    box = flat.getbbox()
+    piece = flat.crop(box)
+    im = Image.new("RGBA", (44, 44), (0, 0, 0, 0))
+    im.paste(piece, ((44 - piece.width) // 2, 44 - piece.height), piece)
+    return im
+
+
+whole, smashed = guitar(False), guitar(True)
+item = Image.new("RGBA", (176, 44), (0, 0, 0, 0))
+for i, frame in enumerate((lying(whole), whole, smashed, lying(smashed))):
+    item.paste(frame, (i * 44, 0), frame)
+item.save(f"{OUT}/item_guitar.png")
+
 print("story sprites written to", OUT)
