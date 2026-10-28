@@ -313,17 +313,19 @@ func _refresh() -> void:
 	_t_cpu_button.text = "Other entrants:  %s" % GameSettings.tournament_cpu
 	_t_stocks_button.text = "Stocks:  %d" % GameSettings.stocks
 	_stocks_button.text = "Stocks:  %d" % GameSettings.stocks
-	_stocks_button.visible = type in ["standard", "tag", "backstage", "shed", "tencount", "tapout"]
+	_stocks_button.visible = type in ["standard", "tag", "backstage", "shed", "tencount", "tapout", "nhb", "staple", "barbed"]
 	_entrants_button.text = "Entrants:  %d" % GameSettings.rumble_entrants
 	if type == "gauntlet":
 		_entrants_button.text = "Opponents:  %d" % (GameSettings.rumble_entrants - 1)
-	_entrants_button.visible = type in ["rumble", "gauntlet"]
+	if type == "chamber":
+		_entrants_button.text = "Entrants:  %d" % mini(GameSettings.rumble_entrants, MatchRules.CHAMBER_PODS + 2)
+	_entrants_button.visible = type in ["rumble", "gauntlet", "chamber"]
 	_minutes_button.text = "Time limit:  %d min" % GameSettings.iron_minutes
 	_minutes_button.visible = type == "iron"
 	_rumble_cpu_button.text = "Other entrants:  %s" % GameSettings.rumble_cpu
 	if type == "gauntlet":
 		_rumble_cpu_button.text = "Other opponents:  %s" % GameSettings.rumble_cpu
-	_rumble_cpu_button.visible = type in ["rumble", "gauntlet"]
+	_rumble_cpu_button.visible = type in ["rumble", "gauntlet", "chamber"]
 	_teams_button.text = "Teams:  %s" % ("P1 & P2 vs P3 & P4" if GameSettings.partners_together else "P1 & P3 vs P2 & P4")
 	_teams_button.visible = type == "tag"
 	_items_button.text = "Items:  %s" % ("On" if GameSettings.items else "Off")

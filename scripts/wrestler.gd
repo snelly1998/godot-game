@@ -51,6 +51,8 @@ signal shed_climb_started    ## Hell in a Cell: started climbing the outside wal
 signal reached_shed_roof     ## Hell in a Cell: up and over, standing on the roof.
 signal through_shed_door     ## Hell in a Cell: in or out of the door.
 signal fell_from_shed(thrown: bool, through_roof: bool)  ## Hell in a Cell: came down from the roof, the hard way (or not).
+signal stapled               ## Got a staple gun to the head: frozen in pain for a moment.
+signal barbed_wire           ## Barbed Wire match: thrown (or whipped, or ran) into the wired ropes.
 # For the HUD, the crowd and sound effects:
 signal meter_changed(meter: float)          ## 0 to METER_MAX.
 signal taunted                               ## Started playing to the crowd.
@@ -406,6 +408,12 @@ const LYING_HURTBOX := Rect2(-45, -28, 90, 28)   ## Only low hits (elbow drop!) 
 const ROPE_RUN_SPEED := 640.0         ## Speed coming off the ropes.
 const ROPE_BOUNCE := 0.8              ## How much speed a knocked-back wrestler keeps.
 const ROPE_BREAK_SPEED := 750.0       ## Launched faster than this? You fly over the ropes.
+## Barbed Wire match (StageBlock.barbed): the ropes don't bounce you back,
+## they cut you. Knocked into them, you're caught there a moment...
+const BARBED_ROPE_DAMAGE := 6.0
+const BARBED_STUN := 0.5
+const BARBED_RUN_DAMAGE := 9.0        ## ...whipped (or running) into them, you crumple to the mat.
+const BARBED_COOLDOWN := 0.7          ## (Once at a time: you don't get cut every frame you're up against them.)
 const RUN_TIME := 2.0                 ## Running gives out after this long.
 const WHIP_RECOVER_TIME := 0.7        ## Whipped wrestlers regain control this long after the rebound.
 const PICKUP_RANGE := 48.0            ## How close you need to be to pick up a chair.
@@ -487,6 +495,7 @@ var _no_table_break: bool = false       ## Going down on a table without breakin
 var _escaping: bool = false             ## Over the cage (or out the door), dropping to the floor.
 var _rope_push_time: float = 0.0        ## How long we've been walking into the ropes (long enough = roll under).
 var _rope_pushed: bool = false          ## Pushed into the ropes this frame.
+var _barbed_left: float = 0.0           ## Barbed Wire: just cut on the ropes, so not again for this long.
 var _tap_dir: int = 0                   ## Last left (-1) or right (1) tap, for double-tap running...
 var _tap_left: float = 0.0              ## ...and how long a second tap still counts.
 var _reaching: bool = false
@@ -1532,6 +1541,8 @@ func _run_in_depth(delta: float) -> void:
 		return
 	_whip_depth_dir = -_whip_depth_dir
 	ring.shake_ropes()
+	if ring.barbed and _into_barbed_wire(Vector2(0, -_whip_depth_dir)):
+		return
 	_run_left = WHIP_RECOVER_TIME * 1.4  # (Running in depth is slower: give them time to come back.)
 
 
@@ -1720,6 +1731,10 @@ func _check_hitbox() -> void:
 					signature_landed.emit(signature_name)
 					finisher_ready_changed.emit(true)
 				if current_move == "chair_shot" and item:
+					if item.kind == Item.Kind.STAPLE_GUN and target.state == State.HITSTUN:
+						# Frozen in pain: hardly moved, and a sitting duck.
+						target._stun(Item.STAPLE_STUN, Vector2(facing * 30.0, 0.0))
+						target.stapled.emit()
 					item.chair_shot_landed()
 				if bonus > 0.0:
 					high_flying.emit(bonus)
@@ -2952,7 +2967,7 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 	_clear_buttons()  # Don't fire something you pressed before you got hit.
 
 	# Laid out on a table: a leg drop, an elbow drop or a dive puts us through it.
-	if _laid_on and is_lying() and attacker != self \
+	if _laid_on and is_lying() and attacker != self and not (_laid_on is StageBlock and (_laid_on as StageBlock).kind == "casket") \
 			and (attacker.current_move in ["elbow_drop", "leg_drop"] or not attacker.is_on_floor()):
 		_through_laid_table()
 		return true
@@ -3040,11 +3055,11 @@ func get_slammed(throw: Dictionary, attacker: Wrestler) -> void:
 	_down_left += float(throw.get("extra_down_time", 0.0))
 
 
-## An unbroken announce table (or crate) we're standing right next to, down
+## An unbroken announce table (or crate, or the casket) we're standing right next to, down
 ## on the floor beside it. See main._add_prop().
 func _table_beside() -> StageBlock:
 	for block in _props():
-		if not block.breakable or block.broken or block.kind == "roof":
+		if not (block.breakable or block.kind == "casket") or block.broken or block.kind == "roof":
 			continue
 		if global_position.y < block.global_position.y + 20.0:
 			continue  # Up on top already (that's handled when we land), or above it.
@@ -3353,6 +3368,7 @@ func _update_timers(delta: float) -> void:
 	_flash_left = maxf(_flash_left - delta, 0.0)
 	_fired_up_left = maxf(_fired_up_left - delta, 0.0)
 	_no_sell_cooldown = maxf(_no_sell_cooldown - delta, 0.0)
+	_barbed_left = maxf(_barbed_left - delta, 0.0)
 	if state != State.SHIELD:
 		_shield_hp = minf(_shield_hp + SHIELD_REGEN * delta, max_shield)
 
@@ -3404,6 +3420,8 @@ func _check_ropes(previous_x: float) -> void:
 
 	global_position.x = (ring.rope_right() - half) if side == 1 else (ring.rope_left() + half)
 	ring.shake_ropes()
+	if ring.barbed and _into_barbed_wire(Vector2(side, 0)):
+		return
 	if cage:
 		_crash_into_wall(speed)  # Into the steel!
 	match state:
@@ -3581,12 +3599,42 @@ func _check_depth_ropes(before: float) -> void:
 			return
 	depth = (ring.rope_front() - half) if side == 1 else (ring.rope_back() + half)
 	ring.shake_ropes()
+	if ring.barbed and _into_barbed_wire(Vector2(0, side)):
+		return
 	if cage:
 		_crash_into_wall(speed)
 	if state == State.HITSTUN or state == State.DIZZY:
 		depth_velocity = -depth_velocity * ROPE_BOUNCE
 	else:
 		depth_velocity = 0.0
+
+
+## Barbed Wire match: into the wired ropes on `side` (x: left/right rope,
+## y: back/front). Knocked into them, we're caught there for a moment;
+## running (or whipped) into them, we go down. Walking into them is fine.
+## Returns true if it cut us (no bounce off them, then).
+func _into_barbed_wire(side: Vector2) -> bool:
+	if _barbed_left > 0.0 or not state in [State.HITSTUN, State.DIZZY, State.RUNNING]:
+		return false
+	_barbed_left = BARBED_COOLDOWN
+	var running := state == State.RUNNING
+	var damage := BARBED_RUN_DAMAGE if running else BARBED_ROPE_DAMAGE
+	percent += damage
+	percent_changed.emit(percent)
+	got_hit.emit(damage)
+	_flash_left = 0.12
+	if running:
+		_whipped = false
+		_corner_bound = false
+		_whip_depth_dir = 0.0
+		if side.x != 0.0:
+			facing = int(side.x)  # Face down, toward the wire.
+		_knock_down(false, Vector2(-side.x * 100.0, -180.0))
+	else:
+		_stun(BARBED_STUN, Vector2(-side.x * 60.0, 0.0))
+	depth_velocity = -side.y * 60.0
+	barbed_wire.emit()
+	return true
 
 
 func _is_busy() -> bool:

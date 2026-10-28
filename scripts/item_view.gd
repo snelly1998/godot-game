@@ -15,6 +15,9 @@ const TEXTURES := {
 	Item.Kind.EXTINGUISHER: preload("res://art/item_extinguisher.png"),
 	Item.Kind.GUN: preload("res://art/item_gun.png"),
 	Item.Kind.GUITAR: preload("res://art/item_guitar.png"),
+	Item.Kind.STAPLE_GUN: preload("res://art/item_staple_gun.png"),
+	Item.Kind.BARBED_BAT: preload("res://art/item_barbed_bat.png"),
+	Item.Kind.BARBED_BOARD: preload("res://art/item_barbed_board.png"),
 }
 
 var item: Item

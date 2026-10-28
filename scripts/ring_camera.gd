@@ -15,6 +15,7 @@ var cinematic: bool = false               ## Move in close for a finisher (main.
 var extra_points: Array = []              ## More things to keep in shot (the Cash Grab briefcase).
 var max_height: float = 3.0               ## Highest the camera follows anyone up (more on top of Hell in a Cell)...
 var max_z: float = 3.0                    ## ...and how far toward it.
+var x_center: float = 0.0                 ## The middle of where the fight is (No Holds Barred: backstage is off to the side).
 ## A cut-scene shot (story.gd): {"focus": Vector3, "distance": float}, plus
 ## optional "tilt", "side" (sideways offset, for an angle), "speed" and
 ## "cut" (true: jump straight there).
@@ -28,6 +29,7 @@ var _trauma: float = 0.0                  ## 0 to 1. Shake strength, fades out.
 var _punch: float = 0.0                   ## 0 to 1. A quick zoom-in on a big hit, snaps back.
 var _yaw: float = 0.0                     ## Swings round to a low side angle for finishers.
 var _base_fov: float = 45.0
+var _snap: bool = false
 
 
 func _ready() -> void:
@@ -36,6 +38,11 @@ func _ready() -> void:
 
 func add_shake(amount: float) -> void:
 	_trauma = minf(_trauma + amount, 1.0)
+
+
+## Jump straight to the action next frame instead of easing over (a cut).
+func snap() -> void:
+	_snap = true
 
 
 ## Kick the zoom in for a moment (0.2 for a lariat, 1 for a finisher).
@@ -59,7 +66,7 @@ func _process(delta: float) -> void:
 		low = low.min(p)
 		high = high.max(p)
 	var center := (low + high) / 2.0
-	center.x = clampf(center.x, -4.5, 4.5)   # Don't chase people off into the void.
+	center.x = clampf(center.x, x_center - 4.5, x_center + 4.5)   # Don't chase people off into the void.
 	center.y = clampf(center.y, -1.0, max_height)
 	center.z = clampf(center.z, -2.5, max_z)
 	var spread := maxf(maxf(high.x - low.x, (high.y - low.y) * 1.6), (high.z - low.z) * 1.4)
@@ -80,9 +87,10 @@ func _process(delta: float) -> void:
 
 	# Ease toward the target instead of snapping (frame-rate independent).
 	var t := 1.0 - exp(-speed * delta)
-	if shot.get("cut", false):  # Jump straight there (a new scene).
+	if shot.get("cut", false) or _snap:  # Jump straight there (a new scene).
 		t = 1.0
 		shot.erase("cut")
+		_snap = false
 	if _tilt < 0.0:
 		_tilt = tilt
 	_focus = _focus.lerp(center, t)

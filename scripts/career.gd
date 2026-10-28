@@ -50,7 +50,7 @@ const MONTH_NAMES := ["January", "February", "March", "April", "May", "June", "J
 const SHOWS := [
 	{"name": "New Year's Riot", "match": "standard", "foes": 1},
 	{"name": "Over the Top", "match": "rumble", "foes": 7},
-	{"name": "Elimination Cage", "match": "cage", "foes": 1},
+	{"name": "Elimination Cage", "match": "chamber", "foes": 5},
 	{"name": "Rasslemadness", "match": "standard", "foes": 1},
 	{"name": "Blowback", "match": "standard", "foes": 1},
 	{"name": "King of the Canvas", "match": "gauntlet", "foes": 3},
@@ -70,11 +70,11 @@ const BELT_SHORT := {"world": "World", "mid": "Continental", "tag": "Tag Team"}
 const SHOT_AT := {"mid": 30, "tag": 25, "world": 65}
 const SHOT_STREAK := 2
 ## One-on-one match types a title match or a grudge match can be.
-const SINGLES := ["standard", "cage", "backstage", "tencount", "shed", "tapout", "iron"]
+const SINGLES := ["standard", "cage", "backstage", "tencount", "shed", "tapout", "iron", "nhb", "casket"]
 ## The blowoff of a rivalry is one of these.
-const GIMMICKS := ["cage", "backstage", "tencount", "shed", "tapout"]
+const GIMMICKS := ["cage", "backstage", "tencount", "shed", "tapout", "nhb", "casket", "staple", "barbed"]
 const SPOTS := [[0, "Opener"], [25, "Midcard"], [50, "Upper midcard"], [75, "Main event"]]
-const RUN_IN_TYPES := ["standard", "tag", "cash", "backstage", "tencount", "iron", "tapout", "tlc"]  ## = Interference.ALLOWED
+const RUN_IN_TYPES := ["standard", "tag", "cash", "backstage", "tencount", "iron", "tapout", "tlc", "nhb", "casket", "staple", "barbed"]  ## = Interference.ALLOWED
 const MANAGER_RUN_IN := 0.35  ## The chance your manager comes out to help.
 const STABLE_RUN_IN := 0.3
 const BRANDS := ["RARE", "Smackking"]
@@ -85,7 +85,7 @@ const MAX_STAT := 5
 const FINISHER_COST := 5
 const SIGNATURE_COST := 3
 ## Match types rough enough to hurt someone more often.
-const BRUTAL := ["cage", "backstage", "shed", "tlc", "tencount", "rumble"]
+const BRUTAL := ["cage", "backstage", "shed", "tlc", "tencount", "rumble", "nhb", "staple", "barbed", "chamber"]
 const HURT_PERCENT := 40.0  ## Wrestling hurt: you start the match at this %.
 const HALL_FILE := "user://hall_of_fame.cfg"
 
@@ -399,7 +399,7 @@ func _book_ppv(c: Dictionary) -> void:
 	var type: String = ppv["match"]
 	c["match"] = type
 	match type:
-		"rumble", "cash", "gauntlet":
+		"rumble", "cash", "gauntlet", "chamber":
 			c["foes"] = _pick_foes(int(ppv["foes"]))
 			if type != "gauntlet":
 				c["note"] = "The winner gets a World title shot"
@@ -524,7 +524,7 @@ func lineup() -> Array[Dictionary]:
 	var type := match_type()
 	var f := foes()
 	for i in f.size():
-		list.append({"slot": i + 1, "level": level, "character": f[i], "team": i + 1 if type == "rumble" else 1})
+		list.append({"slot": i + 1, "level": level, "character": f[i], "team": i + 1 if type in ["rumble", "chamber"] else 1})
 	if type == "tag":
 		list.insert(2, {"slot": 4, "level": level, "character": card["partner"], "team": 0})
 	return list
@@ -542,12 +542,14 @@ func win_odds() -> float:
 	var type := match_type()
 	var o := 0.5 + (popularity - 40) / 200.0
 	o += {"easy": 0.15, "normal": 0.0, "hard": -0.15}.get(level, 0.0)
-	if foes().size() >= 2 and type != "tag" and type != "gauntlet" and type != "rumble":
+	if foes().size() >= 2 and not type in ["tag", "gauntlet", "rumble", "chamber"]:
 		o -= 0.2  # Handicap.
 	if type == "gauntlet":
 		o -= 0.1
 	if type == "rumble":
 		o = 0.1 + popularity / 400.0
+	if type == "chamber":
+		o = 0.12 + popularity / 350.0
 	if String(card.get("title", "")) != "" and not holds(card["title"]):
 		o -= 0.1
 	if not run_in().is_empty():
@@ -590,7 +592,7 @@ func report(won: bool, how: String, stars: float = 0.0) -> void:
 
 	if title != "":
 		_title_result(title, won, c)
-	if won and match_type() in ["rumble", "cash"] and not holds("world") and not "world" in shots:
+	if won and match_type() in ["rumble", "cash", "chamber"] and not holds("world") and not "world" in shots:
 		shots.append("world")
 		news.append("You've earned a World title shot.")
 	_rivalry_result(won, c)
@@ -717,7 +719,7 @@ func _rivalry_result(won: bool, c: Dictionary) -> void:
 				rival = ""
 				heat = 0
 		return
-	if won or foes().is_empty() or match_type() in ["rumble", "gauntlet"]:
+	if won or foes().is_empty() or match_type() in ["rumble", "gauntlet", "chamber"]:
 		return
 	var winner: String = foes()[0]
 	if winner != BOSS and winner != c.get("partner", "") and randf() < 0.5:
@@ -976,7 +978,7 @@ func card_line() -> String:
 	for id in foes():
 		names.append(tag_of(id))
 	var line := "vs " + " & ".join(names)
-	if type == "rumble":
+	if type == "rumble" or type == "chamber":
 		line = "%d-man %s" % [foes().size() + 1, GameSettings.MATCH_NAMES[type]]
 	elif type == "gauntlet":
 		line = "vs " + ", then ".join(names)
