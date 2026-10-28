@@ -177,6 +177,29 @@ const MOVES := {
 		"damage": 3.0, "base_knockback": 160.0, "knockback_growth": 1.5, "angle": 30.0,
 		"hitbox_offset": Vector2(42, -64), "hitbox_size": Vector2(40, 22),
 	},
+	# The jab combo (see COMBO_*): strike again during a jab for the hook,
+	# then once more for the finisher of the string. The lunges keep the next
+	# hit in reach as the last one pushes them back.
+	"hook": {  # Strike during a jab: a looping right hand.
+		"type": "strike", "startup": 0.07, "active": 0.06, "recovery": 0.16,
+		"damage": 3.5, "base_knockback": 150.0, "knockback_growth": 1.2, "angle": 25.0,
+		"hitbox_offset": Vector2(44, -66), "hitbox_size": Vector2(46, 24), "lunge": 150.0,
+	},
+	"combo_kick": {  # Strike during the hook: a kick that sends them off. Slow to recover.
+		"type": "strike", "startup": 0.10, "active": 0.08, "recovery": 0.42,
+		"damage": 6.0, "base_knockback": 300.0, "knockback_growth": 5.0, "angle": 32.0,
+		"hitbox_offset": Vector2(46, -60), "hitbox_size": Vector2(56, 30), "lunge": 170.0,
+	},
+	"combo_uppercut": {  # The boxers' finisher of the string: pops them up.
+		"type": "strike", "startup": 0.10, "active": 0.08, "recovery": 0.42,
+		"damage": 6.0, "base_knockback": 290.0, "knockback_growth": 5.0, "angle": 80.0,
+		"hitbox_offset": Vector2(30, -96), "hitbox_size": Vector2(44, 52), "lunge": 130.0,
+	},
+	"combo_hammer": {  # The big men's: a clubbing blow, slower but harder, sends them low.
+		"type": "strike", "startup": 0.13, "active": 0.08, "recovery": 0.46,
+		"damage": 7.5, "base_knockback": 270.0, "knockback_growth": 4.5, "angle": 15.0,
+		"hitbox_offset": Vector2(44, -70), "hitbox_size": Vector2(52, 40), "lunge": 110.0,
+	},
 	"lariat": {  # Heavy: charge forward with a clothesline. A finisher.
 		"type": "strike", "startup": 0.22, "active": 0.14, "recovery": 0.35,
 		"damage": 12.0, "base_knockback": 360.0, "knockback_growth": 8.0, "angle": 35.0,
@@ -356,6 +379,14 @@ const KICK_OUT_POSE_TIME := 0.35      ## Shoulder up off the mat after kicking o
 const THROW_RECOVERY := 0.15
 const INPUT_BUFFER := 0.1             ## A button pressed this early (say, while landing) still counts.
 const BUFFERED := ["jump", "attack", "heavy", "grab", "finisher"]
+## The jab combo, like Smash: strike, strike, strike = jab, hook, then the
+## string's finisher (a kick, or the wrestler's own, see combo_chain()).
+## Press strike again any time during a hit and the next one comes out as
+## soon as this one has landed (or partway through the recovery on a whiff).
+## A parry, getting hit or a pause longer than COMBO_LINK ends the string.
+const COMBO_ENDERS := {"boxer": "combo_uppercut", "giant": "combo_hammer"}  ## By stance (WrestlerView.STYLES).
+const COMBO_LINK := 0.2               ## Strike within this long after a jab or hook ends and the string goes on.
+const COMBO_WHIFF_CANCEL := 0.5       ## Missed? The next hit waits this much of the recovery.
 const RESPAWN_DELAY := 1.0
 const RESPAWN_INVINCIBILITY := 1.5
 const PUSH_WIDTH := 40.0              ## Wrestlers can't stand closer than this.
@@ -615,6 +646,9 @@ var _hold_count: int = 0
 var _escape: float = 0.0               ## Presses so far, escaping a pin or a hold.
 var _escape_needed: float = 1.0
 var current_move: String = ""         ## Name of the move in ATTACK, for picking a sprite.
+var _combo_step: int = -1             ## Where we are in combo_chain() (-1 = not in a string).
+var _combo_queued: bool = false       ## Strike pressed during this hit: throw the next one.
+var _combo_link: float = 0.0          ## Time left to carry on the string from a standstill.
 var current_throw: String = ""        ## Name of the throw in THROWING, same reason.
 var down_face_up: bool = true         ## Which way up we're lying in KNOCKDOWN.
 
@@ -656,6 +690,8 @@ func _physics_process(delta: float) -> void:
 	# Hitlag: freeze for a moment when a hit lands, then carry on.
 	if _hitlag_left > 0.0:
 		_hitlag_left -= delta
+		if state == State.ATTACK and brain == null:
+			_buffer_presses()  # Mashing through a hit still counts (the jab combo).
 		queue_redraw()
 		return
 
@@ -873,7 +909,11 @@ func _state_normal(delta: float) -> void:
 	var aim := _aim()
 	if _just_pressed("attack"):
 		if is_on_floor():
-			_start_move({"neutral": "jab", "side": "big_boot", "up": "headbutt", "down": "leg_sweep"}[aim])
+			if aim == "neutral":
+				# Jab, or the next hit of the string if we've only just thrown one.
+				_start_combo(_combo_step + 1 if _combo_link > 0.0 and _combo_step in [0, 1] else 0)
+			else:
+				_start_move({"side": "big_boot", "up": "headbutt", "down": "leg_sweep"}[aim])
 		elif aim == "down":
 			_start_move("elbow_drop")
 		else:
@@ -1582,6 +1622,9 @@ func _start_move(move_name: String) -> void:
 	if move_name == "chair_shot" and item and Item.WEAPONS.has(item.kind):
 		_move = _move.merged(Item.WEAPONS[item.kind]["swing"], true)  # A pipe hits harder than a chair...
 	current_move = move_name
+	_combo_step = -1
+	_combo_queued = false
+	_combo_link = 0.0
 	_tumbling = false
 	_move_time = 0.0
 	_move_connected = false
@@ -1625,8 +1668,41 @@ func _state_attack(delta: float) -> void:
 		_finisher_whiff_told = true
 		if not (_move_connected and state == State.FINISHER):
 			finisher_missed.emit()  # Whiffed or blocked: it's gone.
+	if state == State.ATTACK and _combo_step in [0, 1]:
+		# Mid-string: strike again and the next hit follows this one.
+		if _just_pressed("attack") and _aim() == "neutral":
+			_combo_queued = true
+		var cancel := 0.0 if _move_connected else float(_move["recovery"]) * COMBO_WHIFF_CANCEL
+		if _combo_queued and _move_time >= active_end + cancel:
+			_start_combo(_combo_step + 1)
+			return
 	if state == State.ATTACK and _move_time >= active_end + float(_move["recovery"]):
 		state = State.NORMAL
+		if _combo_step in [0, 1]:
+			_combo_link = COMBO_LINK
+
+
+## The three hits of the jab combo for this wrestler's fighting style.
+func combo_chain() -> Array:
+	return ["jab", "hook", combo_ender(move_style)]
+
+
+## The last hit of the string for fighting style `style`: its own "combo" in
+## WrestlerView.STYLES, or by stance, or a kick.
+static func combo_ender(style: String) -> String:
+	var s: Dictionary = WrestlerView.STYLES.get(style, {})
+	return s.get("combo", COMBO_ENDERS.get(s.get("stance", ""), "combo_kick"))
+
+
+## Throw hit `step` (0-2) of the jab combo.
+func _start_combo(step: int) -> void:
+	_start_move(combo_chain()[step])
+	_combo_step = step
+
+
+## Which hit of the jab combo we're throwing (0-2), or -1.
+func combo_step() -> int:
+	return _combo_step if state == State.ATTACK else -1
 
 
 ## Winding up at someone a little off our line? Slide toward them in depth,
@@ -3486,6 +3562,10 @@ func _break_shield() -> void:
 
 
 func _update_timers(delta: float) -> void:
+	if state == State.NORMAL:
+		_combo_link = maxf(_combo_link - delta, 0.0)
+	elif state != State.ATTACK:
+		_combo_link = 0.0  # Hit, parried, grabbed...: the string is over.
 	_tap_left = maxf(_tap_left - delta, 0.0)
 	_fire_left = maxf(_fire_left - delta, 0.0)
 	_invincible_left = maxf(_invincible_left - delta, 0.0)
@@ -4055,6 +4135,13 @@ func _read_buttons(delta: float) -> void:
 		_buffer[action] -= delta
 		if _buffer[action] <= 0.0:
 			_buffer.erase(action)
+	for action in BUFFERED:
+		if _raw_just_pressed(action):
+			_buffer[action] = INPUT_BUFFER
+
+
+## Keep presses for later, without reading anything else (frozen in hitlag).
+func _buffer_presses() -> void:
 	for action in BUFFERED:
 		if _raw_just_pressed(action):
 			_buffer[action] = INPUT_BUFFER

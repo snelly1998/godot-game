@@ -23,6 +23,8 @@ const MAX_DROPPED := 6   ## Training: dropping more than this clears the oldest.
 const MOVE_LIST := [
 	["STRIKES", [
 		["Jab", "{attack}", "strike", "jab", "Quick forearm. Weak, but the fastest thing you have."],
+		["Combo: Hook", "{attack} again during a jab", "strike", "hook", "The second hit of the string. Lunges in after them."],
+		["Combo Finisher", "{attack} a third time", "strike", "combo_ender", "Ends the string and sends them off, but it's slow to recover: miss and you're open."],
 		["Big Boot", "Side + {attack}", "strike", "big_boot", "A boot to the face. More reach than the jab."],
 		["Headbutt", "Up + {attack}", "strike", "headbutt", "Pops them up. Starts combos and stops jumpers."],
 		["Leg Sweep", "Down + {attack}", "strike", "leg_sweep", "Kicks their legs out: they land flat on their back."],
@@ -424,6 +426,9 @@ func _show_moves() -> void:
 		_rows.add_child(head)
 		for entry in section[1]:
 			var e: Array = entry.duplicate()
+			if e[3] == "combo_ender":
+				e[3] = w.combo_chain()[2]  # A kick, uppercut or hammer, by fighting style.
+				e[0] = "Combo: " + e[3].trim_prefix("combo_").capitalize()
 			if e[2] == "signature":
 				e[0] = "Signature: " + w.signature_name.capitalize()
 			elif e[2] == "finisher":
