@@ -60,9 +60,14 @@ func until(cond: Callable, limit: int) -> int:
 
 ## Grab them out on the floor and let the CPU decide. Returns whether the table broke.
 func grab_near(table: StageBlock, a: Vector2, a_depth: float, b: Vector2, b_depth: float) -> bool:
-	await place(a, a_depth, b, b_depth)
 	p1.brain._cfg = p1.brain._cfg.duplicate()
 	p1.brain._cfg["tables"] = 1.0
+	await place(a, a_depth, b, b_depth)
+	# The CPU may have grabbed them itself while we waited; make this a fresh grab.
+	p1.state = Wrestler.State.NORMAL
+	p1.brain._was_holding = false
+	p1.brain._queue.clear()
+	p1.brain._held.clear()
 	p1._start_holding(p2)
 	for i in 900:
 		if table.broken: break

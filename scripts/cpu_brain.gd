@@ -403,8 +403,11 @@ func _table_plan(me: Wrestler, foe: Wrestler) -> bool:
 		# Lined up with its side: whip them into it (it lays them out on top).
 		var side := 1 if block.global_position.x > x else -1
 		var gap := absf(block.global_position.x - x) - block.width / 2.0
+		# (Always whip if we're the one between them and it: dragging would only
+		# walk us into the table, and the hold would run out.)
+		var in_the_way := absf(block.global_position.x - me.global_position.x) < absf(block.global_position.x - x)
 		if absf(z - block.depth_center) < block.depth / 2.0 - 12.0 and gap > 0.0 and gap < 450.0 \
-				and _cooldown <= 0 and randf() < 0.5:
+				and (in_the_way or me.hold_left_ratio() < 0.45 or (_cooldown <= 0 and randf() < 0.5)):
 			_whip(side)
 			_table = null
 			_cooldown = _cfg["think"]
