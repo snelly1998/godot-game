@@ -25,7 +25,7 @@ const RING_SHEET := "res://art/story_hero_ring.png"
 
 var cast: Dictionary = {}              ## id -> Wrestler.
 var falls_to_win: int = 1              ## Pins / taps / KOs Cole's side needs...
-var falls_to_lose: int = 2             ## ...and how many they can take.
+var falls_to_lose: int = 1             ## ...and how many they can take.
 var foe_falls: int = 0
 var our_falls: int = 0
 var start_percent: float = 0.0         ## Cole starts the match already hurt.

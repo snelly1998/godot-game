@@ -42,7 +42,7 @@ func _build_set() -> void:
 func setup(main: Node) -> void:
 	super(main)
 	boulder = cast["boulder"]
-	falls_to_lose = 2
+	falls_to_lose = 1
 
 
 func controls_hint(p1_keys: String) -> String:

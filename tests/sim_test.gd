@@ -146,12 +146,12 @@ func _run() -> void:
 
 	# Time down grows with percent; mashing gets you up sooner
 	var t_low := await time_down(0.0, false)
-	var t_high := await time_down(120.0, false)
-	var t_mash := await time_down(120.0, true)
-	check(t_high > t_low + 0.8, "longer knockdown at 120%% (%.2fs vs %.2fs)" % [t_high, t_low])
+	var t_high := await time_down(180.0, false)
+	var t_mash := await time_down(180.0, true)
+	check(t_high > t_low + 0.8, "longer knockdown at 180%% (%.2fs vs %.2fs)" % [t_high, t_low])
 	check(t_mash < t_high - 0.3, "mashing gets you up faster (%.2fs vs %.2fs)" % [t_mash, t_high])
 	await wait(70)
-	check(p2.state == Wrestler.State.DIZZY or p2.percent < 100.0, "groggy after getting up at high %% (state %s)" % p2.state)
+	check(p2.state == Wrestler.State.DIZZY or p2.percent < 150.0, "groggy after getting up at high %% (state %s)" % p2.state)
 
 	# Big launch, no recovery: land in a knockdown
 	await place(Vector2(500, 470), Vector2(550, 470))
@@ -230,9 +230,9 @@ func _run() -> void:
 
 	# Thrown out of the ring over the ropes
 	await place(Vector2(900, 470), Vector2(950, 470))
-	p2.percent = 60.0
+	p2.percent = 90.0
 	await tap("p1_heavy"); await wait(60)
-	check(p2.global_position.x > 1010, "lariat at 60%% sends P2 over the ropes (x %.0f, y %.0f)" % [p2.global_position.x, p2.global_position.y])
+	check(p2.global_position.x > 1010, "lariat at 90%% sends P2 over the ropes (x %.0f, y %.0f)" % [p2.global_position.x, p2.global_position.y])
 
 	# Directional moves: holding a direction changes the move
 	for c in [["", "p1_attack", "jab"], ["p1_right", "p1_attack", "big_boot"], ["p1_up", "p1_attack", "headbutt"],

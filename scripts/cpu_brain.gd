@@ -69,7 +69,8 @@ func think(me: Wrestler, _delta: float) -> void:
 	_cooldown -= 1
 
 	match me.state:
-		Wrestler.State.GRABBED, Wrestler.State.KNOCKDOWN, Wrestler.State.PINNED, Wrestler.State.SUBMITTED:
+		Wrestler.State.GRABBED, Wrestler.State.KNOCKDOWN, Wrestler.State.PINNED, Wrestler.State.SUBMITTED, \
+				Wrestler.State.GROUND_HELD:
 			if randf() < float(_cfg["mash"]):  # Mash to escape / get up.
 				_tap(["attack", "jump", "grab"].pick_random())
 		Wrestler.State.HOLDING:
@@ -83,6 +84,18 @@ func think(me: Wrestler, _delta: float) -> void:
 				else:
 					_tap(_pick_throw(me, foe))
 					_cooldown = _cfg["think"]
+		Wrestler.State.GROUND_HOLD:
+			# Holding them on the mat: cover, crank a submission, or drag them up for a throw.
+			if _cooldown <= 0:
+				var roll := randf()
+				if foe.percent > 60.0 and roll < 0.6:
+					_hold("down", 3)
+					_tap("grab")
+				elif roll < 0.6:
+					_tap("heavy")
+				else:
+					_tap("grab")
+				_cooldown = _cfg["think"]
 		Wrestler.State.NORMAL, Wrestler.State.RUNNING:
 			_neutral(me, foe)
 		Wrestler.State.CLIMBING:
@@ -147,10 +160,11 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	if match_type == "cage" and _cage_plan(me, foe):
 		return
 
-	# They're down and we're next to them: go for the pin or a submission.
+	# They're down and we're next to them: go for the pin, or grab them
+	# (a ground hold, then a submission or pulling them up).
 	if me.pins_allowed and foe.state == Wrestler.State.KNOCKDOWN and foe._down_on_mat and absf(dx) < Wrestler.PIN_RANGE - 10.0 \
 			and absf(dz) < Wrestler.HIT_DEPTH and me.is_on_floor() and _cooldown <= 0 and randf() < 0.5:
-		if foe.percent > 60.0 and randf() < 0.75:
+		if foe.toll() > 60.0 and randf() < 0.75:
 			_hold("down", 3)  # Pin: more likely to stick at high %.
 		_tap("grab")
 		_cooldown = _cfg["think"]
@@ -289,11 +303,11 @@ func _on_ring(w: Wrestler) -> bool:
 ## Ground throws are on buttons: strike German suplex, heavy DDT, grab Irish
 ## whip, finisher gorilla press, shield hip toss.
 func _pick_throw(me: Wrestler, foe: Wrestler) -> String:
-	if match_type == "rumble" and foe.percent >= 25.0 and randf() > float(_cfg["mistakes"]):
+	if match_type == "rumble" and foe.toll() >= 25.0 and randf() > float(_cfg["mistakes"]):
 		# Toss them toward the nearest ropes: the hip toss throws forward,
 		# the German suplex behind us.
 		return "shield" if _rope_ahead(me) else "attack"
-	if _cfg["smart"] and foe.percent >= 110.0:
+	if _cfg["smart"] and foe.toll() >= 110.0:
 		return "shield"  # Hip toss: the throw that can win a ring-out.
 	return ["attack", "heavy", "grab", "finisher", "shield"].pick_random()
 
@@ -302,7 +316,7 @@ func _pick_throw(me: Wrestler, foe: Wrestler) -> String:
 func _pick_air_throw(me: Wrestler, foe: Wrestler) -> String:
 	if match_type == "rumble" and _rope_ahead(me):
 		return "grab"  # Air toss, over the top rope.
-	if _cfg["smart"] and foe.percent >= 100.0:
+	if _cfg["smart"] and foe.toll() >= 100.0:
 		return "grab"  # Air toss: hurl them out of the ring.
 	return ["attack", "heavy", "grab", "finisher"].pick_random()
 
@@ -322,7 +336,7 @@ func _tag_plan(me: Wrestler) -> bool:
 		_wants_tag = false
 		return false
 	if not _wants_tag:
-		var tired := me.percent > 60.0 and me.percent > p.percent + 35.0
+		var tired := me.toll() > 60.0 and me.toll() > p.toll() + 35.0
 		if not tired or randf() > 0.03:
 			return false
 		_wants_tag = true

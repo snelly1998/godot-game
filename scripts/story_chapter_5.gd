@@ -19,7 +19,7 @@ func cast_list() -> Array[Dictionary]:
 func setup(main: Node) -> void:
 	super(main)
 	clover = cast["clover"]
-	falls_to_win = 2
+	falls_to_win = 1
 
 
 func controls_hint(p1_keys: String) -> String:
@@ -62,7 +62,7 @@ func _intro() -> void:
 	pup.hide()
 	boss.hide()
 	await _fade_to(1.0, 0.5)
-	await _title_card("WEE PROBLEM", "Pin him or make him tap. Twice.")
+	await _title_card("WEE PROBLEM", "Pin him or make him tap.")
 
 
 func _fight_started() -> void:

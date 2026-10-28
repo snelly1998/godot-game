@@ -60,9 +60,11 @@ func _run() -> void:
 	await wait(90)
 	# Submission + reversal
 	await reset(600, 650)
-	caption.text = "Grab a downed opponent: a submission"
+	caption.text = "Grab a downed opponent: a ground hold. Heavy: submission"
 	await ddt()
 	await tap("p1_grab")
+	await wait(30)
+	await tap("p1_heavy")
 	await wait(80)
 	caption.text = "Mash out of it: REVERSAL!"
 	for i in 10: await tap("p2_heavy"); await wait(2)

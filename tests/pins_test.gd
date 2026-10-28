@@ -82,12 +82,51 @@ func _run() -> void:
 	check(kicked[0] and p2.state != Wrestler.State.PINNED and p1.state == Wrestler.State.HITSTUN, "mash to kick out, which throws them off")
 	await wait(100)
 
-	# Submission: grab a downed opponent. Don't escape and they tap.
+	# Ground hold: grab a downed opponent holds them on the mat (no submission).
+	await floor_p2(40.0)
+	await tap("p1_grab")
+	check(p1.state == Wrestler.State.GROUND_HOLD and p2.state == Wrestler.State.GROUND_HELD,
+			"grab a downed opponent = ground hold, not a submission (p1 %s)" % p1.state)
+	await wait(12)
+	check(p1.state == Wrestler.State.GROUND_HOLD, "the hold doesn't turn into anything on its own")
+	# Grab again: pull them up into a standing hold, then throw them.
+	await tap("p1_grab")
+	check(p1.state == Wrestler.State.HOLDING and p2.state == Wrestler.State.GRABBED and not p2.is_lying(),
+			"grab again pulls them up into a standing hold (p1 %s, p2 %s)" % [p1.state, p2.state])
+	await tap("p1_attack")
+	await wait(4)
+	check(p1.state == Wrestler.State.THROWING, "and they can be thrown from there")
+	await wait(150)
+
+	# Down + grab from the ground hold covers them.
+	await floor_p2(0.0)
+	await tap("p1_grab"); await wait(12)
+	Input.action_press("p1_down"); await tap("p1_grab"); Input.action_release("p1_down")
+	check(p1.state == Wrestler.State.PINNING and p2.state == Wrestler.State.PINNED, "down + grab in a ground hold = pin")
+	for i in 8: await tap("p2_attack")
+	await wait(120)
+
+	# Do nothing and they get free and stand up. Mashing frees them sooner.
+	await floor_p2(0.0)
+	await tap("p1_grab")
+	await wait(int(Wrestler.GROUND_HOLD_TIME * 60.0) + 5)
+	check(p1.state != Wrestler.State.GROUND_HOLD and p2.state in [Wrestler.State.GETUP, Wrestler.State.NORMAL],
+			"hold a ground hold too long and they get up (p2 %s)" % p2.state)
+	await wait(60)
+	await floor_p2(0.0)
+	await tap("p1_grab")
+	for i in 7: await tap("p2_attack")
+	await wait(2)
+	check(p2.state != Wrestler.State.GROUND_HELD and p1.state != Wrestler.State.GROUND_HOLD, "mash out of a ground hold")
+	await wait(80)
+
+	# Submission: ground hold, then heavy. Don't escape and they tap.
 	await floor_p2(40.0)
 	var tapped := [false]
 	p2.tapped_out.connect(func(): tapped[0] = true)
-	await tap("p1_grab")
-	check(p1.state == Wrestler.State.SUBMITTING and p2.state == Wrestler.State.SUBMITTED, "grab a downed opponent = submission")
+	await tap("p1_grab"); await wait(12)
+	await tap("p1_heavy")
+	check(p1.state == Wrestler.State.SUBMITTING and p2.state == Wrestler.State.SUBMITTED, "heavy in a ground hold = submission")
 	var pct := p2.percent
 	stocks = p2.stocks
 	await wait(int(Wrestler.SUB_TIME * 60.0) + 70)
@@ -100,7 +139,8 @@ func _run() -> void:
 	await floor_p2(0.0)
 	var reversed := [false]
 	p2.reversal.connect(func(): reversed[0] = true)
-	await tap("p1_grab")
+	await tap("p1_grab"); await wait(12)
+	await tap("p1_heavy")
 	for i in 10: await tap("p2_heavy")
 	await wait(4)
 	check(reversed[0] and p1.state == Wrestler.State.KNOCKDOWN and p2.state != Wrestler.State.SUBMITTED,

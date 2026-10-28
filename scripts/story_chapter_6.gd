@@ -27,7 +27,7 @@ func setup(main: Node) -> void:
 	tank = cast["tank"]
 	razor = cast["razor"]
 	falls_to_win = 1
-	falls_to_lose = 2
+	falls_to_lose = 1
 
 
 func controls_hint(p1_keys: String) -> String:

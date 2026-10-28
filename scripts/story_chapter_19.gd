@@ -28,7 +28,7 @@ func setup(main: Node) -> void:
 	ronan = cast["ronan"]
 	cousins = [cast["tavita"], cast["loa"]]
 	start_percent = 40.0
-	falls_to_lose = 2
+	falls_to_lose = 1
 
 
 func controls_hint(p1_keys: String) -> String:

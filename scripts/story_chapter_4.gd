@@ -20,13 +20,13 @@ func cast_list() -> Array[Dictionary]:
 func setup(main: Node) -> void:
 	super(main)
 	digger = cast["digger"]
-	falls_to_win = 2
-	falls_to_lose = 2
+	falls_to_win = 1
+	falls_to_lose = 1
 	start_percent = 60.0
 
 
 func controls_hint(p1_keys: String) -> String:
-	return p1_keys + "     Title match: pin him (down + grab on him while he's down) or make him tap (grab). Twice."
+	return p1_keys + "     Title match: pin him (down + grab on him while he's down) or make him tap (grab him while he's down, then heavy)."
 
 
 func _build_set() -> void:
@@ -78,7 +78,7 @@ func _intro() -> void:
 	body.hide()
 	_lights(1.0, 0.8)
 	await _fade_to(1.0, 0.5)
-	await _title_card("REST IN PIECES", "Pin him or make him tap. Twice.")
+	await _title_card("REST IN PIECES", "Pin him or make him tap.")
 
 
 func _fight_started() -> void:

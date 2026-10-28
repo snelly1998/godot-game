@@ -13,7 +13,7 @@ const RING_Y := 470.0
 const FLOOR_Y := 620.0
 const RING_SHEET := "res://art/story_hero_ring.png"
 const DIGGER_SHEET := "res://art/digger_a.png"
-const FALLS := 2               ## Pins or submissions to win (or lose).
+const FALLS := 1               ## Pins or submissions to win (or lose).
 
 var hustle: Wrestler
 var coffin: Node3D
@@ -42,7 +42,7 @@ func setup(main: Node) -> void:
 
 
 func controls_hint(p1_keys: String) -> String:
-	return p1_keys + "     Title match: pin him (down + grab on him while he's down) or make him tap (grab). Twice."
+	return p1_keys + "     Title match: pin him (down + grab on him while he's down) or make him tap (grab him while he's down, then heavy)."
 
 
 func _begin() -> void:
@@ -130,7 +130,7 @@ func _run_intro() -> void:
 	await _wait(0.6)
 	boss.hide()
 	await _fade_to(1.0, 0.6)
-	await _title_card("THE VACANT TITLE", "Pin him or make him tap. Twice.")
+	await _title_card("THE VACANT TITLE", "Pin him or make him tap.")
 	_end_cutscene()
 	_start_fight()
 

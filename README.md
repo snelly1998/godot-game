@@ -200,7 +200,7 @@ always CPUs (there are two sets of controls), and can be switched **Off**.
   fight, pin and submit like anywhere else, but: knock someone **off the
   roof** and they fall to the floor outside for **22%** (walk off on purpose
   and it's only 6%, plus the commentators laughing at you). **Slam** someone
-  on the roof once they're at **70%** or more and they go **through it**,
+  on the roof once they're at **105%** or more and they go **through it**,
   down into the ring, leaving a hole anyone can drop through. Before the bell
   you get a "previously on..." from the commentary team, Gord and Dennis,
   explaining (badly) why these two hate each other, and they keep talking
@@ -242,14 +242,68 @@ If both players pick the same wrestler, Player 2 wears the other colors.
 All original parody characters, loosely inspired by wrestling legends.
 Their "best at" moves do extra damage. The stats live in `scripts/roster.gd`.
 
+Wrestlers you make in **Create a Wrestler** show up after these (a third row,
+or longer rows, once there are enough of them).
+
+## Create a Wrestler
+**Create a Wrestler** on the main menu makes your own wrestler, or edits
+anyone on the roster. Pick who at the top (**New wrestler**, then the ones
+you've made, then the 20 built-ins), then go through the tabs:
+
+- **Look:** name, the short name over their head, a catchphrase, skin, hair
+  and hair color, beard and/or mustache, the Eyebrow. **Random name** and
+  **Random look** if you're stuck.
+- **Gear:** a luchador mask or a cowboy hat (with a trim), glasses, trunks,
+  long pants or a suit and tie, boots, wrist tape, and a prop that shows up
+  in their poses: beer cans, a snake, a sock puppet or a guitar.
+- **Body:** size (Tiny to Giant: how big they look, their hurtbox, weight and
+  speed), build, and 10 points to spend on Power, Speed and Air (5 in Air
+  gives a triple jump).
+- **Moves:** their three best moves (extra damage, like the built-ins), the
+  signature move and its name, and the finisher: any of the 20.
+- **Entrance:** their music (any wrestler's theme), the entrance style, the
+  pyro color and the pose they hit in the ring.
+
+The wrestler on the left is drawn live from your choices. Every row is a
+button: press it, or **left/right** on it. **Shield/Grab** flip tabs, **Esc**
+goes back. **Save** puts them on the character select screen. Editing a
+built-in keeps only what you changed (untouched stats stay exactly the same,
+and an untouched look keeps the original art); **Reset to original** throws
+the edits away. **Delete** removes one you made (press it twice).
+
+Everything is saved in `user://wrestlers.json` (in Godot's user data folder),
+and their drawn sprite sheets are cached in `user://sheets/`. The sprites are
+drawn in the game by `scripts/sprite_maker.gd`, the same drawing code as
+`tools/gen_sprites.py` (which also writes the poses and the built-in looks to
+`art/poses.json` and `art/looks.json` for it). Made-up wrestlers don't have
+an announcer voice for their name.
+
+## Entrances
+Before a match from character select, everyone makes their entrance: the
+house lights go down, their music hits, their name comes up, and they walk
+out from the back, climb in (or flip over the top rope, or step over it if
+they're a giant) and play to the crowd while the pyro goes off. Each built-in
+wrestler has their own (the Gravedigger's gong and darkness, Clint's glass
+shatter and toast, El Rayo's flip, the Colossus shaking the building, the
+boss's cheap power walk...). **Strike/Jump** skips the one coming out,
+**Start/Esc** skips the rest. Turn them off with **Entrances** on the Vs
+screen. A rematch goes straight to the bell, and the Backstage Brawl (no
+ring) and Training have none.
+
+Styles are in `Entrance.STYLES` (`scripts/entrance.gd`), and who does what
+in `Entrance.BUILTIN`.
+
 ## How you win
-- Hits raise your **damage %**. The higher it is, the further you fly.
+- Hits raise your **damage %**. The higher it is, the further you fly, the
+  longer you stay down and the harder it is to kick out. Wrestlers are tough:
+  150% hits like 100% does in Smash (`Wrestler.TOUGHNESS`).
 - Nobody gets thrown out of the arena: there are **barricades** all the way
   round the ringside floor, and the roof stops you going up. A big launch
   slams you into the barricade (or the wall backstage) and hurts, then you
   bounce off. Nothing knocks you out.
 - The only way to lose a **stock** is a **pinfall** (a 3-count) or a
-  **submission** (they tap). Everyone starts with 3 stocks.
+  **submission** (they tap). Matches are one stock by default (one fall, like a
+  real match); the Vs screen can set up to 5.
 - Last wrestler with stocks left wins. Press **R** (or Enter / Start) to play again.
 
 ## Controls
@@ -475,12 +529,19 @@ Both work on an opponent who is down on the mat after a knockdown.
   being pinned mashes any button to kick out; the more damage they've taken,
   the more presses it needs. Kick out and the pinner gets shoved back. At 3,
   the pinned wrestler loses a **stock** (in Training the bag just resets).
-- **Grab** puts them in a **submission**. It keeps adding damage while they
-  mash to escape. Escape and it's a **reversal**: the attacker gets knocked
-  down. Hold on long enough and they **tap out** and lose a stock.
+- **Grab** puts them in a **ground hold**: you kneel over them and keep them
+  on the mat while they mash to wriggle free (it lasts longer at high %).
+  From the hold:
+  - **Grab** again **pulls them up** into a normal standing hold, ready for
+    any throw (suplex, DDT, Irish whip...).
+  - **Heavy** cranks a **submission**. It keeps adding damage while they
+    mash to escape. Escape and it's a **reversal**: the attacker gets knocked
+    down. Hold on long enough and they **tap out** and lose a stock.
+  - **Down + grab** goes for the pin.
+  Wait too long and they get free and stand up.
 - A bar under the wrestlers shows how close the escape is.
 - The CPU walks over to pin or submit anyone who's down, and mashes out of them.
-- Tune it with the `PIN_...` and `SUB_...` constants in `wrestler.gd`.
+- Tune it with the `PIN_...`, `SUB_...` and `GROUND_...` constants in `wrestler.gd`.
 
 ## Knockdowns
 Slams (suplex, press, DDT) bounce the other wrestler off the canvas, and they
@@ -491,7 +552,7 @@ lands without jumping or attacking first.
 - **Mash any button** to get up sooner.
 - While someone is down, only **low attacks** reach them: the **stomp**,
   **elbow drop**, **leg drop**, dropkick or spear. Jabs and lariats go right over them.
-- Getting up gives a moment of safety, but at **100% or more** you get up
+- Getting up gives a moment of safety, but at **150% or more** you get up
   **groggy** (dizzy) for almost a second.
 
 All the numbers are the `DOWN_TIME...`, `SLAM_BOUNCE...` and `DIZZY...`
@@ -577,6 +638,11 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `tests/story_test.gd` / `tests/story_chapters_test.gd` / `tests/story_showcase.gd` | Test chapter 1, and chapters 2 and 3 (the scenes, loading and firing the gun, the CPU going for it, the title match, losing and trying again), and record a clip of any chapter. |
 | `tests/story_road_test.gd` / `tests/story_timing.gd` | Play chapters 4 to 22 through (opening, the match, every twist, the ending, losing and trying again), and time every cut-scene in chapters 1 to 3 (none over a minute). Pass chapter numbers to `story_road_test.gd` to run only those. |
 | `scripts/ring_camera.gd` | Follows both wrestlers, zooms out when they're apart, shakes on big hits. |
+| `scenes/creator.tscn` + `scripts/creator.gd` | Create a Wrestler: the editor screen, its options (colors, sizes, stat points) and saving. |
+| `scripts/roster.gd` | The built-in wrestlers, plus loading and saving made-up and edited ones (`Roster.info()`, `Roster.ids()`, `Roster.sheet()`). |
+| `scripts/sprite_maker.gd` | Draws a full sprite sheet from a look, in the game (the same drawing as `tools/gen_sprites.py`). |
+| `scripts/entrance.gd` | Ring entrances: the walk-out, music, lights, pyro and the name card. |
+| `tests/creator_test.gd` / `tests/entrance_test.gd` / `tests/creator_showcase.gd` | Test Create a Wrestler (drawing, saving, character select, editing and resetting a built-in) and the entrances (skipping, tag team, rematches), and record a clip of both. |
 | `art/` | Placeholder sprite sheets and crowd. See `art/README.txt` to swap in your own pixel art. |
 | `tools/gen_sprites.py` | The Python script that drew the placeholder art (optional). |
 | `tools/gen_weapons.py` | Draws the backstage weapon sprites (pipe, kendo stick, trash can, extinguisher). |
@@ -653,6 +719,8 @@ godot --headless --fixed-fps 60 -s tests/story_test.gd
 godot --headless --fixed-fps 60 -s tests/story_chapters_test.gd
 godot --headless --fixed-fps 60 -s tests/story_timing.gd
 godot --headless --fixed-fps 60 -s tests/story_road_test.gd
+godot --headless -s tests/creator_test.gd
+godot --headless --fixed-fps 60 -s tests/entrance_test.gd
 ```
 
 It plays through walking, double jumps, a jab, a blocked lariat, a grab
