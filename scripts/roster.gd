@@ -2,7 +2,7 @@ class_name Roster
 extends RefCounted
 ## The wrestlers you can pick on the character select screen. Each one is
 ## plain data: the sprite sheets, a few stats, and the moves they're best at.
-## To add a wrestler, draw a sheet (same 117-frame layout as art/wrestler_p1.png)
+## To add a wrestler, draw a sheet (same 159-frame layout as art/wrestler_p1.png)
 ## and add an entry here.
 ##
 ##  sheets      - main look, then an alternate color used in mirror matches
@@ -19,6 +19,8 @@ extends RefCounted
 ##  signature   - full meter + heavy (a move in Wrestler.SIGNATURES)
 ##  finisher    - ready after landing the signature (Finishers.TIMELINES)
 ##  hold        - optional: their own submission (Wrestler.SUBMISSIONS), camel clutch if left out
+##  style       - optional: whose fighting style (stance, walk, strikes) they use,
+##                from WrestlerView.STYLES; a built-in wrestler's own by default
 
 const WRESTLERS := {
 	"hank": {
@@ -226,6 +228,7 @@ static func apply(w: Wrestler, id: String, alt: bool) -> void:
 	w.signature_name = d["signature_name"]
 	w.finisher = d["finisher"]
 	w.signature_hold = d.get("hold", "camel_clutch")
+	w.move_style = d.get("style", id)
 
 
 ## 0..1 bars for the select screen.

@@ -310,7 +310,8 @@ you've made, then the 20 built-ins), then go through the tabs:
   speed), build, and 10 points to spend on Power, Speed and Air (5 in Air
   gives a triple jump).
 - **Moves:** their three best moves (extra damage, like the built-ins), the
-  signature move and its name, and the finisher: any of the 20.
+  signature move and its name, the finisher (any of the 20), and who they
+  fight like (anyone's stance, walk and strikes, see Fighting styles).
 - **Entrance:** their music (any wrestler's theme), the entrance style, the
   pyro color and the pose they hit in the ring.
 
@@ -507,6 +508,32 @@ throw they are (`THROW_POSES` in `wrestler_view.gd`). The opponent is carried
 along a path and spun (`_carry_offset()` in `wrestler.gd`) so they stay in the
 thrower's hands. To change a throw's timing, edit its `duration` and
 `recovery` in the `THROWS` table.
+
+### Fighting styles
+Every wrestler moves their own way. The moves hit exactly the same for
+everyone; only the animation changes (`STYLES` in `wrestler_view.gd`):
+
+- **Stance:** brawlers hunch with their fists up (Hank, Boulder, Clint,
+  Mangler, Ronan), giants stand tall with their arms hanging wide (Colossus,
+  Jacques), boxers keep their hands at the chin (Hayden, Brent, Hustle, Shay),
+  showmen stand with their hands on their hips (Duke, Rex, Santos, McMann,
+  Johnny), high-flyers and Silas crouch low (Rayo, Clover, Silas), and the
+  Gravedigger stands dead still with his head bowed.
+- **Walk and run:** Rex, Duke, Boulder, McMann and Johnny strut; the giants,
+  the Gravedigger and Mangler lumber with slow heavy steps; Boulder, Hustle and
+  Ronan run head down, shoulder first.
+- **Strikes:** the jab becomes a knife-edge chop for Rex and Hayden (and
+  McMann's open-hand slap), a double axe handle for Duke, the giants and
+  Mangler, a haymaker for Hank, Boulder, Clint, the Gravedigger, Santos and
+  Ronan, and a boxer's jab for Hustle and Shay. Hayden's big boot is a
+  superkick. Rex's chop, McMann's slap, Hayden's superkick, Shay's shuffle,
+  Ronan's Superman punch and Colossus's knockout punch use the same frames.
+- **Getting up:** Hayden, Rayo, Clover and Shay kip up off their backs.
+- **Selling:** Hayden and Rex fly back from every hit, Hank sells a bit;
+  the giants and the Gravedigger barely move.
+
+Create a Wrestler's **Moves** tab has a **Fights like** row to borrow any
+wrestler's style (or Standard).
 
 ## Meter, signatures and finishers
 Each player has a **meter** under their stocks. It fills as you deal damage

@@ -502,6 +502,7 @@ var item: Item = null                   ## The chair we're carrying, if any.
 var loading_gun: bool = false           ## Holding grab to load the pistol right now.
 var _fire_left: float = 0.0             ## Arm out after a gunshot (the 3D view shows it).
 var character: String = ""              ## Roster id ("hank", ...), empty for the default look.
+var move_style: String = ""             ## Whose stance, walk and strikes we use (WrestlerView.STYLES). Set by Roster.apply().
 var ladder: Item = null                 ## The ladder we're on (CLIMBING).
 var _ladder_side: int = -1              ## Which of its legs: -1 left, 1 right.
 var _air_peak_y: float = 0.0          ## Highest point of this trip into the air (smallest y).

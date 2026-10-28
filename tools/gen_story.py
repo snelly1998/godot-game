@@ -1,7 +1,7 @@
 # Optional: regenerate the Story mode sprites. Needs Python 3 + Pillow.
 # Run from the project folder:  python3 tools/gen_story.py art
 # Street clothes instead of wrestling gear: the hero and the six muggers
-# (same 71-frame layout as the wrestlers, see art/README.txt), plus the
+# (same frame layout as the wrestlers, see art/README.txt), plus the
 # pistol the leader pulls at the end of chapter 1.
 import os, sys, math, tempfile
 from PIL import Image
