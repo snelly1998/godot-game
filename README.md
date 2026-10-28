@@ -532,14 +532,40 @@ Both work on an opponent who is down on the mat after a knockdown.
   From the hold:
   - **Grab** again **pulls them up** into a normal standing hold, ready for
     any throw (suplex, DDT, Irish whip...).
-  - **Heavy** cranks a **submission**. It keeps adding damage while they
-    mash to escape. Escape and it's a **reversal**: the attacker gets knocked
-    down. Hold on long enough and they **tap out** and lose a stock.
+  - **Strike** punches them while they're down. Each punch sets back their
+    escape a little.
+  - **Heavy** cranks a **submission**: your own hold with no direction (each
+    wrestler has one, and it hurts more and makes them tap sooner),
+    **side + heavy** for the figure four, **up + heavy** for the crossface.
+    It keeps adding damage while they mash to escape. Escape and it's a
+    **reversal**: the attacker gets knocked down. Hold on long enough and
+    they **tap out** and lose a stock.
   - **Down + grab** goes for the pin.
   Wait too long and they get free and stand up.
+- **Rope breaks** (standard and tag matches): a pin or submission on someone
+  with a foot on the ropes is broken by the ref. Stuck in a submission, push
+  toward the ropes to crawl there, dragging the attacker along.
 - A bar under the wrestlers shows how close the escape is.
 - The CPU walks over to pin or submit anyone who's down, and mashes out of them.
 - Tune it with the `PIN_...`, `SUB_...` and `GROUND_...` constants in `wrestler.gd`.
+
+## Irish whips and the corners
+- Grab, then **grab** whips them into the ropes. Hold **up or down** as you
+  whip and they run diagonally into that corner's **turnbuckle** instead, and
+  slump there for a moment.
+- Coming back off the ropes, **grab** them for a **back body drop**, or
+  **down + grab** for a **spinebuster** (or meet them with a lariat).
+- Slumped in the corner: run at them with a running lariat or spear for a
+  **corner splash** (more damage, they crumple out), or grab them and press
+  strike for a **superplex** off the top.
+
+## Wear and comebacks
+- The more damage you've taken, the slower you walk (down to 80% at 150%).
+- Kick out of a pin or reverse a submission above 120% and you're **fired
+  up**: the crowd pops, you get meter, and for 6 seconds you're faster and
+  hit harder.
+- Tune it with the `CORNER_...`, `WEAR_...` and `COMEBACK_...` constants,
+  and the `SUBMISSIONS` table, in `wrestler.gd`.
 
 ## Knockdowns
 Slams (suplex, press, DDT) bounce the other wrestler off the canvas, and they

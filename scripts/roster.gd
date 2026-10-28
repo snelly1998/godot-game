@@ -18,6 +18,7 @@ extends RefCounted
 ##                and tiny wrestlers
 ##  signature   - full meter + heavy (a move in Wrestler.SIGNATURES)
 ##  finisher    - ready after landing the signature (Finishers.TIMELINES)
+##  hold        - optional: their own submission (Wrestler.SUBMISSIONS), camel clutch if left out
 
 const WRESTLERS := {
 	"hank": {
@@ -109,7 +110,7 @@ const WRESTLERS := {
 		"weight": 0.98, "speed": 1.02, "jump": 1.0, "jumps": 2, "power": 1.02,
 		"favorites": {"lariat": 1.3, "jab": 1.2},
 		"best": "Lariat (the chop), Jab", "scale": 1.0,
-		"signature": "signature_chop", "signature_name": "KNIFE-EDGE CHOP", "finisher": "royal_figure_four",
+		"signature": "signature_chop", "signature_name": "KNIFE-EDGE CHOP", "finisher": "royal_figure_four", "hold": "figure_four",
 	},
 	"jacques": {
 		"name": "Jacques the Giant", "tag": "JACQUES",
@@ -136,7 +137,7 @@ const WRESTLERS := {
 		"weight": 1.1, "speed": 1.0, "jump": 0.98, "jumps": 2, "power": 1.06,
 		"favorites": {"falling_powerbomb": 1.4, "jab": 1.2},
 		"best": "Powerbomb, Jab", "scale": 1.06,
-		"signature": "signature_backhand", "signature_name": "BAD GUY BACKHAND", "finisher": "switchblade_edge",
+		"signature": "signature_backhand", "signature_name": "BAD GUY BACKHAND", "finisher": "switchblade_edge", "hold": "crossface",
 	},
 	"hustle": {
 		"name": "Big Jon Hustle", "tag": "HUSTLE",
@@ -145,7 +146,7 @@ const WRESTLERS := {
 		"weight": 1.12, "speed": 1.02, "jump": 1.0, "jumps": 2, "power": 1.06,
 		"favorites": {"spear": 1.25, "elbow_drop": 1.25, "throws": 1.1},
 		"best": "Spear (the shoulder), Elbow Drop", "scale": 1.05,
-		"signature": "signature_shoulder", "signature_name": "SHOULDER BLOCK", "finisher": "hustle_adjustment",
+		"signature": "signature_shoulder", "signature_name": "SHOULDER BLOCK", "finisher": "hustle_adjustment", "hold": "crossface",
 	},
 	"ronan": {
 		"name": "Ronan the Ruler", "tag": "RONAN",
@@ -190,7 +191,7 @@ const WRESTLERS := {
 		"weight": 1.0, "speed": 1.0, "jump": 1.0, "jumps": 2, "power": 1.05,
 		"favorites": {"leg_sweep": 1.3, "elbow_drop": 1.25, "throws": 1.15},
 		"best": "Leg Sweep, Elbow Drop, every throw", "scale": 1.0,
-		"signature": "signature_legsweep", "signature_name": "RUSSIAN LEGSWEEP", "finisher": "brent_sharpshooter",
+		"signature": "signature_legsweep", "signature_name": "RUSSIAN LEGSWEEP", "finisher": "brent_sharpshooter", "hold": "sharpshooter",
 	},
 	"johnny": {
 		"name": "Jukebox Johnny", "tag": "JOHNNY",
@@ -224,6 +225,7 @@ static func apply(w: Wrestler, id: String, alt: bool) -> void:
 	w.signature = d["signature"]
 	w.signature_name = d["signature_name"]
 	w.finisher = d["finisher"]
+	w.signature_hold = d.get("hold", "camel_clutch")
 
 
 ## 0..1 bars for the select screen.

@@ -203,6 +203,7 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 	w.set_meta("entry", i + 1)
 	w.body_color = TEAM_COLORS[w.team] if match_type == "tag" else PLAYER_COLORS[i % PLAYER_COLORS.size()]
 	w.pins_allowed = match_type in ["standard", "tag", "backstage", "shed"]
+	w.rope_breaks = match_type in ["standard", "tag"]  # No DQ anywhere else: the ropes don't save you.
 	if match_type == "shed":
 		w.shed = shed
 		w.shed_top = SHED_TOP
@@ -1172,7 +1173,19 @@ func _connect_pins(w: Wrestler) -> void:
 		arena.cheer()
 		_show_message("KICK OUT!", 0.8))
 	w.ground_hold_started.connect(func(): _show_message("HELD DOWN!", 0.5))
-	w.submission_started.connect(func(): _show_message("SUBMISSION!", 0.8))
+	w.submission_started.connect(func(): _show_message(w.hold_name().to_upper() + "!", 0.8))
+	w.ground_strike.connect(func(): arena.camera.add_shake(0.08))
+	w.rope_break.connect(func(): _show_message("ROPE BREAK!", 0.8))
+	w.corner_crash.connect(func():
+		arena.camera.add_shake(0.25)
+		_show_message("INTO THE CORNER!", 0.6))
+	w.corner_splash.connect(func():
+		arena.cheer()
+		arena.camera.add_shake(0.35))
+	w.comeback.connect(func():
+		arena.cheer()
+		arena.camera.add_shake(0.4)
+		_show_message("%s IS FIRED UP!" % _display_name(w), 1.0))
 	w.reversal.connect(func():
 		arena.cheer()
 		arena.camera.add_shake(0.4)
@@ -1255,6 +1268,8 @@ func _update_struggle_bar() -> void:
 			_struggle.show()
 			var pin := top.state == Wrestler.State.PINNING
 			_struggle_label.text = "%s: MASH TO %s!" % [_display_name(bottom), "KICK OUT" if pin else "ESCAPE"]
+			if top.state == Wrestler.State.SUBMITTING and top.rope_breaks:
+				_struggle_label.text = "%s: MASH TO ESCAPE, OR CRAWL TO THE ROPES!" % _display_name(bottom)
 			_struggle_escape.size.x = 316.0 * bottom.escape_ratio()
 			_struggle_hold.size.x = 316.0 * top.hold_progress()
 			return
