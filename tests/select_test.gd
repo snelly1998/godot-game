@@ -39,7 +39,10 @@ func _run() -> void:
 	await tap("p1_jump")
 	check(select._ready_flags[0] and select._cursor[0] == 2, "P1 moves right twice and picks El Rayo")
 	await tap("p2_left")
-	check(select._cursor[1] == Roster.ORDER.size() - 1, "P2's cursor wraps around to the last wrestler")
+	check(select._cursor[1] == select._random, "P2's cursor wraps around to the Random card")
+	await tap("p2_left")
+	check(select._cursor[1] == Roster.ORDER.size() - 1, "and then the last wrestler")
+	await tap("p2_right")
 	check(not select._starting, "P2 hasn't picked yet, so no match")
 	await tap("p1_grab")
 	check(not select._ready_flags[0], "grab un-picks")
@@ -74,13 +77,43 @@ func _run() -> void:
 	main.queue_free()
 	await wait(2)
 
-	# Vs a CPU: only P1 picks, the CPU is random.
+	# Vs a CPU: P1 picks, then picks for the CPU (who starts on Random).
 	settings.slots[1] = "CPU Normal"
 	select = load("res://scenes/character_select.tscn").instantiate()
 	select.match_scene = ""
 	root.add_child(select)
 	await wait(2)
+	check(select._cursor[1] == select._random and not select._ready_flags[1], "the CPU's cursor starts on Random")
 	await tap("p1_jump")
-	check(select._starting, "vs a CPU, P1 picking is enough")
+	check(select._ready_flags[0] and not select._starting, "P1 picked; now P1 picks for the CPU")
+	await tap("p1_grab")
+	check(not select._ready_flags[0], "grab goes back to P1's own pick")
+	await tap("p1_jump")
+	var own: int = select._cursor[0]
+	await tap("p1_right"); await tap("p1_right")
+	check(select._cursor[1] == 1 and select._cursor[0] == own, "P1 moves the CPU's cursor, not their own")
+	await tap("p1_jump")
+	check(select._starting and settings.characters[1] == "duke", "P1 chose Duke for the CPU (%s)" % settings.characters[1])
+	select.queue_free()
+	await wait(2)
+
+	# Leaving the CPU on Random gets someone random.
+	select = load("res://scenes/character_select.tscn").instantiate()
+	select.match_scene = ""
+	root.add_child(select)
+	await wait(2)
+	await tap("p1_jump"); await tap("p1_jump")
+	check(select._starting and settings.characters[1] in Roster.ids(), "a random CPU (%s)" % settings.characters[1])
+	select.queue_free()
+	await wait(2)
+
+	# P1 on Random too.
+	select = load("res://scenes/character_select.tscn").instantiate()
+	select.match_scene = ""
+	root.add_child(select)
+	await wait(2)
+	select._cursor[0] = select._random
+	select._pick(0); select._pick(1)
+	check(select._starting and settings.characters[0] in Roster.ids(), "P1 on Random gets a real wrestler (%s)" % settings.characters[0])
 	print("DONE, %d failures" % fails)
 	quit(fails)

@@ -21,6 +21,7 @@ The game opens on a menu. Use the mouse, the arrow keys and Enter, or a
 controller (stick/d-pad to move, **A** to pick, **B** to go back).
 
 - **Story:** see "Story mode" below.
+- **Career:** see "Career" below.
 - **Training:** you against a punching bag. It never fights back, never runs
   out of stocks and gets back up after every pin or submission. The screen shows your
   current combo (hits in a row before the bag recovers), the damage it did and
@@ -33,6 +34,88 @@ controller (stick/d-pad to move, **A** to pick, **B** to go back).
   - Normal CPUs shield sometimes, mash out of grabs and use the rising knee to get back.
   - Hard CPUs react fast, shield often, mash hard and save the hip toss for when you're at a high %.
 - **Tournament:** see "Tournament" below.
+
+## Career
+Make your own wrestler in **Create a Wrestler**, then pick them on the Career
+screen (it has a **Create a Wrestler** button too, which comes straight
+back). Pick how good your opponents are (**Easy**, **Normal** or **Hard**).
+
+The roster is split between two brands, **RARE** and **Smackking**. Every
+month there's one match on your brand's weekly show, then that month's big
+show (both brands). Play a match (**FIGHT!**) or **Sim it**: a simmed
+result comes from your popularity, the difficulty and who's in it. Win or
+lose, the career moves on, and after December a new year starts. A career
+starts in **May**, so Rasslemadness comes at the end of your first year.
+
+| Month | Big show | Match |
+|---|---|---|
+| January | New Year's Riot | Standard |
+| February | Over the Top | Over the Top (8 entrants) |
+| March | Elimination Cage | Steel Cage |
+| April | Rasslemadness | Standard |
+| May | Blowback | Standard |
+| June | King of the Canvas | Gauntlet (3 opponents) |
+| July | Hardcore Rules | Backstage Brawl |
+| August | SummerSmash | Standard |
+| September | No Forgiveness | Ten Count |
+| October | Cash Grab | Cash Grab |
+| November | Survivor Showdown | Tag Team, RARE vs Smackking |
+| December | End of Days | Hell in a Cell |
+
+- **Popularity** (0-100): wins (more at a big show, more again for a title
+  win) and the match's star rating raise it; losses and turning lower it. It
+  sets your spot: Opener, Midcard, Upper midcard, Main event.
+- **Belts:** the World Heavyweight, Continental and Tag Team Championships,
+  each held by someone on the roster (and changing hands now and then). Get
+  popular enough (Continental 30, Tag Team 25 with a partner, World 65) and
+  win two in a row for a title shot at the next one-on-one big show. Win
+  **Over the Top** or the **Cash Grab** for a World title shot. Hold a belt
+  and you defend it at the big shows (the Tag Team titles on TV too).
+- **Rivalries:** lose to someone (or get jumped) and it can start. Your rival
+  runs in on your next TV match, then you face them at the big show. Beat
+  them and it's over; lose and they run in again, then it ends in a gimmick
+  match (Cage, Backstage Brawl, Ten Count, Hell in a Cell or Tap Out).
+- **Manager:** an offer comes up once you're popular. They sometimes come
+  out to help you. Brush them off too often and they run in against you.
+- **Partner:** someone offers to team up. They're with you in tag matches
+  and for the Tag Team titles. Lose with them, or be on the other side
+  (face/heel), and they're more likely to turn on you after a match.
+- **Mr. McMann** runs the company. A popular face he doesn't like gets
+  handicap matches on TV and can find him running in on a title match. A heel
+  he backs gets his help instead. He'll ask you to lose on purpose sometimes.
+- **Turn heel / face** on the career screen, or through the choices. A
+  manager (or a stable) from the other side walks out.
+- **Injuries:** a rough match (Cage, Backstage, Hell in a Cell, TLC, Ten
+  Count, Over the Top) or a loss can hurt you. **Rest** sits out the month;
+  **Wrestle hurt** starts the match at 40% (simmed: worse odds), and it can
+  make the injury worse.
+- **Training:** wins earn points (more at the big shows, for titles and for
+  awards). Spend them on **Strength** (damage), **Speed** (running) and
+  **Stamina** (harder to throw around, fewer injuries), or to learn any
+  finisher or signature move in the game.
+- **Contracts:** a year at a time. When it's up, re-sign or jump to the other
+  brand; once you're popular the other brand makes offers too.
+- **Stables:** an invitation to join a group comes up. Your stable mates
+  run in to help you, team with you when you have no partner, and are never
+  booked against you.
+- **Year-end awards:** after December, Match of the Year (your best match, if
+  it's 4 stars or more) and Wrestler of the Year (a big year, or the World
+  title).
+- **Retire** (press it twice) shows your career: title reigns, best matches,
+  awards and record. A main-eventer, a World champion, three title reigns or
+  two awards gets you into the **Hall of Fame**, which is kept (in
+  `user://hall_of_fame.cfg`) and shown on the Career screen.
+
+Choices (an offer, McMann's orders, someone jumping you) come up between
+matches and need an answer before the next one. Every match is one fall. In
+Over the Top (and the tag match), once you're out the match is over for you.
+**Quit** in the pause menu
+goes back to the career screen without a result, and **Restart Match**
+replays the same card.
+
+The career is saved to `user://career.cfg` (scripts/career.gd), one section
+per part (career, record, popularity, titles, rivalry, manager, partner,
+mcmann, brand, stable, injury, training, awards, card, events, history), so new parts can get sections of their own.
 
 ## Tournament
 A one-on-one, single-elimination bracket. On the Tournament screen pick:
@@ -261,7 +344,11 @@ After Training or **FIGHT!** comes the character select screen. Each human
 player moves their cursor with **left/right** (**up/down** jumps between the
 two rows) and picks with **jump** or
 **strike**; **grab** un-picks (or goes back to the menu). You can also click or
-tap a wrestler. CPUs pick at random. When everyone's picked, the match starts.
+tap a wrestler. The last card, **Random** (the question mark), gives you
+someone at random when the match starts. Once the first human player has
+picked, they pick for each CPU in turn: the CPU's cursor starts on Random, so
+press jump to leave it random, or move it to choose the CPU's wrestler
+(**grab** goes back a step). When everyone's picked, the match starts.
 If two players pick the same wrestler, the second one wears the other colors.
 With three or four players in the match, everyone gets a smaller panel along
 the bottom, and all the human players pick at once.
@@ -312,7 +399,8 @@ you've made, then the 20 built-ins), then go through the tabs:
   speed), build, and 10 points to spend on Power, Speed and Air (5 in Air
   gives a triple jump).
 - **Moves:** their three best moves (extra damage, like the built-ins), the
-  signature move and its name, and the finisher: any of the 20.
+  signature move and its name, the finisher (any of the 20), and who they
+  fight like (anyone's stance, walk and strikes, see Fighting styles).
 - **Entrance:** their music (any wrestler's theme), the entrance style, the
   pyro color and the pose they hit in the ring.
 
@@ -389,6 +477,7 @@ or Hell in a Cell (`scripts/interference.gd`).
 | Grab | H | Numpad 3 or / | RB / R1 |
 | Shield (hold) | Shift | Numpad - | LB / L1, LT / L2 or RT / R2 |
 | Finisher (when it's ready; see below) | R | Numpad 5 or L | Y / Triangle |
+| Taunt (your own poses; see below) | T | Numpad 7 | R3 (click the right stick) |
 | Play again (or reset the bag in Training) | R / Enter | R / Enter | Pause, then Restart Match (or Reset Bag) |
 | Pause (move list, hitboxes, quit) | Esc or P | Esc or P | Start / Options or Back / Share |
 
@@ -523,6 +612,42 @@ throw they are (`THROW_POSES` in `wrestler_view.gd`). The opponent is carried
 along a path and spun (`_carry_offset()` in `wrestler.gd`) so they stay in the
 thrower's hands. To change a throw's timing, edit its `duration` and
 `recovery` in the `THROWS` table.
+
+### Fighting styles
+Every wrestler moves their own way. The moves hit exactly the same for
+everyone; only the animation changes (`STYLES` in `wrestler_view.gd`):
+
+- **Stance:** brawlers hunch with their fists up (Hank, Boulder, Clint,
+  Mangler, Ronan), giants stand tall with their arms hanging wide (Colossus,
+  Jacques), boxers keep their hands at the chin (Hayden, Brent, Hustle, Shay),
+  showmen stand with their hands on their hips (Duke, Rex, Santos, McMann,
+  Johnny), high-flyers and Silas crouch low (Rayo, Clover, Silas), and the
+  Gravedigger stands dead still with his head bowed.
+- **Walk and run:** Rex, Duke, Boulder, McMann and Johnny strut; the giants,
+  the Gravedigger and Mangler lumber with slow heavy steps; Boulder, Hustle and
+  Ronan run head down, shoulder first.
+- **Strikes:** the jab becomes a knife-edge chop for Rex and Hayden (and
+  McMann's open-hand slap), a double axe handle for Duke, the giants and
+  Mangler, a haymaker for Hank, Boulder, Clint, the Gravedigger, Santos and
+  Ronan, and a boxer's jab for Hustle and Shay. Hayden's big boot is a
+  superkick. Rex's chop, McMann's slap, Hayden's superkick, Shay's shuffle,
+  Ronan's Superman punch and Colossus's knockout punch use the same frames.
+- **Getting up:** Hayden, Rayo, Clover and Shay kip up off their backs.
+- **Selling:** Hayden and Rex fly back from every hit, Hank sells a bit;
+  the giants and the Gravedigger barely move.
+
+Create a Wrestler's **Moves** tab has a **Fights like** row to borrow any
+wrestler's style (or Standard).
+
+### Taunts
+The **taunt** button plays to the crowd with your own poses (the ones you
+hit at the end of your entrance, sped up): Hank powers up and points, Rex struts,
+Hustle waves a hand in front of his face, Johnny plays his guitar, the
+Gravedigger sits up and draws a thumb across his throat. It takes 1.4
+seconds and you're wide open the whole time (they can hit or grab you). Finish
+it and the crowd gives you a little meter, but only once every 6 seconds.
+CPUs taunt now and then while you're down. A made-up wrestler taunts with
+the ring pose picked on the Entrance tab.
 
 ## Meter, signatures and finishers
 Each player has a **meter** under their stocks. It fills as you deal damage
@@ -665,6 +790,14 @@ gets them out sooner. Tune it with `HOLD_TIME...`, `HOLD_..._BONUS` and
 - Kick out of a pin or reverse a submission above 120% and you're **fired
   up**: the crowd pops, you get meter, and for 6 seconds you're faster and
   hit harder.
+- **No-sells** (rare): fired up, a strike has about a one-in-three chance
+  of bouncing off you (once per comeback). You stand tall, take almost no
+  damage, and the striker reels long enough for a free hit. The Colossus and
+  Jacques do it now and then too, but only while they're still fresh (under
+  90%). The Gravedigger sometimes sits straight up after a knockdown instead.
+  15 seconds between no-sells. CPUs do all of it as well. Tune it with the
+  `NO_SELL_...` and `SIT_UP_...` constants, and `"no_sell"` / `"sits_up"` in
+  `roster.gd`.
 - Tune it with the `CORNER_...`, `WEAR_...` and `COMEBACK_...` constants,
   and the `SUBMISSIONS` table, in `wrestler.gd`.
 
@@ -856,6 +989,21 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
   `match_ended`, so sound and announcer calls can hook in without touching the rules.
 - **Physics layers:** 1 floor, 2 ring, 3 fighters, 4 hitboxes, 5 hurtboxes.
 
+## Menu look
+Every menu shares one theme, `ui/theme.tres`, set as the project's theme
+(Project Settings > GUI > Theme > Custom), so new screens get it for free:
+
+- **Fonts:** Barlow Condensed for text and buttons, Anton for big titles (both
+  free, SIL Open Font License, in `ui/fonts/`). Give a Label the title font with
+  `label.theme_type_variation = &"Title"`.
+- **Buttons:** slanted plum plates; the one the controller is on turns gold.
+- **Background:** `scripts/ui_backdrop.gd` draws the arena behind the menus
+  (spotlights, the crowd, the ring ropes). Use it as a screen's `Background` node.
+
+The theme is built in code in `scripts/ui_style.gd` (colors, fonts, boxes).
+After changing it, rebuild the file with `godot --headless -s tools/make_theme.gd`.
+Screenshots of every menu: `xvfb-run godot --rendering-driver opengl3 -s tests/menus_showcase.gd -- /abs/out/dir`.
+
 ## Running the tests
 From this folder, with Godot on your PATH:
 
@@ -874,11 +1022,13 @@ godot --headless --fixed-fps 60 -s tests/rating_test.gd
 godot --headless --fixed-fps 60 -s tests/story_chapters_test.gd
 godot --headless --fixed-fps 60 -s tests/story_timing.gd
 godot --headless --fixed-fps 60 -s tests/story_unlock_test.gd
+godot --headless --fixed-fps 60 -s tests/career_test.gd
 godot --headless --fixed-fps 60 -s tests/story_tag_partner_test.gd
 godot --headless --fixed-fps 60 -s tests/story_road_test.gd
 godot --headless -s tests/creator_test.gd
 godot --headless -s tests/creator_pad_test.gd
 godot --headless --fixed-fps 60 -s tests/entrance_test.gd
+godot --headless --fixed-fps 60 -s tests/taunt_test.gd
 ```
 
 It plays through walking, double jumps, a jab, a blocked lariat, a grab

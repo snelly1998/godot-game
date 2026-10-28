@@ -41,6 +41,7 @@ func _run() -> void:
 		select._move(0, 1)  # (Same as pressing right; direct, so it's reliable while recording.)
 		await seconds(2.6)
 	select._pick(0)
+	select._pick(1)  # The CPU stays on Random.
 	await seconds(2.4)
 	select.queue_free()
 

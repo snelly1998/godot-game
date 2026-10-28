@@ -82,6 +82,7 @@ const MOVE_LIST := [
 	["METER", [
 		["Signature", "Full meter: {heavy}", "signature", "", "Your signature move. Land it to unlock your finisher."],
 		["Finisher", "After the signature, next to them: {finisher}", "finisher", "", "Landing your signature earns it. A quick strike that has to connect: miss it or hit a shield and it's gone."],
+		["Taunt", "{taunt}", "", "", "Play to the crowd with your own poses. You're wide open while you do it. Finish it for a little meter (once every 6 seconds)."],
 	]],
 ]
 
@@ -181,12 +182,13 @@ func _input(event: InputEvent) -> void:
 
 func _build_main_page() -> void:
 	_dim = ColorRect.new()
-	_dim.color = Color(0, 0, 0, 0.7)
+	_dim.color = Color(0.03, 0.02, 0.06, 0.72)
 	_dim.size = Vector2(1280, 720)
 	add_child(_dim)
 	_main_page = Control.new()
 	add_child(_main_page)
-	var title := _label("PAUSED", 48)
+	var title := _label("PAUSED", 54)
+	title.theme_type_variation = &"Title"
 	title.position = Vector2(0, 70)
 	title.size = Vector2(1280, 60)
 	_main_page.add_child(title)
@@ -216,7 +218,7 @@ func _build_main_page() -> void:
 		col2.size = Vector2(300, 0)
 		_main_page.add_child(col2)
 		var head := _label("TRAINING", 20)
-		head.modulate = Color(1, 1, 1, 0.7)
+		head.add_theme_color_override("font_color", UiStyle.GOLD)
 		col2.add_child(head)
 		_button(col2, "Drop a Steel Chair", _drop.bind(Item.Kind.CHAIR))
 		_button(col2, "Drop a Table", _drop.bind(Item.Kind.TABLE))

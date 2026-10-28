@@ -30,13 +30,14 @@ func _ready() -> void:
 	if tournament == null:
 		get_tree().change_scene_to_file.call_deferred(menu_scene)
 		return
-	var title := _label("TOURNAMENT", 44)
-	title.position = Vector2(0, 18)
+	var title := _label("TOURNAMENT", 42)
+	title.theme_type_variation = &"Title"
+	title.position = Vector2(0, 8)
 	title.size = Vector2(1280, 56)
 	add_child(title)
 	var sub := _label(_match_line(), 20)
-	sub.modulate = Color(1, 1, 1, 0.65)
-	sub.position = Vector2(0, 70)
+	sub.add_theme_color_override("font_color", GOLD)
+	sub.position = Vector2(0, 74)
 	sub.size = Vector2(1280, 30)
 	add_child(sub)
 	_layout()
@@ -110,7 +111,7 @@ func _build_boxes() -> void:
 			var e := _entrant_at(r, p)
 			var box := Panel.new()
 			var style := StyleBoxFlat.new()
-			style.bg_color = Color(0.14, 0.11, 0.2)
+			style.bg_color = Color(0.1, 0.07, 0.16, 0.92)
 			style.set_border_width_all(3)
 			style.set_corner_radius_all(5)
 			style.border_color = Color(1, 1, 1, 0.15)
@@ -254,7 +255,8 @@ func _show_champion() -> void:
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(shade)
 	move_child(shade, _buttons.get_index())  # Under the buttons.
-	var crown := _label("TOURNAMENT CHAMPION", 54)
+	var crown := _label("TOURNAMENT CHAMPION", 58)
+	crown.theme_type_variation = &"Title"
 	crown.add_theme_color_override("font_color", GOLD)
 	crown.position = Vector2(0, 110)
 	crown.size = Vector2(1280, 70)

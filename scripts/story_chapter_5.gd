@@ -42,16 +42,14 @@ func _intro() -> void:
 	await _say("MCMANN", "...tonight, you face... WEE CLOVER!")
 	_hide_box()
 	_music("theme_clover")
-	# Up from under the apron, and over the top rope.
-	var pup := _roster_puppet("clover", _floor_at(1080, 300), -1, "crouch")
-	_shot(_floor_at(1000, 280) + Vector3(0, 0.9, 0), 3.4, {"side": -0.4, "tilt": 0.2})
-	await _wait(0.6)
-	pup.pose("apex")
+	# Out from under the apron, then up and over the top rope.
+	var pup := _roster_puppet("clover", _floor_at(820, 230), -1, "crouch")  # Under the ring, out of sight.
+	_shot(_floor_at(840, 330) + Vector3(0, 1.2, 0), 4.6, {"side": -0.4, "tilt": 0.2})
 	if not _skipping:
-		var tween := create_tween()
-		tween.tween_property(pup, "position", _mat(900, 60) + Vector3(0, 1.4, 0), 0.4)
-		tween.tween_property(pup, "position", _mat(900, 60), 0.25)
-		await _wait(0.7)
+		create_tween().tween_property(pup, "position", _floor_at(820, 350), 0.45)
+		await _wait(0.75)
+	pup.position = _floor_at(820, 350)
+	await _hop_puppet(pup, _mat(900, 60), 1.2, 0.7)
 	pup.position = _mat(900, 60)
 	pup.pose("jig")
 	_pop()

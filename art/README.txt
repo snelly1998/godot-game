@@ -1,7 +1,7 @@
 Placeholder pixel art (made by tools/gen_sprites.py). Swap in your own!
 
 wrestler_p1.png / wrestler_p2.png
-  One row of 117 frames, each 48x48 pixels, facing RIGHT, feet on the bottom row.
+  One row of 159 frames, each 48x48 pixels, facing RIGHT, feet on the bottom row.
   Frame order (left to right):
     0 idle       1 walk A      2 walk B     3 run        4 in the air
     5 jab        6 lariat      7 uppercut   8 dropkick   9 elbow drop
@@ -34,6 +34,12 @@ wrestler_p1.png / wrestler_p2.png
              106 lariat settling  107 uppercut rising  108 uppercut coming down  109 boot coming down
              110 headbutt coming back  111 missed grab  112 hurt, doubled over  113 staggering back
              114 pushing up off the mat  115 hands and knees  116 hands on knees, nearly up
+   Fighting styles (WrestlerView.STYLES), each stance then its breathing frame:
+             117/118 brawler  119/120 giant  121/122 boxer  123/124 showman  125/126 low crouch
+             127/128 deadman  129-134 strut walk  135-140 lumbering walk  141-146 head-down charge
+             147 chop windup  148 chop  149 chop follow-through  150 double axe handle up  151 brought down
+             152 haymaker cocked  153 haymaker  154 superkick chambered  155 superkick  156 boxer's jab
+             157 kip-up, legs over the head  158 kip-up, springing up
    (1 and 2, the old walk frames, and 3/4, the old run and air frames, are
    no longer used but stay so the numbering doesn't shift.)
   Keep the same size and order and the game picks them up automatically.

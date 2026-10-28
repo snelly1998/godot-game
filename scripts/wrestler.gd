@@ -53,6 +53,7 @@ signal through_shed_door     ## Hell in a Cell: in or out of the door.
 signal fell_from_shed(thrown: bool, through_roof: bool)  ## Hell in a Cell: came down from the roof, the hard way (or not).
 # For the HUD, the crowd and sound effects:
 signal meter_changed(meter: float)          ## 0 to METER_MAX.
+signal taunted                               ## Started playing to the crowd.
 signal signature_landed(move_name: String)  ## We've earned a finisher (it stays until we use it).
 signal finisher_missed                       ## Threw the finisher and didn't connect (or got blocked).
 signal finisher_ready_changed(ready: bool)
@@ -76,6 +77,7 @@ signal kicked_out
 signal rope_break                           ## Got a foot (or a hand) on the ropes: the pin or hold is broken.
 signal corner_crash                         ## Whipped into the turnbuckle: slumped in the corner.
 signal comeback                             ## Fired up after kicking out (or reversing) late in the match.
+signal no_sold                              ## Shrugged off a strike (or sat straight up after a knockdown).
 signal tapped_out
 signal reversal                             ## Escaped a submission and turned it around.
 # Match types (main.gd turns these on). For the HUD, the crowd and sound:
@@ -113,6 +115,7 @@ enum State {
 	APRON,       ## Tag team: waiting outside the ropes in our corner for a tag.
 	GROUND_HOLD, ## Kneeling over a downed opponent, holding them on the mat.
 	GROUND_HELD, ## Held down on the mat. Mash to wriggle free.
+	TAUNT,       ## Playing to the crowd (their own poses). Wide open, then a little meter.
 }
 
 # @export variables show up in the Inspector, so you can tweak each wrestler
@@ -503,6 +506,7 @@ var item: Item = null                   ## The chair we're carrying, if any.
 var loading_gun: bool = false           ## Holding grab to load the pistol right now.
 var _fire_left: float = 0.0             ## Arm out after a gunshot (the 3D view shows it).
 var character: String = ""              ## Roster id ("hank", ...), empty for the default look.
+var move_style: String = ""             ## Whose stance, walk and strikes we use (WrestlerView.STYLES). Set by Roster.apply().
 var ladder: Item = null                 ## The ladder we're on (CLIMBING).
 var _ladder_side: int = -1              ## Which of its legs: -1 left, 1 right.
 var _air_peak_y: float = 0.0          ## Highest point of this trip into the air (smallest y).
@@ -512,6 +516,9 @@ var _ladder_dive: bool = false        ## Jumped off a ladder and haven't landed 
 var _jumps_left: int = 2
 var _fast_falling: bool = false
 var _rising_knee_used: bool = false
+var _taunt_time: float = 0.0           ## How long we've been taunting.
+var _taunt_poses: Array = []           ## [pose, until this many seconds in], from the entrance poses.
+var _taunt_cooldown: float = 0.0       ## Taunting again before this runs out earns no meter.
 var _run_left: float = 0.0
 var _whipped: bool = false            ## Running because we got Irish whipped.
 
@@ -568,6 +575,10 @@ var _whip_corner: float = 0.0          ## Whipping toward a corner: -1 back, +1 
 var _corner_depth: float = 0.0         ## Being whipped: the depth of the corner we're headed for.
 var _corner_bound: bool = false
 var _fired_up_left: float = 0.0        ## Comeback: faster and harder-hitting while this runs.
+var no_sell_chance: float = 0.0        ## Giants: the chance to shrug off a strike while still fresh. Set by Roster.apply().
+var sits_up: bool = false              ## The Gravedigger: now and then sits straight up after a knockdown. Set by Roster.apply().
+var _no_sell_cooldown: float = 0.0     ## No no-selling again until this runs out.
+var _no_selling: bool = false          ## In GETUP because we no-sold, not because we were down.
 var _hold_total: float = 1.0           ## How long this hold could last when we took it.
 var held_by: Wrestler = null           ## Who last pinned us or held us down (see escape_meter()).
 var referee: Referee = null            ## The ref (main.gd adds one when pins count).
@@ -650,6 +661,7 @@ func _physics_process(delta: float) -> void:
 		State.NORMAL: _state_normal(delta)
 		State.ATTACK: _state_attack(delta)
 		State.SHIELD: _state_shield(delta)
+		State.TAUNT: _state_taunt(delta)
 		State.RUNNING: _state_running(delta)
 		State.HITSTUN, State.DIZZY: _state_stunned(delta)
 		State.KNOCKDOWN: _state_knockdown(delta)
@@ -841,6 +853,8 @@ func _state_normal(delta: float) -> void:
 			_start_move("flying_elbow")
 	elif _just_pressed("finisher") and is_on_floor() and finisher_ready():
 		_try_finisher()
+	elif _just_pressed("taunt") and is_on_floor():
+		_start_taunt()
 	elif _just_pressed("heavy"):
 		if is_on_floor() and meter >= METER_MAX:
 			set_meter(0.0)
@@ -1892,6 +1906,15 @@ const COMEBACK_PERCENT := 80.0        ## Kick out (or reverse a hold) with toll(
 const COMEBACK_TIME := 6.0            ## Seconds fired up.
 const COMEBACK_BOOST := 1.15          ## Speed and damage while fired up.
 const COMEBACK_METER := 35.0
+## No-sells: shrug off a strike, stand tall, and the striker staggers for a free hit.
+const NO_SELL_FIRED_UP := 0.35        ## Chance per strike while fired up (once per comeback).
+const NO_SELL_FRESH_PERCENT := 60.0   ## Giants only no-sell below this toll() (90% on screen).
+const NO_SELL_COOLDOWN := 15.0        ## Seconds before anyone can no-sell again.
+const NO_SELL_DAMAGE := 0.3           ## A no-sold strike still does this much of its damage.
+const NO_SELL_TIME := 0.55            ## Standing tall, chest out.
+const NO_SELL_STAGGER := 1.15         ## The striker reels this long (so there's time for a free hit).
+const SIT_UP_CHANCE := 0.2            ## The Gravedigger sits up after this many knockdowns (face up)...
+const SIT_UP_NO_SELL_TIME := 0.7      ## ...staying sat up this long, then he gets up.
 
 ## Submissions: heavy in a ground hold, picked by the direction held.
 ## Neutral does your own hold (see Roster "hold"), which is also stronger.
@@ -2483,6 +2506,44 @@ func is_fired_up() -> bool:
 	return _fired_up_left > 0.0
 
 
+## Shrug off `attacker`'s strike? Rare: fired up (once per comeback), or a
+## fresh giant. Signatures, weapons and dives always land.
+func _try_no_sell(attacker: Wrestler) -> bool:
+	if attacker == self or attacker.state != State.ATTACK or _no_sell_cooldown > 0.0:
+		return false
+	if state != State.NORMAL or not is_on_floor() or is_lying() or _in_corner or _holder or item or attacker.item:
+		return false
+	if SIGNATURES.has(attacker.current_move) or not attacker.is_on_floor() or attacker._move.get("trip", false):
+		return false
+	var chance := 0.0
+	if is_fired_up():
+		chance = NO_SELL_FIRED_UP
+	elif toll() < NO_SELL_FRESH_PERCENT:
+		chance = no_sell_chance
+	if randf() >= chance:
+		return false
+	_no_sell_cooldown = maxf(NO_SELL_COOLDOWN, _fired_up_left)
+	velocity = Vector2.ZERO
+	depth_velocity = 0.0
+	facing = 1 if attacker.global_position.x > global_position.x else -1
+	_start_no_sell(NO_SELL_TIME, "hulk")
+	attacker._stun(NO_SELL_STAGGER, Vector2(attacker.facing * -120.0, 0.0))
+	return true
+
+
+## Untouchable for `seconds`, in `pose` for the first `pose_time` of them
+## (all of them if it's 0), then carry on.
+func _start_no_sell(seconds: float, pose: String, pose_time: float = 0.0) -> void:
+	state = State.GETUP
+	_getup_left = seconds
+	_no_selling = true
+	_set_lying(false)
+	_invincible_left = maxf(_invincible_left, seconds)
+	pose_override = pose
+	_clear_pose_later(pose, pose_time if pose_time > 0.0 else seconds)
+	no_sold.emit()
+
+
 ## Hurt wrestlers slow down (not while fired up).
 func wear_speed() -> float:
 	if is_fired_up():
@@ -2535,6 +2596,52 @@ func _state_shield(delta: float) -> void:
 		_break_shield()
 	elif not can_act or not _pressed("shield") or not is_on_floor():
 		state = State.NORMAL
+
+
+# ------------------------------------------------------------------ taunts
+# The taunt button: play to the crowd with our own poses (the end of our
+# entrance). Wide open the whole time; finish it and the crowd fills a bit
+# of meter, unless we only just taunted.
+
+const TAUNT_TIME := 1.4               ## Seconds a taunt takes.
+const TAUNT_METER := 12.0             ## Meter for finishing one...
+const TAUNT_COOLDOWN := 6.0           ## ...if we haven't taunted in this long.
+
+
+func _start_taunt() -> void:
+	state = State.TAUNT
+	_taunt_time = 0.0
+	_taunt_poses = []
+	var poses: Array = Entrance.entrance_of(character)["poses"]
+	var total := 0.0
+	for p in poses:
+		total += float(p[1])
+	var t := 0.0
+	for p in poses:  # Their entrance poses, sped up to fit.
+		t += float(p[1]) / maxf(total, 0.001) * TAUNT_TIME
+		_taunt_poses.append([str(p[0]), t])
+	taunted.emit()
+
+
+func _state_taunt(delta: float) -> void:
+	velocity.x = move_toward(velocity.x, 0.0, ground_accel * delta)
+	depth_velocity = move_toward(depth_velocity, 0.0, ground_accel * delta)
+	_taunt_time += delta
+	if not is_on_floor():
+		state = State.NORMAL
+	elif _taunt_time >= TAUNT_TIME:
+		if _taunt_cooldown <= 0.0:
+			set_meter(meter + TAUNT_METER)
+		_taunt_cooldown = TAUNT_COOLDOWN
+		state = State.NORMAL
+
+
+## The pose to show while taunting (a WrestlerView frame name).
+func taunt_pose() -> String:
+	for p in _taunt_poses:
+		if _taunt_time < p[1]:
+			return p[0]
+	return _taunt_poses[-1][0] if not _taunt_poses.is_empty() else "taunt"
 
 
 func _state_stunned(delta: float) -> void:
@@ -2827,6 +2934,15 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 			_break_shield()
 		return true
 
+	if not is_throw and _try_no_sell(attacker):
+		damage *= NO_SELL_DAMAGE
+		percent += damage
+		percent_changed.emit(percent)
+		got_hit.emit(damage)
+		struck.emit(_contact_point(attacker), damage, attacker.facing, false)
+		attacker.move_landed.emit(attacker.current_move, damage)
+		return true
+
 	percent += damage
 	percent_changed.emit(percent)
 	got_hit.emit(damage)
@@ -3028,6 +3144,7 @@ func _land_hard() -> void:
 
 func _knock_down(face_up: bool, bounce: Vector2) -> void:
 	state = State.KNOCKDOWN
+	_no_selling = false
 	_in_corner = false
 	_corner_bound = false
 	down_face_up = face_up
@@ -3100,6 +3217,11 @@ func _state_knockdown(delta: float) -> void:
 		if _bounce_time > 0.1 and is_on_floor():
 			_down_on_mat = true
 			slammed.emit(80.0)  # Smaller second thud.
+			# The Gravedigger: just when you think he's done, he sits straight up.
+			if sits_up and down_face_up and _laid_on == null and _no_sell_cooldown <= 0.0 \
+					and randf() < SIT_UP_CHANCE:
+				_no_sell_cooldown = NO_SELL_COOLDOWN
+				_start_no_sell(SIT_UP_NO_SELL_TIME + GETUP_TIME, "sit_up", SIT_UP_NO_SELL_TIME)
 		return
 	_down_left -= delta
 	if can_act:
@@ -3118,7 +3240,10 @@ func _state_getup(delta: float) -> void:
 	_getup_left -= delta
 	if _getup_left > 0.0:
 		return
-	if toll() >= DIZZY_PERCENT:
+	if _no_selling:
+		_no_selling = false
+		state = State.NORMAL
+	elif toll() >= DIZZY_PERCENT:
 		state = State.DIZZY  # Groggy: a free hit for whoever is waiting.
 		_stun_left = DIZZY_AFTER_GETUP
 	else:
@@ -3193,7 +3318,7 @@ func _hit_corner(side: int) -> void:
 
 func can_be_grabbed() -> bool:
 	# RUNNING counts, so you can catch someone coming off the ropes.
-	var grabbable_state := state == State.NORMAL or state == State.ATTACK \
+	var grabbable_state := state == State.NORMAL or state == State.ATTACK or state == State.TAUNT \
 			or state == State.SHIELD or state == State.DIZZY or state == State.RUNNING
 	return grabbable_state and is_on_floor() and _invincible_left <= 0.0
 
@@ -3236,8 +3361,10 @@ func _update_timers(delta: float) -> void:
 	_tap_left = maxf(_tap_left - delta, 0.0)
 	_fire_left = maxf(_fire_left - delta, 0.0)
 	_invincible_left = maxf(_invincible_left - delta, 0.0)
+	_taunt_cooldown = maxf(_taunt_cooldown - delta, 0.0)
 	_flash_left = maxf(_flash_left - delta, 0.0)
 	_fired_up_left = maxf(_fired_up_left - delta, 0.0)
+	_no_sell_cooldown = maxf(_no_sell_cooldown - delta, 0.0)
 	if state != State.SHIELD:
 		_shield_hp = minf(_shield_hp + SHIELD_REGEN * delta, max_shield)
 

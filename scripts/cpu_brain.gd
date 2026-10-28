@@ -10,15 +10,19 @@ extends RefCounted
 const SETTINGS := {
 	#  think every N frames, shield chance, mash per frame, mistakes, smart throws,
 	#  recovers with knee, chance to jump with a grabbed opponent for an air throw,
-	#  chance to back off and catch a breath after an attack
-	"easy":   {"think": 34, "shield": 0.0,  "mash": 0.04, "mistakes": 0.5,  "smart": false, "knee": false, "air_throw": 0.1,  "rest": 0.4},
-	"normal": {"think": 12, "shield": 0.25, "mash": 0.08, "mistakes": 0.2,  "smart": false, "knee": true,  "air_throw": 0.25, "rest": 0.1},
-	"hard":   {"think": 5,  "shield": 0.55, "mash": 0.15, "mistakes": 0.05, "smart": true,  "knee": true,  "air_throw": 0.4,  "rest": 0.0},
-	"bag":    {"think": 9999, "shield": 0.0, "mash": 0.0, "mistakes": 1.0,  "smart": false, "knee": false, "air_throw": 0.0, "rest": 0.0},
+	#  chance to back off and catch a breath after an attack,
+	#  chance to take a grabbed opponent to a nearby table, chance to go and fetch a weapon
+	"easy":   {"think": 34, "shield": 0.0,  "mash": 0.04, "mistakes": 0.5,  "smart": false, "knee": false, "air_throw": 0.1,  "rest": 0.4, "tables": 0.35, "weapons": 0.3},
+	"normal": {"think": 12, "shield": 0.25, "mash": 0.08, "mistakes": 0.2,  "smart": false, "knee": true,  "air_throw": 0.25, "rest": 0.1, "tables": 0.8,  "weapons": 0.6},
+	"hard":   {"think": 5,  "shield": 0.55, "mash": 0.15, "mistakes": 0.05, "smart": true,  "knee": true,  "air_throw": 0.4,  "rest": 0.0, "tables": 0.95, "weapons": 0.8},
+	"bag":    {"think": 9999, "shield": 0.0, "mash": 0.0, "mistakes": 1.0,  "smart": false, "knee": false, "air_throw": 0.0, "rest": 0.0, "tables": 0.0, "weapons": 0.0},
 }
 const ATTACK_RANGE := 70.0
 const SUB_ROPE_CLEARANCE := 220.0  ## Tap Out: only crank a hold with them at least this far from the ropes.
 const LINE_UP := 22.0       ## Get within this much of their depth before swinging.
+const TABLE_SEEK := 320.0  ## Grab someone this close to a table and we take them to it.
+const WEAPON_SEEK := 420.0 ## Go and fetch a weapon lying this close.
+const TAUNT_CHANCE := 0.012 ## Each frame a CPU could taunt over a downed foe.
 
 var difficulty: String
 var match_type: String = "standard"  ## Set by main.gd: "tag", "rumble" and "cash" change the plan (Tables, Ladders & Chairs plays like "cash").
@@ -36,6 +40,10 @@ var _escape_wall := Vector2.ZERO  ## Steel Cage: the wall we're making for ((1, 
 var _use_door: bool = false       ## ...or the door.
 var _go_up: bool = false          ## Hell in a Cell: taking it up to the roof...
 var _roof_wait: int = 0           ## ...and frames spent up there waiting for them to follow.
+var _table: Node2D = null         ## Holding someone: the table we're taking them to (an announce table or a table item).
+var _was_holding: bool = false
+var _fetch: Item = null           ## The weapon we're walking over to pick up.
+var _fetch_think: int = 0         ## Frames until we next think about fetching one.
 
 
 func _init(level: String = "normal") -> void:
@@ -70,6 +78,11 @@ func think(me: Wrestler, _delta: float) -> void:
 		return
 	var foe := me.opponent
 	_cooldown -= 1
+	# Just got hold of someone: is there a table nearby to put them through?
+	var holding := me.state == Wrestler.State.HOLDING
+	if holding and not _was_holding:
+		_table = _nearest_table(me) if randf() < float(_cfg["tables"]) / calm else null
+	_was_holding = holding
 
 	match me.state:
 		Wrestler.State.SUBMITTED when me.rope_breaks and me.ring:
@@ -83,6 +96,8 @@ func think(me: Wrestler, _delta: float) -> void:
 		Wrestler.State.HOLDING:
 			if me.finisher_ready():
 				_tap("finisher")
+			elif _table and _table_plan(me, foe):
+				pass
 			elif me._corner_hold and _cooldown <= 0:
 				_tap("attack")  # Superplex!
 				_cooldown = _cfg["think"]
@@ -133,6 +148,12 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	var away := "left" if dx > 0.0 else "right"
 	var ring := me.ring
 
+	# Knocked them flat with time to spare: play to the crowd now and then.
+	if foe.state == Wrestler.State.KNOCKDOWN and foe._down_left > Wrestler.TAUNT_TIME + 0.3 \
+			and me.state == Wrestler.State.NORMAL and me.is_on_floor() and absf(dx) > 50.0 and randf() < TAUNT_CHANCE:
+		_tap("taunt")
+		return
+
 	# 0. Stood on one spot for two seconds (walking into a wall, after
 	# something we can't reach): give up on the plan and go after them.
 	var spot := Vector2(me.global_position.x, me.depth)
@@ -182,6 +203,11 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	if match_type == "cash" and _cash_plan(me, foe, dx):
 		return
 	if match_type == "cage" and _cage_plan(me, foe):
+		return
+
+	# Laid out on a table: jump up and drop a leg on them, through it.
+	if foe._laid_on and foe.is_lying() and is_instance_valid(foe._laid_on) and me.is_on_floor():
+		_drop_through_table(me, dx, dz)
 		return
 
 	# Slumped in the corner: walk up and grab them for a superplex (or splash them).
@@ -242,16 +268,9 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	if not foe_striking:
 		_saw_attack = false
 
-	# Grab a chair lying nearby while they're far away.
-	if me.item == null and absf(dx) > 110.0 and me.is_on_floor():
-		var chair := me.nearest_weapon(minf(absf(dx), 220.0))
-		if chair:
-			var cdx := chair.global_position.x - me.global_position.x
-			if absf(cdx) < Wrestler.PICKUP_RANGE - 10.0:
-				_tap("grab")
-			else:
-				_hold("right" if cdx > 0.0 else "left", 2)
-			return
+	# Go and pick up a weapon lying about (a chair, a pipe...).
+	if _fetch_weapon(me, foe):
+		return
 	# A fire extinguisher: spray them when they're close in front.
 	if me.item and me.item.kind == Item.Kind.EXTINGUISHER and absf(dx) > 50.0 and absf(dx) < Item.SPRAY_RANGE - 30.0 \
 			and absf(dz) < Wrestler.HIT_DEPTH and signf(dx) == me.facing and foe.can_be_dazed() and randf() < 0.08:
@@ -309,7 +328,11 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 		_tap(["heavy", "attack"].pick_random())  # Uppercut or headbutt someone above us.
 	else:
 		var r := randf()
-		if r < 0.3 and foe.is_on_floor():
+		# Out on the floor near a table: grab them, to put them through it.
+		var grab_chance := 0.3
+		if not _on_ring(me) and _nearest_table(me):
+			grab_chance += 0.4 * float(_cfg["tables"]) / calm
+		if r < grab_chance and foe.is_on_floor():
 			_tap("grab")
 		elif r < 0.42:
 			_tap("attack")  # Jab
@@ -327,6 +350,165 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 		else:
 			_hold("up", 3)
 			_tap("heavy")  # Uppercut
+
+
+## The nearest unbroken table to us, down on the floor with it: an announce
+## table (or a crate, backstage) or a table item standing there. Null if
+## there isn't one within TABLE_SEEK, or we're up in the ring.
+func _nearest_table(me: Wrestler) -> Node2D:
+	if not me.is_on_floor() or (me.ring and _on_ring(me)):
+		return null
+	var best: Node2D = null
+	var best_d := TABLE_SEEK
+	for block in me._props():
+		if not block.breakable or block.broken or block.kind == "roof" \
+				or me.global_position.y < block.global_position.y + 20.0:
+			continue
+		var gx := maxf(absf(me.global_position.x - block.global_position.x) - block.width / 2.0, 0.0)
+		var gz := maxf(absf(me.depth - block.depth_center) - block.depth / 2.0, 0.0)
+		if gx + gz < best_d:
+			best = block
+			best_d = gx + gz
+	for node in me.get_tree().get_nodes_in_group("items"):
+		var t := node as Item
+		if t.kind != Item.Kind.TABLE or not t.is_standing() or absf(t.global_position.y - me.global_position.y) > 40.0:
+			continue
+		var d := maxf(absf(me.global_position.x - t.global_position.x) - t.size().x / 2.0, 0.0) + absf(me.depth - t.depth)
+		if d < best_d:
+			best = t
+			best_d = d
+	return best
+
+
+## Holding someone, with a table picked out (_table): drag them over to it and
+## slam them through it, or Irish whip them into it to lay them out on top.
+## Returns true while busy with that (false: forget the table, throw as usual).
+func _table_plan(me: Wrestler, foe: Wrestler) -> bool:
+	var block := _table as StageBlock
+	var item := _table as Item
+	if not is_instance_valid(_table) or (block and block.broken) or (item and not item.is_standing()) \
+			or me.hold_left_ratio() < 0.2 or not me.is_on_floor():
+		_table = null
+		return false
+	var x := foe.global_position.x
+	var z := foe.depth
+	if block:
+		# Right beside it: slam them down and they go through it.
+		if foe._table_beside() == block:
+			if _cooldown <= 0:
+				_tap("heavy" if randf() < 0.6 else "finisher")  # DDT, or the gorilla press.
+				_table = null
+				_cooldown = _cfg["think"]
+			return true
+		# Lined up with its side: whip them into it (it lays them out on top).
+		var side := 1 if block.global_position.x > x else -1
+		var gap := absf(block.global_position.x - x) - block.width / 2.0
+		# (Always whip if we're the one between them and it: dragging would only
+		# walk us into the table, and the hold would run out.)
+		var in_the_way := absf(block.global_position.x - me.global_position.x) < absf(block.global_position.x - x)
+		if absf(z - block.depth_center) < block.depth / 2.0 - 12.0 and gap > 0.0 and gap < 450.0 \
+				and (in_the_way or me.hold_left_ratio() < 0.45 or (_cooldown <= 0 and randf() < 0.5)):
+			_whip(side)
+			_table = null
+			_cooldown = _cfg["think"]
+			return true
+		# Otherwise drag them over to it (or until they're lined up for the whip).
+		var tx := clampf(x, block.global_position.x - block.width / 2.0 - 20.0, block.global_position.x + block.width / 2.0 + 20.0)
+		var tz := clampf(z, block.depth_center - block.depth / 2.0 + 15.0, block.depth_center + block.depth / 2.0 - 15.0)
+		if absf(tx - x) > 4.0:
+			_hold("right" if tx > x else "left", 2)
+		if absf(tz - z) > 4.0:
+			_hold("down" if tz > z else "up", 2)
+		return true
+	# A table item: line them up with it, then whip them into it.
+	var gap_x := absf(item.global_position.x - x) - item.size().x / 2.0
+	if absf(item.depth - z) < 25.0:
+		if gap_x > 0.0 and gap_x < 450.0 and _cooldown <= 0:
+			_whip(1 if item.global_position.x > x else -1)
+			_table = null
+			_cooldown = _cfg["think"]
+	else:
+		_hold("down" if item.depth > z else "up", 2)
+		if gap_x < 30.0:
+			_hold("right" if x > item.global_position.x else "left", 2)  # Off to one side of it first.
+	return true
+
+
+## Irish whip them left (-1) or right (1). Nothing up or down held, or it goes
+## into a corner.
+func _whip(dir: int) -> void:
+	_held.erase("up")
+	_held.erase("down")
+	_held.erase("left" if dir == 1 else "right")
+	_hold("right" if dir == 1 else "left", 3)
+	_tap("grab")
+
+
+## They're laid out on a table: get beside it, jump up and leg drop them through it.
+func _drop_through_table(me: Wrestler, dx: float, dz: float) -> void:
+	var toward := "right" if dx > 0.0 else "left"
+	if absf(dx) > 80.0 or absf(dz) > 110.0:
+		if absf(dx) > 40.0:
+			_hold(toward, 2)
+		_line_up(dz)
+		return
+	if _cooldown > 0:
+		return
+	_cooldown = 50
+	# Jump onto (over) them, steering in the air, and come down with the leg drop.
+	_tap("jump")
+	_hold(toward, 10)
+	if absf(dz) > 6.0:
+		_hold("down" if dz > 0.0 else "up", 14)
+	_plan(16, "down", 6)
+	_plan(18, "heavy", 2)
+
+
+## Walk over and pick up a weapon lying nearby, when they're not right on
+## top of us (or they're down). Returns true while on the way.
+func _fetch_weapon(me: Wrestler, foe: Wrestler) -> bool:
+	if me.item or not me.is_on_floor():
+		_fetch = null
+		return false
+	var foe_down := foe.is_lying() or foe.state in [Wrestler.State.GETUP, Wrestler.State.DIZZY, Wrestler.State.RESPAWNING]
+	var foe_near := absf(foe.global_position.x - me.global_position.x) < 100.0 and absf(foe.depth - me.depth) < 60.0
+	if foe_near and not foe_down:
+		_fetch = null
+		return false
+	if _fetch and not (is_instance_valid(_fetch) and _fetch.can_pick_up()):
+		_fetch = null
+	_fetch_think -= 1
+	if _fetch == null and _fetch_think <= 0:
+		_fetch_think = 90
+		if randf() < float(_cfg["weapons"]) / calm:
+			_fetch = _weapon_near(me)
+	if _fetch == null:
+		return false
+	var cdx := _fetch.global_position.x - me.global_position.x
+	var cdz := _fetch.depth - me.depth
+	if absf(cdx) < Wrestler.PICKUP_RANGE - 12.0 and absf(cdz) < Wrestler.HIT_DEPTH - 10.0:
+		_tap("grab")
+		return true
+	if absf(cdx) > Wrestler.PICKUP_RANGE - 16.0:
+		_hold("right" if cdx > 0.0 else "left", 2)
+	if absf(cdz) > 10.0:
+		_hold("down" if cdz > 0.0 else "up", 2)
+	return true
+
+
+## The closest weapon lying on our level within WEAPON_SEEK, or null.
+func _weapon_near(me: Wrestler) -> Item:
+	var best: Item = null
+	var best_d := WEAPON_SEEK
+	for node in me.get_tree().get_nodes_in_group("items"):
+		var it := node as Item
+		if not it.can_pick_up() or absf(it.global_position.y - me.global_position.y) > 30.0:
+			continue
+		var d := absf(it.global_position.x - me.global_position.x) + absf(it.depth - me.depth)
+		if d < best_d:
+			best = it
+			best_d = d
+	return best
 
 
 ## Walk toward their depth (up is away from the camera, down toward it).

@@ -2,7 +2,7 @@ class_name SpriteMaker
 extends RefCounted
 ## Draws a wrestler's sprite sheet in the game, from a look (colors, hair,
 ## mask, outfit...). Create a Wrestler uses it, so a made-up wrestler gets a
-## full 117-frame sheet like the built-in ones.
+## full 159-frame sheet like the built-in ones.
 ##
 ## This is the same drawing code as tools/gen_sprites.py, line for line, and
 ## the poses come from the file it writes (art/poses.json). The built-in

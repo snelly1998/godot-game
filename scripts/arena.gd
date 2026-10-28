@@ -14,6 +14,13 @@ extends Node3D
 const PIXELS_PER_METER := 100.0
 ## This 2D point becomes the 3D origin: the middle of the ring mat.
 const ORIGIN_2D := Vector2(640, 470)
+## The way to the ring (see Entrance): a tunnel in the stage wall behind the
+## back stands, and a raised runway from it, through the crowd, to a gate in
+## the back barricade behind the middle of the ring. Depths are 2D pixels.
+const TUNNEL_DEPTH := -1040.0
+const RUNWAY_HEIGHT := 50.0           ## The runway's deck above the floor...
+const RUNWAY_HALF_WIDTH := 80.0
+const RAMP_LENGTH := 60.0             ## ...and the slope at its end, down to the floor at the gate.
 const ROPE_COLORS := [Color(0.85, 0.15, 0.2), Color(0.95, 0.95, 0.95), Color(0.2, 0.3, 0.85)]
 
 @export var wrestler_view_scene: PackedScene
@@ -24,6 +31,8 @@ var _side_ropes: Array[Node3D] = []   ## Left and right rope sets, which wobble.
 var _depth_ropes: Array[Node3D] = []  ## Back and front rope sets.
 var _ring: StageBlock
 var _crowd: Array[Sprite3D] = []
+var _crowd_row: Array[int] = []       ## Which row each crowd sprite is in (0 = front).
+var crowd_signs: CrowdSigns           ## Fans holding up signs (scripts/crowd_signs.gd).
 var _cheer: float = 0.0
 var _briefcase: Node2D
 var _briefcase_view: Node3D
@@ -37,6 +46,9 @@ var house_lights: float = 1.0          ## Story mode turns the whole place down 
 var _walls := Rect2()                 ## The barricades, in 2D: x, and depth as y.
 var _prop_views := {}                 ## StageBlock -> [whole Node3D, broken Node3D].
 var backstage: bool = false           ## Backstage Brawl: a corridor, no ring or crowd. Set by main.gd.
+var entrance_gate: Node3D = null      ## The gate in the back barricade, where the runway comes in (Entrance opens it).
+var tunnel_screen: StandardMaterial3D = null  ## The big screen over the tunnel (Entrance lights it up in their color).
+var _hoisted: Array[Node3D] = []      ## The cage, or Hell in a Cell: hauled up into the rafters for the entrances.
 var street: bool = false              ## Story mode: a back street at night (see street_set.gd). Set by main.gd.
 
 @onready var camera: RingCamera = $Camera3D
@@ -73,6 +85,10 @@ func setup(ring: StageBlock, ringside_floor: StageBlock, wrestlers: Array, walls
 	camera.wrestlers = []
 	for w in wrestlers:
 		add_wrestler(w)
+	if not _crowd.is_empty():
+		crowd_signs = CrowdSigns.new()
+		add_child(crowd_signs)
+		crowd_signs.build(_crowd, _crowd_row, wrestlers, 22)
 
 
 ## Show a wrestler (main.gd calls this for Over the Top's late entrants too).
@@ -112,6 +128,7 @@ func add_cage(ring: StageBlock) -> void:
 	var cage := Node3D.new()
 	cage.name = "Cage"
 	add_child(cage)
+	_hoisted.append(cage)
 	var walls := [  # [middle, size along, rotation y, alpha]
 		[Vector3(mat_top.x, mat_top.y + h / 2.0, -half_d), half_w * 2.0, 0.0, 0.95],
 		[Vector3(mat_top.x, mat_top.y + h / 2.0, half_d), half_w * 2.0, 0.0, 0.3],
@@ -160,6 +177,7 @@ func add_shed(shed: Rect2, top_y: float, door_x: float, floor_y: float) -> void:
 	var node := Node3D.new()
 	node.name = "Shed"
 	add_child(node)
+	_hoisted.append(node)
 	var bottom := to_3d(Vector2(0, floor_y)).y
 	var roof := to_3d(Vector2(0, top_y)).y
 	var h := roof - bottom
@@ -283,6 +301,8 @@ func _process(delta: float) -> void:
 	for i in _crowd.size():
 		var row_bob := absf(sin(t * (2.0 + _cheer * 8.0) + i * 1.7)) * (0.03 + _cheer * 0.25)
 		_crowd[i].position.y = _crowd[i].get_meta("base_y") + row_bob
+	if crowd_signs:
+		crowd_signs.excite = maxf(minf(_cheer * 1.5, 1.0), _dim)  # Signs go up on big moments.
 	for block in _prop_views:
 		var views: Array = _prop_views[block]
 		(views[0] as Node3D).visible = not block.broken
@@ -352,23 +372,32 @@ func _build_floor(ringside_floor: StageBlock) -> void:
 	for z in [inner.position.y - 0.08, inner.end.y + 0.08]:
 		var front: bool = z > 0.0
 		var h := 0.5 if front else 1.0
-		var panel := _box(Vector3(inner.size.x + 0.16, h, 0.06), Vector3(mid.x, top.y + h / 2.0, z), fence)
-		if front:
-			_see_through(panel, 0.35)
-		_box(Vector3(inner.size.x + 0.16, 0.12, 0.1), Vector3(mid.x, top.y + h, z), Color(0.08, 0.08, 0.1))
+		if front or _ring == null or _ring.width <= 0.0:
+			var panel := _box(Vector3(inner.size.x + 0.16, h, 0.06), Vector3(mid.x, top.y + h / 2.0, z), fence)
+			if front:
+				_see_through(panel, 0.35)
+			_box(Vector3(inner.size.x + 0.16, 0.12, 0.1), Vector3(mid.x, top.y + h, z), Color(0.08, 0.08, 0.1))
+			continue
+		# The back one has a gate in it, where the runway comes in.
+		var gap_x := (_ring.global_position.x - ORIGIN_2D.x) / PIXELS_PER_METER
+		var gap := RUNWAY_HALF_WIDTH / PIXELS_PER_METER
+		for span in [Vector2(x0 - 0.08, gap_x - gap), Vector2(gap_x + gap, x1 + 0.08)]:
+			var length: float = span.y - span.x
+			var cx: float = (span.x + span.y) / 2.0
+			_box(Vector3(length, h, 0.06), Vector3(cx, top.y + h / 2.0, z), fence)
+			_box(Vector3(length, 0.12, 0.1), Vector3(cx, top.y + h, z), Color(0.08, 0.08, 0.1))
+		entrance_gate = Node3D.new()  # Slides open behind the left-hand panel.
+		entrance_gate.name = "EntranceGate"
+		entrance_gate.position = Vector3(gap_x - gap, top.y, z - 0.07)
+		add_child(entrance_gate)
+		_box(Vector3(gap * 2.0, h * 0.9, 0.05), Vector3(gap, h * 0.45 + 0.03, 0), fence.darkened(0.15), entrance_gate)
+		_box(Vector3(gap * 2.0, 0.08, 0.08), Vector3(gap, h * 0.9, 0), Color(0.95, 0.75, 0.2), entrance_gate)
 	for x in [x0 - 0.08, x1 + 0.08]:
 		_box(Vector3(0.06, 1.0, inner.size.y), Vector3(x, top.y + 0.5, mid.z), fence)
 		_box(Vector3(0.1, 0.12, inner.size.y + 0.16), Vector3(x, top.y + 1.0, mid.z), Color(0.08, 0.08, 0.1))
-	# Ring steps in two corners, and the timekeeper's bell table (just for show).
+	# The way out from the back (see Entrance), when there's a ring to walk to.
 	if _ring and _ring.width > 0.0:
-		var ring_top := to_3d(_ring.global_position)
-		var half_w := _ring.width / 2.0 / PIXELS_PER_METER
-		var half_d := _ring.depth / 2.0 / PIXELS_PER_METER
-		for corner in [Vector2(-1, 1), Vector2(1, 1)]:
-			var steps := Vector3(ring_top.x + corner.x * (half_w + 0.25), top.y, half_d + 0.25)
-			for i in 3:
-				var h := (ring_top.y - top.y) * (i + 1) / 3.0
-				_box(Vector3(0.5, h, 0.5 - i * 0.15), steps + Vector3(0, h / 2.0, -i * 0.075 + 0.1), Color(0.55, 0.56, 0.6))
+		_build_runway(top.y, inner.position.y - 0.08)
 	# The arena floor beyond the barricades, where the crowd sits.
 	_box(Vector3(30.0, 0.2, 30.0), Vector3(0, top.y - 0.3, 0), Color(0.07, 0.065, 0.09))
 
@@ -381,6 +410,8 @@ func _build_prop(block: StageBlock) -> void:
 	add_child(whole)
 	add_child(broken)
 	_prop_views[block] = [whole, broken]
+	if block.kind == "roof":
+		_hoisted.append_array([whole, broken])
 	var top := to_3d(block.global_position, block.depth_center)
 	var size := Vector3(block.width, block.thickness, block.depth) / PIXELS_PER_METER
 	match block.kind:
@@ -440,6 +471,14 @@ func _build_prop(block: StageBlock) -> void:
 				var plank := _box(Vector3(size.x * 0.9, 0.04, 0.12), Vector3(top.x + randf_range(-0.3, 0.3),
 						floor_y + 0.03 + i * 0.03, top.z + randf_range(-0.3, 0.3)), wood if i % 2 else wood.darkened(0.2), broken)
 				plank.rotation = Vector3(randf_range(-0.2, 0.2), randf_range(0, PI), randf_range(-0.3, 0.3))
+		"steps":
+			# One tread of the steel ring steps (main.gd stacks three).
+			var steel := Color(0.55, 0.56, 0.6)
+			_box(Vector3(size.x, size.y - 0.04, size.z), top + Vector3(0, -size.y / 2.0 - 0.02, 0), steel, whole)
+			_box(Vector3(size.x, 0.04, size.z), top + Vector3(0, -0.02, 0), Color(0.12, 0.12, 0.14), whole)  # Rubber tread.
+			for x in [-1, 1]:
+				_box(Vector3(0.03, size.y, size.z + 0.01), top + Vector3(x * (size.x / 2.0 - 0.015), -size.y / 2.0, 0),
+						steel.darkened(0.3), whole)
 		"road_case":
 			# Black flight cases with steel corners, stacked up.
 			var layers := maxi(1, roundi(size.y / 0.75))
@@ -577,6 +616,9 @@ func _build_crowd(ringside_floor: StageBlock) -> void:
 		var y := top.y + 0.4 + row * 0.45
 		var x := -9.0 + (row % 2) * 0.7
 		while x < 9.0:
+			if _runway_gap(x, x + strip_width):
+				x += strip_width
+				continue
 			var fans := Sprite3D.new()
 			fans.texture = crowd_texture
 			fans.pixel_size = 0.02
@@ -587,6 +629,7 @@ func _build_crowd(ringside_floor: StageBlock) -> void:
 			fans.set_meta("base_y", y)
 			add_child(fans)
 			_crowd.append(fans)
+			_crowd_row.append(row)
 			x += strip_width
 	# Stands along both sides too, rising away from the barricades.
 	var side_x := (_walls.end.x - ORIGIN_2D.x) / PIXELS_PER_METER
@@ -608,7 +651,89 @@ func _build_crowd(ringside_floor: StageBlock) -> void:
 				fans.set_meta("base_y", y)
 				add_child(fans)
 				_crowd.append(fans)
+				_crowd_row.append(row + 1)
 				z += 0.7
+
+
+## Does a strip of the back stands from `x0` to `x1` (3D) sit on the runway?
+func _runway_gap(x0: float, x1: float) -> bool:
+	if _ring == null or _ring.width <= 0.0:
+		return false
+	var rx := (_ring.global_position.x - ORIGIN_2D.x) / PIXELS_PER_METER
+	var half := RUNWAY_HALF_WIDTH / PIXELS_PER_METER + 0.3
+	return x1 > rx - half and x0 < rx + half
+
+
+## The stage behind the back stands, with the tunnel in it and a big screen
+## over it, and the runway from there to the gate (at `gate_z`, 3D).
+func _build_runway(floor_y: float, gate_z: float) -> void:
+	var rx := (_ring.global_position.x - ORIGIN_2D.x) / PIXELS_PER_METER
+	var half := RUNWAY_HALF_WIDTH / PIXELS_PER_METER
+	var deck_y := floor_y + RUNWAY_HEIGHT / PIXELS_PER_METER
+	var tunnel_z := TUNNEL_DEPTH / PIXELS_PER_METER
+	var ramp_z := gate_z - RAMP_LENGTH / PIXELS_PER_METER  # Where the deck ends and the slope begins.
+	var deck_len := ramp_z - tunnel_z
+	var black := Color(0.06, 0.06, 0.08)
+	_box(Vector3(half * 2.0, deck_y - floor_y, deck_len), Vector3(rx, (floor_y + deck_y) / 2.0, tunnel_z + deck_len / 2.0), black)
+	_box(Vector3(half * 2.0 - 0.06, 0.02, deck_len), Vector3(rx, deck_y + 0.01, tunnel_z + deck_len / 2.0), Color(0.2, 0.2, 0.26))
+	var ramp_len := Vector2(ramp_z - gate_z, deck_y - floor_y).length()
+	var ramp := _box(Vector3(half * 2.0 - 0.06, 0.04, ramp_len), Vector3(rx, (floor_y + deck_y) / 2.0, (ramp_z + gate_z) / 2.0),
+			Color(0.2, 0.2, 0.26))
+	ramp.rotation.x = atan2(deck_y - floor_y, gate_z - ramp_z)
+	# Light strips down both edges.
+	for side in [-1, 1]:
+		var strip := _box(Vector3(0.05, 0.05, deck_len), Vector3(rx + side * (half - 0.03), deck_y + 0.025, tunnel_z + deck_len / 2.0),
+				Color(0.9, 0.8, 0.5))
+		_glow(strip, Color(0.9, 0.75, 0.4), 1.5)
+	# The stage wall, the tunnel mouth (dark inside) in a lit frame, and the screen.
+	var wall_z := tunnel_z - 0.35
+	_box(Vector3(20.0, 6.0, 0.3), Vector3(rx, floor_y + 3.0, wall_z), Color(0.04, 0.04, 0.06))
+	_box(Vector3(half * 2.0 + 0.4, 2.7, 0.05), Vector3(rx, deck_y + 1.35, wall_z + 0.17), Color(0.0, 0.0, 0.0))
+	for side in [-1, 1]:
+		var post := _box(Vector3(0.14, 2.8, 0.14), Vector3(rx + side * (half + 0.27), deck_y + 1.4, wall_z + 0.2), Color(0.9, 0.8, 0.5))
+		_glow(post, Color(0.9, 0.75, 0.4), 2.0)
+	var lintel := _box(Vector3(half * 2.0 + 0.68, 0.14, 0.14), Vector3(rx, deck_y + 2.8, wall_z + 0.2), Color(0.9, 0.8, 0.5))
+	_glow(lintel, Color(0.9, 0.75, 0.4), 2.0)
+	var screen := _box(Vector3(5.0, 2.2, 0.05), Vector3(rx, deck_y + 4.3, wall_z + 0.17), Color(0.1, 0.12, 0.2))
+	tunnel_screen = screen.mesh.material as StandardMaterial3D
+	_glow(screen, Color(0.15, 0.2, 0.4), 1.0)
+
+
+func _glow(node: MeshInstance3D, color: Color, energy: float) -> void:
+	var m := node.mesh.material as StandardMaterial3D
+	m.emission_enabled = true
+	m.emission = color
+	m.emission_energy_multiplier = energy
+
+
+## Haul the cage (or Hell in a Cell) up into the rafters, or lower it back
+## down, over `seconds`: the entrances happen with it out of the way.
+func hoist(up: bool, seconds := 0.0) -> void:
+	for node in _hoisted:
+		if not node.has_meta("rest_y"):
+			node.set_meta("rest_y", node.position.y)
+		var y: float = node.get_meta("rest_y") + (8.0 if up else 0.0)
+		if seconds <= 0.0:
+			node.position.y = y
+		else:
+			create_tween().tween_property(node, "position:y", y, seconds).set_trans(Tween.TRANS_SINE)
+
+
+## The back barricade, where the runway comes in through the gate (2D depth).
+func gate_depth() -> float:
+	return _walls.position.y
+
+
+## Slide the gate in the back barricade open (or shut).
+func open_gate(open: bool, seconds := 0.4) -> void:
+	if entrance_gate:
+		if not entrance_gate.has_meta("rest_x"):
+			entrance_gate.set_meta("rest_x", entrance_gate.position.x)
+		var x: float = entrance_gate.get_meta("rest_x") - (RUNWAY_HALF_WIDTH * 2.0 / PIXELS_PER_METER if open else 0.0)
+		if seconds <= 0.0:
+			entrance_gate.position.x = x
+		else:
+			create_tween().tween_property(entrance_gate, "position:x", x, seconds)
 
 
 func _material(color: Color) -> StandardMaterial3D:
