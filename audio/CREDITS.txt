@@ -1,0 +1,20 @@
+Sound credits
+=============
+
+audio/sfx/  hits, slams, steps, ropes, swings, chairs, ladders, tables, the ring
+            bell, gong, KO, shield break and menu sounds are made from real
+            recordings in these Kenney packs (www.kenney.nl):
+
+              Impact Sounds       https://kenney.nl/assets/impact-sounds
+              RPG Audio           https://kenney.nl/assets/rpg-audio
+              Interface Sounds    https://kenney.nl/assets/interface-sounds
+
+            License: Creative Commons Zero (CC0), public domain. Credit isn't
+            required, but thanks Kenney! tools/audio/recorded_sfx.py shows
+            which recordings make up each sound (re-pitched and layered).
+
+            gunshot.wav is still synthesized (tools/audio/sfx.py).
+
+audio/crowd/  synthesized (tools/audio/crowd.py), original.
+audio/music/  synthesized (tools/audio/music.py), original.
+audio/voice/  Kokoro text-to-speech (Apache 2.0), voice am_michael (tools/audio/voice.py).

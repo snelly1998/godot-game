@@ -592,8 +592,10 @@ breaks, that wrestler is dizzy for 2 seconds. So the rock-paper-scissors is:
 strikes beat grabs (they're faster), shields beat strikes, grabs beat shields.
 
 ## Sound
-Everything you hear was made for this game by the scripts in `tools/audio/`,
-so it's all original and free to change.
+The sound effects are real recordings from Kenney's free CC0 packs, cut and
+layered for the game by `tools/audio/recorded_sfx.py`. The crowd, music and
+announcer were made for this game by the other scripts in `tools/audio/`.
+Everything is free to change (credits in `audio/CREDITS.txt`).
 
 - **Hits and moves:** every strike whooshes when you swing and lands with a
   light, medium or heavy smack (picked by its damage). Slams boom off the
@@ -619,7 +621,8 @@ To change a sound, edit its function in `tools/audio/` and run the script
 (needs Python with numpy, scipy and soundfile, plus ffmpeg):
 
 ```
-python3 tools/audio/sfx.py     # effects   -> audio/sfx/*.wav
+python3 tools/audio/recorded_sfx.py  # effects from Kenney recordings -> audio/sfx/*.wav
+python3 tools/audio/sfx.py     # old synthesized effects (overwrites the above; makes gunshot.wav)
 python3 tools/audio/crowd.py   # the crowd -> audio/crowd/*.ogg
 python3 tools/audio/music.py   # themes    -> audio/music/*.ogg
 python3 tools/audio/voice.py   # announcer -> audio/voice/*.ogg (see the top of the file)
