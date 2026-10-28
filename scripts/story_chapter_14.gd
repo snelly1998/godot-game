@@ -120,7 +120,7 @@ func _the_walk_out() -> void:
 	brent.partner = null
 	for w in [hayden, rex]:
 		w.partner = null
-		var b := CpuBrain.new("normal")
+		var b := _pace(CpuBrain.new(_level("normal")))
 		b.match_type = "standard"
 		_directed.erase(w)
 		w.brain = b

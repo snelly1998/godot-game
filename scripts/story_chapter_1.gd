@@ -14,13 +14,13 @@ extends StoryMode
 ## (the parked car) to the front.
 const STREET_WALLS := Rect2(40.0, -300.0, 1200.0, 640.0)
 ## The Wrecking Crew, led by Hurricane Hank. `beaten`: % at which a knockdown keeps them down.
-const CREW := [
-	{"tag": "HANK", "sheet": "res://art/thug_hank.png", "level": "normal", "power": 0.75, "weight": 1.2, "beaten": 60.0, "scale": 1.06},
-	{"tag": "TANK", "sheet": "res://art/thug_tank.png", "level": "normal", "power": 0.75, "weight": 1.3, "beaten": 65.0, "scale": 1.08},
-	{"tag": "SPIDER", "sheet": "res://art/thug_spider.png", "level": "easy", "power": 0.55, "weight": 0.9, "beaten": 40.0},
-	{"tag": "MOUSE", "sheet": "res://art/thug_mouse.png", "level": "easy", "power": 0.5, "weight": 0.8, "beaten": 35.0, "scale": 0.94},
-	{"tag": "DEUCE", "sheet": "res://art/thug_deuce.png", "level": "easy", "power": 0.55, "weight": 0.95, "beaten": 40.0},
-	{"tag": "RAZOR", "sheet": "res://art/thug_razor.png", "level": "normal", "power": 0.65, "weight": 1.0, "beaten": 50.0},
+const CREW := [  # (Wimps: hit soft, go down easy. It's the first fight of the story.)
+	{"tag": "HANK", "sheet": "res://art/thug_hank.png", "level": "easy", "power": 0.45, "weight": 1.0, "beaten": 35.0, "scale": 1.06},
+	{"tag": "TANK", "sheet": "res://art/thug_tank.png", "level": "easy", "power": 0.45, "weight": 1.05, "beaten": 35.0, "scale": 1.08},
+	{"tag": "SPIDER", "sheet": "res://art/thug_spider.png", "level": "easy", "power": 0.35, "weight": 0.8, "beaten": 25.0},
+	{"tag": "MOUSE", "sheet": "res://art/thug_mouse.png", "level": "easy", "power": 0.3, "weight": 0.75, "beaten": 20.0, "scale": 0.94},
+	{"tag": "DEUCE", "sheet": "res://art/thug_deuce.png", "level": "easy", "power": 0.35, "weight": 0.85, "beaten": 25.0},
+	{"tag": "RAZOR", "sheet": "res://art/thug_razor.png", "level": "easy", "power": 0.4, "weight": 0.9, "beaten": 30.0},
 ]
 ## Where everyone stands when the fight starts: Cole, then the Crew around him.
 const FIGHT_SPOTS := [Vector2(600, 30), Vector2(800, -60), Vector2(820, 160), Vector2(400, -120),
@@ -160,7 +160,7 @@ func _start_fight() -> void:
 		w.can_act = true
 	hero.brain = null  # Your controls now.
 	for w in crew:
-		var b := ThugBrain.new(w.get_meta("crew")["level"])
+		var b := _pace(ThugBrain.new(w.get_meta("crew")["level"])) as ThugBrain
 		b.match_type = "street"
 		w.brain = b
 	_pick_left = 0.0

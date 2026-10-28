@@ -28,7 +28,8 @@ controller (stick/d-pad to move, **A** to pick, **B** to go back).
 - **Vs:** set each player slot to **Human**, **CPU Easy**, **CPU Normal** or
   **CPU Hard**, pick the number of stocks (1 to 5) and press **FIGHT!**. Two
   CPUs can fight each other too.
-  - Easy CPUs think slowly, make lots of mistakes and barely shield or mash.
+  - Easy CPUs think slowly, make lots of mistakes, barely shield or mash, and
+    often back off between attacks instead of swinging again.
   - Normal CPUs shield sometimes, mash out of grabs and use the rising knee to get back.
   - Hard CPUs react fast, shield often, mash hard and save the hip toss for when you're at a high %.
 
@@ -38,6 +39,11 @@ Press **Esc** or **P** (or **Start** / **Back** on a controller) during a match 
   hitbox drawn in red (grabs in purple, hurtboxes in green, ranges in yellow),
   plus its startup, active and recovery frames and its damage. In Vs, switch
   to Player 2's list with the button at the top.
+- **Instant Replay**: the last 12 seconds of the match, TV style. Scrub
+  along the timeline, slow it down to 1/2x or 1/4x, and switch cameras (TV,
+  Ringside, Close-Up, Overhead). It keeps the 4 seconds after the match ends,
+  so the winning pin is still there when you pause after the bell. Esc / B
+  goes back to the pause menu. The replay has no sound yet.
 - **Hitboxes: On/Off** for the match itself.
 - **Restart Match** and **Quit to Menu**.
 - In **Training**: drop a steel chair, table or ladder in front of you, clear
@@ -50,6 +56,10 @@ Pick a chapter from **Story** on the title screen. The story is called
 **Road to Rasslemadness**: 22 chapters, one fight against each wrestler on the
 roster, and a finale against all of them at once. Over-the-top promos, and the
 language isn't family-friendly. Every cut-scene runs under a minute.
+
+Chapters unlock one at a time: you start with chapter 1, and beating a
+chapter opens the next. Progress is saved in `user://story.cfg` (delete it to
+start over).
 
 **Chapter 1: Ambushed.** Cole Carter, a babyface on the rise, leaves the arena
 after a big main-event win, and the Wrecking Crew (Hurricane Hank and five more
@@ -91,7 +101,7 @@ a binder labelled THE GAUNTLET.
   and the Colossus run in, and Brent Hartley makes the save with a chair.
 - **9, The Bodyslam Challenge:** Over the Top tag team, you and Brent vs. Jacques
   and the Colossus.
-- **10, Sock It to Me:** Hell in a Cell (Satan's Shed) vs. the Mangler, two falls.
+- **10, Sock It to Me:** Hell in a Cell vs. the Mangler, two falls.
 - **11, Hey, Yo, Ladder:** Santos and Jukebox Johnny jump you in the locker room,
   then a Cash Grab ladder match. Johnny runs in with a guitar.
 - **12, One Hit Wonder:** tag team with Brent vs. Johnny and Santos. Johnny pulls
@@ -190,23 +200,21 @@ always CPUs (there are two sets of controls), and can be switched **Off**.
   here, so an **Irish whip** sends them crashing into the wall (or a crate):
   10% and they go down. The same goes for the barricades at ringside. Pins
   and submissions count anywhere.
-- **Satan's Shed:** our own (very unlicensed) take on a cell match. A steel
-  shed with a **roof** goes over the ring and the ringside floor, with a
-  walkway round the outside. Inside, its walls are the walls. To get out,
-  walk to the **door** (front wall, on the right), push into it and **hold
-  grab** for a second. Outside, **jump at the wall** and keep pushing into it
-  to climb; at the top keep pushing and you haul yourself onto the roof.
-  Grab someone's leg from below to pull them off the wall. Up top you can
-  fight, pin and submit like anywhere else, but: knock someone **off the
-  roof** and they fall to the floor outside for **22%** (walk off on purpose
-  and it's only 6%, plus the commentators laughing at you). **Slam** someone
-  on the roof once they're at **105%** or more and they go **through it**,
-  down into the ring, leaving a hole anyone can drop through. Before the bell
-  you get a "previously on..." from the commentary team, Gord and Dennis,
-  explaining (badly) why these two hate each other, and they keep talking
-  through the match. They swear. Any button skips the story. Stocks, pins
-  and submissions work like a standard match, and CPUs will follow you
-  anywhere: out the door, up the wall, onto the roof.
+- **Hell in a Cell:** a steel cell with a **roof** goes over the ring and the
+  ringside floor, with a walkway round the outside. Inside, its walls are the
+  walls. To get out, just **walk into the door** (front wall, on the right);
+  walk into it from outside to get back in. Outside, **jump at the wall** and
+  keep pushing into it to climb; at the top keep pushing and you haul
+  yourself onto the roof. Grab someone's leg from below to pull them off the
+  wall. Up top you can fight, pin and submit like anywhere else, but: knock
+  someone **off the roof** and they fall to the floor outside for **22%**
+  (walk off on purpose and it's only 6%). **Slam** someone on the roof once
+  they're at **105%** or more and they go **through it**, down into the ring,
+  leaving a hole anyone can drop through. Stocks, pins and submissions work
+  like a standard match, and CPUs will follow you anywhere: out the door, up
+  the wall, onto the roof. A chair, a kendo stick and a pipe wait in the
+  ring at the bell (plus a chair and tables outside and up top), and more
+  weapons get thrown into the ring during the match.
 
 ## Character select
 After Training or **FIGHT!** comes the character select screen. Each human
@@ -538,14 +546,40 @@ Both work on an opponent who is down on the mat after a knockdown.
   From the hold:
   - **Grab** again **pulls them up** into a normal standing hold, ready for
     any throw (suplex, DDT, Irish whip...).
-  - **Heavy** cranks a **submission**. It keeps adding damage while they
-    mash to escape. Escape and it's a **reversal**: the attacker gets knocked
-    down. Hold on long enough and they **tap out** and lose a stock.
+  - **Strike** punches them while they're down. Each punch sets back their
+    escape a little.
+  - **Heavy** cranks a **submission**: your own hold with no direction (each
+    wrestler has one, and it hurts more and makes them tap sooner),
+    **side + heavy** for the figure four, **up + heavy** for the crossface.
+    It keeps adding damage while they mash to escape. Escape and it's a
+    **reversal**: the attacker gets knocked down. Hold on long enough and
+    they **tap out** and lose a stock.
   - **Down + grab** goes for the pin.
   Wait too long and they get free and stand up.
+- **Rope breaks** (standard and tag matches): a pin or submission on someone
+  with a foot on the ropes is broken by the ref. Stuck in a submission, push
+  toward the ropes to crawl there, dragging the attacker along.
 - A bar under the wrestlers shows how close the escape is.
 - The CPU walks over to pin or submit anyone who's down, and mashes out of them.
 - Tune it with the `PIN_...`, `SUB_...` and `GROUND_...` constants in `wrestler.gd`.
+
+## Irish whips and the corners
+- Grab, then **grab** whips them into the ropes. Hold **up or down** as you
+  whip and they run diagonally into that corner's **turnbuckle** instead, and
+  slump there for a moment.
+- Coming back off the ropes, **grab** them for a **back body drop**, or
+  **down + grab** for a **spinebuster** (or meet them with a lariat).
+- Slumped in the corner: run at them with a running lariat or spear for a
+  **corner splash** (more damage, they crumple out), or grab them and press
+  strike for a **superplex** off the top.
+
+## Wear and comebacks
+- The more damage you've taken, the slower you walk (down to 80% at 150%).
+- Kick out of a pin or reverse a submission above 120% and you're **fired
+  up**: the crowd pops, you get meter, and for 6 seconds you're faster and
+  hit harder.
+- Tune it with the `CORNER_...`, `WEAR_...` and `COMEBACK_...` constants,
+  and the `SUBMISSIONS` table, in `wrestler.gd`.
 
 ## Knockdowns
 Slams (suplex, press, DDT) bounce the other wrestler off the canvas, and they
@@ -624,9 +658,9 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `scenes/menu.tscn` + `scripts/menu.gd` | The main menu and the Vs setup screen. |
 | `scripts/game_settings.gd` | Remembers the menu choices (mode, Human/CPU slots, stocks, which controller is which) between scenes. It's an autoload called `GameSettings`. |
 | `scenes/main.tscn` + `scripts/main.gd` | The match: ring and floor layout, HUD, countdown, KOs, the winner screen, and the Training mode bag and combo counter. |
+| `scripts/replay.gd` | Instant replay: records what the 3D views look like every frame (plus hit flashes and afterimages) and plays it back while the game is paused. |
 | `scripts/pause_menu.gd` | The pause menu: move list with animated hitbox previews (drawn straight from the move data in `wrestler.gd`), the hitbox toggle, and Training's weapon drops. |
 | `scripts/item.gd` + `scripts/item_view.gd` | Chairs, tables, ladders and the backstage weapons (`WEAPONS` holds each one's damage and how many shots it lasts): how they fall, get carried and thrown, and break, plus their 3D sprite. `main.gd` drops them in. |
-| `scripts/shed_story.gd` | Satan's Shed's "previously on..." stories and the commentary lines (one picked at random per event). Add your own. |
 | `scripts/cpu_brain.gd` | The computer player. It "presses buttons" for a wrestler, so CPUs use exactly the same moves as people. The `SETTINGS` table at the top holds each difficulty's reaction time, shield and mash chance and mistake rate. It also knows the match types: tagging out when tired, throwing people toward the nearest ropes in Over the Top, and going for the ladder in the Cash Grab. |
 | `scenes/wrestler.tscn` + `scripts/wrestler.gd` | One wrestler: movement, every move, grabs, throws, rope bounces, knockback, stocks and respawning. Both players use this scene. |
 | `scripts/stage_block.gd` | The 2D ring (with ropes) and ringside floor, plus the solid props you can stand on (announce tables; backstage, crates and road cases). `main.gd` places the props (`_build_venue()`), and breakable ones give way when someone's slammed on them. Each prop gets its own physics layer, so standing on one doesn't bump you into another behind it. |
@@ -660,13 +694,15 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `tests/items_showcase.gd` | Records a clip of the items. |
 | `tests/moves_showcase.gd` | Every directional move and air throw, with its input on screen. |
 | `tests/pause_test.gd` | Tests the pause menu: pausing, every move list preview, the hitbox toggle and dropping weapons in Training. |
+| `tests/replay_test.gd` | Tests the instant replay: recording, playback, scrubbing, speeds, cameras, and putting everything back after. |
+| `tests/replay_showcase.gd` | A clip of the instant replay after a CPU match. |
 | `tests/pause_showcase.gd` | Screenshots (or a clip) of the pause menu and move list. |
 | `tests/depth_test.gd` | Tests moving around the ring: walking in depth, the front and back ropes, rolling out the back, the apron and barricades, lining up hits, knocking someone over the front ropes, and the four turnbuckles. |
 | `tests/depth_showcase.gd` | Records a clip of moving around the ring, then a CPU match. |
 | `tests/arena_test.gd` | Tests the barricades and wall crashes, the announce tables, the Steel Cage (climbing, being knocked off and dragged down, climbing over, the door) and the Backstage Brawl (weapons, the extinguisher, crates, road cases), and has CPUs finish a cage match and a backstage brawl. Run it with `--fixed-fps 60`. |
 | `tests/arena_showcase.gd` | Records a clip of the arena, the Steel Cage and the Backstage Brawl. |
-| `tests/shed_test.gd` | Tests Satan's Shed: the walls, the door, climbing onto the roof, getting thrown off it and slammed through it (and the roof holding at low %), jumping off on purpose, a pin on the roof, the story, and a CPU match to a finish. Run it with `--fixed-fps 60`. |
-| `tests/shed_showcase.gd` | Records a clip of Satan's Shed. |
+| `tests/shed_test.gd` | Tests Hell in a Cell: the walls, the walk-through door, climbing onto the roof, getting thrown off it and slammed through it (and the roof holding at low %), jumping off on purpose, a pin on the roof, and a CPU match to a finish. Run it with `--fixed-fps 60`. |
+| `tests/shed_showcase.gd` | Records a clip of Hell in a Cell. |
 | `tests/match_types_test.gd` | Tests Tag Team, Over the Top, Cash Grab and 4-way matches, and has CPUs play each to a finish. Run it with `--fixed-fps 60` so the CPU matches go fast. |
 | `tests/match_types_showcase.gd` | Records a clip of the three match types. |
 | `tests/demo_match.gd` | A scripted demo match. Record a video of it with `godot --write-movie demo.avi --fixed-fps 60 -s tests/demo_match.gd`. |
@@ -722,6 +758,7 @@ godot --headless --fixed-fps 60 -s tests/arena_test.gd
 godot --headless --fixed-fps 60 -s tests/story_test.gd
 godot --headless --fixed-fps 60 -s tests/story_chapters_test.gd
 godot --headless --fixed-fps 60 -s tests/story_timing.gd
+godot --headless --fixed-fps 60 -s tests/story_unlock_test.gd
 godot --headless --fixed-fps 60 -s tests/story_road_test.gd
 godot --headless -s tests/creator_test.gd
 godot --headless --fixed-fps 60 -s tests/entrance_test.gd

@@ -57,10 +57,13 @@ func _ready() -> void:
 	_story_page.add_theme_constant_override("h_separation", 10)
 	_story_page.add_theme_constant_override("v_separation", 8)
 	add_child(_story_page)
+	# Chapters unlock one at a time: beat one to open the next.
 	for i in StoryMode.CHAPTER_NAMES.size():
-		var b := _button(_story_page, "%d. %s" % [i + 1, StoryMode.CHAPTER_NAMES[i]], _on_story.bind(i + 1))
+		var open := i + 1 <= GameSettings.story_unlocked
+		var b := _button(_story_page, "%d. %s" % [i + 1, StoryMode.CHAPTER_NAMES[i] if open else "LOCKED"], _on_story.bind(i + 1))
 		b.custom_minimum_size = Vector2(390, 46)
 		b.add_theme_font_size_override("font_size", 19)
+		b.disabled = not open
 	var back := _button(_story_page, "Back", _show_main)
 	back.custom_minimum_size = Vector2(390, 46)
 	back.add_theme_font_size_override("font_size", 19)

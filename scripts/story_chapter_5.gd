@@ -112,10 +112,9 @@ func _outro() -> void:
 	_shot(room["desk"] + Vector3(-0.6, 1.3, 0), 4.2, {"cut": true, "tilt": 0.2})
 	await _fade_to(0.0, 0.4)
 	await _say("MCMANN", "Next page. A tag match. Carter versus the Wrecking Crew.")
-	await _say("MCMANN", "His partner? NOBODY.")
 	_hide_box()
 	boss.hide()
 
 
 func _end_card() -> Array:
-	return ["CHAPTER 5 COMPLETE", "Next week: a tag match, with no partner."]
+	return ["CHAPTER 5 COMPLETE", "Next week: a tag match"]

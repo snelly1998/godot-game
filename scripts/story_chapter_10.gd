@@ -1,6 +1,6 @@
 class_name StoryChapter10
 extends StoryBout
-## Chapter 10, "Sock It to Me": Hell in a Cell (Satan's Shed) with the
+## Chapter 10, "Sock It to Me": Hell in a Cell with the
 ## Mangler, who climbs to the roof to dive off it whenever he can.
 
 var mangler: Wrestler
@@ -36,7 +36,7 @@ func _intro() -> void:
 	await _title_card("CHAPTER 10", "SOCK IT TO ME")
 	await _fade_to(0.0, 0.6)
 	_music("theme_mangler")
-	await _say("ANNOUNCER", "The cell is lowered! There's no way out of Satan's Shed!")
+	await _say("ANNOUNCER", "The cell is lowered! There's no way out of Hell in a Cell!")
 	_shot(man.position + Vector3(0, 1.2, 0), 3.2, {"side": -0.3, "tilt": 0.15})
 	await _say("MANGLER", "Hell in a Cell, Cole. Just you, me... and twenty feet of steel.")
 	await _say("MANGLER", "Have a nice day!")

@@ -127,6 +127,11 @@ static func _third(a: Vector2, b: Vector2) -> Vector2:
 	return Vector2((a.x * 2 + b.x) / 3, (a.y * 2 + b.y) / 3)
 
 
+## A band of wrist tape three quarters of the way down the forearm.
+static func _cuff(img: Image, el: Vector2, ha: Vector2, col: Color) -> void:
+	_disc(img, el.x + (ha.x - el.x) * 0.75, el.y + (ha.y - el.y) * 0.75, 2.2, col)
+
+
 static func _mid(a: Vector2, b: Vector2) -> Vector2:
 	return Vector2((a.x + b.x) / 2, (a.y + b.y) / 2)
 
@@ -164,6 +169,8 @@ static func _draw(p: Dictionary, sheet_look: Dictionary) -> Image:
 	if jacket:  # Sleeves.
 		_seg(img, bsh, bel, 4, _shade(jacket, 0.78))
 		_seg(img, bel, _third(bel, bha), 4, _shade(jacket, 0.78))
+	if look.get("cuffs"):  # The back wrist's tape goes on now, so the torso and front arm cover it.
+		_cuff(img, bel, bha, _shade(look["cuffs"], 0.78))
 	if look.get("pants"):
 		_seg(img, bhip, bkn, 5, _shade(trunks_v, 0.75))
 		_seg(img, bkn, _mid(bkn, bft), 5, _shade(trunks_v, 0.75))
@@ -315,8 +322,5 @@ static func _draw(p: Dictionary, sheet_look: Dictionary) -> Image:
 		_disc(img, fha.x + 1, fha.y, 2.8, _c(look["sock"]))
 		_put(img, int(fha.x + 2), int(fha.y - 1), outline_col)
 	if look.get("cuffs"):  # Fringed arm bands / wrist tape.
-		for pair in [[fel, fha], [bel, bha]]:
-			var a: Vector2 = pair[0]
-			var b: Vector2 = pair[1]
-			_disc(img, a.x + (b.x - a.x) * 0.75, a.y + (b.y - a.y) * 0.75, 2.2, _c(look["cuffs"]))
+		_cuff(img, fel, fha, _c(look["cuffs"]))
 	return _outline(img)

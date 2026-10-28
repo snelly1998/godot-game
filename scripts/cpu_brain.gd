@@ -9,17 +9,19 @@ extends RefCounted
 
 const SETTINGS := {
 	#  think every N frames, shield chance, mash per frame, mistakes, smart throws,
-	#  recovers with knee, chance to jump with a grabbed opponent for an air throw
-	"easy":   {"think": 24, "shield": 0.0,  "mash": 0.04, "mistakes": 0.45, "smart": false, "knee": false, "air_throw": 0.1},
-	"normal": {"think": 12, "shield": 0.25, "mash": 0.08, "mistakes": 0.2,  "smart": false, "knee": true,  "air_throw": 0.25},
-	"hard":   {"think": 5,  "shield": 0.55, "mash": 0.15, "mistakes": 0.05, "smart": true,  "knee": true,  "air_throw": 0.4},
-	"bag":    {"think": 9999, "shield": 0.0, "mash": 0.0, "mistakes": 1.0,  "smart": false, "knee": false, "air_throw": 0.0},
+	#  recovers with knee, chance to jump with a grabbed opponent for an air throw,
+	#  chance to back off and catch a breath after an attack
+	"easy":   {"think": 34, "shield": 0.0,  "mash": 0.04, "mistakes": 0.5,  "smart": false, "knee": false, "air_throw": 0.1,  "rest": 0.4},
+	"normal": {"think": 12, "shield": 0.25, "mash": 0.08, "mistakes": 0.2,  "smart": false, "knee": true,  "air_throw": 0.25, "rest": 0.1},
+	"hard":   {"think": 5,  "shield": 0.55, "mash": 0.15, "mistakes": 0.05, "smart": true,  "knee": true,  "air_throw": 0.4,  "rest": 0.0},
+	"bag":    {"think": 9999, "shield": 0.0, "mash": 0.0, "mistakes": 1.0,  "smart": false, "knee": false, "air_throw": 0.0, "rest": 0.0},
 }
 const ATTACK_RANGE := 70.0
 const LINE_UP := 22.0       ## Get within this much of their depth before swinging.
 
 var difficulty: String
 var match_type: String = "standard"  ## Set by main.gd: "tag", "rumble" and "cash" change the plan.
+var calm: float = 1.0      ## Over 1: waits longer between attacks and backs off more (early story chapters).
 var _cfg: Dictionary
 var _wants_tag: bool = false  ## Tag team: heading to our corner to tag out.
 var _held := {}            ## action -> frames left to hold it.
@@ -31,7 +33,7 @@ var _last_spot := Vector2.ZERO
 var _saw_attack: bool = false  ## Already decided how to react to their current attack.
 var _escape_wall := Vector2.ZERO  ## Steel Cage: the wall we're making for ((1, 0) right...).
 var _use_door: bool = false       ## ...or the door.
-var _go_up: bool = false          ## Satan's Shed: taking it up to the roof...
+var _go_up: bool = false          ## Hell in a Cell: taking it up to the roof...
 var _roof_wait: int = 0           ## ...and frames spent up there waiting for them to follow.
 
 
@@ -69,6 +71,10 @@ func think(me: Wrestler, _delta: float) -> void:
 	_cooldown -= 1
 
 	match me.state:
+		Wrestler.State.SUBMITTED when me.rope_breaks and me.ring:
+			_crawl_to_ropes(me)
+			if randf() < float(_cfg["mash"]):
+				_tap(["attack", "jump", "grab"].pick_random())
 		Wrestler.State.GRABBED, Wrestler.State.KNOCKDOWN, Wrestler.State.PINNED, Wrestler.State.SUBMITTED, \
 				Wrestler.State.GROUND_HELD:
 			if randf() < float(_cfg["mash"]):  # Mash to escape / get up.
@@ -76,22 +82,33 @@ func think(me: Wrestler, _delta: float) -> void:
 		Wrestler.State.HOLDING:
 			if me.finisher_ready():
 				_tap("finisher")
+			elif me._corner_hold and _cooldown <= 0:
+				_tap("attack")  # Superplex!
+				_cooldown = _cfg["think"]
 			elif _cooldown <= 0 and me.is_on_floor():
 				if randf() < float(_cfg["air_throw"]):
 					_tap("jump")  # Leap with them, then throw on the way up.
 					_plan(14, _pick_air_throw(me, foe), 2)
 					_cooldown = 40
 				else:
-					_tap(_pick_throw(me, foe))
+					var pick := _pick_throw(me, foe)
+					if pick == "grab" and randf() < 0.5:
+						_hold(["up", "down"].pick_random(), 3)  # Whip them into a corner.
+					_tap(pick)
 					_cooldown = _cfg["think"]
 		Wrestler.State.GROUND_HOLD:
 			# Holding them on the mat: cover, crank a submission, or drag them up for a throw.
 			if _cooldown <= 0:
 				var roll := randf()
-				if foe.percent > 60.0 and roll < 0.6:
+				if roll < 0.35:
+					_tap("attack")  # A few punches first.
+					_cooldown = 20
+					return
+				if foe.toll() > 60.0 and roll < 0.7:
 					_hold("down", 3)
 					_tap("grab")
-				elif roll < 0.6:
+				elif roll < 0.8:
+					_hold(["left", "up", "right"].pick_random(), 3)  # Pick a hold.
 					_tap("heavy")
 				else:
 					_tap("grab")
@@ -160,6 +177,15 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	if match_type == "cage" and _cage_plan(me, foe):
 		return
 
+	# Slumped in the corner: walk up and grab them for a superplex (or splash them).
+	if foe.in_corner() and me.is_on_floor():
+		if absf(dx) < 70.0 and absf(dz) < Wrestler.HIT_DEPTH and _cooldown <= 0:
+			_tap("grab" if randf() < 0.6 else "heavy")
+			_cooldown = _cfg["think"]
+		else:
+			_hold(toward, 3)
+			_line_up(dz)
+		return
 	# They're down and we're next to them: go for the pin, or grab them
 	# (a ground hold, then a submission or pulling them up).
 	if me.pins_allowed and foe.state == Wrestler.State.KNOCKDOWN and foe._down_on_mat and absf(dx) < Wrestler.PIN_RANGE - 10.0 \
@@ -245,9 +271,15 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 
 	if _cooldown > 0:
 		return
-	_cooldown = _cfg["think"]
+	_cooldown = int(float(_cfg["think"]) * calm)
 	if randf() < float(_cfg["mistakes"]):
 		_hold(away, 8)  # Hesitate. Easy CPUs do this a lot.
+		return
+	if randf() < minf(float(_cfg["rest"]) * calm, 0.8):
+		# Catch a breath: back off a step and wait, instead of swinging again.
+		var rest := int(randf_range(20.0, 45.0) * calm)
+		_hold(away, rest / 2)
+		_cooldown += rest
 		return
 
 	# 5. Pick an attack. Holding a direction changes the move, so only hold
@@ -320,6 +352,19 @@ func _pick_air_throw(me: Wrestler, foe: Wrestler) -> String:
 	if _cfg["smart"] and foe.toll() >= 100.0:
 		return "grab"  # Air toss: hurl them out of the ring.
 	return ["attack", "heavy", "grab", "finisher"].pick_random()
+
+
+## Stuck in a submission: drag ourselves toward the nearest rope.
+func _crawl_to_ropes(me: Wrestler) -> void:
+	var r := me.ring
+	var x := me.global_position.x
+	var options := {"left": x - r.rope_left(), "right": r.rope_right() - x,
+			"up": me.depth - r.rope_back(), "down": r.rope_front() - me.depth}
+	var best := "left"
+	for k in options:
+		if options[k] < options[best]:
+			best = k
+	_hold(best, 2)
 
 
 ## Are the ropes we're facing nearer than the ones behind us?
@@ -521,7 +566,7 @@ func _climb(me: Wrestler) -> void:
 		_tap("jump")  # Up here but it's out of reach: get down.
 
 
-## Satan's Shed: where we are. "in" (under the roof), "out" (round the
+## Hell in a Cell: where we are. "in" (under the roof), "out" (round the
 ## outside), "roof", or "climbing" the outside wall.
 static func _shed_level(w: Wrestler) -> String:
 	if w.state == Wrestler.State.CLIMBING and w.shed_wall != Vector2.ZERO:
@@ -537,7 +582,7 @@ static func _dir_name(v: Vector2) -> String:
 	return "down" if v.y > 0.0 else "up"
 
 
-## Satan's Shed: go wherever they are (through the door, up the outside wall,
+## Hell in a Cell: go wherever they are (through the door, up the outside wall,
 ## off the roof or down a hole in it), and now and then take it up top.
 ## Returns true while on the way.
 func _shed_plan(me: Wrestler, foe: Wrestler) -> bool:
@@ -590,13 +635,11 @@ func _shed_plan(me: Wrestler, foe: Wrestler) -> bool:
 			_walk_to(me, Vector2(me.shed_door_x, shed.end.y - 20.0))
 			if absf(x - me.shed_door_x) < Wrestler.SHED_DOOR_WIDTH / 2.0 - 8.0 and shed.end.y - z < 40.0:
 				_hold("down", 3)
-				_hold("grab", 3)
 		"out":
 			if target == "in":
 				_walk_to(me, Vector2(me.shed_door_x, shed.end.y + 24.0))
 				if absf(x - me.shed_door_x) < Wrestler.SHED_DOOR_WIDTH / 2.0 - 8.0 and z - shed.end.y < 40.0:
 					_hold("up", 3)
-					_hold("grab", 3)
 				return true
 			# Climb the nearest wall.
 			var wall := Vector2.ZERO

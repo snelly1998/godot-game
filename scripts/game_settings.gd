@@ -22,12 +22,12 @@ const EXTRA_SLOT_TYPES := ["Off", "CPU Easy", "CPU Normal", "CPU Hard"]
 ##  backstage - "Backstage Brawl": no ring. Fight around the back with pipes,
 ##             kendo sticks and fire extinguishers, and slam people through
 ##             crates and tables. Pins and submissions count anywhere.
-##  shed     - "Satan's Shed": a roofed steel shed over the ring and ringside.
+##  shed     - "Hell in a Cell": a roofed steel cell over the ring and ringside.
 ##             Out the door, up the outside, and fight on the roof: get thrown
 ##             off it or through it. Pins and submissions count anywhere.
 const MATCH_TYPES := ["standard", "tag", "rumble", "cash", "cage", "backstage", "shed"]
 const MATCH_NAMES := {"standard": "Standard", "tag": "Tag Team", "rumble": "Over the Top", "cash": "Cash Grab",
-		"cage": "Steel Cage", "backstage": "Backstage Brawl", "shed": "Satan's Shed"}
+		"cage": "Steel Cage", "backstage": "Backstage Brawl", "shed": "Hell in a Cell"}
 
 var mode: Mode = Mode.VS
 var match_type: String = "standard"
@@ -52,6 +52,10 @@ var show_hitboxes: bool = true  ## Hitbox outlines in the match (pause menu togg
 ## to the fight (after losing it, "try again" doesn't replay the cut-scene).
 var story_chapter: int = 1
 var story_retry: bool = false
+## The furthest chapter unlocked: you start with chapter 1, and beating a
+## chapter unlocks the next. Saved to STORY_FILE.
+var story_unlocked: int = 1
+const STORY_FILE := "user://story.cfg"
 
 
 ## Everything a player can rebind on the Controls screen, with the names shown.
@@ -72,9 +76,26 @@ const PAD_NAMES := {
 
 func _ready() -> void:
 	load_controls()
+	load_story()
 	# Plugging a controller in (or out) changes the device numbers, so re-map.
 	Input.joy_connection_changed.connect(func(_id, _connected): apply_pad_mapping())
 	apply_pad_mapping()
+
+
+func load_story() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(STORY_FILE) == OK:
+		story_unlocked = maxi(1, int(cfg.get_value("story", "unlocked", 1)))
+
+
+## Beat a chapter: open up the next one (`chapter`), and save it.
+func unlock_chapter(chapter: int) -> void:
+	if chapter <= story_unlocked:
+		return
+	story_unlocked = chapter
+	var cfg := ConfigFile.new()
+	cfg.set_value("story", "unlocked", story_unlocked)
+	cfg.save(STORY_FILE)
 
 
 func swap_pads() -> void:

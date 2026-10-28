@@ -35,6 +35,9 @@ const THROW_POSES := {
 	"sky_toss": [[Frame.CLINCH, 0.3], [Frame.PRESS_UP, 99.0]],
 	"air_toss": [[Frame.CLINCH, 0.35], [Frame.TOSS, 99.0]],
 	"air_suplex": [[Frame.CLINCH, 0.2], [Frame.SUPLEX_LIFT, 99.0]],
+	"back_body_drop": [[Frame.CROUCH, 0.3], [Frame.PRESS_UP, 0.7], [Frame.BRIDGE, 99.0]],
+	"spinebuster": [[Frame.CLINCH, 0.4], [Frame.SLAM_KNEEL, 99.0]],
+	"superplex": [[Frame.CLINCH, 0.35], [Frame.SUPLEX_LIFT, 0.75], [Frame.BRIDGE, 99.0]],
 }
 
 ## Which frame each move uses.
@@ -181,6 +184,8 @@ func _process(delta: float) -> void:
 		color = Color(4, 4, 4)  # Over 1 = brighter than the texture: a hit flash.
 	elif wrestler.state == Wrestler.State.DIZZY:
 		color = Color(1.3, 1.3, 0.6)
+	elif wrestler.is_fired_up():
+		color = Color(1.35, 1.15, 0.85)  # Fired up: a warm glow.
 	if wrestler.is_blinking():
 		color.a = 0.3
 	sprite.modulate = color * wrestler.tint

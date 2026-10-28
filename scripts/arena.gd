@@ -153,9 +153,9 @@ func add_cage(ring: StageBlock) -> void:
 	_box(Vector3(0.08, 0.08, door * 2.0 + 0.08), mat_top + Vector3(half_w + 0.02, door_h, 0), Color(0.6, 0.15, 0.15), cage)
 
 
-## Satan's Shed: chain-link walls round the ring and ringside, up to the
+## Hell in a Cell: chain-link walls round the ring and ringside, up to the
 ## roof (the roof itself is panels, see _build_prop()), red girders, a door
-## in the front wall and a sign. `shed` is x and depth, `top_y` the roof (2D).
+## in the front wall. `shed` is x and depth, `top_y` the roof (2D).
 func add_shed(shed: Rect2, top_y: float, door_x: float, floor_y: float) -> void:
 	var node := Node3D.new()
 	node.name = "Shed"
@@ -191,29 +191,6 @@ func add_shed(shed: Rect2, top_y: float, door_x: float, floor_y: float) -> void:
 	for x in [dx - half_door, dx + half_door]:
 		_box(Vector3(0.08, door_h, 0.08), Vector3(x, bottom + door_h / 2.0, z1 + 0.02), Color(0.9, 0.75, 0.2), node)
 	_box(Vector3(half_door * 2.0 + 0.08, 0.08, 0.08), Vector3(dx, bottom + door_h, z1 + 0.02), Color(0.9, 0.75, 0.2), node)
-	var door_sign := Label3D.new()
-	door_sign.text = "STAFF ONLY\n(SATAN)"
-	door_sign.font_size = 36
-	door_sign.pixel_size = 0.005
-	door_sign.modulate = Color(1.0, 0.85, 0.3)
-	door_sign.position = Vector3(dx, bottom + door_h + 0.22, z1 + 0.05)
-	node.add_child(door_sign)
-	# A sign on the back wall, up by the roof.
-	var shed_sign := Label3D.new()
-	shed_sign.text = "SATAN'S SHED"
-	shed_sign.font_size = 80
-	shed_sign.pixel_size = 0.01
-	shed_sign.outline_size = 24
-	shed_sign.modulate = Color(1.0, 0.25, 0.1)
-	shed_sign.position = Vector3(mid.x, 2.0, z0 + 0.05)
-	node.add_child(shed_sign)
-	var small := Label3D.new()
-	small.text = "no refunds. no exits. no idea why we built this."
-	small.font_size = 32
-	small.pixel_size = 0.01
-	small.modulate = Color(1.0, 0.8, 0.6)
-	small.position = Vector3(mid.x, 1.35, z0 + 0.05)
-	node.add_child(small)
 	camera.max_height = roof + 0.8
 	camera.max_z = z1 + 0.6  # Round the front of the shed too.
 

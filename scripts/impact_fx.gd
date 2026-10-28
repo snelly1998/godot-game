@@ -18,6 +18,10 @@ const BLOCK_COLOR := Color(0.45, 0.85, 1.0)
 const SLAM_COLOR := Color(1.0, 0.95, 0.85)
 const FINISHER_COLOR := Color(1.0, 0.8, 0.25)
 
+## Every effect set off (hit, slam, finisher, camera_flash) with its
+## arguments, so the instant replay can set it off again.
+signal played(method: StringName, args: Array)
+
 static var _star_tex: Texture2D
 static var _ring_tex: Texture2D
 static var _spark_mesh: Mesh
@@ -35,6 +39,7 @@ func _ready() -> void:
 ## A strike connected at `where`. `power` is roughly the damage (3 for a jab,
 ## 15 for a lariat). `dir` is +1 or -1: which way the hit was going.
 func hit(where: Vector3, power: float, dir: int, blocked: bool = false) -> void:
+	played.emit(&"hit", [where, power, dir, blocked])
 	if blocked:
 		_flash(where, 0.6, BLOCK_COLOR, 0.14)
 		_ring(where, 0.25, 0.9, BLOCK_COLOR, 0.18, true)
@@ -54,6 +59,7 @@ func hit(where: Vector3, power: float, dir: int, blocked: bool = false) -> void:
 ## Hit the canvas (or the floor) with `strength` (bounce speed: ~400-800 for
 ## slams, 900 for a finisher). `where` is on the mat under the wrestler.
 func slam(where: Vector3, strength: float) -> void:
+	played.emit(&"slam", [where, strength])
 	if strength < 250.0:
 		return  # A little thud: the dust is enough.
 	var k := clampf((strength - 250.0) / 550.0, 0.0, 1.0)
@@ -66,6 +72,7 @@ func slam(where: Vector3, strength: float) -> void:
 
 ## The finisher lands. Everything at once, twice as big.
 func finisher(where: Vector3) -> void:
+	played.emit(&"finisher", [where])
 	var mat := where + Vector3(0, 0.03, 0)
 	for i in 3:
 		_ring(mat + Vector3(0, i * 0.005, 0), 0.3, 2.2 + i * 1.3, FINISHER_COLOR if i != 1 else SLAM_COLOR, 0.35 + i * 0.12, false)
@@ -78,6 +85,7 @@ func finisher(where: Vector3) -> void:
 
 ## A camera flash going off somewhere in the crowd (during finishers).
 func camera_flash(where: Vector3) -> void:
+	played.emit(&"camera_flash", [where])
 	_flash(where, randf_range(0.18, 0.3), Color(1.4, 1.4, 1.5), 0.09, false)
 
 
