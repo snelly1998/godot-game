@@ -187,11 +187,22 @@ Press **Esc** or **P** (or **Start** / **Back** on a controller) during a match 
   along the timeline, slow it down to 1/2x or 1/4x, and switch cameras (TV,
   Ringside, Close-Up, Overhead). It keeps the 4 seconds after the match ends,
   so the winning pin is still there when you pause after the bell. Esc / B
-  goes back to the pause menu. The replay has no sound yet.
+  goes back to the pause menu. The replay has no sound yet. **Save Highlight**
+  keeps it for the menu's Highlights screen.
 - **Hitboxes: On/Off** for the match itself.
 - **Restart Match** and **Quit to Menu**.
 - In **Training**: drop a steel chair, table or ladder in front of you, clear
   them away, turn the random drops off, or reset the bag.
+
+### Highlights
+**Highlights** on the main menu plays back the instant replays you saved, with
+the same buttons (timeline, slow motion, cameras). Big moments save
+themselves too: a finisher landing, someone going through a table or the
+announce table, or coming down off the Cell. Each one keeps the 6 seconds
+before it and 3 after, and up to 3 save themselves each match (turn that off
+at the bottom of the Highlights screen). Up to 30 are kept; past that the
+oldest one that saved itself goes first. Delete one by pressing Delete twice.
+They're saved in `user://highlights/`.
 
 ## Story mode
 Wrestling is real in here: the story never winks at the camera.
@@ -971,6 +982,8 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `scenes/bracket.tscn` + `scripts/bracket.gd` | The bracket screen between bouts, and the champion screen. |
 | `scenes/main.tscn` + `scripts/main.gd` | The match: ring and floor layout, HUD, countdown, KOs, the winner screen, and the Training mode bag and combo counter. |
 | `scripts/replay.gd` | Instant replay: records what the 3D views look like every frame (plus hit flashes and afterimages) and plays it back while the game is paused. |
+| `scripts/highlight_store.gd` | Saved highlights on disk: writing, listing, deleting and loading them (`user://highlights/`). |
+| `scripts/highlights_screen.gd` | The menu's Highlights screen: the list, playing one back, deleting. |
 | `scripts/pause_menu.gd` | The pause menu: move list with animated hitbox previews (drawn straight from the move data in `wrestler.gd`), the hitbox toggle, and Training's weapon drops. |
 | `scripts/item.gd` + `scripts/item_view.gd` | Chairs, tables, ladders and the backstage weapons (`WEAPONS` holds each one's damage and how many shots it lasts): how they fall, get carried and thrown, and break, plus their 3D sprite. `main.gd` drops them in. |
 | `scripts/cpu_brain.gd` | The computer player. It "presses buttons" for a wrestler, so CPUs use exactly the same moves as people. The `SETTINGS` table at the top holds each difficulty's reaction time, shield and mash chance and mistake rate. It also knows the match types: tagging out when tired, throwing people toward the nearest ropes in Over the Top, and going for the ladder in the Cash Grab. |
@@ -1011,6 +1024,8 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `tests/pause_test.gd` | Tests the pause menu: pausing, every move list preview, the hitbox toggle and dropping weapons in Training. |
 | `tests/replay_test.gd` | Tests the instant replay: recording, playback, scrubbing, speeds, cameras, and putting everything back after. |
 | `tests/replay_showcase.gd` | A clip of the instant replay after a CPU match. |
+| `tests/highlights_test.gd` | Tests saved highlights: Save Highlight, big moments saving themselves, the cap, and the Highlights screen. |
+| `tests/highlights_showcase.gd` | A clip of saving a highlight and watching it from the menu. |
 | `tests/pause_showcase.gd` | Screenshots (or a clip) of the pause menu and move list. |
 | `tests/depth_test.gd` | Tests moving around the ring: walking in depth, the front and back ropes, rolling out the back, the apron and barricades, lining up hits, knocking someone over the front ropes, and the four turnbuckles. |
 | `tests/depth_showcase.gd` | Records a clip of moving around the ring, then a CPU match. |
