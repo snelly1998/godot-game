@@ -43,8 +43,10 @@ const STYLES := {
 			"walk": 105.0, "dim": 0.7, "stomp": true, "pyro": true, "poses": [["hulk", 1.0], ["flex", 1.1]]},
 	"boss": {"name": "The Boss", "desc": "A power walk. No pyro: who do you think pays for it?",
 			"walk": 140.0, "dim": 0.35, "strut": true, "poses": [["strut", 0.6], ["point", 1.2]]},
+	"sprint": {"name": "Sprint", "desc": "Flat out from the back to the ring, then shakes the ropes. Pyro on every post.",
+			"walk": 380.0, "run": true, "dim": 0.6, "pyro": true, "poses": [["hulk", 1.0], ["flex", 0.9]]},
 }
-const STYLE_ORDER := ["pyro", "showman", "glass", "dark", "flyer", "giant", "boss"]
+const STYLE_ORDER := ["pyro", "showman", "glass", "dark", "flyer", "giant", "boss", "sprint"]
 const PYRO_COLORS := {
 	"Fire": [255, 140, 40], "Gold": [255, 210, 70], "Red": [240, 40, 40], "Blue": [70, 140, 255],
 	"Green": [70, 230, 90], "Purple": [190, 80, 255], "Pink": [255, 100, 190], "White": [235, 240, 255],
@@ -70,6 +72,7 @@ const POSES := {
 	"": "The style's own", "flex": "Double biceps", "taunt": "Arms up", "point": "Point", "point_up": "Point to the sky",
 	"sign": "Hand signs", "hulk": "Power up", "toast": "Toast", "throat_slash": "Throat slash", "shush": "Shhh",
 	"wave": "You can't see me", "jig": "Jig", "strut": "Strut", "present": "Show off the snake", "strum": "Guitar",
+	"worm_eat": "Eat worms", "spit": "Water spit", "salute": "Salute",
 	"claw": "The claw", "choke_lift": "Choke", "sit_up": "Sit up",
 }
 
@@ -95,6 +98,14 @@ const BUILTIN := {
 	"mcmann": {"style": "boss", "pyro": "Gold", "poses": [["strut", 0.7], ["point", 1.3]]},
 	"shay": {"style": "flyer", "pyro": "Red", "poses": [["jig", 1.0], ["point", 0.8]]},
 	"johnny": {"style": "showman", "pyro": "Gold", "poses": [["strum", 1.4], ["jig", 0.8]]},
+	"spike": {"style": "glass", "pyro": "White", "poses": [["point", 0.8], ["point_up", 1.0]]},
+	"bjorn": {"style": "pyro", "pyro": "Red", "poses": [["hulk", 1.0], ["flex", 1.0]]},
+	"creeper": {"style": "dark", "pyro": "Red", "poses": [["worm_eat", 1.4], ["hulk", 0.9]]},
+	"sarge": {"style": "boss", "pyro": "Green", "poses": [["salute", 1.2], ["point", 0.8]]},
+	"vance": {"style": "pyro", "pyro": "White", "poses": [["taunt", 1.4], ["point", 0.6]]},
+	"wildfire": {"style": "sprint", "pyro": "Pink", "poses": [["hulk", 1.0], ["flex", 0.9], ["taunt", 0.8]]},
+	"hunter": {"style": "pyro", "pyro": "Green", "poses": [["spit", 1.4], ["flex", 1.0]]},
+	"glitter": {"style": "showman", "pyro": "Gold", "poses": [["present", 1.2], ["point", 0.9]]},
 }
 
 const WALK_CYCLE_TIME := 0.9      ## Seconds per walk cycle (8 frames)...

@@ -438,6 +438,14 @@ the bottom, and all the human players pick at once.
 | Mr. McMann | The boss: weak, slow, fights in a suit | Jab (the slap), Chair Shot |
 | Shay McMann | Light, jumps high | Dropkick, Elbow Drop |
 | Jukebox Johnny | All-rounder, guitar in hand | Chair Shot, Jab, DDT |
+| Second City Spike | Quick striker, straight edge | Rising Knee, Big Boot (the roundhouse), Elbow Drop |
+| Bjorn the Beast | Big, strong and fast | German Suplex, every throw, Spear |
+| The Creeper | Heavy and spooky | Headbutt, Stomp, every throw |
+| Sgt. Smash | Strong and slow | Running Lariat, Lariat, Jab |
+| Vance the Viper | Quick striker | DDT, Big Boot (the punt), Stomp |
+| The Wildfire Warrior | Strong and very fast | Running Lariat, Gorilla Press, every throw |
+| Hunter Kingsley | Strong all-rounder | Rising Knee, Chair Shot, Jab |
+| Glitterdust | All-rounder | Uppercut, DDT (the bulldog), Jab |
 
 All original parody characters, loosely inspired by wrestling legends.
 Their "best at" moves do extra damage. The stats live in `scripts/roster.gd`.
@@ -790,6 +798,14 @@ Each player has a **meter** under their stocks. It fills as you deal damage
 | Mr. McMann | **The Pink Slip**: the power walk, a slap that spins them round, "YOU'RE FIRED!", and a cheap elbow (22%) |
 | Shay McMann | **Coast to Coast**: shuffle punches, whips them into the corner, climbs the far corner and dropkicks them from across the ring (24%) |
 | Jukebox Johnny | **Shimmy, Rattle and Roll**: shakes his hips, serenades the crowd on his guitar, smashes it over their head, then a swinging neckbreaker (23%) |
+| Second City Spike | **Go to Sleep**: two kicks to the chest, "It's clobberin' time!", up on the shoulders, dropped face first onto his knee (25%). His own hold is the Anaconda Vise |
+| Bjorn the Beast | **The F-5**: a trip to Suplex City (three German suplexes, back and forth), then up on his shoulders, legs swung out, face first (28%). CPU Bjorn picks the German suplex most of the time |
+| The Creeper | **Pumphandle Fallaway Slam**: eats a handful of worms, feeds them the rest, then up in the pumphandle and falls back with them (25%) |
+| Sgt. Smash | **The Cobra Clutch**: a salute, two right hands, the Sarge Cannon, then the Cobra Clutch until they fade out (25%). His own hold is the Cobra Clutch |
+| Vance the Viper | **RKO**: a kick puts them down, he coils on the mat, and when they get up, the RKO out of nowhere (25%) |
+| The Wildfire Warrior | **Press and Splash**: shakes the ropes, clothesline, Gorilla Press, drop, splash (26%). Enters with the new Sprint entrance |
+| Hunter Kingsley | **The Pedigree**: spits water into the lights, a sledgehammer to the gut, then the Pedigree (26%) |
+| Glitterdust | **The Curtain Call**: presents himself to the crowd, an uppercut, then across his back and down on top of them (24%) |
 
 Each finisher is a timeline of poses and positions in `scripts/finishers.gd`,
 with "beats" (smaller hits, rope rattles, bumps on the canvas), on-screen
