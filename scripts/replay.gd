@@ -10,15 +10,23 @@ extends CanvasLayer
 ## happens while the game is paused, so it puts those views back frame by
 ## frame, then puts everything back how it was when you return to the menu.
 ##
-## main.gd makes one of these and calls setup().
+## main.gd makes one of these and calls setup(). "Save Highlight" keeps the
+## clip on disk, and big moments (finishers, tables, falls off the Cell) save
+## themselves; the menu's Highlights screen plays them back with
+## setup_clip() (see scripts/highlight_store.gd).
 
 const SECONDS := 12.0          ## How much of the match is kept (real seconds).
 const KEEP_AFTER_END := 4.0    ## After the match ends, record this much more, then stop (keeps the winning fall).
 const SPEEDS := [1.0, 0.5, 0.25]
 const CAMERAS := ["TV", "Ringside", "Close-Up", "Overhead"]
+const AUTO_BEFORE := 6.0       ## A saved big moment starts this long before it...
+const AUTO_AFTER := 3.0        ## ...and runs on this long after.
+const AUTO_PER_MATCH := 3      ## At most this many big moments save themselves each match.
+const SAVE_FPS := 30.0         ## Frames kept per second in a saved clip (playback blends between them).
 
-var main: Node
-var arena: Arena
+var main: Node                 ## The match (null when watching a saved highlight).
+var arena: Node3D              ## The match's arena, or a saved highlight's copy of it.
+var title: String = ""         ## A saved highlight: what it is.
 var active: bool = false       ## Playing back (the pause menu hides while it is).
 var playing: bool = false      ## Not stopped on a frame.
 var speed_index: int = 0
@@ -35,6 +43,11 @@ var _looks: Dictionary = {}    ## Item view id -> how to draw a stand-in once it
 var _extra_ids: Array[int] = []
 var _pending_ghosts: Array = []
 var _ghosts: Array = []        ## The match's own afterimages (hidden while the replay plays).
+var _fx: ImpactFx
+var _cam: Camera3D
+var _moment: Array = []        ## A big moment waiting to be saved: [save at (_clock), title], or empty.
+var _auto_saved: int = 0
+var _packing: Array[Node3D] = []  ## Arena copies being saved (freed if the match ends first).
 
 # Playback.
 var _t: float = 0.0
@@ -55,12 +68,16 @@ var _badge: Label
 var _play_button: Button
 var _speed_button: Button
 var _camera_button: Button
+var _save_button: Button
+var _title_label: Label
 var _setting_slider: bool = false
 
 
 func setup(match_node: Node) -> void:
 	main = match_node
 	arena = main.arena
+	_fx = main.arena.fx
+	_cam = main.arena.camera
 	layer = 21
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
@@ -69,14 +86,14 @@ func setup(match_node: Node) -> void:
 		if c is WrestlerView or c is ItemView:
 			_watch(c)
 	arena.child_entered_tree.connect(_watch)
-	arena.fx.played.connect(func(method: StringName, args: Array):
+	_fx.played.connect(func(method: StringName, args: Array):
 		if _recording():
 			_events.append([_clock, "fx", [method, args]]))
 	for path in ["RingSpotlight", "WarmFill", "CoolFill", "CrowdLight"]:
 		_track_extra(arena.get_node_or_null(path))
-	for rope in arena._side_ropes + arena._depth_ropes:
+	for rope in main.arena._side_ropes + main.arena._depth_ropes:
 		_track_extra(rope)
-	for views in arena._prop_views.values():
+	for views in main.arena._prop_views.values():
 		for v in views:
 			_track_extra(v)
 	main.match_ended.connect(func(_w, _how): _ended_at = _clock)
@@ -93,7 +110,7 @@ func length() -> float:
 
 
 func _recording() -> bool:
-	return not active and not main.get_tree().paused \
+	return main != null and not active and not main.get_tree().paused \
 			and (_ended_at < 0.0 or _clock - _ended_at < KEEP_AFTER_END)
 
 
@@ -105,6 +122,7 @@ func _watch(node: Node) -> void:
 	if node is WrestlerView:
 		_view_ids.append(node.get_instance_id())
 		_track_tree(node)
+		_hook_moments(node)
 	elif node is ItemView:
 		_tracked.append(node.get_instance_id())
 	elif node.get_class() == "Sprite3D" and node.get_script() == null and _recording():
@@ -122,6 +140,12 @@ func _track_extra(node: Node) -> void:
 	if node is Node3D:
 		_tracked.append(node.get_instance_id())
 		_extra_ids.append(node.get_instance_id())
+
+
+func _exit_tree() -> void:
+	for stage in _packing:
+		stage.free()
+	_packing.clear()
 
 
 func _process(delta: float) -> void:
@@ -152,8 +176,11 @@ func _record(delta: float) -> void:
 			_looks[id] = {"hframes": n.hframes, "pixel_size": n.pixel_size, "shaded": n.shaded}
 	for id in gone:
 		_tracked.erase(id)
-	var cam: Camera3D = arena.camera
+	var cam: Camera3D = _cam
 	_frames.append({"t": _clock, "n": states, "c": [cam.global_transform, cam.fov, cam.h_offset, cam.v_offset]})
+	if not _moment.is_empty() and _clock >= _moment[0]:
+		_save_in_steps(_moment[1], AUTO_BEFORE + AUTO_AFTER)
+		_moment.clear()
 	while _frames.size() > 2 and _clock - _frames[1]["t"] > SECONDS:
 		_frames.pop_front()
 	var start: float = _frames[0]["t"]
@@ -203,6 +230,255 @@ func _ghost_look(g: Sprite3D) -> Dictionary:
 			"pixel_size": g.pixel_size, "modulate": g.modulate, "xform": g.global_transform}
 
 
+# ----------------------------------------------------------- highlights
+
+## Big moments save themselves: a finisher landing, going through a table,
+## coming down off the Cell.
+func _hook_moments(view: WrestlerView) -> void:
+	var w: Wrestler = view.wrestler
+	if w == null or main == null:
+		return
+	w.finisher_impact.connect(func(move: String): _big_moment("%s: %s" % [_name_of(w), move]))
+	w.table_broken.connect(func(): _big_moment("%s goes through a table" % _name_of(w)))
+	w.prop_broken.connect(func(_block): _big_moment("%s goes through %s" % [_name_of(w),
+			"the crates" if main.arena.backstage else "the announce table"]))
+	w.fell_from_shed.connect(func(_thrown, through_roof: bool): _big_moment("%s falls %s the Cell" % [_name_of(w),
+			"through" if through_roof else "off"]))
+
+
+func _name_of(w: Wrestler) -> String:
+	if Roster.has(w.character):
+		return Roster.info(w.character).get("name", w.tag)
+	return w.tag
+
+
+func _big_moment(what: String) -> void:
+	if not _recording() or not _moment.is_empty() or _auto_saved >= AUTO_PER_MATCH \
+			or not HighlightStore.auto_save():
+		return  # (One already waiting to save covers this one too.)
+	_auto_saved += 1
+	_moment = [_clock + AUTO_AFTER, what]
+
+
+## Who's in it: "Boulder vs El Rayo".
+func _match_name() -> String:
+	if main._training:
+		return "Training"
+	var names: Array[String] = []
+	for w: Wrestler in main.wrestlers.slice(0, 4):
+		names.append(_name_of(w))
+	return " vs ".join(names)
+
+
+## Keep the last `seconds` (all of it by default) on disk. Returns the
+## highlight's id ("" if there was nothing to save).
+func save_highlight(what: String = "", auto: bool = false, seconds: float = INF) -> String:
+	var scene: PackedScene = await _pack_highlight(what, seconds, false)
+	return HighlightStore.write(scene, auto) if scene else ""
+
+
+## The same, for the ones that save themselves mid-match: the work is spread
+## over a few frames, so the match doesn't stutter.
+func _save_in_steps(what: String, seconds: float) -> void:
+	var scene: PackedScene = await _pack_highlight(what, seconds, true)
+	if scene == null or not is_inside_tree():
+		return
+	await get_tree().process_frame
+	HighlightStore.write(scene, true)
+
+
+## The highlight as a scene: a copy of the whole arena with its scripts
+## taken out (so it looks exactly like the match did), with the recording on
+## it. Each node is named by its path in that copy instead of its id, and
+## each texture by its number in a list (so the frames pack into bytes).
+func _pack_highlight(what: String, seconds: float, in_steps: bool) -> PackedScene:
+	if main == null or not has_footage():
+		return null
+	var source: Array = _frames.duplicate()  # (The frames themselves never change once saved.)
+	var t0: float = maxf(source[0]["t"], source[-1]["t"] - seconds)
+	var keys: Array[Node] = []  # Each recorded node (null: cleared away since, drawn as a stand-in).
+	var index := {}  # node id -> its number in `keys`
+	var key_of := func(id: int) -> int:
+		if not index.has(id):
+			var n := instance_from_id(id) as Node
+			index[id] = keys.size()
+			keys.append(n if n and n.is_inside_tree() and arena.is_ancestor_of(n) else null)
+		return index[id]
+	# Everything's name now, before anything can be cleared away.
+	for id in _tracked + _looks.keys():
+		key_of.call(id)
+	var looks := {}
+	for id in _looks:
+		looks[index[id]] = _looks[id]
+	var views: Array[int] = []
+	for id in _view_ids:
+		if index.has(id):
+			views.append(index[id])
+	var source_events: Array = _events.duplicate()
+	var info := {"title": what if what != "" else "Instant Replay", "match": _match_name()}
+	var stage := _copy_arena(keys)
+	_packing.append(stage)
+	var textures: Array[Texture2D] = []
+	var tex_of := func(t: Texture2D) -> int:
+		if t == null:
+			return -1
+		var i := textures.find(t)
+		if i < 0:
+			i = textures.size()
+			textures.append(t)
+		return i
+	var frames: Array = []
+	var last := -INF
+	for i in source.size():
+		if in_steps and i % 120 == 119:
+			await get_tree().process_frame
+		var f: Dictionary = source[i]
+		if f["t"] < t0 or (f["t"] - last < 1.0 / SAVE_FPS - 0.001 and i < source.size() - 1):
+			continue
+		last = f["t"]
+		var states := {}
+		for id in f["n"]:
+			var st: Array = f["n"][id]
+			if st.size() > 2 and (st[2] == null or st[2] is Texture2D):  # A sprite's texture.
+				st = st.duplicate()
+				st[2] = tex_of.call(st[2])
+			states[key_of.call(id)] = st
+		frames.append({"t": f["t"] - t0, "n": states, "c": f["c"]})
+	var events: Array = []
+	for e in source_events:
+		if e[0] >= t0:
+			var data: Variant = e[2]
+			if e[1] == "ghost":
+				data = data.duplicate()
+				data["texture"] = tex_of.call(data["texture"])
+			events.append([e[0] - t0, e[1], data])
+	if in_steps:
+		await get_tree().process_frame
+	var bytes := var_to_bytes([frames, events])
+	info["length"] = frames[-1]["t"]
+	stage.set_meta("highlight", {
+		"version": 1, "nodes": keys.size(), "textures": textures, "looks": looks, "views": views,
+		"frames": bytes.compress(FileAccess.COMPRESSION_ZSTD), "size": bytes.size(),
+		"title": info["title"],
+	})
+	if in_steps:
+		await get_tree().process_frame
+	var scene := PackedScene.new()
+	var ok := scene.pack(stage) == OK
+	_packing.erase(stage)
+	stage.free()
+	if not ok:
+		return null
+	scene.set_meta("info", info)  # For the Highlights list.
+	return scene
+
+
+## The arena as it is now, frozen: no scripts, no flashes or afterimages.
+## The copies of the recorded nodes are marked with their number in `keys`
+## (their names can change in the copy), and so are the camera and the flashes.
+func _copy_arena(keys: Array[Node]) -> Node3D:
+	var copy: Node3D = arena.duplicate(0)  # (0: without scripts, signals or groups.)
+	var copy_of := {}
+	_pair(arena, copy, copy_of)
+	for i in keys.size():
+		if keys[i] and copy_of.has(keys[i]):
+			copy_of[keys[i]].set_meta("hl", i)
+	if copy_of.has(_cam):
+		copy_of[_cam].set_meta("hl_camera", true)
+	var skip: Array = _fx.get_children() + _ghosts + _hidden
+	if _layer and is_instance_valid(_layer):
+		skip.append(_layer)
+	for n in skip:
+		if is_instance_valid(n) and copy_of.has(n) and is_instance_valid(copy_of[n]):
+			copy_of[n].free()
+	if copy_of.has(_fx):
+		copy_of[_fx].set_meta("hl_fx", true)
+	copy.transform = arena.global_transform
+	_own(copy, copy)
+	return copy
+
+
+## Which node in the copy is which (duplicate() keeps the children in order).
+func _pair(from: Node, to: Node, pairs: Dictionary) -> void:
+	pairs[from] = to
+	var a := from.get_children()
+	var b := to.get_children()
+	for i in mini(a.size(), b.size()):
+		_pair(a[i], b[i], pairs)
+
+
+func _all(node: Node, out: Array[Node] = []) -> Array[Node]:
+	for c in node.get_children():
+		out.append(c)
+		_all(c, out)
+	return out
+
+
+func _own(node: Node, root: Node) -> void:
+	for c in node.get_children():
+		c.owner = root
+		c.scene_file_path = ""  # Plain copies, not the wrestler view scene (and its script) again.
+		if c is CPUParticles3D:
+			c.emitting = false
+		_own(c, root)
+
+
+## Set up to play a saved highlight in `stage` (a highlight file's scene,
+## already in the tree). Then start() it.
+func setup_clip(stage: Node3D) -> void:
+	var clip: Dictionary = stage.get_meta("highlight")
+	arena = stage
+	title = clip.get("title", "")
+	layer = 21
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	visible = false
+	var ids: Array[int] = []
+	for i in clip["nodes"]:
+		ids.append(-1 - i)  # Not in the copy: a stand-in.
+	var old: Node = null
+	for n in _all(stage):
+		if n.has_meta("hl"):
+			ids[n.get_meta("hl")] = n.get_instance_id()
+		if n.has_meta("hl_camera"):
+			_cam = n
+		if n.has_meta("hl_fx"):
+			old = n
+	# The flashes need the real thing back (the copy's is a plain node).
+	_fx = ImpactFx.new()
+	if old:
+		old.replace_by(_fx)
+		old.free()
+	else:
+		stage.add_child(_fx)
+	if _cam == null:
+		_cam = Camera3D.new()
+		stage.add_child(_cam)
+	_cam.current = true
+	_tracked.assign(ids)
+	for i in clip["views"]:
+		_view_ids.append(ids[i])
+	for i in clip["looks"]:
+		_looks[ids[i]] = clip["looks"][i]
+	var textures: Array = clip["textures"]
+	var data: Array = bytes_to_var((clip["frames"] as PackedByteArray).decompress(clip["size"], FileAccess.COMPRESSION_ZSTD))
+	for f in data[0]:
+		var states := {}
+		for i in f["n"]:
+			var st: Array = f["n"][i]
+			if st.size() > 2 and st[2] is int:
+				st[2] = textures[st[2]] if st[2] >= 0 else null
+			states[ids[i]] = st
+		_frames.append({"t": f["t"], "n": states, "c": f["c"]})
+	for e in data[1]:
+		if e[1] == "ghost":
+			e[2]["texture"] = textures[e[2]["texture"]] if e[2]["texture"] >= 0 else null
+		_events.append(e)
+	_clock = _frames[-1]["t"] if has_footage() else 0.0
+	_build_screen()
+	_badge.text = "● HIGHLIGHT"
+	_title_label.text = title
+
+
 # ------------------------------------------------------------- playback
 
 ## Start the replay from the beginning. `closed` is called when the player
@@ -217,7 +493,7 @@ func start(closed: Callable = Callable()) -> void:
 	# Flashes and afterimages that were mid-fade when you paused stay hidden.
 	_hidden.clear()
 	_fx_before.clear()
-	for c in arena.fx.get_children():
+	for c in _fx.get_children():
 		_fx_before[c] = true
 		if c is Node3D and c.visible:
 			_hidden.append(c)
@@ -229,9 +505,12 @@ func start(closed: Callable = Callable()) -> void:
 	_layer = Node3D.new()
 	_layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	arena.add_child(_layer)
-	arena.fx.process_mode = Node.PROCESS_MODE_ALWAYS  # So the replayed hit flashes animate.
+	_fx.process_mode = Node.PROCESS_MODE_ALWAYS  # So the replayed hit flashes animate.
 	_seek(_frames[0]["t"])
 	playing = true
+	if _save_button:
+		_save_button.text = "Save Highlight"
+		_save_button.disabled = false
 	_refresh_buttons()
 	_play_button.grab_focus()
 
@@ -245,8 +524,8 @@ func stop() -> void:
 	visible = false
 	Engine.time_scale = 1.0
 	_apply_frame(_live)
-	arena.fx.process_mode = Node.PROCESS_MODE_INHERIT
-	for c in arena.fx.get_children():
+	_fx.process_mode = Node.PROCESS_MODE_INHERIT
+	for c in _fx.get_children():
 		if not _fx_before.has(c):
 			c.queue_free()  # Replayed flashes.
 	for c in _hidden:
@@ -266,7 +545,7 @@ func _snapshot() -> Dictionary:
 		var n := instance_from_id(id) as Node3D
 		if n:
 			states[id] = _grab(n)
-	var cam: Camera3D = arena.camera
+	var cam: Camera3D = _cam
 	return {"t": _clock, "n": states, "c": [cam.global_transform, cam.fov, cam.h_offset, cam.v_offset]}
 
 
@@ -298,7 +577,7 @@ func _seek(t: float) -> void:
 
 func _fire(e: Array) -> void:
 	if e[1] == "fx":
-		arena.fx.callv(e[2][0], e[2][1])
+		_fx.callv(e[2][0], e[2][1])
 	else:
 		var look: Dictionary = e[2]
 		var ghost := Sprite3D.new()
@@ -361,7 +640,7 @@ func _apply_frame(a: Dictionary, b: Variant = null, f: float = 0.0) -> void:
 		if not states.has(id):
 			_standins[id].visible = false
 	if b == null:
-		var cam: Camera3D = arena.camera
+		var cam: Camera3D = _cam
 		cam.global_transform = a["c"][0]
 		cam.fov = a["c"][1]
 		cam.h_offset = a["c"][2]
@@ -387,7 +666,7 @@ func _standin(id: int) -> Sprite3D:
 
 
 func _aim_camera(a: Dictionary, b: Dictionary, f: float, real_delta: float) -> void:
-	var cam: Camera3D = arena.camera
+	var cam: Camera3D = _cam
 	if camera_index == 0:  # The match camera, as it was.
 		cam.global_transform = (a["c"][0] as Transform3D).interpolate_with(b["c"][0], f)
 		cam.fov = lerpf(a["c"][1], b["c"][1], f)
@@ -449,6 +728,12 @@ func _build_screen() -> void:
 	_time_label.size = Vector2(150, 30)
 	_time_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_root.add_child(_time_label)
+	_title_label = _label("", 22)
+	_title_label.position = Vector2(340, 12)
+	_title_label.size = Vector2(600, 30)
+	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title_label.add_theme_color_override("font_color", UiStyle.GOLD)
+	_root.add_child(_title_label)
 
 	_timeline = HSlider.new()
 	_timeline.position = Vector2(100, 610)
@@ -480,6 +765,11 @@ func _build_screen() -> void:
 		camera_index = (camera_index + 1) % CAMERAS.size()
 		_snap_focus = true
 		_refresh_buttons())
+	if main:
+		_save_button = _button(row, "Save Highlight", func():
+			var id: String = await save_highlight()
+			_save_button.text = "Saved!" if id != "" else "Couldn't Save"
+			_save_button.disabled = id != "")
 	_button(row, "Back", stop)
 	# Up from the buttons goes to the timeline (Left / Right on it scrubs).
 	_link_focus.call_deferred(row)
@@ -521,7 +811,7 @@ func _input(event: InputEvent) -> void:
 func _button(parent: Control, text: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(190, 40)
+	b.custom_minimum_size = Vector2(165, 40)
 	b.add_theme_font_size_override("font_size", 18)
 	b.pressed.connect(action)
 	parent.add_child(b)
