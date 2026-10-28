@@ -79,6 +79,9 @@ func setup(match_node: Node) -> void:
 	for views in arena._prop_views.values():
 		for v in views:
 			_track_extra(v)
+	if main.commentators:
+		for puppet in main.commentators.puppets():
+			_track_extra(puppet)
 	main.match_ended.connect(func(_w, _how): _ended_at = _clock)
 
 

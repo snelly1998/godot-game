@@ -135,6 +135,15 @@ def draw(pose, look):
             px(dx, 3, look["stubble"])
     if upright and look.get("scar"):
         px(1, -3, (200, 90, 90, 255)); px(2, -2, (200, 90, 90, 255)); px(2, 0, (200, 90, 90, 255))
+    if upright and look.get("headset"):  # Commentary headset: band over the top, an earcup and a mic by the mouth.
+        hs = look["headset"]
+        for dx in range(-3, 2):
+            px(dx, -5, hs, False)
+        for dx, dy in ((-2, -1), (-1, -1), (-2, 0), (-1, 0), (-2, 1), (-1, 1)):
+            px(dx, dy, hs, False)
+        for dx, dy in ((0, 2), (1, 2), (2, 3), (3, 3)):
+            px(dx, dy, hs, False)
+        px(4, 3, (150, 150, 160, 255), False)
     arm(p["fsh"], p["fel"], p["fha"], top, skin)
     if look.get("chain"):  # A gold chain on a bare neck.
         g.disc(img, p["neck"][0] + 1, p["neck"][1] + 2, 1.2, (240, 200, 60, 255))
@@ -178,6 +187,34 @@ sheet("thug_hank", {"top": (25, 25, 28, 255), "sleeves": "none", "pants": (40, 4
 # The referee. (The boss, Big Jon Hustle and the Gravedigger use their roster sheets.)
 sheet("story_ref", {"top": (235, 235, 235, 255), "stripes": (25, 25, 28, 255), "sleeves": "short",
                     "pants": (30, 30, 34, 255), "hair": "short", "hair_color": (60, 45, 35, 255)})
+# The two commentators at the announce table, in suits and headsets. Frames
+# 1-3 (the old walk and run frames, unused by everyone else) are theirs:
+# sitting at the desk, sitting and pointing at the action, and standing with
+# both arms up ("Oh my God!").
+SEATED = dict(head=(24, 9), neck=(23, 16), hip=(22, 28),
+              bsh=(22, 18), bel=(24, 24), bha=(30, 25), fsh=(24, 18), fel=(27, 24), fha=(33, 24),
+              bhip=(21, 29), bkn=(28, 29), bft=(28, 44), fhip=(23, 29), fkn=(30, 29), fft=(30, 44))
+COMMENTATOR_POSES = {
+    1: SEATED,
+    2: dict(SEATED, fel=(28, 20), fha=(33, 15)),
+    3: g.P(bsh=(22, 19), bel=(19, 13), bha=(19, 6), fsh=(26, 19), fel=(30, 13), fha=(31, 6)),
+}
+
+
+def commentator(name, look):
+    out = Image.new("RGBA", (S * len(g.POSES), S), (0, 0, 0, 0))
+    for i, (_, pose) in enumerate(g.POSES):
+        out.paste(draw(COMMENTATOR_POSES.get(i, pose), look), (i * S, 0))
+    out.save(f"{OUT}/{name}.png")
+
+
+commentator("commentator_a", {"top": (30, 40, 80, 255), "stripe": (235, 235, 235, 255), "tie": (170, 30, 35, 255),
+                              "pants": (30, 40, 80, 255), "hair": "short", "hair_color": (90, 60, 35, 255),
+                              "headset": (25, 25, 28, 255)})
+commentator("commentator_b", {"top": (80, 82, 88, 255), "stripe": (235, 235, 235, 255), "tie": (220, 175, 50, 255),
+                              "pants": (60, 62, 68, 255), "hair": "sides", "hair_color": (175, 175, 180, 255),
+                              "skin": (200, 140, 100, 255), "torso": 11, "headset": (25, 25, 28, 255)})
+
 # Cole in his ring gear for the match: red trunks, white boots.
 out = Image.new("RGBA", (S * len(g.POSES), S), (0, 0, 0, 0))
 for i, (_, pose) in enumerate(g.POSES):

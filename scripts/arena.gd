@@ -431,11 +431,16 @@ func _build_prop(block: StageBlock) -> void:
 						top + o + Vector3(0, 0.15, 0), Color(0.3, 0.6, 0.9), whole)
 				(glow.mesh.material as StandardMaterial3D).emission_enabled = true
 				(glow.mesh.material as StandardMaterial3D).emission = Color(0.2, 0.45, 0.8)
-				# The commentators' chairs, on the side away from the ring.
-				var back := Vector3(0, 0, signf(top.z) * (size.z / 2.0 + 0.3)) if long_x \
+				# The commentators' chairs: on the ring side at the front table, so
+				# they sit facing the camera (see Commentators); away from the ring
+				# at the side one. Broken: knocked over on the floor.
+				var back := Vector3(0, 0, -signf(top.z) * (size.z / 2.0 + 0.3)) if long_x \
 						else Vector3(signf(top.x) * (size.x / 2.0 + 0.3), 0, 0)
 				_box(Vector3(0.4, 0.06, 0.4), top + o + back + Vector3(0, -size.y + 0.45, 0), Color(0.1, 0.1, 0.1), whole)
 				_box(Vector3(0.06, 0.5, 0.06), top + o + back + Vector3(0, -size.y + 0.22, 0), Color(0.2, 0.2, 0.22), whole)
+				var tipped := _box(Vector3(0.4, 0.06, 0.4), top + o * 1.3 + back * 1.4 + Vector3(0, -size.y + 0.2, 0),
+						Color(0.1, 0.1, 0.1), broken)
+				tipped.rotation = Vector3(1.2 * i, 0.5, 0.3)
 			var stripe := Vector3(size.x - 0.02, 0.05, size.z + 0.005)
 			_box(stripe, top + Vector3(0, -0.15, 0), Color(0.95, 0.75, 0.2), whole)
 			# Snapped in two, both halves folded in, the monitors on the floor.

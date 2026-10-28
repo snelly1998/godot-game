@@ -46,6 +46,11 @@ wrestler_p1.png / wrestler_p2.png
   To add more frames (a separate suplex pose, say), add them at the end and
   add a name to the Frame list in scripts/wrestler_view.gd.
 
+commentator_a.png / commentator_b.png
+  The two commentators at the front announce table (made by tools/gen_story.py).
+  Same layout as the wrestlers, except frames 1-3 are theirs: sitting at the
+  desk, sitting and pointing, and standing with both arms up.
+
 wrestler_bag.png
   The Training mode punching bag. Same 117-frame layout as the wrestlers.
 

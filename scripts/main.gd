@@ -76,6 +76,7 @@ const SHED_DOOR_X := 1000.0
 var pause_menu: PauseMenu  ## Esc / Start: move list, hitboxes, training weapons.
 var replay: Replay  ## The pause menu's instant replay of the last few seconds.
 var referee: Referee = null  ## The ref in the ring (only when pins count).
+var commentators: Commentators = null  ## At the front announce table (when there is one).
 var story: StoryMode = null  ## Story mode: the chapter being played (scripts/story.gd).
 var rules: MatchRules = null  ## Ten Count, Iron Clock, Tap Out, TLC and Gauntlet (scripts/match_rules.gd).
 var entrance: Entrance = null  ## The ring entrances, while they're on (scripts/entrance.gd).
@@ -146,6 +147,10 @@ func _ready() -> void:
 	if not _no_ring() and p1.pins_allowed:
 		referee = Referee.new(self)  # Counts pins, checks holds, breaks up rope breaks.
 		add_child(referee)
+	var desk := Commentators.front_table(props)
+	if desk:
+		commentators = Commentators.new(self, desk)  # Two guys in headsets at the front announce table.
+		add_child(commentators)
 	_build_cinematic_overlay()
 	_build_struggle_bar()
 	# The ring's four corners: climb the turnbuckle and dive off the top.
