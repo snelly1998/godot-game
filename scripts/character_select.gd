@@ -4,7 +4,10 @@ extends Control
 ## Each human player moves their cursor with left/right (and up/down between
 ## rows, once the roster needs two) and locks in with
 ## jump or strike. Grab un-picks (or, if you haven't picked, goes back to the
-## menu). CPU players pick at random. In Training only Player 1 picks.
+## menu). The last card is Random: you get someone at random when the match
+## starts. Once the first human player has picked, they pick for each CPU in
+## turn (the CPU's cursor starts on Random, so just lock in to keep it random).
+## In Training only Player 1 picks.
 ## Up to four players pick at once (players 3 and 4 on controllers 3 and 4).
 ## You can also click (or tap) a wrestler to pick them for Player 1.
 ## Once everyone has picked, the match starts (or, in a tournament, the bracket).
@@ -28,6 +31,8 @@ const PLAYER_COLORS := [Color(1.0, 0.35, 0.3), Color(0.4, 0.65, 1.0), Color(0.35
 var _cursor: Array[int] = [0, 1, 2, 3]
 var _ready_flags: Array[bool] = [false, false, false, false]
 var _picking: Array[bool] = [true, true, true, true]   ## false for a CPU (or the training bag).
+var _cpu: Array[bool] = [false, false, false, false]   ## A CPU someone picks for (not the training bag).
+var _chooser := -1                         ## The human who picks for the CPUs (-1: no humans).
 var _players: Array[int] = []              ## The slots on this screen, in order.
 var _compact := false                      ## Three or four players: smaller info panels.
 var _cards: Array[Panel] = []
@@ -37,10 +42,12 @@ var _status: Label
 var _starting := false
 var _audio: Node                           ## The Audio autoload (null in some tests).
 var _ids: Array = []                       ## Everyone to pick from (Roster.ids(): built-ins, then made-up ones).
+var _random := 0                           ## The Random card's index (after everyone in _ids).
 
 
 func _ready() -> void:
 	_ids = Roster.ids()
+	_random = _ids.size()
 	var training := GameSettings.mode == GameSettings.Mode.TRAINING
 	if training:
 		_players.assign([0, 1])
@@ -52,12 +59,17 @@ func _ready() -> void:
 			_picking[i] = false
 		elif GameSettings.cpu_difficulty(i) != "":
 			_picking[i] = false
-			_cursor[i] = randi() % _ids.size()
-			_ready_flags[i] = true
+			_cpu[i] = true
+			_cursor[i] = _random
 		else:
 			_cursor[i] = maxi(_ids.find(GameSettings.characters[i]), 0)
+			if _chooser < 0:
+				_chooser = i
+	if _chooser < 0:
+		for i in _players:  # All CPUs: nobody to pick for them, so they're random.
+			_ready_flags[i] = true
 
-	var count := _ids.size()
+	var count := _ids.size() + 1  # And the Random card.
 	# Made-up wrestlers make the rows longer (two rows fit up to 32), then
 	# a third row comes in, with smaller cards.
 	_per_row = mini(count, maxi(MAX_PER_ROW, mini(ceili(count / 2.0), MAX_PER_ROW_WIDE)))
@@ -75,7 +87,7 @@ func _ready() -> void:
 	title.size = Vector2(1280, 50 if rows > 1 else 60)
 	add_child(title)
 
-	for n in count:
+	for n in count:  # The last one is Random.
 		var row := n / _per_row
 		var in_row := mini(count - row * _per_row, _per_row)
 		var total := in_row * _card.x + (in_row - 1) * _card_gap
@@ -104,33 +116,60 @@ func _ready() -> void:
 	if _audio:
 		_audio.announce("choose")
 		_play_theme(_cursor[0])
-	if _players.all(func(i): return not _picking[i]):
+	if _chooser < 0:
 		_maybe_start.call_deferred()  # All CPUs: nobody to wait for.
 
 
 func _process(_delta: float) -> void:
 	if _starting:
 		return
-	for i in _players:
-		if not _picking[i]:
+	for h in _players:
+		if not _picking[h]:
 			continue
-		var p := "p%d_" % (i + 1)
-		if not _ready_flags[i]:
+		var p := "p%d_" % (h + 1)
+		var chain := _chain(h)
+		var i := _target(h)  # Whose cursor h moves: their own, or a CPU's.
+		if i >= 0:
 			if Input.is_action_just_pressed(p + "left"):
 				_move(i, -1)
 			elif Input.is_action_just_pressed(p + "right"):
 				_move(i, 1)
-			elif Input.is_action_just_pressed(p + "down") and _per_row < _ids.size():
+			elif Input.is_action_just_pressed(p + "down") and _per_row < _card_count():
 				_move_row(i, 1)
-			elif Input.is_action_just_pressed(p + "up") and _per_row < _ids.size():
+			elif Input.is_action_just_pressed(p + "up") and _per_row < _card_count():
 				_move_row(i, -1)
 			elif Input.is_action_just_pressed(p + "jump") or Input.is_action_just_pressed(p + "attack"):
 				_pick(i)
 			elif Input.is_action_just_pressed(p + "grab"):
-				_back()
-				return
+				if i == h:
+					_back()
+					return
+				_unpick(chain[chain.find(i) - 1])  # Back to the one before.
 		elif Input.is_action_just_pressed(p + "grab"):
-			_unpick(i)
+			_unpick(chain[-1])
+
+
+## The cursors human `h` picks with, in order: their own, then (for the
+## first human) each CPU's.
+func _chain(h: int) -> Array[int]:
+	var chain: Array[int] = [h]
+	if h == _chooser:
+		for i in _players:
+			if _cpu[i]:
+				chain.append(i)
+	return chain
+
+
+## The cursor human `h` is moving now (-1 once they've picked everyone).
+func _target(h: int) -> int:
+	for i in _chain(h):
+		if not _ready_flags[i]:
+			return i
+	return -1
+
+
+func _card_count() -> int:
+	return _ids.size() + 1
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -140,7 +179,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _move(i: int, step: int) -> void:
-	_cursor[i] = posmod(_cursor[i] + step, _ids.size())
+	_cursor[i] = posmod(_cursor[i] + step, _card_count())
 	_refresh()
 	if _audio:
 		_audio.play("ui_move")
@@ -150,7 +189,7 @@ func _move(i: int, step: int) -> void:
 ## Up/down: the same column in the next row (or the nearest card, if that
 ## row is shorter), wrapping round.
 func _move_row(i: int, step: int) -> void:
-	var count := _ids.size()
+	var count := _card_count()
 	var rows := ceili(float(count) / _per_row)
 	var row := posmod(_cursor[i] / _per_row + step, rows)
 	_cursor[i] = mini(row * _per_row + _cursor[i] % _per_row, count - 1)
@@ -162,12 +201,13 @@ func _move_row(i: int, step: int) -> void:
 
 func _pick(i: int) -> void:
 	_ready_flags[i] = true
-	GameSettings.rumble(i, 0.3, 0.3, 0.1)
+	GameSettings.rumble(_chooser if _cpu[i] else i, 0.3, 0.3, 0.1)
 	_refresh()
 	if _audio:
 		# Lock-in hit, and the announcer calls their name.
 		_audio.play("ui_lock")
-		_audio.announce(Roster.voice(_ids[_cursor[i]]), 1)
+		if _cursor[i] != _random:
+			_audio.announce(Roster.voice(_ids[_cursor[i]]), 1)
 		_play_theme(_cursor[i])
 	_maybe_start()
 
@@ -186,19 +226,21 @@ func _back() -> void:
 
 
 func _play_theme(n: int) -> void:
-	if _audio:
+	if _audio and n != _random:  # Random keeps whatever was playing.
 		_audio.play_music(Roster.theme(_ids[n]), 0.4)
 
 
 func _maybe_start() -> void:
 	for i in _players:
-		if _picking[i] and not _ready_flags[i]:
+		if (_picking[i] or _cpu[i]) and not _ready_flags[i]:
 			return
 	_starting = true
 	GameSettings.entrance_pending = true
 	for i in GameSettings.characters.size():
-		# Anyone not on screen (Player 3 and 4 when they're off) gets someone random.
-		GameSettings.characters[i] = _ids[_cursor[i]] if i in _players else _ids.pick_random()
+		# Random, and anyone not on screen (Player 3 and 4 when they're off),
+		# gets someone random.
+		var on_random := not (i in _players) or _cursor[i] == _random
+		GameSettings.characters[i] = _ids.pick_random() if on_random else _ids[_cursor[i]]
 	var tournament := GameSettings.mode == GameSettings.Mode.TOURNAMENT
 	if tournament:
 		GameSettings.tournament = Tournament.create(GameSettings)
@@ -211,10 +253,13 @@ func _maybe_start() -> void:
 
 func _on_card_clicked(event: InputEvent, n: int) -> void:
 	var tapped: bool = event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT
-	if not tapped or _starting or not _picking[0]:
+	if not tapped or _starting or _chooser < 0:
 		return
-	_cursor[0] = n
-	_pick(0)
+	var i := _target(_chooser)  # Player 1, or the CPU they're picking for.
+	if i < 0:
+		return
+	_cursor[i] = n
+	_pick(i)
 
 
 func _refresh() -> void:
@@ -243,8 +288,11 @@ func _refresh() -> void:
 	for i in _players:
 		if _picking[i] and not _ready_flags[i]:
 			waiting.append("P%d" % (i + 1))
+	var cpu := _target(_chooser) if _chooser >= 0 else -1
+	if waiting.is_empty() and cpu >= 0 and _cpu[cpu]:
+		waiting.append("P%d to pick for CPU %d" % [_chooser + 1, cpu + 1])
 	if not waiting.is_empty():
-		_status.text = ("Arrows" if _per_row < _ids.size() else "Left / Right") + " to choose,  Jump or Strike to pick,  Grab to go back   (waiting on %s)" % ", ".join(waiting)
+		_status.text = ("Arrows" if _per_row < _card_count() else "Left / Right") + " to choose,  Jump or Strike to pick,  Grab to go back   (waiting on %s)" % ", ".join(waiting)
 
 
 func _shows_cursor(i: int) -> bool:
@@ -255,10 +303,23 @@ func _fill_info(i: int) -> void:
 	var ui := _info[i]
 	if ui.is_empty():
 		return
+	var who := "P%d" % (i + 1) if _picking[i] else ("CPU %d" % (i + 1) if _compact else "CPU")
+	if _cpu[i] and not _ready_flags[i] and _target(_chooser) == i:
+		who += "   (P%d picks)" % (_chooser + 1)
+	ui["who"].text = who + ("   READY!" if _ready_flags[i] and _chooser >= 0 else "")
+	var random := _cursor[i] == _random
+	ui["portrait"].visible = not random
+	ui["question"].visible = random
+	ui["best"].visible = not random
+	ui["align"].visible = not random
+	for stat in ui["bars"]:
+		ui["bars"][stat].visible = not random
+	if random:
+		ui["name"].text = "Random"
+		ui["bio"].text = "Anyone on the roster. You find out when the bell rings."
+		return
 	var id: String = _ids[_cursor[i]]
 	var d := Roster.info(id)
-	var who := "P%d" % (i + 1) if _picking[i] else ("CPU %d (random)" % (i + 1) if _compact else "CPU (random)")
-	ui["who"].text = who + ("   READY!" if _ready_flags[i] and _picking[i] else "")
 	var align: Label = ui["align"]
 	align.text = Roster.alignment(id).to_upper()
 	align.add_theme_color_override("font_color", ALIGN_COLORS[Roster.alignment(id)])
@@ -280,7 +341,7 @@ func _sheet(id: String, i: int) -> Texture2D:
 	for j in _players:
 		if j == i:
 			break
-		if _cursor[j] == _cursor[i]:
+		if _cursor[j] == _cursor[i] and _cursor[i] != _random:
 			before += 1
 	return Roster.sheet(id, before % 2 == 1)
 
@@ -288,7 +349,6 @@ func _sheet(id: String, i: int) -> Texture2D:
 # --- Building the UI in code (like the menu) ---
 
 func _add_card(n: int, pos: Vector2) -> void:
-	var id: String = _ids[n]
 	var card := Panel.new()
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.14, 0.11, 0.2)
@@ -303,10 +363,16 @@ func _add_card(n: int, pos: Vector2) -> void:
 	var small := _card.x < CARD_MAX.x
 	var pad := 8.0 if small else 10.0
 	var side := _card.x - pad * 2.0
-	var portrait := _portrait(Roster.sheet(id), Vector2(side, side))
-	portrait.position = Vector2(pad, 4.0 if small else 6.0)
-	card.add_child(portrait)
-	var title := _label(Roster.info(id)["name"], 12 if small else 22)
+	var random := n == _random
+	if random:
+		var mark := _question(side)
+		mark.position = Vector2(pad, 4.0 if small else 6.0)
+		card.add_child(mark)
+	else:
+		var portrait := _portrait(Roster.sheet(_ids[n]), Vector2(side, side))
+		portrait.position = Vector2(pad, 4.0 if small else 6.0)
+		card.add_child(portrait)
+	var title := _label("Random" if random else Roster.info(_ids[n])["name"], 12 if small else 22)
 	title.position = Vector2(0, side + 2.0 if small else side + 12.0)
 	title.size = Vector2(_card.x, 40.0 if small else _card.y - side - 4.0)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -336,6 +402,11 @@ func _add_info_panel(i: int, k: int, pos: Vector2, is_bag: bool) -> Dictionary:
 	portrait.flip_h = right
 	box.add_child(portrait)
 	ui["portrait"] = portrait
+	var mark := _question(portrait.size.x)  # In the portrait's place when on Random.
+	mark.position = portrait.position
+	mark.visible = false
+	box.add_child(mark)
+	ui["question"] = mark
 	var x := 0.0 if _compact or right else 180.0
 	ui["who"] = _left_label(box, Vector2(x, 0), 20 if _compact else 22)
 	ui["who"].add_theme_color_override("font_color", PLAYER_COLORS[i])
@@ -400,6 +471,15 @@ func _portrait(sheet: Texture2D, dims: Vector2) -> TextureRect:
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rect.size = dims
 	return rect
+
+
+## A big question mark, `side` pixels square (the Random card's picture).
+func _question(side: float) -> Label:
+	var mark := _label("?", int(side * 0.7))
+	mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	mark.add_theme_color_override("font_color", Color(1, 0.85, 0.35))
+	mark.size = Vector2(side, side)
+	return mark
 
 
 func _label(text: String, font_size: int) -> Label:
