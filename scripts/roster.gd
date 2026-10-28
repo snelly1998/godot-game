@@ -224,9 +224,31 @@ const WRESTLERS := {
 		"best": "Chair Shot, Jab, DDT", "scale": 1.0,
 		"signature": "signature_hip_attack", "signature_name": "HIP SHAKE ATTACK", "finisher": "shimmy_rattle_roll",
 	},
+	"spike": {
+		"name": "Second City Spike", "tag": "SPIKE",
+		"align": "face",
+		"bio": "Straight edge, covered in ink, and the best in the world. Kicks, knees and the Go to Sleep.",
+		"sheets": ["res://art/spike_a.png", "res://art/spike_b.png"],
+		"weight": 0.98, "speed": 1.06, "jump": 1.02, "jumps": 2, "power": 1.03,
+		"favorites": {"rising_knee": 1.4, "big_boot": 1.25, "elbow_drop": 1.2},
+		"best": "Rising Knee, Big Boot (the roundhouse), Elbow Drop", "scale": 1.0,
+		"signature": "signature_roundhouse", "signature_name": "ROUNDHOUSE KICK", "finisher": "go_to_sleep",
+		"hold": "anaconda_vise",
+	},
+	"bjorn": {
+		"name": "Bjorn the Beast", "tag": "BJORN",
+		"align": "heel",
+		"bio": "A cage fighter built like a tank. German suplex after German suplex, then the F-5.",
+		"sheets": ["res://art/bjorn_a.png", "res://art/bjorn_b.png"],
+		"weight": 1.3, "speed": 1.04, "jump": 0.96, "jumps": 2, "power": 1.15,
+		"favorites": {"german_suplex": 1.45, "throws": 1.25, "spear": 1.2},
+		"best": "German Suplex, every throw, Spear", "scale": 1.12, "body": 1.06,
+		"signature": "signature_belly_to_belly", "signature_name": "OVERHEAD BELLY-TO-BELLY", "finisher": "beast_f5",
+	},
 }
 const ORDER := ["hank", "duke", "rayo", "boulder", "colossus", "jacques", "clover", "silas", "clint", "digger",
-		"rex", "mangler", "santos", "hayden", "brent", "hustle", "ronan", "mcmann", "shay", "johnny"]
+		"rex", "mangler", "santos", "hayden", "brent", "hustle", "ronan", "mcmann", "shay", "johnny",
+		"spike", "bjorn"]
 
 
 ## Make `w` into wrestler `id`. `alt` picks the alternate colors.

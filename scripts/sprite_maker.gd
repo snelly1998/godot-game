@@ -17,6 +17,7 @@ extends RefCounted
 ##                   ("top", "sides", "long", "pompadour", "none"), hair_color,
 ##                   torso (width, 9-15), beard, mustache, glasses, hat, hat_band,
 ##                   mask_trim, cuffs, jacket, tie, pants (true), eyebrow (true),
+##                   tattoos (sleeves of ink), chest_tattoo,
 ##                   and props shown in some finishers: cans, snake, snake_mark,
 ##                   sock, guitar.
 
@@ -127,6 +128,16 @@ static func _third(a: Vector2, b: Vector2) -> Vector2:
 	return Vector2((a.x * 2 + b.x) / 3, (a.y * 2 + b.y) / 3)
 
 
+## Tattoo ink: a few marks down a limb or the chest.
+static func _ink(img: Image, a: Vector2, b: Vector2, col: Color, ks: Array = [0.25, 0.55, 0.85]) -> void:
+	for k in ks:
+		var x := int(a.x + (b.x - a.x) * k)
+		var y := int(a.y + (b.y - a.y) * k)
+		for yy in [y, y + 1]:
+			if x >= 0 and x < img.get_width() and yy >= 0 and yy < img.get_height() and img.get_pixel(x, yy).a8 > 0:
+				img.set_pixel(x, yy, col)
+
+
 ## A band of wrist tape three quarters of the way down the forearm.
 static func _cuff(img: Image, el: Vector2, ha: Vector2, col: Color) -> void:
 	_disc(img, el.x + (ha.x - el.x) * 0.75, el.y + (ha.y - el.y) * 0.75, 2.2, col)
@@ -169,6 +180,8 @@ static func _draw(p: Dictionary, sheet_look: Dictionary) -> Image:
 	if jacket:  # Sleeves.
 		_seg(img, bsh, bel, 4, _shade(jacket, 0.78))
 		_seg(img, bel, _third(bel, bha), 4, _shade(jacket, 0.78))
+	if look.get("tattoos"):  # Sleeves of ink.
+		_ink(img, bsh, bel, _c(look["tattoos"])); _ink(img, bel, bha, _c(look["tattoos"]), [0.3])
 	if look.get("cuffs"):  # The back wrist's tape goes on now, so the torso and front arm cover it.
 		_cuff(img, bel, bha, _shade(look["cuffs"], 0.78))
 	if look.get("pants"):
@@ -186,6 +199,11 @@ static func _draw(p: Dictionary, sheet_look: Dictionary) -> Image:
 		length = 1.0
 	_seg(img, Vector2(hip.x + (neck.x - hip.x) * 3 / length, hip.y + (neck.y - hip.y) * 3 / length), hip, torso, trunks)
 	_seg(img, bhip, _part(bhip, bkn, 0.3), 5, tr_d)
+	if look.get("chest_tattoo"):  # A big piece down the middle of the chest.
+		var ink := _c(look["chest_tattoo"])
+		_ink(img, neck, hip, ink, [0.08, 0.18, 0.28])
+		_ink(img, neck - Vector2(2, 0), hip - Vector2(2, 0), ink, [0.12])
+		_ink(img, neck + Vector2(2, 0), hip + Vector2(2, 0), ink, [0.12])
 	var leg := trunks if look.get("pants") else skin
 	_seg(img, fhip, fkn, 5, leg); _seg(img, fkn, fft, 5, leg); _seg(img, _mid(fkn, fft), fft, 5, boots)
 	_seg(img, fhip, _part(fhip, fkn, 0.3), 5, trunks)
@@ -279,6 +297,8 @@ static func _draw(p: Dictionary, sheet_look: Dictionary) -> Image:
 	if jacket:
 		_seg(img, fsh, fel, 4, _c(jacket))
 		_seg(img, fel, _third(fel, fha), 4, _c(jacket))
+	if look.get("tattoos") and not jacket:
+		_ink(img, fsh, fel, _c(look["tattoos"])); _ink(img, fel, fha, _c(look["tattoos"]), [0.3])
 	var prop = p.get("prop")
 	if prop == "cans" and look.get("cans"):  # A can in each fist.
 		for h in [fha, bha]:

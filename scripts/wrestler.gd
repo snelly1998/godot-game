@@ -1840,6 +1840,16 @@ const SIGNATURES := {
 		"damage": 13.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 35.0,
 		"hitbox_offset": Vector2(36, -46), "hitbox_size": Vector2(54, 44), "lunge": 420.0,
 	},
+	"signature_roundhouse": {  # A roundhouse kick, right to the side of the head.
+		"type": "strike", "startup": 0.13, "active": 0.12, "recovery": 0.34,
+		"damage": 13.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 40.0,
+		"hitbox_offset": Vector2(38, -58), "hitbox_size": Vector2(58, 40), "lunge": 180.0,
+	},
+	"signature_belly_to_belly": {  # Grab them round the waist and heave them over his head.
+		"type": "strike", "startup": 0.16, "active": 0.14, "recovery": 0.4,
+		"damage": 14.0, "base_knockback": 430.0, "knockback_growth": 6.0, "angle": 75.0,
+		"hitbox_offset": Vector2(30, -40), "hitbox_size": Vector2(52, 56), "lunge": 240.0,
+	},
 }
 const METER_MAX := 100.0
 const METER_PER_DAMAGE_DEALT := 1.0
@@ -1896,6 +1906,8 @@ const SUBMISSIONS := {
 		"time": 3.5, "damage": 1.6, "escape": 0.9},
 	"sharpshooter": {"name": "Sharpshooter", "pose": "sharpshoot", "victim": "lie_down", "at": Vector2(-26, 0),
 		"time": 4.0, "damage": 2.2, "escape": 1.1},
+	"anaconda_vise": {"name": "Anaconda Vise", "pose": "kneel_over", "victim": "lie_down", "at": Vector2(-16, -4),
+		"time": 3.8, "damage": 2.0, "escape": 1.05},
 }
 const SIGNATURE_HOLD_BONUS := 1.3     ## Your own hold: more damage and they tap sooner.
 

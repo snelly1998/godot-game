@@ -58,6 +58,7 @@ const MOVE_FRAMES := {
 	"signature_backhand": Frame.LARIAT, "signature_shoulder": Frame.RUN, "signature_superman": Frame.JAB,
 	"signature_superkick": Frame.BIG_BOOT, "signature_slap": Frame.JAB, "signature_shuffle": Frame.JAB,
 	"signature_legsweep": Frame.LEG_SWEEP, "signature_hip_attack": Frame.STRUT,
+	"signature_roundhouse": Frame.BIG_BOOT, "signature_belly_to_belly": Frame.TOSS,
 }
 ## The pose held during each move's startup, before it can hit.
 const WINDUP_FRAMES := {
@@ -74,7 +75,7 @@ const WINDUP_FRAMES := {
 	"signature_backhand": Frame.LARIAT_WIND, "signature_shoulder": Frame.SPEAR_WIND,
 	"signature_superman": Frame.CROUCH, "signature_superkick": Frame.BOOT_WIND, "signature_slap": Frame.JAB_WIND,
 	"signature_shuffle": Frame.JAB_WIND, "signature_legsweep": Frame.SWEEP_WIND,
-	"signature_hip_attack": Frame.JIG,
+	"signature_hip_attack": Frame.JIG, "signature_roundhouse": Frame.BOOT_WIND, "signature_belly_to_belly": Frame.CLINCH,
 }
 ## The limb swinging through at the end of a strike's startup, from PASS_FROM
 ## of the way through it, so the windup doesn't jump straight to the hit.

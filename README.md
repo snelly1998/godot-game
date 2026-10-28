@@ -288,6 +288,8 @@ the bottom, and all the human players pick at once.
 | Mr. McMann | The boss: weak, slow, fights in a suit | Jab (the slap), Chair Shot |
 | Shay McMann | Light, jumps high | Dropkick, Elbow Drop |
 | Jukebox Johnny | All-rounder, guitar in hand | Chair Shot, Jab, DDT |
+| Second City Spike | Quick striker, straight edge | Rising Knee, Big Boot (the roundhouse), Elbow Drop |
+| Bjorn the Beast | Big, strong and fast | German Suplex, every throw, Spear |
 
 All original parody characters, loosely inspired by wrestling legends.
 Their "best at" moves do extra damage. The stats live in `scripts/roster.gd`.
@@ -564,6 +566,8 @@ Each player has a **meter** under their stocks. It fills as you deal damage
 | Mr. McMann | **The Pink Slip**: the power walk, a slap that spins them round, "YOU'RE FIRED!", and a cheap elbow (22%) |
 | Shay McMann | **Coast to Coast**: shuffle punches, whips them into the corner, climbs the far corner and dropkicks them from across the ring (24%) |
 | Jukebox Johnny | **Shimmy, Rattle and Roll**: shakes his hips, serenades the crowd on his guitar, smashes it over their head, then a swinging neckbreaker (23%) |
+| Second City Spike | **Go to Sleep**: two kicks to the chest, "It's clobberin' time!", up on the shoulders, dropped face first onto his knee (25%). His own hold is the Anaconda Vise |
+| Bjorn the Beast | **The F-5**: a trip to Suplex City (three German suplexes, back and forth), then up on his shoulders, legs swung out, face first (28%). CPU Bjorn picks the German suplex most of the time |
 
 Each finisher is a timeline of poses and positions in `scripts/finishers.gd`,
 with "beats" (smaller hits, rope rattles, bumps on the canvas), on-screen

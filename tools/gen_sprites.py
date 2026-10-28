@@ -351,6 +351,13 @@ POSES += [
                     bkn=(18, 39), bft=(17, 45))),
 ]
 
+def ink(img, a, b, col, ks=(0.25, 0.55, 0.85)):  # Tattoo ink: a few marks down a limb or the chest.
+    for k in ks:
+        x, y = int(a[0] + (b[0] - a[0]) * k), int(a[1] + (b[1] - a[1]) * k)
+        for yy in (y, y + 1):
+            if 0 <= x < S and 0 <= yy < S and img.getpixel((x, yy))[3]:
+                img.putpixel((x, yy), col)
+
 def cuff(img, el, ha, col):  # A band of wrist tape three quarters of the way down the forearm.
     disc(img, el[0] + (ha[0] - el[0]) * 0.75, el[1] + (ha[1] - el[1]) * 0.75, 2.2, col)
 
@@ -369,6 +376,8 @@ def draw(pose, trunks, boots, mask, look=None):
         seg(img, p["bsh"], p["bel"], 4, tuple(int(c * 0.78) for c in look["jacket"][:3]) + (255,))
         seg(img, p["bel"], ((p["bel"][0] * 2 + p["bha"][0]) / 3, (p["bel"][1] * 2 + p["bha"][1]) / 3), 4,
             tuple(int(c * 0.78) for c in look["jacket"][:3]) + (255,))
+    if look.get("tattoos"):  # Sleeves of ink.
+        ink(img, p["bsh"], p["bel"], look["tattoos"]); ink(img, p["bel"], p["bha"], look["tattoos"], (0.3,))
     if look.get("cuffs"):  # The back wrist's tape goes on now, so the torso and front arm cover it.
         cuff(img, p["bel"], p["bha"], tuple(int(c * 0.78) for c in look["cuffs"][:3]) + (255,))
     if look.get("pants"):
@@ -387,6 +396,10 @@ def draw(pose, trunks, boots, mask, look=None):
     L = math.hypot(nx - hx, ny - hy) or 1.0
     seg(img, (hx + (nx - hx) * 3 / L, hy + (ny - hy) * 3 / L), (hx, hy), torso, trunks)
     seg(img, p["bhip"], (p["bhip"][0] + (p["bkn"][0] - p["bhip"][0]) * 0.3, p["bhip"][1] + (p["bkn"][1] - p["bhip"][1]) * 0.3), 5, tr_d)
+    if look.get("chest_tattoo"):  # A big piece down the middle of the chest.
+        ink(img, p["neck"], p["hip"], look["chest_tattoo"], (0.08, 0.18, 0.28))
+        ink(img, (p["neck"][0] - 2, p["neck"][1]), (p["hip"][0] - 2, p["hip"][1]), look["chest_tattoo"], (0.12,))
+        ink(img, (p["neck"][0] + 2, p["neck"][1]), (p["hip"][0] + 2, p["hip"][1]), look["chest_tattoo"], (0.12,))
     leg = trunks if look.get("pants") else skin
     seg(img, p["fhip"], p["fkn"], 5, leg); seg(img, p["fkn"], p["fft"], 5, leg); seg(img, ((p["fkn"][0]+p["fft"][0])/2, (p["fkn"][1]+p["fft"][1])/2), p["fft"], 5, boots)
     seg(img, p["fhip"], (p["fhip"][0] + (p["fkn"][0] - p["fhip"][0]) * 0.3, p["fhip"][1] + (p["fkn"][1] - p["fhip"][1]) * 0.3), 5, trunks)
@@ -454,6 +467,8 @@ def draw(pose, trunks, boots, mask, look=None):
     if look.get("jacket"):
         seg(img, p["fsh"], p["fel"], 4, look["jacket"])
         seg(img, p["fel"], ((p["fel"][0] * 2 + p["fha"][0]) / 3, (p["fel"][1] * 2 + p["fha"][1]) / 3), 4, look["jacket"])
+    if look.get("tattoos") and not look.get("jacket"):
+        ink(img, p["fsh"], p["fel"], look["tattoos"]); ink(img, p["fel"], p["fha"], look["tattoos"], (0.3,))
     prop = p.get("prop")
     if prop == "cans" and look.get("cans"):  # A can in each fist.
         for h in (p["fha"], p["bha"]):
@@ -595,6 +610,15 @@ JOHNNY = {"skin": (234, 180, 140, 255), "skin_d": (190, 134, 98, 255), "hair": "
           "jacket": (240, 238, 230, 255), "tie": (240, 190, 50, 255), "pants": True, "guitar": (200, 50, 40, 255)}
 sheet("johnny_a", (240, 238, 230, 255), (30, 30, 36, 255), look=JOHNNY)
 sheet("johnny_b", (40, 40, 48, 255), (240, 238, 230, 255), look=dict(JOHNNY, jacket=(40, 40, 48, 255), guitar=(240, 200, 60, 255)))
+# Two more, by request.
+SPIKE = {"skin": (236, 186, 150, 255), "skin_d": (190, 140, 108, 255), "hair": "long", "hair_color": (24, 20, 22, 255),
+         "beard": (30, 24, 22, 255), "tattoos": (40, 70, 120, 255), "cuffs": (240, 240, 240, 255), "torso": 10}
+sheet("spike_a", (25, 25, 28, 255), (25, 25, 28, 255), look=SPIKE)
+sheet("spike_b", (230, 200, 60, 255), (25, 25, 28, 255), look=dict(SPIKE, cuffs=(25, 25, 28, 255)))
+BJORN = {"skin": (238, 182, 140, 255), "skin_d": (192, 136, 100, 255), "hair": "top", "hair_color": (235, 215, 140, 255),
+         "beard": (150, 110, 60, 255), "chest_tattoo": (40, 44, 60, 255), "cuffs": (25, 25, 28, 255), "torso": 13}
+sheet("bjorn_a", (25, 25, 28, 255), (25, 25, 28, 255), look=BJORN)
+sheet("bjorn_b", (200, 30, 40, 255), (25, 25, 28, 255), look=dict(BJORN, cuffs=(200, 30, 40, 255)))
 print("poses:", ", ".join(f"{i}={n}" for i, (n, _) in enumerate(POSES)))
 # The poses and looks as data: scripts/sprite_maker.gd draws sheets in the game
 # from these (Create a Wrestler), with the same drawing code as above.

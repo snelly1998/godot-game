@@ -1154,6 +1154,128 @@ const TIMELINES := {
 			[4.55, Vector2(64, 0), "lie_up"],
 		],
 	},
+	# Second City Spike: two kicks to the chest, a word for the crowd, then up
+	# on his shoulders, dropped, and a knee right in the face as they fall.
+	"go_to_sleep": {
+		"name": "GO TO SLEEP", "duration": 5.4, "impact": 3.25, "damage": 25.0,
+		"beats": [[0.3, 6.0], [0.85, 7.0]],
+		"calls": [[1.15, "IT'S CLOBBERIN' TIME!"], [2.45, "GO TO SLEEP!"], [4.0, "BEST IN THE WORLD!"]],
+		"tremble": [[2.3, 2.85, "attacker"]],
+		"slow": [[3.12, 3.35, 0.3]],
+		"attacker": [
+			[0.0, Vector2(0, 0), "clinch"],
+			[0.1, Vector2(-2, 0), "boot_wind"],
+			[0.3, Vector2(6, 0), "big_boot"],        # Kick...
+			[0.5, Vector2(6, 0), "idle"],
+			[0.65, Vector2(8, 0), "boot_wind"],
+			[0.85, Vector2(14, 0), "big_boot"],      # ...kick.
+			[1.05, Vector2(14, 0), "idle"],
+			[1.15, Vector2(14, 0), "point"],         # A word for the crowd...
+			[1.6, Vector2(14, 0), "idle"],
+			[1.8, Vector2(40, 0), "grab"],
+			[2.0, Vector2(44, 0), "cradle"],         # ...up on the shoulders...
+			[2.25, Vector2(44, 0), "hulk"],
+			[2.95, Vector2(44, 0), "hulk"],
+			[3.1, Vector2(46, 0), "press_throw"],    # ...drop them...
+			[3.25, Vector2(48, 0), "knee"],          # ...KNEE.
+			[3.6, Vector2(48, 0), "knee"],
+			[3.75, Vector2(46, 0), "idle"],
+			[4.0, Vector2(46, 0), "point"],
+			[4.6, Vector2(46, 0), "point_up"],
+		],
+		"victim": [
+			[0.0, Vector2(60, 0), "hurt"],
+			[0.3, Vector2(62, 0), "hurt"],
+			[0.36, Vector2(66, 0), "doubled"],
+			[0.6, Vector2(66, 0), "idle"],
+			[0.85, Vector2(68, 0), "hurt"],
+			[0.9, Vector2(72, 0), "doubled"],
+			[1.2, Vector2(70, 0), "dizzy"],
+			[1.8, Vector2(62, 0), "dizzy"],
+			[2.0, Vector2(56, -12), "hurt", 0.1],
+			[2.25, Vector2(46, -66), "carried", 0.25],   # Across his shoulders.
+			[2.95, Vector2(46, -66), "carried", 0.25],
+			[3.1, Vector2(58, -44), "carried", 0.1],     # Dropped...
+			[3.25, Vector2(60, -20), "hurt", -0.05],     # ...face first into the knee...
+			[3.4, Vector2(70, -30), "hurt", -0.15],
+			[3.55, Vector2(78, 0), "lie_down"],          # ...and out cold.
+		],
+	},
+	# Bjorn the Beast: a trip to Suplex City (three German suplexes, each one
+	# back the other way), then up on his shoulders for the F-5.
+	"beast_f5": {
+		"name": "THE F-5", "duration": 7.4, "impact": 5.95, "damage": 28.0,
+		"beats": [[0.95, 7.0, "slam"], [2.45, 7.0, "slam"], [3.95, 8.0, "slam"]],
+		"calls": [[0.75, "WELCOME TO SUPLEX CITY!"], [2.3, "TWO!"], [3.8, "SUPLEX CITY, BITCH!"], [5.0, "HERE COMES THE PAIN!"],
+				[6.4, "F-5!"]],
+		"tremble": [[5.05, 5.55, "attacker"]],
+		"slow": [[0.82, 0.95, 0.4], [5.75, 5.95, 0.3]],
+		"attacker": [
+			[0.0, Vector2(0, 0), "clinch"],
+			[0.2, Vector2(20, 0), "walk_a"],
+			[0.3, Vector2(34, 0), "grab"],           # Round the waist from behind...
+			[0.45, Vector2(40, 0), "clinch"],
+			[0.6, Vector2(40, 0), "suplex_lift"],
+			[0.82, Vector2(40, 0), "bridge"],        # ...German!
+			[1.2, Vector2(40, 0), "bridge"],
+			[1.35, Vector2(38, 0), "getup"],
+			[1.55, Vector2(30, 0), "idle", 0.0, true],
+			[1.8, Vector2(22, 0), "clinch", 0.0, true],
+			[2.0, Vector2(22, 0), "suplex_lift", 0.0, true],
+			[2.3, Vector2(22, 0), "bridge", 0.0, true],  # German!
+			[2.7, Vector2(22, 0), "bridge", 0.0, true],
+			[2.85, Vector2(24, 0), "getup", 0.0, true],
+			[3.05, Vector2(40, 0), "idle"],
+			[3.3, Vector2(52, 0), "clinch"],
+			[3.5, Vector2(52, 0), "suplex_lift"],
+			[3.8, Vector2(52, 0), "bridge"],         # GERMAN!
+			[4.2, Vector2(52, 0), "bridge"],
+			[4.35, Vector2(50, 0), "getup"],
+			[4.6, Vector2(48, 0), "flex", 0.0, true],   # Bounces around the ring...
+			[4.9, Vector2(46, 0), "grab", 0.0, true],
+			[5.05, Vector2(42, 0), "cradle", 0.0, true],  # ...up on the shoulders...
+			[5.25, Vector2(42, 0), "hulk", 0.0, true],
+			[5.6, Vector2(42, 0), "hulk", 0.0, true],
+			[5.75, Vector2(40, 0), "toss", 0.0, true],   # ...swing the legs out...
+			[5.95, Vector2(38, 0), "press_throw", 0.0, true],  # ...F-5.
+			[6.4, Vector2(38, 0), "idle", 0.0, true],
+			[6.6, Vector2(38, 0), "hulk", 0.0, true],
+			[7.1, Vector2(38, 0), "flex", 0.0, true],
+		],
+		"victim": [
+			[0.0, Vector2(60, 0), "hurt"],
+			[0.15, Vector2(56, 0), "dizzy", 0.0, true],  # Stumbles, back turned...
+			[0.45, Vector2(50, 0), "dizzy", 0.0, true],
+			[0.6, Vector2(48, -20), "carried", -0.1, true],
+			[0.82, Vector2(30, -60), "carried", -0.3, true],
+			[0.95, Vector2(10, 0), "lie_up", 0.0, true],   # ...on their head.
+			[1.0, Vector2(10, -20), "bounce", 0.0, true],
+			[1.15, Vector2(10, 0), "lie_up", 0.0, true],
+			[1.45, Vector2(12, 0), "getup"],
+			[1.8, Vector2(12, 0), "dizzy"],
+			[2.0, Vector2(14, -20), "carried", -0.1],
+			[2.3, Vector2(32, -60), "carried", -0.3],
+			[2.45, Vector2(62, 0), "lie_up"],              # Back the other way.
+			[2.5, Vector2(62, -20), "bounce"],
+			[2.65, Vector2(62, 0), "lie_up"],
+			[2.95, Vector2(62, 0), "getup", 0.0, true],
+			[3.3, Vector2(62, 0), "dizzy", 0.0, true],
+			[3.5, Vector2(60, -20), "carried", -0.1, true],
+			[3.8, Vector2(42, -64), "carried", -0.3, true],
+			[3.95, Vector2(20, 0), "lie_up", 0.0, true],
+			[4.0, Vector2(20, -24), "bounce", 0.0, true],
+			[4.15, Vector2(20, 0), "lie_up", 0.0, true],
+			[4.45, Vector2(22, 0), "getup", 0.0, true],
+			[4.85, Vector2(30, 0), "dizzy", 0.0, true],
+			[5.05, Vector2(36, -20), "carried", 0.2, true],
+			[5.25, Vector2(40, -74), "carried", 0.25, true],   # Across his shoulders...
+			[5.6, Vector2(40, -74), "carried", 0.25, true],
+			[5.75, Vector2(24, -60), "carried", 0.5, true],    # ...legs swung out...
+			[5.95, Vector2(10, 0), "lie_down", 0.0, true],     # ...face first.
+			[6.0, Vector2(10, -18), "lie_down", 0.0, true],
+			[6.15, Vector2(10, 0), "lie_down", 0.0, true],
+		],
+	},
 }
 
 

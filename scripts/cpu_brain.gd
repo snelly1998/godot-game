@@ -349,6 +349,8 @@ func _pick_throw(me: Wrestler, foe: Wrestler) -> String:
 		return "shield" if _rope_ahead(me) else "attack"
 	if _cfg["smart"] and foe.toll() >= 110.0:
 		return "shield"  # Hip toss: the throw that can win a ring-out.
+	if me.favorites.get("german_suplex", 1.0) >= 1.4 and randf() < 0.6:
+		return "attack"  # A German suplex fan: one more trip to Suplex City.
 	return ["attack", "heavy", "grab", "finisher", "shield"].pick_random()
 
 

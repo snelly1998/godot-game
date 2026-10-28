@@ -26,6 +26,8 @@ distorted power-chord guitar, bass, drums, brass, trumpet, nylon guitar,
   theme_shay.ogg     Shay McMann: punchy hip-hop beat with synth stabs
   theme_brent.ogg    Brent Hartley: crisp, heroic 80s rock
   theme_johnny.ogg   Jukebox Johnny: a hip-shaking 50s rockabilly shuffle
+  theme_spike.ogg    Second City Spike: fast, snarling punk-metal with a chugging riff
+  theme_bjorn.ogg    Bjorn the Beast: a slow, pounding industrial stomp in drop D
   theme_menu.ogg     Main menu: upbeat driving rock
 """
 
@@ -894,6 +896,51 @@ def theme_johnny():
     return s.render(0.5)
 
 
+def theme_spike():
+    """Fast, snarling punk-metal in E minor: a chugging riff and big open chords."""
+    seed(22)
+    s = Song(176, 8)
+    riff = ["E2", "E2", "G2", "E2", "A2", "E2", "Bb2", "A2"]  # One power chord per eighth.
+    for bar in range(8):
+        for i, b in enumerate([0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5]):
+            note = riff[i] if bar % 4 != 3 else ["C3", "C3", "B2", "B2", "A2", "A2", "G2", "G2"][i]
+            chug = i in (0, 1, 3, 5) and bar % 4 != 3
+            g = guitar(power(midi(note)), s.beats(0.45), mute=chug, gain_drive=11.0)
+            s.put("gtrL", g, bar, b, 0.7, pan=-0.65, send=0.08)
+            s.put("gtrR", g, bar, b + 0.01, 0.7, pan=0.65, send=0.08)
+            s.put("bass", bass(hz(midi(note) - 12), s.beats(0.45)), bar, b, 0.75)
+    drum_beat(s, 8, [0, 0.5, 2, 2.5], [1, 3], hats=0.5, hat_gain=0.22, crash_on=(0, 4))
+    mel = [(4, 0, 1.5, "B4"), (4, 1.5, 0.5, "A4"), (4, 2, 2, "G4"), (5, 0, 1, "E4"), (5, 1, 1, "G4"), (5, 2, 2, "A4"),
+           (6, 0, 1.5, "B4"), (6, 1.5, 0.5, "D5"), (6, 2, 2, "E5"), (7, 0, 4, "B4")]
+    for bar, b, ln, note in mel:
+        s.put("lead", lead(hz(note), s.beats(ln), 0.008, drive_=6.0), bar, b, 0.38, pan=0.1, send=0.3)
+    fill(s, 7)
+    return s.render(0.6)
+
+
+def theme_bjorn():
+    """A slow, pounding industrial stomp in drop D: 808s, timpani and a grinding riff."""
+    seed(23)
+    s = Song(88, 8)
+    riff = [(0, 0.5, "D2"), (0.5, 0.5, "D2"), (1, 0.5, "D2"), (1.5, 0.5, "F2"), (2, 0.5, "D2"), (2.5, 0.5, "D2"),
+            (3, 1, "Ab2")]
+    for bar in range(8):
+        for b, ln, note in riff:
+            g = guitar(power(midi(note)), s.beats(ln) * 0.9, mute=ln < 1, gain_drive=13.0, bright=0.8)
+            s.put("gtrL", g, bar, b, 0.8, pan=-0.6, send=0.12)
+            s.put("gtrR", g, bar, b + 0.012, 0.8, pan=0.6, send=0.12)
+            s.put("bass", bass(hz(note), s.beats(ln) * 0.9, 0.7), bar, b, 0.85)
+        s.put("808", sub808(hz("D1"), s.beats(1.5)), bar, 0, 0.9)
+        s.put("808", sub808(hz("D1"), s.beats(1.0)), bar, 2, 0.7)
+        s.put("timp", timpani(hz("D2")), bar, 0, 0.8, send=0.3)
+    drum_beat(s, 8, [0, 0.75, 2], [1, 3], hats=0.25, hat_gain=0.15, crash_on=(0, 4))
+    for bar in (4, 6):
+        s.put("brass", brass([hz(n) for n in ["D3", "A3", "D4"]], s.beats(4), 0.8), bar, 0, 0.55, send=0.4)
+        s.put("brass", brass([hz(n) for n in ["Eb3", "Bb3", "Eb4"]], s.beats(4), 0.8), bar + 1, 0, 0.55, send=0.4)
+    fill(s, 7, (150, 115, 90, 70))
+    return s.render(0.75)
+
+
 def main():
     import sys
     songs = {"theme_hank": theme_hank, "theme_duke": theme_duke, "theme_rayo": theme_rayo,
@@ -903,6 +950,7 @@ def main():
              "theme_santos": theme_santos, "theme_hustle": theme_hustle, "theme_ronan": theme_ronan,
              "theme_hayden": theme_hayden, "theme_mcmann": theme_mcmann, "theme_shay": theme_shay,
              "theme_brent": theme_brent, "theme_johnny": theme_johnny,
+             "theme_spike": theme_spike, "theme_bjorn": theme_bjorn,
              "theme_menu": theme_menu}
     only = sys.argv[1:]
     for name, fn in songs.items():

@@ -73,6 +73,8 @@ const BUILTIN := {
 	"mcmann": {"style": "boss", "pyro": "Gold", "poses": [["strut", 0.7], ["point", 1.3]]},
 	"shay": {"style": "flyer", "pyro": "Red", "poses": [["jig", 1.0], ["point", 0.8]]},
 	"johnny": {"style": "showman", "pyro": "Gold", "poses": [["strum", 1.4], ["jig", 0.8]]},
+	"spike": {"style": "glass", "pyro": "White", "poses": [["point", 0.8], ["point_up", 1.0]]},
+	"bjorn": {"style": "pyro", "pyro": "Red", "poses": [["hulk", 1.0], ["flex", 1.0]]},
 }
 
 const WALK_CYCLE_TIME := 0.9      ## Seconds per walk cycle (8 frames)...
