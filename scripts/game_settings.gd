@@ -22,12 +22,12 @@ const EXTRA_SLOT_TYPES := ["Off", "CPU Easy", "CPU Normal", "CPU Hard"]
 ##  backstage - "Backstage Brawl": no ring. Fight around the back with pipes,
 ##             kendo sticks and fire extinguishers, and slam people through
 ##             crates and tables. Pins and submissions count anywhere.
-##  shed     - "Satan's Shed": a roofed steel shed over the ring and ringside.
+##  shed     - "Hell in a Cell": a roofed steel cell over the ring and ringside.
 ##             Out the door, up the outside, and fight on the roof: get thrown
 ##             off it or through it. Pins and submissions count anywhere.
 const MATCH_TYPES := ["standard", "tag", "rumble", "cash", "cage", "backstage", "shed"]
 const MATCH_NAMES := {"standard": "Standard", "tag": "Tag Team", "rumble": "Over the Top", "cash": "Cash Grab",
-		"cage": "Steel Cage", "backstage": "Backstage Brawl", "shed": "Satan's Shed"}
+		"cage": "Steel Cage", "backstage": "Backstage Brawl", "shed": "Hell in a Cell"}
 
 var mode: Mode = Mode.VS
 var match_type: String = "standard"

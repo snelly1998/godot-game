@@ -45,10 +45,10 @@ signal escaped_cage          ## Steel Cage: over the top (or out the door) and d
 signal cage_climb_started    ## Steel Cage: started climbing the wall.
 signal dragged_off_cage      ## Steel Cage: someone grabbed our leg and pulled us down.
 signal sprayed               ## Let off a fire extinguisher (the 3D view puffs a cloud).
-signal shed_climb_started    ## Satan's Shed: started climbing the outside wall.
-signal reached_shed_roof     ## Satan's Shed: up and over, standing on the roof.
-signal through_shed_door     ## Satan's Shed: in or out of the door.
-signal fell_from_shed(thrown: bool, through_roof: bool)  ## Satan's Shed: came down from the roof, the hard way (or not).
+signal shed_climb_started    ## Hell in a Cell: started climbing the outside wall.
+signal reached_shed_roof     ## Hell in a Cell: up and over, standing on the roof.
+signal through_shed_door     ## Hell in a Cell: in or out of the door.
+signal fell_from_shed(thrown: bool, through_roof: bool)  ## Hell in a Cell: came down from the roof, the hard way (or not).
 # For the HUD, the crowd and sound effects:
 signal meter_changed(meter: float)          ## 0 to METER_MAX.
 signal signature_landed(move_name: String)  ## Our finisher is now ready for a few seconds.
@@ -360,10 +360,10 @@ const CAGE_PULL_RANGE := 55.0         ## Grab a climber this close (sideways and
 const CAGE_PULL_HEIGHT := 140.0       ## ...while their feet are still this low (any higher: climb after them, or jump).
 const DOOR_TIME := 2.6                ## Seconds of holding grab at the door to crawl out.
 const DOOR_WIDTH := 70.0              ## The door, in the middle of the right-hand wall.
-# Satan's Shed: a roofed steel shed over the ring and ringside (see main.gd).
+# Hell in a Cell: a roofed steel shed over the ring and ringside (see main.gd).
 const SHED_CLIMB_SPEED := 210.0       ## Up the outside of the shed.
 const SHED_OVER_TIME := 0.6           ## Seconds at the top, hauling yourself onto the roof.
-const SHED_DOOR_TIME := 1.0           ## Seconds of holding grab at the door to go through it.
+const SHED_DOOR_TIME := 0.25          ## Seconds of walking into the door to go through it.
 const SHED_DOOR_WIDTH := 90.0
 const SHED_FALL_HEIGHT := 300.0       ## Fall further than this (off the roof, or through it) and it hurts:
 const SHED_FALL_DAMAGE := 22.0        ## ...thrown off or through...
@@ -444,7 +444,7 @@ var cage: bool = false                  ## Steel Cage: the ring is walled in. Se
 var cage_wall := Vector2.ZERO           ## Climbing the cage: which wall, as the way out ((1, 0) = right).
 var cage_over: float = 0.0              ## Seconds spent swinging over the top.
 var door_time: float = 0.0              ## Seconds spent crawling out the door.
-## Satan's Shed: its walls (x left to right, y depth back to front; empty when
+## Hell in a Cell: its walls (x left to right, y depth back to front; empty when
 ## there's no shed), the roof's y and where the door is in the front wall.
 ## Set by main.gd.
 var shed := Rect2()
@@ -708,7 +708,7 @@ func _state_normal(delta: float) -> void:
 		_start_climbing(climbable)
 		return
 	elif in_shed() and is_on_floor() and _shed_wall_ahead() != Vector2.ZERO and _just_pressed("jump"):
-		_start_shed_climb(_shed_wall_ahead())  # Satan's Shed: jump at the outside wall to climb it.
+		_start_shed_climb(_shed_wall_ahead())  # Hell in a Cell: jump at the outside wall to climb it.
 		return
 	elif cage and is_on_floor() and rope != Vector2.ZERO and _just_pressed("jump"):
 		_start_cage_climb(rope)  # Steel Cage: jump at the wall to climb it.
@@ -741,19 +741,20 @@ func _state_normal(delta: float) -> void:
 		state = State.SHIELD
 		return
 
-	# Satan's Shed: hold grab at the door to go through it.
-	if in_shed() and _at_shed_door() and _pressed("grab") and item == null:
+	# Hell in a Cell: keep walking into the door to go through it.
+	var at_shed_door := in_shed() and _at_shed_door()
+	if at_shed_door:
 		door_time += delta
 		if door_time >= SHED_DOOR_TIME:
 			_go_through_shed_door()
-		return
 	# Steel Cage: hold grab at the door to crawl out of it.
 	if cage and _at_door() and _pressed("grab") and item == null:
 		door_time += delta
 		if door_time >= DOOR_TIME:
 			_go_through_door()
 		return
-	door_time = maxf(door_time - delta * 2.0, 0.0)
+	if not at_shed_door:
+		door_time = maxf(door_time - delta * 2.0, 0.0)
 
 	# Carrying a chair: strike swings it, heavy throws it, grab drops it.
 	# (A fire extinguisher sprays instead of being thrown.)
@@ -1198,7 +1199,7 @@ func is_escaping_cage() -> bool:
 	return (cage_wall != Vector2.ZERO and cage_over > 0.0) or door_time > 0.0
 
 
-# ------------------------------------------------------------ Satan's Shed
+# ------------------------------------------------------------ Hell in a Cell
 # A steel shed with a roof over the ring and ringside. Inside, its walls are
 # the walls. Go out the door (front wall, hold grab), climb the outside
 # (jump at it, push into it), and fight on the roof: get thrown off it, or

@@ -1,6 +1,6 @@
 extends SceneTree
 # Record it with:  godot --write-movie /full/path/shed.avi --fixed-fps 30 -s tests/shed_showcase.gd
-# Satan's Shed: the story, the door, the climb, off the roof and through it.
+# Hell in a Cell: the door, the climb, off the roof and through it.
 var settings
 var main
 var p1: Wrestler
@@ -50,24 +50,21 @@ func _run() -> void:
 	caption.position = Vector2(0, 190); caption.size = Vector2(1280, 60)
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	main.get_node("HUD").add_child(caption)
-	await wait(60 * 11)  # The story.
-	Input.action_press("p1_jump"); await wait(3); Input.action_release("p1_jump")
 	while not main._started: await wait(1)
 	p2.stocks = 99
 	var shed: Rect2 = main.shed
 	var floor_y: float = main.get_node("Gameplay/Floor").global_position.y
 	var top: float = main.SHED_TOP
 
-	caption.text = "Satan's Shed: walls all round, and a roof"
+	caption.text = "Hell in a Cell: walls all round, and a roof"
 	await place(Vector2(900, 470), 0.0, Vector2(950, 470), 0.0)
 	p2.percent = 110.0
 	await tap("p1_heavy"); await wait(70)
 	caption.text = "Out the door..."
 	await place(Vector2(main.SHED_DOOR_X - 10.0, floor_y), shed.end.y - 30.0, Vector2(700, 470), 0.0)
 	p2.can_act = false
-	Input.action_press("p1_down"); Input.action_press("p1_grab")
+	Input.action_press("p1_down")
 	await wait(75)
-	Input.action_release("p1_grab")
 	await wait(15)
 	Input.action_release("p1_down")
 	caption.text = "...up the outside..."

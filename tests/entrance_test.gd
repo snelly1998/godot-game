@@ -34,7 +34,6 @@ func _match(type: String) -> Node:
 	settings.entrance_pending = true
 	var main = load("res://scenes/main.tscn").instantiate()
 	main.items_enabled = false
-	main.show_story = false
 	root.add_child(main)
 	await wait(3)
 	return main
