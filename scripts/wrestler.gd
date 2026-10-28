@@ -392,6 +392,7 @@ const PICKUP_RANGE := 48.0            ## How close you need to be to pick up a c
 const TURNBUCKLE_RANGE := 35.0        ## How close to a corner to climb the turnbuckle.
 const SPRINGBOARD_RANGE := 40.0       ## How close to the ropes to springboard off them.
 const LADDER_RANGE := 80.0            ## How close to a ladder's middle you need to be to climb it.
+const CLIMB_PUSH_TIME := 0.3          ## Walk into a turnbuckle (or the cell wall, from outside) this long to climb it.
 const CLIMB_SPEED := 170.0
 const CHAIR_ARM := 27.0               ## Shoulder to hands, when swinging a chair.
 const CHAIR_LENGTH := 55.0            ## A folded chair, end to end.
@@ -444,6 +445,7 @@ var cage: bool = false                  ## Steel Cage: the ring is walled in. Se
 var cage_wall := Vector2.ZERO           ## Climbing the cage: which wall, as the way out ((1, 0) = right).
 var cage_over: float = 0.0              ## Seconds spent swinging over the top.
 var door_time: float = 0.0              ## Seconds spent crawling out the door.
+var _climb_push: float = 0.0           ## Seconds spent walking into a turnbuckle or the cell wall.
 ## Hell in a Cell: its walls (x left to right, y depth back to front; empty when
 ## there's no shed), the roof's y and where the door is in the front wall.
 ## Set by main.gd.
@@ -704,11 +706,26 @@ func _state_normal(delta: float) -> void:
 		if climbable == null:
 			climbable = _nearest_item(Item.Kind.LADDER, LADDER_RANGE)
 	var rope := _rope_behind_push()
+	# Players can also just walk into a turnbuckle, or the cell wall from
+	# outside, and keep pushing: up they go. (CPUs still jump to climb.)
+	var shed_wall_ahead := _shed_wall_ahead() if in_shed() and is_on_floor() and not _at_shed_door() else Vector2.ZERO
+	var corner := climbable if climbable and climbable.kind == Item.Kind.TURNBUCKLE and _pushing_into_corner(climbable) else null
+	if brain == null and (corner or shed_wall_ahead != Vector2.ZERO):
+		_climb_push += delta
+	else:
+		_climb_push = 0.0
+	if _climb_push >= CLIMB_PUSH_TIME:
+		_climb_push = 0.0
+		if corner:
+			_start_climbing(corner)
+		else:
+			_start_shed_climb(shed_wall_ahead)
+		return
 	if climbable and _just_pressed("jump"):  # (Reading jump uses it up, so check the rest first.)
 		_start_climbing(climbable)
 		return
-	elif in_shed() and is_on_floor() and _shed_wall_ahead() != Vector2.ZERO and _just_pressed("jump"):
-		_start_shed_climb(_shed_wall_ahead())  # Hell in a Cell: jump at the outside wall to climb it.
+	elif shed_wall_ahead != Vector2.ZERO and _just_pressed("jump"):
+		_start_shed_climb(shed_wall_ahead)  # Hell in a Cell: jump at the outside wall to climb it.
 		return
 	elif cage and is_on_floor() and rope != Vector2.ZERO and _just_pressed("jump"):
 		_start_cage_climb(rope)  # Steel Cage: jump at the wall to climb it.
@@ -935,6 +952,13 @@ func _nearest_turnbuckle() -> Item:
 				and absf(t.global_position.y - global_position.y) < 10.0:
 			return t
 	return null
+
+
+## Walking out toward the corner post (left/right or up/down, either will do).
+func _pushing_into_corner(t: Item) -> bool:
+	var side_x := signf(t.global_position.x - ring.global_position.x) if ring else 0.0
+	var side_z := signf(t.depth)
+	return _input_dir() * side_x > 0.5 or _depth_dir() * side_z > 0.5
 
 
 ## Which ropes we're right by and pushing into: (1, 0) for the right-hand

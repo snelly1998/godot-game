@@ -203,7 +203,7 @@ always CPUs (there are two sets of controls), and can be switched **Off**.
 - **Hell in a Cell:** a steel cell with a **roof** goes over the ring and the
   ringside floor, with a walkway round the outside. Inside, its walls are the
   walls. To get out, just **walk into the door** (front wall, on the right);
-  walk into it from outside to get back in. Outside, **jump at the wall** and
+  walk into it from outside to get back in. Outside, **walk into the wall** (or jump at it) and
   keep pushing into it to climb; at the top keep pushing and you haul
   yourself onto the roof. Grab someone's leg from below to pull them off the
   wall. Up top you can fight, pin and submit like anywhere else, but: knock
@@ -386,8 +386,8 @@ and right.
 - **Springboard**: stand next to the ropes, push into them and press jump. You
   bounce off them and fly back into the ring; strike or heavy in the air for a
   flying dropkick or elbow (it counts as a high dive).
-- **Turnbuckles**: all four corners have one. Walk into a corner and press jump
-  to climb straight up onto it. Jump off the top for a dive into the ring
+- **Turnbuckles**: all four corners have one. Walk into a corner and keep
+  walking (or press jump) to climb straight up onto it. Jump off the top for a dive into the ring
   (strike or heavy on the way down), or hold down to climb back down.
 - **Leave the ring** by jumping over the ropes from a step back (jumping while
   pushing into them springboards instead), or **keep walking into the ropes**

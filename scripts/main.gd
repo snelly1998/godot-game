@@ -718,7 +718,7 @@ func _update_controls_label() -> void:
 		label.offset_top = 640.0  # Room for one more line.
 	if match_type == "shed":
 		label.offset_top = 640.0
-		label.text += "\nHELL IN A CELL: walk into the door (front right) to get out. Outside, jump at the wall to climb it, " + \
+		label.text += "\nHELL IN A CELL: walk into the door (front right) to get out. Outside, walk into the wall to climb it, " + \
 				"keep pushing to get on the roof. Beat them up enough and slam them through it."
 	if match_type == "cage":
 		label.text += "\nSTEEL CAGE: jump at a wall to climb it, keep pushing (or Up) to go over the top, " + \

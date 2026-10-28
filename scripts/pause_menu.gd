@@ -35,7 +35,7 @@ const MOVE_LIST := [
 		["Running Spear", "Double-tap to run off the ropes, then {attack}", "strike", "running_spear", "A low tackle as you come off the ropes."],
 		["Running Lariat", "Double-tap to run off the ropes, then {heavy}", "strike", "running_lariat", "Hits like a truck."],
 		["Springboard", "Push into the ropes + {jump}", "", "", "Bounce off the ropes, high enough for a dive."],
-		["Climb", "{jump} next to a ladder or in a corner", "", "", "Climb the ladder or the turnbuckle, then jump off. Higher dives hit harder."],
+		["Climb", "Walk into a corner, or {jump} next to a ladder", "", "", "Climb the ladder or the turnbuckle, then jump off. Higher dives hit harder."],
 	]],
 	["IN THE AIR", [
 		["Flying Elbow", "In the air: {attack}", "air", "flying_elbow", "Elbow first, straight ahead."],
