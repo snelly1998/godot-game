@@ -316,6 +316,7 @@ func _fill_info(i: int) -> void:
 	var random := _cursor[i] == _random
 	ui["portrait"].visible = not random
 	ui["question"].visible = random
+	ui["belt"].visible = false
 	ui["best"].visible = not random
 	ui["align"].visible = not random
 	for stat in ui["bars"]:
@@ -333,6 +334,13 @@ func _fill_info(i: int) -> void:
 	align.add_theme_color_override("font_color", ALIGN_COLORS[Roster.alignment(id)])
 	align.position.x = ui["who"].position.x + ui["who"].get_minimum_size().x + 14.0
 	ui["name"].text = d["name"]
+	var belt := _belt_of(id)
+	var icon: TextureRect = ui["belt"]
+	icon.visible = belt != ""
+	if belt != "":  # A champion: the belt after their name.
+		icon.texture = Titles.held_texture(belt)
+		icon.position = Vector2(ui["name"].position.x + ui["name"].get_minimum_size().x + 10.0, ui["name"].position.y + 6.0)
+		icon.tooltip_text = Titles.NAMES[belt]
 	ui["bio"].text = d["bio"]
 	ui["best"].text = "Best at: %s\nFinisher: %s" % [d["best"], Finishers.TIMELINES[d["finisher"]]["name"].capitalize()]
 	var bars := Roster.stat_bars(id)
@@ -415,6 +423,12 @@ func _add_card(n: int, pos: Vector2) -> void:
 		var align := _alignment_label(_ids[n], 10 if small else 13)
 		align.position = Vector2(pad + 2.0, (4.0 if small else 6.0) + 2.0)
 		card.add_child(align)
+	# A champion's belt along the bottom of the picture.
+	var belt := "" if random else _belt_of(_ids[n])
+	if belt != "":
+		var icon := _belt_rect(belt, Vector2(side * 0.6, side * 0.6 * 15.0 / 38.0))
+		icon.position = Vector2(pad + side * 0.4 - 2.0, (4.0 if small else 6.0) + side - icon.size.y)
+		card.add_child(icon)
 
 
 ## Slot `i`'s panel, `k`th along the bottom. Two players get big panels
@@ -485,9 +499,30 @@ func _add_info_panel(i: int, k: int, pos: Vector2, is_bag: bool) -> Dictionary:
 	if _compact:
 		x = 0.0  # Under the portrait, across the panel.
 		y = 166.0
+	ui["belt"] = _belt_rect("world", Vector2(57, 22) if _compact else Vector2(76, 30))
+	ui["belt"].visible = false
+	box.add_child(ui["belt"])
 	ui["best"] = _left_label(box, Vector2(x, y + 2), 15 if _compact else 18)
 	ui["best"].add_theme_color_override("font_color", UiStyle.GOLD)
 	return ui
+
+
+## The belt `id` holds in Vs (and tournaments), or "".
+func _belt_of(id: String) -> String:
+	if GameSettings.mode == GameSettings.Mode.TRAINING:
+		return ""
+	return Titles.belt_of(id, Titles.vs_belts())
+
+
+func _belt_rect(belt: String, dims: Vector2) -> TextureRect:
+	var rect := TextureRect.new()
+	rect.texture = Titles.held_texture(belt)
+	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	rect.size = dims
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return rect
 
 
 const ALIGN_COLORS := {"face": Color(0.45, 0.75, 1.0), "heel": Color(1.0, 0.4, 0.35)}

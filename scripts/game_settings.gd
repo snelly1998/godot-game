@@ -61,6 +61,9 @@ var entrances: bool = true  ## Ring entrances before the match (scripts/entrance
 ## Tournament match (scripts/interference.gd). 0 turns it off.
 var interference: int = 20
 const INTERFERENCE_STEPS := [0, 10, 20, 30, 50, 75, 100]
+## Vs: the title on the line ("" = none, or a Titles belt). The winner
+## becomes the Vs champion (saved, see scripts/titles.gd).
+var title_match: String = ""
 ## Character select sets this as it starts a match, so the entrances play
 ## then, and not on a rematch (or in a test that loads the match itself).
 var entrance_pending: bool = false

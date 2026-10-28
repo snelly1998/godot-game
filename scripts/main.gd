@@ -83,6 +83,11 @@ var rating: MatchRating = null  ## The match's star rating (none in Training).
 var tournament: Tournament = null  ## Tournament mode: the bracket this bout is in (scripts/tournament.gd).
 var career: Career = null  ## Career mode: this month's show (scripts/career.gd).
 var interference: Interference = null  ## Run-ins from the back (Vs and Tournament, scripts/interference.gd).
+## The title on the line (a Titles belt), or "": the career's title match, or
+## a Vs title match (GameSettings.title_match).
+var title_belt: String = ""
+var _title_holders: Array = []  ## Who held title_belt when the bell rang.
+var _belt_props: Array[BeltProp] = []
 const GOAL_SECONDS := 8.0  ## How long a match's "how to win" line stays up after the bell.
 
 
@@ -108,6 +113,8 @@ func _ready() -> void:
 			items_enabled = items_enabled and story.items_drop()
 	# Career mode can turn your wrestler heel (or face) for the run-ins.
 	Roster.align_override = {career.wrestler: career.alignment} if career else {}
+	title_belt = _title_on_the_line(settings)
+	_title_holders = (champions().get(title_belt, []) as Array).duplicate() if title_belt != "" else []
 
 	if _no_ring():
 		_clear_out_ring()
@@ -343,6 +350,83 @@ func _apply_look(w: Wrestler, id: String) -> void:
 	Roster.apply(w, id, alt)
 	if n > 0:
 		w.tint = LOOK_TINTS[(n - 1) % LOOK_TINTS.size()]
+	w.belt = Titles.belt_of(id, champions())
+	if w.belt != "":
+		w.belt_sheet = Roster.sheet(id, alt, w.belt)  # Worn on the way to the ring.
+
+
+# --- Championships (scripts/titles.gd) ---
+
+## Who holds the belts in this match's world: belt -> Roster ids. The career's
+## champions in Career mode, the Vs champions in Vs and Tournament, nobody in
+## the story (it has its own) or Training.
+func champions() -> Dictionary:
+	if career:
+		return career.belts
+	if story or _training or not use_roster:
+		return {}
+	return Titles.vs_belts()
+
+
+func _title_on_the_line(settings: Node) -> String:
+	if career:
+		return String(career.card.get("title", ""))
+	if settings == null or settings.mode != settings.Mode.VS or not use_roster:
+		return ""
+	var belt: String = settings.title_match
+	return belt if belt != "" and Titles.allowed(belt, match_type) else ""
+
+
+## A title match is over: "AND THE NEW ..." or "AND STILL ...", the Vs belts
+## change hands, and the winners hold it up.
+func _title_result(winner: Wrestler) -> String:
+	if title_belt == "":
+		return ""
+	var ids: Array = []
+	var holders: Array[Wrestler] = []
+	for w in wrestlers:
+		if w.team == winner.team and w.character != "":
+			ids.append(w.character)
+			holders.append(w)
+	var kept := ids.any(func(id): return _title_holders.has(id))
+	if not career:
+		Titles.crown_vs(title_belt, ids.slice(0, 2 if title_belt == "tag" else 1))
+	# (A career sorts its own belts out, in Career.report().)
+	holders = holders.slice(0, 2 if title_belt == "tag" else 1)
+	for i in wrestlers.size():  # The belt moves over on the HUD.
+		var w := wrestlers[i]
+		if w in holders:
+			w.belt = title_belt
+		elif w.belt == title_belt:
+			w.belt = ""
+		if i < _panels.size():
+			_belt_icon(w, _panels[i]["name"])
+	_hold_up_belts(holders)
+	return ("AND STILL %s!" if kept else "AND THE NEW %s!") % _champ_title(title_belt)
+
+
+## "WORLD HEAVYWEIGHT CHAMPION", "TAG TEAM CHAMPIONS"...
+func _champ_title(belt: String) -> String:
+	return "%s CHAMPION%s" % [String(Titles.NAMES[belt]).to_upper().trim_suffix(" CHAMPIONSHIP"), "S" if belt == "tag" else ""]
+
+
+func _hold_up_belts(holders: Array) -> void:
+	await get_tree().create_timer(1.2, false).timeout  # Let the bell ring first.
+	if not is_inside_tree():
+		return
+	for w: Wrestler in holders:
+		if not is_instance_valid(w) or w.state == Wrestler.State.OUT:
+			continue
+		w.can_act = false
+		var prop := BeltProp.new(title_belt, self)
+		arena.add_child(prop)
+		prop.hold(w)
+		_belt_props.append(prop)
+	arena.cheer()
+	if not holders.is_empty():
+		var at := Arena.to_3d(holders[0].global_position, holders[0].depth)
+		arena.spotlight_on(at, 2.0)
+		arena.camera.shot = {"focus": at + Vector3(0, 0.8, 0), "distance": 5.5, "tilt": 0.25, "speed": 2.0}
 
 
 # --- The arena around the ring ---
@@ -687,6 +771,25 @@ func _connect_panel(w: Wrestler, i: int) -> void:
 		(panel["stocks"] as Label).hide()
 	_connect_hud(w, panel["percent"], panel["stocks"])
 	_connect_finisher(w, i)
+	_belt_icon(w, panel["name"])
+
+
+## A champion's belt over their name on the HUD.
+func _belt_icon(w: Wrestler, name_label: Label) -> void:
+	var old := name_label.get_node_or_null("Belt")
+	if old:
+		old.queue_free()
+	if w.belt == "":
+		return
+	var icon := TextureRect.new()
+	icon.name = "Belt"
+	icon.texture = Titles.held_texture(w.belt)
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.size = Vector2(57, 22)
+	icon.position = Vector2((name_label.size.x - icon.size.x) / 2.0, -22.0)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	name_label.add_child(icon)
 
 
 ## Over the Top: entrants who haven't come out yet.
@@ -1221,7 +1324,8 @@ func _end_match(winner: Wrestler, how: String) -> void:
 		wins = "GRABS THE BRIEFCASE"
 	elif how == "ESCAPE":
 		wins = "ESCAPES THE CAGE"
-	_show_message("%s %s!\nR: play again     Esc: pause" % [who, wins])
+	var title := _title_result(winner)
+	_show_message("%s %s!\n%sR: play again     Esc: pause" % [who, wins, "" if title == "" else title + "\n"])
 	match_ended.emit(winner, how)
 
 
@@ -1275,7 +1379,8 @@ func _end_career_match(winner: Wrestler, how: String) -> void:
 		who = _display_name(wrestlers[0])
 		wins = "IS ELIMINATED"
 	var record := "Record: %d-%d" % [career.wins + (1 if won else 0), career.losses + (0 if won else 1)]
-	_show_message("%s %s!\n%s" % [who, wins, record])
+	var title := _title_result(winner) if how != "ELIMINATED" else ""
+	_show_message("%s %s!\n%s%s" % [who, wins, "" if title == "" else title + "\n", record])
 	match_ended.emit(winner, how)
 	await get_tree().create_timer(4.0, false).timeout
 	if not is_inside_tree():

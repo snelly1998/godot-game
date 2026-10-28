@@ -329,6 +329,9 @@ func _process(delta: float) -> void:
 	if _flip_left > 0.0:
 		pivot.rotation.z -= wrestler.facing * TAU * (1.0 - _flip_left / FLIP_TIME)
 	sprite.flip_h = wrestler.facing < 0
+	var sheet := wrestler.belt_sheet if wrestler.wearing_belt and wrestler.belt_sheet else wrestler.sprite_sheet
+	if sprite.texture != sheet:
+		sprite.texture = sheet  # A champion with the belt on, or off.
 	sprite.frame = _pick_frame(delta)
 	# Squash and stretch ease back to normal, scaled from the feet.
 	sprite.scale = sprite.scale.lerp(Vector3.ONE, 1.0 - exp(-16.0 * delta))

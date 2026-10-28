@@ -433,6 +433,32 @@ ring) and Training have none.
 Styles are in `Entrance.STYLES` (`scripts/entrance.gd`), and who does what
 in `Entrance.BUILTIN`.
 
+## Title belts
+Five belts: the **World Heavyweight** title (a big gold plate with a red
+stone and a crown, black strap), the **TV** title (a silver TV with a lit
+blue screen, blue strap), the **House** title (a bronze house, brown strap),
+the **Tag Team** titles (two gold plates on a red strap) and the **Hardcore**
+title (a dented, cracked plate held on with duct tape, battered strap).
+Champions come out last, wearing the belt
+round their waist ("THE WORLD HEAVYWEIGHT CHAMPION!" on their name card),
+take it off and hold it up in the ring once they've posed, and in a title
+match the referee holds it up in the middle of the ring before the bell.
+The belt's over the champion's name on the HUD, and on their card on
+character select. Win a title match and you hold it up while the crowd
+goes wild: "AND THE NEW..." (or "AND STILL...").
+
+- **Career:** the career's own champions (the belts on the career screen,
+  where yours shows in gold and your wrestler wears it).
+- **Vs:** pick **Title** on the Vs screen (World, TV, House or Hardcore in
+  singles matches, Tag Team in a tag match; not in Over the Top or the Gauntlet).
+  The Vs belts start vacant: the winner of a title match is the champion,
+  saved in `user://titles.cfg`, and defends it from then on. Tournaments
+  show the Vs champions too.
+
+The belts are drawn in `scripts/titles.gd` (held up), and round the waist by
+`SpriteMaker` (a look with `"belt"` set, so every frame of the sheet has it;
+`Roster.sheet(id, alt, belt)`).
+
 ## Faces, heels and run-ins
 Every wrestler is a **face** (good guy) or a **heel** (bad guy). Character
 select shows it on each card, and Create a Wrestler has an **Alignment** row
@@ -918,6 +944,7 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `scripts/roster.gd` | The built-in wrestlers, plus loading and saving made-up and edited ones (`Roster.info()`, `Roster.ids()`, `Roster.sheet()`). |
 | `scripts/sprite_maker.gd` | Draws a full sprite sheet from a look, in the game (the same drawing as `tools/gen_sprites.py`). |
 | `scripts/entrance.gd` | Ring entrances: the walk-out, music, lights, pyro and the name card. |
+| `scripts/titles.gd` / `scripts/belt_prop.gd` | The title belts: what they look like, who holds them (Career, or the saved Vs champions), and a belt held up over someone's head. `tests/titles_test.gd` tests them, `tests/titles_showcase.gd` records a clip. |
 | `tests/creator_test.gd` / `tests/creator_pad_test.gd` / `tests/entrance_test.gd` / `tests/creator_showcase.gd` | Test Create a Wrestler (drawing, saving, character select, editing and resetting a built-in, using it with a controller) and the entrances (skipping, tag team, rematches), and record a clip of both. |
 | `art/` | Placeholder sprite sheets and crowd. See `art/README.txt` to swap in your own pixel art. |
 | `tools/gen_sprites.py` | The Python script that drew the placeholder art (optional). |
@@ -1024,6 +1051,7 @@ godot --headless --fixed-fps 60 -s tests/story_road_test.gd
 godot --headless -s tests/creator_test.gd
 godot --headless -s tests/creator_pad_test.gd
 godot --headless --fixed-fps 60 -s tests/entrance_test.gd
+godot --headless --fixed-fps 60 -s tests/titles_test.gd
 godot --headless --fixed-fps 60 -s tests/taunt_test.gd
 ```
 

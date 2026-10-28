@@ -18,7 +18,7 @@ extends RefCounted
 ##                   torso (width, 9-15), beard, mustache, glasses, hat, hat_band,
 ##                   mask_trim, cuffs, jacket, tie, pants (true), eyebrow (true),
 ##                   and props shown in some finishers: cans, snake, snake_mark,
-##                   sock, guitar.
+##                   sock, guitar. And belt: a Titles belt worn round the waist.
 
 const POSES_FILE := "res://art/poses.json"
 const LOOKS_FILE := "res://art/looks.json"
@@ -140,6 +140,27 @@ static func _part(a: Vector2, b: Vector2, k: float) -> Vector2:
 	return Vector2(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k)
 
 
+## A title belt round the waist, just above the hips: the strap all the way
+## round, the plate on the front, with the stone in the middle.
+static func _belt(img: Image, neck: Vector2, hip: Vector2, torso: float, k: Dictionary) -> void:
+	var s := img.get_width()
+	var length := maxf(Vector2(neck.x - hip.x, neck.y - hip.y).length(), 1.0)
+	var up := Vector2((neck.x - hip.x) / length, (neck.y - hip.y) / length)
+	var front := Vector2(-up.y, up.x)
+	var half := torso / 2.0
+	for y in s:
+		for x in s:
+			var a := (x - hip.x) * up.x + (y - hip.y) * up.y         # Up the body from the hips.
+			var c := (x - hip.x) * front.x + (y - hip.y) * front.y   # Across it, toward the front.
+			if a >= 1.5 and a <= 6.5 and c >= half - 4.5 and c <= half + 1.0:
+				var rim := a < 2.5 or a > 5.5 or c < half - 3.5
+				var stone := a >= 3.5 and a < 4.5 and c >= half - 2.5 and c < half - 1.0
+				img.set_pixel(x, y, _c(k["gem"]) if stone else (_c(k["plate_d"]) if rim else _c(k["plate"])))
+			elif a >= 2.5 and a <= 5.5 and absf(c) <= half + 0.6:
+				var edge := k.has("trim") and (a < 3.3 or a > 4.7)  # Gold stitching, so a black strap shows on black trunks.
+				img.set_pixel(x, y, _c(k["trim"]) if edge else _c(k["strap"]))
+
+
 static func _draw(p: Dictionary, sheet_look: Dictionary) -> Image:
 	var s: int = _data["size"]
 	var look: Dictionary = sheet_look.get("look", {})
@@ -189,6 +210,8 @@ static func _draw(p: Dictionary, sheet_look: Dictionary) -> Image:
 	var leg := trunks if look.get("pants") else skin
 	_seg(img, fhip, fkn, 5, leg); _seg(img, fkn, fft, 5, leg); _seg(img, _mid(fkn, fft), fft, 5, boots)
 	_seg(img, fhip, _part(fhip, fkn, 0.3), 5, trunks)
+	if look.get("belt") and Titles.LOOKS.has(look["belt"]):  # A champion: the title round the waist.
+		_belt(img, neck, hip, torso, Titles.LOOKS[look["belt"]])
 	_disc(img, head.x, head.y, 4.6, _c(mask) if mask else skin)
 	var eye = p.get("eye", [2, -1])
 	var pose_hair: String = p.get("hair", "top")

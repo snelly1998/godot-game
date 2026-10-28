@@ -35,6 +35,7 @@ var _minutes_button: Button
 var _items_button: Button
 var _entrances_button: Button
 var _interference_button: Button
+var _title_button: Button
 var _t_interference_button: Button
 var _pads_button: Button
 var _pads_label: Label
@@ -87,12 +88,13 @@ func _ready() -> void:
 	# Two columns of buttons. Ones that don't apply to the match type are hidden.
 	_vs_page = GridContainer.new()
 	_vs_page.columns = 2
-	_vs_page.position = Vector2(252, 205)
+	_vs_page.position = Vector2(252, 180)
 	_vs_page.add_theme_constant_override("h_separation", 16)
-	_vs_page.add_theme_constant_override("v_separation", 10)
+	_vs_page.add_theme_constant_override("v_separation", 8)
 	add_child(_vs_page)
 	_match_button = _button(_vs_page, "", _cycle_match)
 	_stocks_button = _button(_vs_page, "", _cycle_stocks)
+	_title_button = _button(_vs_page, "", _cycle_title)
 	_entrants_button = _button(_vs_page, "", _cycle_entrants)
 	_minutes_button = _button(_vs_page, "", _cycle_minutes)
 	for i in 4:
@@ -295,6 +297,14 @@ func _cycle_interference() -> void:
 	_refresh()
 
 
+## Vs title matches: none, or one of the belts that fits the match type.
+func _cycle_title() -> void:
+	var choices := Titles.choices(GameSettings.match_type)
+	var i := choices.find(GameSettings.title_match)
+	GameSettings.title_match = choices[(i + 1) % choices.size()]
+	_refresh()
+
+
 func _cycle_stocks() -> void:
 	GameSettings.stocks = GameSettings.stocks % 5 + 1
 	_refresh()
@@ -314,6 +324,11 @@ func _refresh() -> void:
 	_t_stocks_button.text = "Stocks:  %d" % GameSettings.stocks
 	_stocks_button.text = "Stocks:  %d" % GameSettings.stocks
 	_stocks_button.visible = type in ["standard", "tag", "backstage", "shed", "tencount", "tapout"]
+	if not Titles.choices(type).has(GameSettings.title_match):
+		GameSettings.title_match = ""
+	var belt := GameSettings.title_match
+	_title_button.text = "Title:  %s" % ("None" if belt == "" else Titles.SHORT[belt])
+	_title_button.visible = Titles.choices(type).size() > 1
 	_entrants_button.text = "Entrants:  %d" % GameSettings.rumble_entrants
 	if type == "gauntlet":
 		_entrants_button.text = "Opponents:  %d" % (GameSettings.rumble_entrants - 1)
