@@ -41,17 +41,18 @@ var _pads_label: Label
 
 
 func _ready() -> void:
-	var title := _label("WRESTLING PLATFORM FIGHTER", 56)
-	title.position = Vector2(0, 70)
-	title.size = Vector2(1280, 80)
+	var title := _label("WRESTLING PLATFORM FIGHTER", 64)
+	title.theme_type_variation = &"Title"
+	title.position = Vector2(0, 34)
+	title.size = Vector2(1280, 90)
 	add_child(title)
-	var sub := _label("Smash-style brawling with suplexes", 22)
-	sub.modulate = Color(1, 1, 1, 0.6)
-	sub.position = Vector2(0, 145)
+	var sub := _label("SMASH-STYLE BRAWLING WITH SUPLEXES", 22)
+	sub.add_theme_color_override("font_color", UiStyle.GOLD)
+	sub.position = Vector2(0, 124)
 	sub.size = Vector2(1280, 40)
 	add_child(sub)
-	_add_portrait(p1_sheet, Vector2(170, 260), false)
-	_add_portrait(p2_sheet, Vector2(870, 260), true)
+	_add_portrait(p1_sheet, Vector2(150, 250), false)
+	_add_portrait(p2_sheet, Vector2(890, 250), true)
 
 	_main_page = _page()
 	_button(_main_page, "Story", _show_story)
@@ -124,8 +125,8 @@ func _ready() -> void:
 	_button(_tournament_page, "Back", _show_main)
 
 	_pads_label = _label("", 18)
-	_pads_label.modulate = Color(1, 1, 1, 0.6)
-	_pads_label.position = Vector2(0, 660)
+	_pads_label.add_theme_color_override("font_color", UiStyle.TEXT_DIM)
+	_pads_label.position = Vector2(0, 650)
 	_pads_label.size = Vector2(1280, 30)
 	add_child(_pads_label)
 	Input.joy_connection_changed.connect(func(_id, _connected): _refresh())
@@ -368,9 +369,9 @@ func _pads_text() -> String:
 
 func _page() -> VBoxContainer:
 	var box := VBoxContainer.new()
-	box.position = Vector2(440, 200)
+	box.position = Vector2(440, 186)
 	box.size = Vector2(400, 0)
-	box.add_theme_constant_override("separation", 10)  # Room for eight buttons.
+	box.add_theme_constant_override("separation", 8)  # Room for eight buttons.
 	add_child(box)
 	return box
 
@@ -378,8 +379,8 @@ func _page() -> VBoxContainer:
 func _button(parent: Control, text: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(380 if parent is GridContainer else 400, 52 if parent is GridContainer else 56)
-	b.add_theme_font_size_override("font_size", 26)
+	b.custom_minimum_size = Vector2(380 if parent is GridContainer else 400, 52 if parent is GridContainer else 50)
+	b.add_theme_font_size_override("font_size", 28)
 	b.pressed.connect(action)
 	parent.add_child(b)
 	return b

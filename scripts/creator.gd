@@ -103,7 +103,8 @@ var _keyboard_caps := 0           ## 0: capitals start each word, 1: ABC, 2: abc
 
 func _ready() -> void:
 	_audio = get_node_or_null("/root/Audio")
-	_title = _label("CREATE A WRESTLER", 38)
+	_title = _label("CREATE A WRESTLER", 40)
+	_title.theme_type_variation = &"Title"
 	_title.position = Vector2(0, 14)
 	_title.size = Vector2(1280, 50)
 	add_child(_title)
@@ -1100,11 +1101,26 @@ func _show_off_pose() -> String:
 
 
 func _build_preview() -> void:
-	var stage := ColorRect.new()
-	stage.color = Color(0.14, 0.11, 0.2)
+	# The preview's stage: a dark panel with a spotlight on the wrestler.
+	var stage := Panel.new()
+	var stage_style := StyleBoxFlat.new()
+	stage_style.bg_color = Color(0.07, 0.05, 0.12, 0.88)
+	stage_style.border_color = UiStyle.GOLD
+	stage_style.border_width_top = 4
+	stage_style.set_corner_radius_all(6)
+	stage.add_theme_stylebox_override("panel", stage_style)
 	stage.position = Vector2(40, 72)
 	stage.size = Vector2(420, 610)
 	add_child(stage)
+	var spot := Panel.new()
+	var spot_style := StyleBoxFlat.new()
+	spot_style.bg_color = Color(1.0, 0.9, 0.7, 0.07)
+	spot_style.set_corner_radius_all(180)
+	spot.add_theme_stylebox_override("panel", spot_style)
+	spot.position = Vector2(50, 24)
+	spot.size = Vector2(320, 320)
+	spot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.add_child(spot)
 	_preview = TextureRect.new()
 	_preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -1124,12 +1140,12 @@ func _build_preview() -> void:
 		l.position = Vector2(30, y - 5)
 		stage.add_child(l)
 		var back := ColorRect.new()
-		back.color = Color(1, 1, 1, 0.12)
+		back.color = Color(1, 1, 1, 0.1)
 		back.position = Vector2(130, y)
 		back.size = Vector2(220, 14)
 		stage.add_child(back)
 		var bar := ColorRect.new()
-		bar.color = Color(1.0, 0.75, 0.3)
+		bar.color = UiStyle.GOLD
 		bar.position = back.position
 		bar.size = Vector2(0, 14)
 		stage.add_child(bar)
@@ -1157,7 +1173,7 @@ func _open_keyboard(edit: LineEdit, key: String) -> void:
 	_keyboard_edit.set_meta("key", key)
 	_keyboard_caps = 1 if key == "tag" else 0
 	_keyboard = ColorRect.new()
-	_keyboard.color = Color(0, 0, 0, 0.75)
+	_keyboard.color = Color(0.03, 0.02, 0.06, 0.85)
 	_keyboard.size = Vector2(1280, 720)
 	add_child(_keyboard)
 	var box := VBoxContainer.new()

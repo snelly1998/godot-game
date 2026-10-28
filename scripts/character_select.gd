@@ -82,7 +82,8 @@ func _ready() -> void:
 	if rows > 1:
 		_cards_y = 76.0
 
-	var title := _label("CHOOSE YOUR WRESTLER", 36 if rows > 1 else 44)
+	var title := _label("CHOOSE YOUR WRESTLER", 38 if rows > 1 else 46)
+	title.theme_type_variation = &"Title"
 	title.position = Vector2(0, 16 if rows > 1 else 30)
 	title.size = Vector2(1280, 50 if rows > 1 else 60)
 	add_child(title)
@@ -97,17 +98,19 @@ func _ready() -> void:
 	_info.resize(4)
 	for k in _players.size():
 		var i := _players[k]
-		var t := _label("P%d" % (i + 1), 22)
-		t.add_theme_color_override("font_color", PLAYER_COLORS[i])
-		t.size = Vector2(60, 30)
+		var t := _label("P%d" % (i + 1), 18)
+		t.add_theme_color_override("font_color", UiStyle.INK)
+		t.add_theme_constant_override("outline_size", 0)
+		t.add_theme_stylebox_override("normal", _pill(PLAYER_COLORS[i]))
+		t.size = Vector2(60, 26)
 		add_child(t)
 		_cursor_tags[i] = t
-		var pos := Vector2(20 + k * 315, 400) if _compact else Vector2(70 + k * 600, 400)
+		var pos := Vector2(20 + k * 315, 396) if _compact else Vector2(70 + k * 600, 392)
 		_info[i] = _add_info_panel(i, k, pos, training and i == 1)
 
 	_status = _label("", 20)
 	_status.modulate = Color(1, 1, 1, 0.7)
-	_status.position = Vector2(0, 670)
+	_status.position = Vector2(0, 662)
 	_status.size = Vector2(1280, 30)
 	add_child(_status)
 	_refresh()
@@ -267,10 +270,13 @@ func _refresh() -> void:
 	backwards.reverse()
 	for n in _cards.size():
 		var style: StyleBoxFlat = _cards[n].get_theme_stylebox("panel")
-		style.border_color = Color(1, 1, 1, 0.15)
+		style.border_color = Color(1, 1, 1, 0.12)
+		style.shadow_size = 0
 		for i in backwards:  # Player 1's color wins when several are on the same card.
 			if _shows_cursor(i) and _cursor[i] == n:
 				style.border_color = PLAYER_COLORS[i]
+				style.shadow_color = Color(PLAYER_COLORS[i], 0.45)
+				style.shadow_size = 12
 	for i in _players:
 		var tag := _cursor_tags[i]
 		tag.visible = _shows_cursor(i)
@@ -281,7 +287,7 @@ func _refresh() -> void:
 			if _shows_cursor(j) and _cursor[j] == _cursor[i]:
 				here.append(j)
 		var spread := (here.find(i) - (here.size() - 1) / 2.0) * 50.0
-		tag.position = card.position + Vector2(_card.x / 2.0 - 30 + spread, -30)
+		tag.position = card.position + Vector2(_card.x / 2.0 - 30 + spread, -24)
 		tag.text = "P%d" % (i + 1) if _picking[i] else "CPU"
 		_fill_info(i)
 	var waiting: Array[String] = []
@@ -311,6 +317,7 @@ func _fill_info(i: int) -> void:
 	ui["portrait"].visible = not random
 	ui["question"].visible = random
 	ui["best"].visible = not random
+	ui["align"].visible = not random
 	for stat in ui["bars"]:
 		ui["bars"][stat].visible = not random
 	if random:
@@ -352,9 +359,10 @@ func _sheet(id: String, i: int) -> Texture2D:
 func _add_card(n: int, pos: Vector2) -> void:
 	var card := Panel.new()
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.14, 0.11, 0.2)
-	style.set_border_width_all(6)
+	style.bg_color = Color(0.12, 0.09, 0.18)
+	style.set_border_width_all(4 if _card.x < CARD_MAX.x else 6)
 	style.set_corner_radius_all(6)
+	style.shadow_size = 0
 	card.add_theme_stylebox_override("panel", style)
 	card.position = pos
 	card.size = _card
@@ -365,6 +373,24 @@ func _add_card(n: int, pos: Vector2) -> void:
 	var pad := 8.0 if small else 10.0
 	var side := _card.x - pad * 2.0
 	var random := n == _random
+	# A lit square behind the wrestler, tinted blue for faces and red for heels,
+	# and a dark strip along the bottom for the name.
+	var tint: Color = Color(1.0, 0.85, 0.35) if random else ALIGN_COLORS[Roster.alignment(_ids[n])]
+	var spot := Panel.new()
+	var spot_style := StyleBoxFlat.new()
+	spot_style.bg_color = Color(tint, 0.16)
+	spot_style.set_corner_radius_all(3)
+	spot.add_theme_stylebox_override("panel", spot_style)
+	spot.position = Vector2(pad, 4.0 if small else 6.0)
+	spot.size = Vector2(side, side)
+	spot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(spot)
+	var strip := ColorRect.new()
+	strip.color = Color(0, 0, 0, 0.45)
+	strip.position = Vector2(style.border_width_left, side + (6.0 if small else 10.0))
+	strip.size = Vector2(_card.x - style.border_width_left * 2, _card.y - strip.position.y - style.border_width_bottom)
+	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(strip)
 	if random:
 		var mark := _question(side)
 		mark.position = Vector2(pad, 4.0 if small else 6.0)
@@ -373,15 +399,21 @@ func _add_card(n: int, pos: Vector2) -> void:
 		var portrait := _portrait(Roster.sheet(_ids[n]), Vector2(side, side))
 		portrait.position = Vector2(pad, 4.0 if small else 6.0)
 		card.add_child(portrait)
-	var title := _label("Random" if random else Roster.info(_ids[n])["name"], 12 if small else 22)
+	var card_name: String = "Random" if random else Roster.info(_ids[n])["name"]
+	# Shrink long names until they fit across the card.
+	var name_size := 14 if small else 24
+	while name_size > 10 and UiStyle.TEXT_FONT.get_string_size(card_name, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x > _card.x - 18.0:
+		name_size -= 1
+	var title := _label(card_name, name_size)
+	title.add_theme_constant_override("outline_size", 5 if small else 8)
 	title.position = Vector2(0, side + 2.0 if small else side + 12.0)
 	title.size = Vector2(_card.x, 40.0 if small else _card.y - side - 4.0)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(title)
-	# FACE or HEEL in the top corner (the Random card has neither).
+	# FACE or HEEL in the top corner.
 	if not random:
-		var align := _alignment_label(_ids[n], 11 if small else 15)
-		align.position = Vector2(pad, 2.0)
+		var align := _alignment_label(_ids[n], 10 if small else 13)
+		align.position = Vector2(pad + 2.0, (4.0 if small else 6.0) + 2.0)
 		card.add_child(align)
 
 
@@ -397,6 +429,18 @@ func _add_info_panel(i: int, k: int, pos: Vector2, is_bag: bool) -> Dictionary:
 		bag.size = Vector2(540, 40)
 		box.add_child(bag)
 		return {}
+	# The panel behind it all, with a stripe of the player's color on top.
+	var back_panel := Panel.new()
+	var back_style := StyleBoxFlat.new()
+	back_style.bg_color = Color(0.07, 0.05, 0.12, 0.86)
+	back_style.border_color = PLAYER_COLORS[i]
+	back_style.border_width_top = 4
+	back_style.set_corner_radius_all(6)
+	back_panel.add_theme_stylebox_override("panel", back_style)
+	back_panel.position = Vector2(-10, -10) if _compact else Vector2(-20, -14)
+	back_panel.size = Vector2(305, 226) if _compact else Vector2(580, 272)
+	back_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(back_panel)
 	var ui := {}
 	var right := k == 1 and not _compact  # Player 2's big panel is mirrored.
 	var portrait := _portrait(Roster.sheet(_ids[0]), Vector2(100, 100) if _compact else Vector2(170, 170))
@@ -422,12 +466,12 @@ func _add_info_panel(i: int, k: int, pos: Vector2, is_bag: bool) -> Dictionary:
 	ui["bar_width"] = 120.0 if _compact else 260.0
 	if _compact:
 		x = 108.0  # Stats beside the portrait.
-	var y := 66.0 if _compact else 124.0
+	var y := 66.0 if _compact else 118.0
 	for stat in ["Power", "Speed", "Weight", "Air"]:
 		var l := _left_label(box, Vector2(x, y - 4), 14 if _compact else 16)
 		l.text = stat
 		var back := ColorRect.new()
-		back.color = Color(1, 1, 1, 0.12)
+		back.color = Color(1, 1, 1, 0.1)
 		back.position = Vector2(x + (60 if _compact else 80), y)
 		back.size = Vector2(ui["bar_width"], 14)
 		box.add_child(back)
@@ -437,12 +481,12 @@ func _add_info_panel(i: int, k: int, pos: Vector2, is_bag: bool) -> Dictionary:
 		bar.size = Vector2(0, 14)
 		box.add_child(bar)
 		ui["bars"][stat] = bar
-		y += 24.0
+		y += 24.0 if _compact else 22.0
 	if _compact:
 		x = 0.0  # Under the portrait, across the panel.
 		y = 166.0
 	ui["best"] = _left_label(box, Vector2(x, y + 2), 15 if _compact else 18)
-	ui["best"].add_theme_color_override("font_color", Color(1, 0.85, 0.35))
+	ui["best"].add_theme_color_override("font_color", UiStyle.GOLD)
 	return ui
 
 
@@ -454,11 +498,23 @@ func _alignment_label(id: String, font_size: int) -> Label:
 	var side := Roster.alignment(id)
 	var l := Label.new()
 	l.text = side.to_upper()
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_override("font", UiStyle.BOLD_FONT)
 	l.add_theme_font_size_override("font_size", font_size)
-	l.add_theme_color_override("font_color", ALIGN_COLORS[side])
-	l.add_theme_color_override("font_outline_color", Color.BLACK)
-	l.add_theme_constant_override("outline_size", 4)
+	l.add_theme_color_override("font_color", UiStyle.INK)
+	l.add_theme_constant_override("outline_size", 0)
+	l.add_theme_stylebox_override("normal", _pill(ALIGN_COLORS[side]))
 	return l
+
+
+## A small rounded tag behind a label (P1, CPU, FACE, HEEL).
+func _pill(color: Color) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = color
+	s.set_corner_radius_all(4)
+	s.content_margin_left = 5
+	s.content_margin_right = 5
+	return s
 
 
 func _portrait(sheet: Texture2D, dims: Vector2) -> TextureRect:
