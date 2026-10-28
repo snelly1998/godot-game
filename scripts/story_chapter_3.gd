@@ -207,7 +207,7 @@ func _run_outro() -> void:
 	_sound("gong")
 	_main.arena.camera.add_shake(0.6)
 	await _say("ANNOUNCER", "OH MY GOD! THAT'S THE GRAVEDIGGER'S GONG!")
-	await _say("CO-HOST", "But he's been dead for years! ...Then again, dying is kind of his whole thing.")
+	await _say("CO-HOST", "But he's been dead for years!")
 
 	# The coffin.
 	_shot(StoryChapter2.COFFIN_AT + Vector3(0, 0.9, 0), 3.6, {"side": 0.5, "tilt": 0.25, "speed": 3.0})
