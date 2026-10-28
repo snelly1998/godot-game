@@ -17,10 +17,11 @@ const SETTINGS := {
 	"bag":    {"think": 9999, "shield": 0.0, "mash": 0.0, "mistakes": 1.0,  "smart": false, "knee": false, "air_throw": 0.0, "rest": 0.0},
 }
 const ATTACK_RANGE := 70.0
+const SUB_ROPE_CLEARANCE := 220.0  ## Tap Out: only crank a hold with them at least this far from the ropes.
 const LINE_UP := 22.0       ## Get within this much of their depth before swinging.
 
 var difficulty: String
-var match_type: String = "standard"  ## Set by main.gd: "tag", "rumble" and "cash" change the plan.
+var match_type: String = "standard"  ## Set by main.gd: "tag", "rumble" and "cash" change the plan (Tables, Ladders & Chairs plays like "cash").
 var calm: float = 1.0      ## Over 1: waits longer between attacks and backs off more (early story chapters).
 var _cfg: Dictionary
 var _wants_tag: bool = false  ## Tag team: heading to our corner to tag out.
@@ -99,16 +100,21 @@ func think(me: Wrestler, _delta: float) -> void:
 					_cooldown = _cfg["think"]
 		Wrestler.State.GROUND_HOLD:
 			# Holding them on the mat: cover, crank a submission, or drag them up for a throw.
+			# Tap Out: they'd just crawl to the ropes from here, so drag them to the middle first.
+			if me.submissions_only and me.rope_breaks and me.ring and _rope_dist(foe) < SUB_ROPE_CLEARANCE \
+					and me._hold_timer < me._ground_hold_left * 0.6:
+				_drag_to_middle(me)
+				return
 			if _cooldown <= 0:
 				var roll := randf()
 				if roll < 0.35:
 					_tap("attack")  # A few punches first.
 					_cooldown = 20
 					return
-				if foe.toll() > 60.0 and roll < 0.7:
+				if foe.toll() > 60.0 and roll < 0.7 and not me.submissions_only:
 					_hold("down", 3)
 					_tap("grab")
-				elif roll < 0.8:
+				elif roll < 0.8 or me.submissions_only:  # (Tap Out: holds are the only way to win.)
 					_hold(["left", "up", "right"].pick_random(), 3)  # Pick a hold.
 					_tap("heavy")
 				else:
@@ -189,7 +195,7 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 		return
 	# They're down and we're next to them: go for the pin, or grab them
 	# (a ground hold, then a submission or pulling them up).
-	if me.pins_allowed and foe.state == Wrestler.State.KNOCKDOWN and foe._down_on_mat and absf(dx) < Wrestler.PIN_RANGE - 10.0 \
+	if (me.pins_allowed or me.submissions_only) and foe.state == Wrestler.State.KNOCKDOWN and foe._down_on_mat and absf(dx) < Wrestler.PIN_RANGE - 10.0 \
 			and absf(dz) < Wrestler.HIT_DEPTH and me.is_on_floor() and _cooldown <= 0 and randf() < 0.5:
 		if foe.toll() > 60.0 and randf() < 0.75:
 			_hold("down", 3)  # Pin: more likely to stick at high %.
@@ -198,7 +204,7 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 		return
 	# They're down further away: walk over for the cover (pins and submissions
 	# are the only way to take a stock).
-	if me.pins_allowed and foe.state == Wrestler.State.KNOCKDOWN and foe._down_on_mat and me.is_on_floor() \
+	if (me.pins_allowed or me.submissions_only) and foe.state == Wrestler.State.KNOCKDOWN and foe._down_on_mat and me.is_on_floor() \
 			and absf(dx) < 400.0 and randf() < 0.8:
 		if absf(dx) > Wrestler.PIN_RANGE - 30.0:
 			_hold(toward, 3)
@@ -366,6 +372,24 @@ func _crawl_to_ropes(me: Wrestler) -> void:
 		if options[k] < options[best]:
 			best = k
 	_hold(best, 2)
+
+
+## How far `w` is from the nearest rope.
+func _rope_dist(w: Wrestler) -> float:
+	var r := w.ring
+	var x := w.global_position.x
+	return minf(minf(x - r.rope_left(), r.rope_right() - x), minf(w.depth - r.rope_back(), r.rope_front() - w.depth))
+
+
+## In a ground hold: drag them toward the middle of the ring.
+func _drag_to_middle(me: Wrestler) -> void:
+	var r := me.ring
+	var mid_x := (r.rope_left() + r.rope_right()) / 2.0
+	var mid_z := (r.rope_back() + r.rope_front()) / 2.0
+	if absf(me.global_position.x - mid_x) > 40.0:
+		_hold("right" if mid_x > me.global_position.x else "left", 2)
+	if absf(me.depth - mid_z) > 40.0:
+		_hold("down" if mid_z > me.depth else "up", 2)
 
 
 ## Are the ropes we're facing nearer than the ones behind us?

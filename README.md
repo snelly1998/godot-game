@@ -239,6 +239,22 @@ Top they're **Off** or **Human**: a human Player 3 or 4 comes out as entrant
   the wall, onto the roof. A chair, a kendo stick and a pipe wait in the
   ring at the bell (plus a chair and tables outside and up top), and more
   weapons get thrown into the ring during the match.
+- **Ten Count:** no pins and no submissions. Knock someone down and the
+  referee counts; if they're still down at **10** they lose a stock. Getting
+  up stops the count. Fresh wrestlers bounce right back, but past about 75%
+  they stay down a lot longer, and mashing helps less.
+- **Iron Clock:** a time limit (3, 5 or 10 minutes on the Vs screen). Nobody
+  runs out of stocks: every pin or submission is a **fall**, and the clock
+  and score sit under the HUD. Most falls when time runs out wins; if it's
+  level, it's sudden death and the next fall wins.
+- **Tap Out:** pins don't count. Grab someone who's down, then **Heavy** for
+  a submission. Rope breaks still save you.
+- **Tables, Ladders & Chairs:** a Cash Grab (pull down the briefcase) with a
+  table and two chairs in the ring, a table and a spare ladder at ringside,
+  and more tables, chairs and ladders dropping in all match.
+- **Gauntlet:** Player 1 against a line of opponents (3, 5 or 7, the rest
+  are CPUs), one at a time, with one stock. Your damage carries over, though
+  you shake off 30% between fights. Beat them all to win.
 
 ## Character select
 After Training or **FIGHT!** comes the character select screen. Each human
@@ -761,6 +777,7 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `tools/gen_weapons.py` | Draws the backstage weapon sprites (pipe, kendo stick, trash can, extinguisher). |
 | `scripts/audio.gd` | All the sound: effects, crowd, announcer, music and volume buses. It's an autoload called `Audio`. Menu buttons click on their own. |
 | `scripts/match_rating.gd` | The star rating: listens to the wrestlers' signals, draws the stars in the corner and the final card. `main.gd` adds one. |
+| `scripts/match_rules.gd` | The rules for Ten Count (the referee's count), Iron Clock (the clock and the falls), Tap Out, Tables Ladders & Chairs (setting up the ring) and the Gauntlet (bringing out the next opponent). `main.gd` adds one for those match types. |
 | `scripts/match_audio.gd` | Listens to a match (wrestler signals, plus watching their states) and decides what to play and how excited the crowd is. `main.gd` adds one. |
 | `audio/` + `tools/audio/` | The sound files, and the Python scripts that generated them. |
 | `tests/sim_test.gd` | An automated test that plays a few moves and checks the results (see below). |
@@ -780,6 +797,7 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `tests/shed_test.gd` | Tests Hell in a Cell: the walls, the walk-through door, climbing onto the roof, getting thrown off it and slammed through it (and the roof holding at low %), jumping off on purpose, a pin on the roof, and a CPU match to a finish. Run it with `--fixed-fps 60`. |
 | `tests/shed_showcase.gd` | Records a clip of Hell in a Cell. |
 | `tests/match_types_test.gd` | Tests Tag Team, Over the Top, Cash Grab and 4-way matches, and has CPUs play each to a finish. Run it with `--fixed-fps 60` so the CPU matches go fast. |
+| `tests/new_match_types_test.gd` | Tests Ten Count, Iron Clock, Tap Out, Tables Ladders & Chairs and the Gauntlet, plus a CPU match of each to a finish. Run it with `--fixed-fps 60`. |
 | `tests/match_types_showcase.gd` | Records a clip of the three match types. |
 | `tests/demo_match.gd` | A scripted demo match. Record a video of it with `godot --write-movie demo.avi --fixed-fps 60 -s tests/demo_match.gd`. |
 
@@ -830,6 +848,7 @@ godot --headless -s tests/audio_test.gd
 godot --headless -s tests/depth_test.gd
 godot --headless -s tests/finisher_test.gd
 godot --headless --fixed-fps 60 -s tests/match_types_test.gd
+godot --headless --fixed-fps 60 -s tests/new_match_types_test.gd
 godot --headless --fixed-fps 60 -s tests/arena_test.gd
 godot --headless --fixed-fps 60 -s tests/story_test.gd
 godot --headless --fixed-fps 60 -s tests/rating_test.gd
