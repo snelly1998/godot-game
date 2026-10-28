@@ -713,7 +713,7 @@ func _update_controls_label() -> void:
 	if story:
 		goal = story.controls_hint("").replace("Esc: pause, move list", "").strip_edges()
 	elif match_type == "shed":
-		goal = "HELL IN A CELL: walk into the door (front right) to get out. Outside, jump at the wall to climb it, " + \
+		goal = "HELL IN A CELL: walk into the door (front right) to get out. Outside, walk into the wall to climb it, " + \
 				"keep pushing to get on the roof. Beat them up enough and slam them through it."
 	elif match_type == "cage":
 		goal = "STEEL CAGE: jump at a wall to climb it, keep pushing (or Up) to go over the top, " + \

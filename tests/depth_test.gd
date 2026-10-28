@@ -150,6 +150,14 @@ func _run() -> void:
 	Input.action_press("p1_jump"); await wait(3); Input.action_release("p1_jump")
 	check(p1.depth_velocity > 50.0, "diving off the corner heads into the ring (depth speed %.0f)" % p1.depth_velocity)
 	await wait(80)
+	await place(Vector2(ring.rope_right() - 50.0, 470), ring.rope_front() - 18.0, Vector2(400, 470), 0.0)
+	await hold("p1_right", 8)
+	check(p1.state != Wrestler.State.CLIMBING, "brushing the corner doesn't climb it")
+	await wait(30)  # (Not a double tap: that would be a run.)
+	await hold("p1_right", int(Wrestler.CLIMB_PUSH_TIME * 60.0) + 4)
+	check(p1.state == Wrestler.State.CLIMBING and p1.ladder.kind == Item.Kind.TURNBUCKLE,
+			"keep walking into the front corner: up the turnbuckle, no jump needed (state %d)" % p1.state)
+	await wait(60)
 	p1.stocks = stocks
 
 	print("DONE, %d failures" % fails)
