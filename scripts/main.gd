@@ -1201,7 +1201,7 @@ func _reset_bag() -> void:
 func _on_percent_changed(percent: float, label: Label) -> void:
 	label.text = "%d%%" % int(percent)
 	# White at 0%, turning red as it climbs, like Smash.
-	label.modulate = Color.WHITE.lerp(Color(1.0, 0.15, 0.1), clampf(percent / 150.0, 0.0, 1.0))
+	label.modulate = Color.WHITE.lerp(Color(1.0, 0.15, 0.1), clampf(percent / 225.0, 0.0, 1.0))
 
 
 func _on_stocks_changed(stocks: int, label: Label) -> void:

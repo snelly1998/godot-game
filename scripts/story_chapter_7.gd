@@ -17,7 +17,7 @@ func cast_list() -> Array[Dictionary]:
 func setup(main: Node) -> void:
 	super(main)
 	silas = cast["silas"]
-	falls_to_win = 2
+	falls_to_win = 1
 
 
 func controls_hint(p1_keys: String) -> String:
@@ -58,7 +58,7 @@ func _intro() -> void:
 	spot.queue_free()
 	snake.hide()
 	await _fade_to(1.0, 0.4)
-	await _title_card("SNAKE EYES", "Pin him or make him tap. Twice.")
+	await _title_card("SNAKE EYES", "Pin him or make him tap.")
 
 
 func _fight_started() -> void:

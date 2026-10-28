@@ -99,14 +99,14 @@ func _ringside() -> void:
 
 	# A big hit into the barricade hurts, but only pins and submissions take stocks.
 	await place(Vector2(640, 470), 0.0, Vector2(690, 470), 0.0)
-	p2.percent = 120.0
+	p2.percent = 180.0
 	var stocks := p2.stocks
 	var crashes := []
 	p2.wall_crash.connect(func(hard: bool): crashes.append(hard))
 	p1._start_move("lariat")
 	await wait(120)
 	check(p2.stocks == stocks and crashes == [true] and p2.walls.has_point(Vector2(p2.global_position.x, p2.depth)),
-			"a lariat at 120%% slams them into the barricade, no stock lost (%s)" % [crashes])
+			"a lariat at 180%% slams them into the barricade, no stock lost (%s)" % [crashes])
 	await wait(90)
 	await place(Vector2(900, 470), 0.0, Vector2(950, 470), 0.0)
 	crashes.clear()

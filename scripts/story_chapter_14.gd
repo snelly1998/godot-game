@@ -27,7 +27,7 @@ func setup(main: Node) -> void:
 	brent = cast["brent"]
 	hayden = cast["hayden"]
 	rex = cast["rex"]
-	falls_to_lose = 2
+	falls_to_lose = 1
 
 
 func controls_hint(p1_keys: String) -> String:

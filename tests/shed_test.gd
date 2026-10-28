@@ -137,13 +137,13 @@ func _run() -> void:
 	check(falls.is_empty() and p2.on_shed_roof(), "at 30%% the roof holds (%s)" % [falls])
 	await wait(120)
 	await place(Vector2(600, main.SHED_TOP), 0.0, Vector2(650, main.SHED_TOP), 0.0)
-	p2.percent = 90.0
+	p2.percent = 140.0
 	await tap("p1_grab"); await wait(8)
 	await tap("p1_heavy")
 	await wait(120)
 	var holes: int = roofs.filter(func(b): return b.broken).size()
 	check(holes == 1 and falls == [[true, true]] and p2.inside_shed() and p2.global_position.y > 400.0,
-			"at 90%%, a DDT puts them through the roof into the ring (%s, y %.0f)" % [falls, p2.global_position.y])
+			"at 140%%, a DDT puts them through the roof into the ring (%s, y %.0f)" % [falls, p2.global_position.y])
 
 	# Jumping off on purpose hurts a little.
 	falls.clear()

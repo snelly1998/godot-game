@@ -17,7 +17,7 @@ func match_type() -> String:
 func setup(main: Node) -> void:
 	super(main)
 	mangler = cast["mangler"]
-	falls_to_win = 2
+	falls_to_win = 1
 
 
 func controls_hint(p1_keys: String) -> String:
@@ -43,7 +43,7 @@ func _intro() -> void:
 	_hide_box()
 	man.hide()
 	await _fade_to(1.0, 0.4)
-	await _title_card("HELL IN A CELL", "Pin him or make him tap. Twice.")
+	await _title_card("HELL IN A CELL", "Pin him or make him tap.")
 
 
 func _outro() -> void:

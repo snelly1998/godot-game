@@ -36,7 +36,7 @@ var rumble_entrants: int = 6   ## Over the Top: how many wrestlers enter in all.
 var rumble_cpu: String = "CPU Normal"  ## ...and how good the extra entrants are.
 ## Tag team: false = P1 & P3 vs P2 & P4, true = P1 & P2 vs P3 & P4.
 var partners_together: bool = false
-var stocks: int = 3
+var stocks: int = 1
 var items: bool = true  ## Chairs, tables and ladders drop into the match.
 var entrances: bool = true  ## Ring entrances before the match (scripts/entrance.gd).
 ## Character select sets this as it starts a match, so the entrances play

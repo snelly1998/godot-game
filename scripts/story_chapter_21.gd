@@ -50,7 +50,7 @@ func setup(main: Node) -> void:
 	super(main)
 	mcmann = cast["mcmann"]
 	guards = [cast["guard_a"], cast["guard_b"]]
-	falls_to_lose = 2
+	falls_to_lose = 1
 
 
 func controls_hint(p1_keys: String) -> String:
