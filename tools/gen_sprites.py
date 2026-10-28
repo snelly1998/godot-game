@@ -319,6 +319,9 @@ POSES += [
                     prop="guitar_broken")),
 ]
 
+def cuff(img, el, ha, col):  # A band of wrist tape three quarters of the way down the forearm.
+    disc(img, el[0] + (ha[0] - el[0]) * 0.75, el[1] + (ha[1] - el[1]) * 0.75, 2.2, col)
+
 def draw(pose, trunks, boots, mask, look=None):
     look = look or {}
     skin, skin_d = look.get("skin", SKIN), look.get("skin_d", SKIN_D)
@@ -334,6 +337,8 @@ def draw(pose, trunks, boots, mask, look=None):
         seg(img, p["bsh"], p["bel"], 4, tuple(int(c * 0.78) for c in look["jacket"][:3]) + (255,))
         seg(img, p["bel"], ((p["bel"][0] * 2 + p["bha"][0]) / 3, (p["bel"][1] * 2 + p["bha"][1]) / 3), 4,
             tuple(int(c * 0.78) for c in look["jacket"][:3]) + (255,))
+    if look.get("cuffs"):  # The back wrist's tape goes on now, so the torso and front arm cover it.
+        cuff(img, p["bel"], p["bha"], tuple(int(c * 0.78) for c in look["cuffs"][:3]) + (255,))
     if look.get("pants"):
         seg(img, p["bhip"], p["bkn"], 5, tuple(int(c * 0.75) for c in trunks[:3]) + (255,))
         seg(img, p["bkn"], ((p["bkn"][0]+p["bft"][0])/2, (p["bkn"][1]+p["bft"][1])/2), 5, tuple(int(c * 0.75) for c in trunks[:3]) + (255,))
@@ -455,8 +460,7 @@ def draw(pose, trunks, boots, mask, look=None):
         disc(img, h[0] + 1, h[1], 2.8, look["sock"])
         img.putpixel((int(h[0] + 2), int(h[1] - 1)), OUTLINE)
     if look.get("cuffs"):  # Fringed arm bands / wrist tape.
-        for a, b in ((p["fel"], p["fha"]), (p["bel"], p["bha"])):
-            disc(img, a[0] + (b[0] - a[0]) * 0.75, a[1] + (b[1] - a[1]) * 0.75, 2.2, look["cuffs"])
+        cuff(img, p["fel"], p["fha"], look["cuffs"])
     return outline(img)
 
 LOOKS = {}  # Every sheet's colors and look, saved to looks.json for the in-game wrestler maker.
