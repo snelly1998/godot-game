@@ -37,6 +37,7 @@ signal slammed(strength: float)  ## Hit the canvas: dust, rope rattle, camera sh
 ## A strike connected with us at `contact` (2D, global): the hit flash goes
 ## there. `power` is about the damage; `dir` is which way it was going.
 signal struck(contact: Vector2, power: float, dir: int, blocked: bool)
+signal move_landed(move_name: String, damage: float)  ## We hit someone with this (the match rating counts them).
 signal high_flying(bonus: float)  ## Landed a dive from way up high (main.gd cheers).
 signal table_broken  ## Went through a table.
 signal prop_broken(block: StageBlock)  ## Went through an announce table (or a crate backstage).
@@ -2581,6 +2582,8 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 	percent_changed.emit(percent)
 	got_hit.emit(damage)
 	struck.emit(_contact_point(attacker), damage, attacker.facing if attacker != self else facing, false)
+	if attacker != self:
+		attacker.move_landed.emit(attacker.current_throw if is_throw else attacker.current_move, damage)
 	set_meter(meter + damage * METER_PER_DAMAGE_TAKEN)
 	if attacker != self:
 		attacker.set_meter(attacker.meter + damage * METER_PER_DAMAGE_DEALT)
@@ -2657,6 +2660,7 @@ func get_slammed(throw: Dictionary, attacker: Wrestler) -> void:
 	percent += damage
 	percent_changed.emit(percent)
 	got_hit.emit(damage)
+	attacker.move_landed.emit(attacker.current_throw, damage)
 	_holder = null
 	_flash_left = 0.12
 	_hitlag_left = HITLAG * 2.0

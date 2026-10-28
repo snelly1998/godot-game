@@ -74,6 +74,8 @@ const SHED_DOOR_X := 1000.0
 var pause_menu: PauseMenu  ## Esc / Start: move list, hitboxes, training weapons.
 var story: StoryMode = null  ## Story mode: the chapter being played (scripts/story.gd).
 var entrance: Entrance = null  ## The ring entrances, while they're on (scripts/entrance.gd).
+var rating: MatchRating = null  ## The match's star rating (none in Training).
+const GOAL_SECONDS := 8.0  ## How long a match's "how to win" line stays up after the bell.
 
 
 func _ready() -> void:
@@ -142,6 +144,11 @@ func _ready() -> void:
 	var match_audio := MatchAudio.new()
 	match_audio.setup(wrestlers, ring, _training)  # The same array, so Over the Top entrants are heard too.
 	add_child(match_audio)
+	if not _training:
+		# The star rating in the top-right corner (scripts/match_rating.gd).
+		rating = MatchRating.new()
+		rating.setup(self)
+		$HUD.add_child(rating)
 
 	_update_controls_label()
 	apply_hitbox_setting()
@@ -675,8 +682,10 @@ func _on_bag_hit(damage: float) -> void:
 	_update_training_info()
 
 
-## The button reminder along the bottom. Training spells out every move,
-## with the player's own buttons (controller ones if a pad is plugged in).
+## Training spells out every move along the bottom, with the player's own
+## buttons (controller ones if a pad is plugged in). Matches don't show
+## controls (the pause menu's move list has them); a match with a special way
+## to win gets one line saying how, which fades once the fight's going.
 func _update_controls_label() -> void:
 	var gs := get_node_or_null("/root/GameSettings")
 	var label: Label = $HUD/Controls
@@ -696,32 +705,36 @@ func _update_controls_label() -> void:
 				"Holding a chair: Strike swings it, Heavy throws it") % [
 				b.call("attack"), b.call("heavy"), b.call("jump"), b.call("shield"), b.call("grab"), b.call("finisher")]
 		return
-	var parts: Array[String] = []
-	for slot in 2:
-		var names: Array[String] = []
-		for c in ["jump", "attack", "heavy", "grab", "shield", "finisher"]:
-			names.append("%s %s" % [gs.CONTROLS[c], gs.key_names(slot, c)])
-		parts.append("P%d: %s" % [slot + 1, ", ".join(names)])
-	var pad_names: Array[String] = []
-	for c in ["jump", "attack", "heavy", "grab", "shield", "finisher"]:
-		pad_names.append("%s %s" % [gs.CONTROLS[c], gs.pad_names(0, c)])
-	parts.append("Pad: " + ", ".join(pad_names))
-	label.text = "     ".join(parts) + "     Up/Down: walk around the ring     Esc: pause, move list"
+	var goal := ""
 	if story:
-		label.text = story.controls_hint(parts[0])
-		return
-	if match_type == "cage" or match_type == "backstage":
-		label.offset_top = 640.0  # Room for one more line.
-	if match_type == "shed":
-		label.offset_top = 640.0
-		label.text += "\nHELL IN A CELL: walk into the door (front right) to get out. Outside, jump at the wall to climb it, " + \
+		goal = story.controls_hint("").replace("Esc: pause, move list", "").strip_edges()
+	elif match_type == "shed":
+		goal = "HELL IN A CELL: walk into the door (front right) to get out. Outside, jump at the wall to climb it, " + \
 				"keep pushing to get on the roof. Beat them up enough and slam them through it."
-	if match_type == "cage":
-		label.text += "\nSTEEL CAGE: jump at a wall to climb it, keep pushing (or Up) to go over the top, " + \
+	elif match_type == "cage":
+		goal = "STEEL CAGE: jump at a wall to climb it, keep pushing (or Up) to go over the top, " + \
 				"or hold Right + Grab at the door. Grab someone climbing above you to drag them down."
 	elif match_type == "backstage":
-		label.text += "\nBACKSTAGE: Grab picks up a weapon, Strike swings it, Heavy throws it (the extinguisher sprays). " + \
+		goal = "BACKSTAGE: Grab picks up a weapon, Strike swings it, Heavy throws it (the extinguisher sprays). " + \
 				"Slam them through the crates!"
+	label.text = goal
+	label.visible = goal != ""
+	if goal != "":
+		label.offset_top = 676.0
+		label.add_theme_font_size_override("font_size", 15)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_fade_goal(label)
+
+
+## The match's goal stays up for a few seconds after the bell, then goes.
+func _fade_goal(label: Label) -> void:
+	while not _started and is_inside_tree():
+		await get_tree().create_timer(0.25, false).timeout
+	await get_tree().create_timer(GOAL_SECONDS, false).timeout
+	var tween := create_tween()
+	tween.tween_property(label, "modulate:a", 0.0, 0.6)
+	await tween.finished
+	label.hide()
 
 
 # --- Meter, signatures and finishers ---
