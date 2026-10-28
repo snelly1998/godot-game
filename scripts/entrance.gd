@@ -1,8 +1,11 @@
 class_name Entrance
 extends Node
 ## Ring entrances before a match: the house lights go down, the music hits,
-## and each wrestler walks out from the back, climbs in and plays to the
-## crowd while the pyro goes off and their name comes up on screen.
+## and each wrestler walks out of the tunnel, down the runway through the
+## crowd, in through the gate in the barricade, up the ring steps (or up onto
+## the apron) and in, and plays to the crowd while the pyro goes off and their
+## name comes up on screen. A cage, or Hell in a Cell, waits up in the rafters
+## and comes down once they're all in.
 ##
 ## main.gd adds one of these and awaits run() before the 3-2-1 (only when
 ## the match was started from character select, so a rematch or a test
@@ -77,8 +80,6 @@ const BUILTIN := {
 
 const WALK_CYCLE_TIME := 0.9      ## Seconds per walk cycle (8 frames)...
 const RUN_CYCLE_TIME := 0.5       ## ...and run cycle (6 frames).
-const CURTAIN_X := 590.0          ## The way in from the back: this far left/right of the ring's middle...
-const CURTAIN_DEPTH := -420.0     ## ...in the back corner.
 
 var main: Node                    ## main.gd.
 var skipped_all := false
@@ -96,7 +97,7 @@ var _bar: ColorRect
 var _hint: Label
 var _flash: ColorRect
 var _flames: Array[CPUParticles3D] = []
-var _curtains: Array[Node3D] = []
+var _screen_color := Color.BLACK  ## The screen over the tunnel, before we lit it up.
 var _house := 1.0                 ## The arena's house lights before we started.
 var _following: Wrestler = null   ## The camera keeps this one in shot.
 
@@ -133,6 +134,10 @@ func _ready() -> void:
 	_house = _arena.house_lights
 	_build_ui()
 	_build_set()
+	_arena.hoist(true)  # Any cage goes up out of the way...
+	_arena.open_gate(true, 0.0)
+	if _arena.tunnel_screen:
+		_screen_color = _arena.tunnel_screen.emission
 
 
 ## Bring everyone out, one at a time. Awaits until they're all in the ring.
@@ -182,8 +187,9 @@ func _finish() -> void:
 		if c is WrestlerView:
 			(c as WrestlerView).tag.visible = true
 	_ui.queue_free()
-	for c in _curtains:
-		c.queue_free()
+	_arena.hoist(false, 1.5)  # ...and comes back down for the bell.
+	_arena.open_gate(false)
+	_light_screen(_screen_color, 1.0)
 	queue_free()
 
 
@@ -216,18 +222,30 @@ func _bring_out(w: Wrestler, i: int, r: Dictionary) -> void:
 	var info := Roster.info(id) if id != "" and Roster.has(id) else {"name": w.tag, "bio": ""}
 	var to_apron: bool = r["state"] == Wrestler.State.APRON
 
-	# Where they walk: out from the back, round to the ring, in, and to their spot.
+	# Where they walk: out of the tunnel, down the runway to the gate, then
+	# round to the ring. The one coming in on the left goes up the steps in
+	# the back left corner; the other hops up onto the back apron on the right.
 	var mid_x := _ring.global_position.x
 	var half := _ring.width / 2.0
-	var start := Vector3(mid_x + side * CURTAIN_X, _floor_y, CURTAIN_DEPTH)
-	var spot_depth := clampf(r["depth"], -_ring.depth / 2.0 + 40.0, _ring.depth / 2.0 - 40.0)
-	# Down the side, by the barricade (round the announce table), then over to the ring.
-	var aisle := Vector3(mid_x + side * (CURTAIN_X - 15.0), _floor_y, clampf(spot_depth + 60.0, -20.0, 250.0))
-	var ringside := Vector3(mid_x + side * (half + 36.0), _floor_y, spot_depth)
-	var apron := Vector3(mid_x + side * (half + 4.0), _ring.global_position.y, spot_depth)
-	var inside := Vector3(mid_x + side * (half - 60.0), _ring.global_position.y, spot_depth)
+	var back := -_ring.depth / 2.0
+	var deck_y := _floor_y - Arena.RUNWAY_HEIGHT
+	var gate_depth: float = _arena.gate_depth()
+	var start := Vector3(mid_x, deck_y, Arena.TUNNEL_DEPTH + 20.0)
+	var ramp := Vector3(mid_x, deck_y, gate_depth - Arena.RAMP_LENGTH)
+	var gate := Vector3(mid_x, _floor_y, gate_depth + 40.0)
+	var spot_depth := clampf(r["depth"], back + 40.0, -back - 40.0)
+	var steps := _steps_x(side)
+	var corner_x: float = steps if not is_nan(steps) else mid_x + side * (half - 80.0)
+	var ringside := Vector3(corner_x, _floor_y, back - 40.0)
+	if not is_nan(steps):
+		ringside.z = back - 3.0 * main.STEP_TREAD - 20.0  # The foot of the steps.
+	var apron := Vector3(corner_x, _ring.global_position.y, back - 4.0)
+	var inside := Vector3(corner_x, _ring.global_position.y, back + 60.0)
 	var spot := Vector3(r["pos"].x, _ring.global_position.y, r["depth"])
-	_place(w, start, -int(side))
+	if to_apron:  # Tag partners: round to their own corner of the ring.
+		ringside = Vector3(mid_x + side * (half + 36.0), _floor_y, spot_depth)
+	_place(w, start, int(side))
+	_light_screen(pyro, 2.5)
 
 	# Lights down, music up, name on screen.
 	_arena.spotlight_on(Arena.to_3d(Vector2(start.x, start.y), start.z), 1.0)
@@ -253,21 +271,31 @@ func _bring_out(w: Wrestler, i: int, r: Dictionary) -> void:
 		await _wait(0.5)
 	await _wait(0.4)
 
-	# Out from the back and down to the ring.
+	# Out of the tunnel, down the runway, through the gate and over to the ring.
 	var speed: float = style["walk"]
-	await _walk(w, start, aisle, speed, style)
-	await _walk(w, aisle, ringside, speed, style)
+	await _walk(w, start, ramp, speed, style)
+	await _walk(w, ramp, Vector3(mid_x, _floor_y, gate_depth), speed, style)  # Down the slope.
+	await _walk(w, Vector3(mid_x, _floor_y, gate_depth), gate, speed, style)
+	_follow(w, 6.0, false, 0.62)  # Up high, to see over the ring to the back of it.
+	await _walk(w, gate, ringside, speed, style)
 	if to_apron:
 		_card_out()
 		return
 	if style.get("flip"):
 		await _arc(w, ringside, inside, 150.0, 0.7, ["crouch", "tuck", "fall"], -side)
-	elif style.get("stomp"):
-		await _arc(w, ringside, apron, 30.0, 0.35, ["crouch", "rise", "crouch"])
-		await _arc(w, apron, inside, 40.0, 0.4, ["stomp", "stomp", "idle"])  # Just steps over.
 	else:
-		await _arc(w, ringside, apron, 30.0, 0.35, ["crouch", "rise", "crouch"])
-		await _arc(w, apron, inside, 70.0, 0.45, ["rise", "apex", "crouch"])
+		var from := ringside
+		if not is_nan(steps):  # Up the steps, one tread at a time.
+			for k in range(2, -1, -1):
+				var tread := Vector3(corner_x, _floor_y - _ring.thickness / 4.0 * (3 - k),
+						back - main.STEP_TREAD * (k + 0.5))
+				await _arc(w, from, tread, 12.0, 0.22 if not style.get("stomp") else 0.3, ["walk_1", "walk_5"])
+				from = tread
+		await _arc(w, from, apron, 30.0 if is_nan(steps) else 15.0, 0.35 if is_nan(steps) else 0.25, ["crouch", "rise", "crouch"])
+		if style.get("stomp"):
+			await _arc(w, apron, inside, 40.0, 0.4, ["stomp", "stomp", "idle"])  # Just steps over.
+		else:
+			await _arc(w, apron, inside, 70.0, 0.45, ["rise", "apex", "crouch"])
 	if _skip:
 		_card_out()
 		return
@@ -399,8 +427,8 @@ func _keep_spotlight(w: Wrestler) -> void:
 	_arena._flash_left = maxf(_arena._flash_left, 0.3)
 
 
-func _follow(w: Wrestler, distance: float, cut: bool) -> void:
-	var shot := {"focus": _at(w) + Vector3(0, 0.3, 0), "distance": distance, "tilt": 0.28, "speed": 3.0}
+func _follow(w: Wrestler, distance: float, cut: bool, tilt := 0.28) -> void:
+	var shot := {"focus": _at(w) + Vector3(0, 0.3, 0), "distance": distance, "tilt": tilt, "speed": 3.0}
 	if cut:
 		shot["cut"] = true
 	_arena.camera.shot = shot
@@ -423,6 +451,25 @@ func _wait(seconds: float) -> void:
 		left -= get_process_delta_time()
 
 
+## Where the ring steps on `side` (-1 left) of the back of the ring are (their
+## x), or NAN when there are none there. See main._add_ring_steps().
+func _steps_x(side: float) -> float:
+	for block in main.props:
+		if block.kind == "steps" and block.depth_center < 0.0 \
+				and signf(block.global_position.x - _ring.global_position.x) == side:
+			return block.global_position.x
+	return NAN
+
+
+## The big screen over the tunnel, in their color.
+func _light_screen(color: Color, energy: float) -> void:
+	var m: StandardMaterial3D = _arena.tunnel_screen
+	if m:
+		m.emission = color
+		m.emission_energy_multiplier = energy
+		m.albedo_color = color.darkened(0.5)
+
+
 func _pyro_color(name: String) -> Color:
 	var c: Array = PYRO_COLORS.get(name, PYRO_COLORS["Fire"])
 	return Color8(c[0], c[1], c[2])
@@ -438,24 +485,13 @@ func _tint_flame(f: CPUParticles3D, c: Color) -> void:
 
 # ------------------------------------------------------------ the set and the screen
 
-## A jet of fire on every ring post, and a curtain at each way in.
+## A jet of fire on every ring post.
 func _build_set() -> void:
 	if _ring:
 		var top := _ring.global_position.y - 120.0
 		for x in [_ring.rope_left(), _ring.rope_right()]:
 			for z in [_ring.rope_back(), _ring.rope_front()]:
 				_flames.append(StorySets.flame(_arena, Arena.to_3d(Vector2(x, top), z)))
-	var mid_x := _ring.global_position.x if _ring else 640.0
-	for side in [-1.0, 1.0]:
-		var root := Node3D.new()
-		root.position = Arena.to_3d(Vector2(mid_x + side * (CURTAIN_X + 25.0), _floor_y), CURTAIN_DEPTH - 30.0)
-		_arena.add_child(root)
-		_curtains.append(root)
-		# A black curtain in a lit frame, like the way out to the ring.
-		StorySets.box(root, Vector3(0.12, 2.6, 1.6), Vector3(0, 1.3, 0), Color(0.05, 0.05, 0.07))
-		StorySets.box(root, Vector3(0.18, 0.14, 1.8), Vector3(0, 2.65, 0), Color(0.9, 0.8, 0.5), 2.0)
-		for z in [-0.85, 0.85]:
-			StorySets.box(root, Vector3(0.18, 2.7, 0.1), Vector3(0, 1.35, z), Color(0.9, 0.8, 0.5), 2.0)
 
 
 func _build_ui() -> void:
