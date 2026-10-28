@@ -796,6 +796,7 @@ func _connect_finisher(w: Wrestler, i: int) -> void:
 		arena.spotlight_on(Arena.to_3d(w.global_position, w.depth), 99.0)
 		_play_cinematic(move_name, float(Finishers.TIMELINES[w.finisher]["duration"])))
 	w.finisher_call.connect(_callout)
+	w.finisher_missed.connect(func(): _show_message("MISSED!", 0.6))
 	w.finisher_beat.connect(func(power: float):
 		arena.camera.add_shake(power * 0.03)
 		arena.camera.punch(0.35)

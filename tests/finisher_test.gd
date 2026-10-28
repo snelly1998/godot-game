@@ -64,22 +64,42 @@ func _run() -> void:
 	check(landed[0] == "HURRICANE BOOT" and p1.finisher_ready(), "landing it readies the finisher")
 	await wait(60)
 
-	# Out of range: nothing. Close: the finisher plays, and it beats a shield.
+	# It's banked: no timer runs it out.
+	await wait(400)
+	check(p1.finisher_ready(), "the finisher stays banked until you use it")
+
+	# Out of reach: the strike whiffs and the finisher is gone.
 	await place(Vector2(400, 470), Vector2(800, 470))
-	p1._finisher_ready_left = 5.0
+	p1.has_finisher = true
+	var missed := [false]
+	p1.finisher_missed.connect(func(): missed[0] = true)
 	await tap("p1_finisher"); await wait(2)
-	check(p1.state == Wrestler.State.NORMAL and p1.finisher_ready(), "too far away: nothing happens, still ready")
+	check(p1.state == Wrestler.State.ATTACK and p1.current_move == "finisher_strike", "the finisher button throws the finisher strike")
+	await wait(40)
+	check(missed[0] and p1.state != Wrestler.State.FINISHER and not p1.finisher_ready(), "too far away: it whiffs and the finisher is spent")
+
+	# Into a shield: blocked, spent.
 	await place(Vector2(600, 470), Vector2(670, 470))
-	p1._finisher_ready_left = 5.0
+	p1.has_finisher = true
+	missed[0] = false
 	Input.action_press("p2_shield"); await wait(4)
 	check(p2.state == Wrestler.State.SHIELD, "P2 shields")
+	await tap("p1_finisher"); await wait(30)
+	Input.action_release("p2_shield")
+	check(missed[0] and p2.state != Wrestler.State.FINISHED and not p1.finisher_ready(), "a shield blocks it, and the finisher is spent")
+	await wait(60)
+
+	# In reach and it connects: the show.
+	await place(Vector2(600, 470), Vector2(670, 470))
+	p1.has_finisher = true
 	var started := [""]
 	var impact := [false]
 	p1.finisher_started.connect(func(n): started[0] = n)
 	p1.finisher_impact.connect(func(_n): impact[0] = true)
-	await tap("p1_finisher"); await wait(2)
-	Input.action_release("p2_shield")
-	check(p1.state == Wrestler.State.FINISHER and p2.state == Wrestler.State.FINISHED, "finisher goes straight through the shield")
+	await tap("p1_finisher")
+	var w8 := 0
+	while p1.state != Wrestler.State.FINISHER and w8 < 30: await wait(1); w8 += 1
+	check(p1.state == Wrestler.State.FINISHER and p2.state == Wrestler.State.FINISHED, "the strike connects and the finisher starts")
 	check(started[0] == "HURRICANE LEG DROP", "it's the Hurricane Leg Drop (%s)" % started[0])
 	await tap("p2_attack"); await tap("p2_jump")
 	check(p2.state == Wrestler.State.FINISHED, "can't escape it")
@@ -100,8 +120,10 @@ func _run() -> void:
 			await place(Vector2(side[0], 470), Vector2(side[1], 470))
 			p1.facing = side[2]
 			p1.finisher = id
-			p1._finisher_ready_left = 5.0
-			await tap("p1_finisher"); await wait(2)
+			p1.has_finisher = true
+			await tap("p1_finisher")
+			var m := 0
+			while p1.state != Wrestler.State.FINISHER and m < 30: await wait(1); m += 1
 			var ok: bool = p1.state == Wrestler.State.FINISHER
 			var lo := 2000.0
 			var hi := -2000.0
@@ -119,18 +141,19 @@ func _run() -> void:
 					"%s ends with both back inside the ropes" % id)
 			await wait(220)
 
-	# The window runs out.
-	await place(Vector2(600, 470), Vector2(800, 470))
-	p1._finisher_ready_left = 0.5
-	await wait(40)
-	check(not p1.finisher_ready(), "the finisher window runs out")
+	# Losing a stock loses a banked finisher.
+	p1.infinite_stocks = true
+	p1.has_finisher = true
+	p1._lose_stock()
+	check(not p1.finisher_ready(), "losing a stock loses the banked finisher")
+	await wait(200)
 
 	# A CPU uses its finisher.
 	await place(Vector2(600, 470), Vector2(680, 470))
 	p2.brain = CpuBrain.new("hard")
-	p2._finisher_ready_left = 5.0
+	p2.has_finisher = true
 	var cpu_did := false
-	for i in 60:
+	for i in 120:
 		await wait(1)
 		if p2.state == Wrestler.State.FINISHER: cpu_did = true
 	check(cpu_did, "a CPU with its finisher ready uses it")

@@ -13,7 +13,8 @@ extends RefCounted
 ## Keys: [time, offset, pose, spin, flip, depth].
 ##
 ## "impact" is the moment it lands: the damage, the big camera shake and the
-## crowd pop. "damage" is how much it does (it can't be blocked).
+## crowd pop. "damage" is how much it does. (It only starts if the finisher
+## strike connects, see Wrestler.FINISHER_STRIKE; after that it can't be escaped.)
 ## "beats" are things along the way, [time, power, kind]: a strike on the
 ## "victim" (the default) or the "attacker" (a flash and a camera jolt, no
 ## damage), a "slam" into the canvas, or the "ropes" rattling.

@@ -205,8 +205,9 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 		return
 
 	# Finisher ready and they're close: do it.
-	if me.finisher_ready() and absf(dx) < Wrestler.FINISHER_RANGE - 10.0 and absf(dz) < Wrestler.HIT_DEPTH \
-			and me.is_on_floor() and _cooldown <= 0:
+	# (It has to connect, so wait until they're in reach, in front, and not lying down.)
+	if me.finisher_ready() and absf(dx) < Wrestler.FINISHER_RANGE - 10.0 and absf(dz) < Wrestler.HIT_DEPTH * 0.7 \
+			and signf(dx) == me.facing and not foe.is_lying() and me.is_on_floor() and _cooldown <= 0:
 		_tap("finisher")
 		_cooldown = 10
 		return

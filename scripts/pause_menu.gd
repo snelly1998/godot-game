@@ -79,7 +79,7 @@ const MOVE_LIST := [
 	]],
 	["METER", [
 		["Signature", "Full meter: {heavy}", "signature", "", "Your signature move. Land it to unlock your finisher."],
-		["Finisher", "After the signature, next to them: {finisher}", "finisher", "", "Unblockable. Works on anyone close enough, even lying down."],
+		["Finisher", "After the signature, next to them: {finisher}", "finisher", "", "Landing your signature earns it. A quick strike that has to connect: miss it or hit a shield and it's gone."],
 	]],
 ]
 
@@ -504,7 +504,7 @@ func _stats(e: Array, w: Wrestler) -> String:
 					f.call(float(t.get("recovery", Wrestler.THROW_RECOVERY)))]
 		"finisher":
 			var fin: Dictionary = Finishers.TIMELINES[w.finisher]
-			return "Damage %d%%     Unblockable     Range %d" % [roundi(float(fin["damage"]) * w.power), Wrestler.FINISHER_RANGE]
+			return "Damage %d%%     Has to connect (blockable)     Reach %d" % [roundi(float(fin["damage"]) * w.power), Wrestler.FINISHER_RANGE]
 		"pin":
 			return "Range %d     They need %d+ presses to kick out (more at high %%)" % [Wrestler.PIN_RANGE, Wrestler.PIN_ESCAPE]
 		"submission":
@@ -792,10 +792,14 @@ class MovePreview extends Control:
 				faces = -faces
 			var frame: int = WrestlerView.Frame.get(String(k[1]).to_upper(), WrestlerView.Frame.IDLE)
 			_draw_sprite(pair[1], k[0], frame, faces, Color.WHITE, float(k[2]) * TAU)
-		# How close they have to be to start it.
-		_draw_box(Rect2(-Wrestler.FINISHER_RANGE, -6, Wrestler.FINISHER_RANGE * 2.0, 6), Color(RANGE, 0.5), true)
+		# The finisher strike that has to connect to start it.
+		var strike: Dictionary = Wrestler.FINISHER_STRIKE
+		var off: Vector2 = strike["hitbox_offset"]
+		var size: Vector2 = strike["hitbox_size"]
+		if t < 0.4:
+			_draw_box(Rect2(off - size / 2.0, size), Color(RANGE, 0.5), true)
 		if absf(t - float(fin["impact"])) < 0.12:
-			_draw_text("UNBLOCKABLE!", _to_screen(Vector2(100, -200)), 26, Color(1, 0.9, 0.3))
+			_draw_text("IMPACT!", _to_screen(Vector2(100, -200)), 26, Color(1, 0.9, 0.3))
 
 	func _draw_hold() -> void:
 		var target := Vector2(70, 0)

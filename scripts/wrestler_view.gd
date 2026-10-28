@@ -49,6 +49,7 @@ const MOVE_FRAMES := {
 	"big_boot": Frame.BIG_BOOT, "headbutt": Frame.HEADBUTT, "leg_sweep": Frame.LEG_SWEEP,
 	"stomp": Frame.STOMP, "leg_drop": Frame.LEG_DROP, "chair_shot": Frame.CHAIR_SWING,
 	"signature_boot": Frame.BIG_BOOT, "signature_elbow": Frame.JAB, "signature_rocket": Frame.KICK,
+	"finisher_strike": Frame.LARIAT,
 	"signature_spear": Frame.RUN, "signature_knockout": Frame.JAB, "signature_shin": Frame.BIG_BOOT,
 	"signature_clothesline": Frame.LARIAT, "signature_press": Frame.SPLASH, "signature_old_school": Frame.CHAIR_FOLLOW,
 	"signature_chop": Frame.LARIAT, "signature_giant_headbutt": Frame.HEADBUTT, "signature_running_knee": Frame.KNEE,
@@ -59,7 +60,7 @@ const MOVE_FRAMES := {
 ## The pose held during each move's startup, before it can hit.
 const WINDUP_FRAMES := {
 	"jab": Frame.JAB_WIND, "flying_elbow": Frame.JAB_WIND,
-	"lariat": Frame.LARIAT_WIND, "running_lariat": Frame.LARIAT_WIND,
+	"lariat": Frame.LARIAT_WIND, "running_lariat": Frame.LARIAT_WIND, "finisher_strike": Frame.LARIAT_WIND,
 	"uppercut": Frame.UPPERCUT_WIND, "big_boot": Frame.BOOT_WIND, "headbutt": Frame.HEADBUTT_WIND,
 	"leg_sweep": Frame.SWEEP_WIND, "spear": Frame.SPEAR_WIND, "running_spear": Frame.SPEAR_WIND,
 	"stomp": Frame.STOMP_WIND, "grab": Frame.GRAB_WIND, "elbow_drop": Frame.ELBOW_WIND,
@@ -84,7 +85,7 @@ const GHOST_EVERY := 0.035             ## Seconds between afterimages.
 const GHOST_LIFE := 0.22
 ## Moves fast enough to leave afterimages behind.
 const BLUR_MOVES := ["running_lariat", "spear", "running_spear", "dropkick", "flying_elbow",
-		"signature_spear", "signature_rocket", "signature_elbow", "signature_press", "signature_old_school", "signature_running_knee", "signature_shoulder",
+		"finisher_strike", "signature_spear", "signature_rocket", "signature_elbow", "signature_press", "signature_old_school", "signature_running_knee", "signature_shoulder",
 		"signature_superman", "rising_knee", "leg_drop", "elbow_drop"]
 
 var wrestler: Wrestler                ## Set by arena.gd.
