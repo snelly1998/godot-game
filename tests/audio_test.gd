@@ -94,7 +94,10 @@ func _run() -> void:
 		if p.playing: playing += 1
 	check(playing == 1, "the same sound twice in one frame only plays once")
 
-	# --- Announcer ---
+	# --- Announcer (off for now; switched on here to test it) ---
+	audio.announce("three")
+	check(not audio._voice.playing, "the announcer is off by default")
+	audio.announcer_on = true
 	audio.announce("three")
 	audio.announce("two")
 	audio.announce("one")
@@ -166,6 +169,7 @@ func _run() -> void:
 	await seconds(2.4)
 	check(ma._game_over and audio._voice.stream in [load("res://audio/voice/game.ogg"), load("res://audio/voice/winner.ogg")],
 			"a 3-count gets the winner announcement")
+	audio.announcer_on = false
 	main.queue_free()
 	await wait(2)
 

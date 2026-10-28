@@ -29,6 +29,7 @@ const MAX_VARIANTS := 6
 const SFX_VOICES := 20               ## How many effects can play at once.
 const SAME_SOUND_GAP := 0.045        ## Seconds before the same effect can play again.
 const DUCK_DB := -7.0                ## Music and crowd dip this much under the announcer.
+var announcer_on := false            ## The announcer is switched off for now (Jared, 2026-10-28). True brings him back.
 
 ## How excited the crowd is, 0..1. Set it every frame (MatchAudio does); the
 ## crowd eases toward it. ~0.3 = cheering, ~0.85+ = clapping and stomping in time.
@@ -144,7 +145,7 @@ func play(sound: String, where = null, volume_db: float = 0.0, pitch: float = 1.
 ## line waits its turn, and anything beyond one waiting line is dropped, so
 ## the announcer never falls behind the action.
 func announce(line: String, priority: int = 0) -> void:
-	if line == "":
+	if line == "" or not announcer_on:
 		return  # Nothing to say (a made-up wrestler's name, say).
 	var stream := _pick(VOICE_DIR, line, ".ogg")
 	if stream == null or muted:
@@ -163,6 +164,8 @@ func announce(line: String, priority: int = 0) -> void:
 ## Interrupts whatever is being said. `gap` is the pause between lines.
 func announce_sequence(lines: Array, gap: float = 0.25) -> void:
 	_voice_queue.clear()
+	if not announcer_on:
+		return
 	for line in lines:
 		var s := _pick(VOICE_DIR, line, ".ogg")
 		if s:
