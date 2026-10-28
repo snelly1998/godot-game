@@ -2,7 +2,7 @@ class_name SpriteMaker
 extends RefCounted
 ## Draws a wrestler's sprite sheet in the game, from a look (colors, hair,
 ## mask, outfit...). Create a Wrestler uses it, so a made-up wrestler gets a
-## full 159-frame sheet like the built-in ones.
+## full 164-frame sheet like the built-in ones.
 ##
 ## This is the same drawing code as tools/gen_sprites.py, line for line, and
 ## the poses come from the file it writes (art/poses.json). The built-in
@@ -17,8 +17,10 @@ extends RefCounted
 ##                   ("top", "sides", "long", "pompadour", "none"), hair_color,
 ##                   torso (width, 9-15), beard, mustache, glasses, hat, hat_band,
 ##                   mask_trim, cuffs, jacket, tie, pants (true), eyebrow (true),
+##                   tattoos (sleeves of ink), chest_tattoo,
 ##                   and props shown in some finishers: cans, snake, snake_mark,
-##                   sock, guitar.
+##                   sock, guitar, worms, sledge. paint (face paint), eye_paint.
+##                   And belt: a Titles belt worn round the waist.
 
 const POSES_FILE := "res://art/poses.json"
 const LOOKS_FILE := "res://art/looks.json"
@@ -127,6 +129,16 @@ static func _third(a: Vector2, b: Vector2) -> Vector2:
 	return Vector2((a.x * 2 + b.x) / 3, (a.y * 2 + b.y) / 3)
 
 
+## Tattoo ink: a few marks down a limb or the chest.
+static func _ink(img: Image, a: Vector2, b: Vector2, col: Color, ks: Array = [0.25, 0.55, 0.85]) -> void:
+	for k in ks:
+		var x := int(a.x + (b.x - a.x) * k)
+		var y := int(a.y + (b.y - a.y) * k)
+		for yy in [y, y + 1]:
+			if x >= 0 and x < img.get_width() and yy >= 0 and yy < img.get_height() and img.get_pixel(x, yy).a8 > 0:
+				img.set_pixel(x, yy, col)
+
+
 ## A band of wrist tape three quarters of the way down the forearm.
 static func _cuff(img: Image, el: Vector2, ha: Vector2, col: Color) -> void:
 	_disc(img, el.x + (ha.x - el.x) * 0.75, el.y + (ha.y - el.y) * 0.75, 2.2, col)
@@ -138,6 +150,27 @@ static func _mid(a: Vector2, b: Vector2) -> Vector2:
 
 static func _part(a: Vector2, b: Vector2, k: float) -> Vector2:
 	return Vector2(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k)
+
+
+## A title belt round the waist, just above the hips: the strap all the way
+## round, the plate on the front, with the stone in the middle.
+static func _belt(img: Image, neck: Vector2, hip: Vector2, torso: float, k: Dictionary) -> void:
+	var s := img.get_width()
+	var length := maxf(Vector2(neck.x - hip.x, neck.y - hip.y).length(), 1.0)
+	var up := Vector2((neck.x - hip.x) / length, (neck.y - hip.y) / length)
+	var front := Vector2(-up.y, up.x)
+	var half := torso / 2.0
+	for y in s:
+		for x in s:
+			var a := (x - hip.x) * up.x + (y - hip.y) * up.y         # Up the body from the hips.
+			var c := (x - hip.x) * front.x + (y - hip.y) * front.y   # Across it, toward the front.
+			if a >= 1.5 and a <= 6.5 and c >= half - 4.5 and c <= half + 1.0:
+				var rim := a < 2.5 or a > 5.5 or c < half - 3.5
+				var stone := a >= 3.5 and a < 4.5 and c >= half - 2.5 and c < half - 1.0
+				img.set_pixel(x, y, _c(k["gem"]) if stone else (_c(k["plate_d"]) if rim else _c(k["plate"])))
+			elif a >= 2.5 and a <= 5.5 and absf(c) <= half + 0.6:
+				var edge := k.has("trim") and (a < 3.3 or a > 4.7)  # Gold stitching, so a black strap shows on black trunks.
+				img.set_pixel(x, y, _c(k["trim"]) if edge else _c(k["strap"]))
 
 
 static func _draw(p: Dictionary, sheet_look: Dictionary) -> Image:
@@ -169,6 +202,8 @@ static func _draw(p: Dictionary, sheet_look: Dictionary) -> Image:
 	if jacket:  # Sleeves.
 		_seg(img, bsh, bel, 4, _shade(jacket, 0.78))
 		_seg(img, bel, _third(bel, bha), 4, _shade(jacket, 0.78))
+	if look.get("tattoos"):  # Sleeves of ink.
+		_ink(img, bsh, bel, _c(look["tattoos"])); _ink(img, bel, bha, _c(look["tattoos"]), [0.3])
 	if look.get("cuffs"):  # The back wrist's tape goes on now, so the torso and front arm cover it.
 		_cuff(img, bel, bha, _shade(look["cuffs"], 0.78))
 	if look.get("pants"):
@@ -186,10 +221,17 @@ static func _draw(p: Dictionary, sheet_look: Dictionary) -> Image:
 		length = 1.0
 	_seg(img, Vector2(hip.x + (neck.x - hip.x) * 3 / length, hip.y + (neck.y - hip.y) * 3 / length), hip, torso, trunks)
 	_seg(img, bhip, _part(bhip, bkn, 0.3), 5, tr_d)
+	if look.get("chest_tattoo"):  # A big piece down the middle of the chest.
+		var ink := _c(look["chest_tattoo"])
+		_ink(img, neck, hip, ink, [0.08, 0.18, 0.28])
+		_ink(img, neck - Vector2(2, 0), hip - Vector2(2, 0), ink, [0.12])
+		_ink(img, neck + Vector2(2, 0), hip + Vector2(2, 0), ink, [0.12])
 	var leg := trunks if look.get("pants") else skin
 	_seg(img, fhip, fkn, 5, leg); _seg(img, fkn, fft, 5, leg); _seg(img, _mid(fkn, fft), fft, 5, boots)
 	_seg(img, fhip, _part(fhip, fkn, 0.3), 5, trunks)
-	_disc(img, head.x, head.y, 4.6, _c(mask) if mask else skin)
+	if look.get("belt") and Titles.LOOKS.has(look["belt"]):  # A champion: the title round the waist.
+		_belt(img, neck, hip, torso, Titles.LOOKS[look["belt"]])
+	_disc(img, head.x, head.y, 4.6, _c(mask) if mask else (_c(look["paint"]) if look.get("paint") else skin))  # paint: face paint
 	var eye = p.get("eye", [2, -1])
 	var pose_hair: String = p.get("hair", "top")
 	var upright := pose_hair == "top"   # Standing poses: the face looks right, the top of the head is up.
@@ -246,8 +288,12 @@ static func _draw(p: Dictionary, sheet_look: Dictionary) -> Image:
 				cells = top if style == "top" else (back if style == "sides" else top + back)
 			for c in cells:
 				px.call(c.x, c.y, hair_col, not (style in ["sides", "pompadour"]) or c.y > -5)
+		if eye and upright and look.get("eye_paint"):  # Painted around the eye, the eye itself white.
+			for dx in [-1, 0, 1, 2]:
+				for dy in [-1, 0, 1]:
+					px.call(int(eye[0]) + dx, int(eye[1]) + dy, _c(look["eye_paint"]), true)
 		if eye:
-			px.call(int(eye[0]), int(eye[1]), outline_col)
+			px.call(int(eye[0]), int(eye[1]), white if upright and look.get("eye_paint") else outline_col)
 		if upright and eye:
 			var ex: int = int(eye[0]); var ey: int = int(eye[1])
 			if look.get("eyebrow"):  # One eyebrow raised high.
@@ -279,6 +325,8 @@ static func _draw(p: Dictionary, sheet_look: Dictionary) -> Image:
 	if jacket:
 		_seg(img, fsh, fel, 4, _c(jacket))
 		_seg(img, fel, _third(fel, fha), 4, _c(jacket))
+	if look.get("tattoos") and not jacket:
+		_ink(img, fsh, fel, _c(look["tattoos"])); _ink(img, fel, fha, _c(look["tattoos"]), [0.3])
 	var prop = p.get("prop")
 	if prop == "cans" and look.get("cans"):  # A can in each fist.
 		for h in [fha, bha]:
@@ -318,6 +366,24 @@ static func _draw(p: Dictionary, sheet_look: Dictionary) -> Image:
 			_seg(img, fha, Vector2(42, 20), 2, wood)
 			for xy in [Vector2i(43, 15), Vector2i(45, 18), Vector2i(41, 13), Vector2i(46, 22), Vector2i(44, 25), Vector2i(40, 17), Vector2i(47, 16)]:
 				img.set_pixel(xy.x, xy.y, body)
+	if prop == "water":  # A spray of water up into the lights.
+		for xy in [Vector2i(25, 5), Vector2i(27, 3), Vector2i(29, 2), Vector2i(31, 2), Vector2i(33, 3), Vector2i(26, 2),
+				Vector2i(28, 0), Vector2i(30, 0), Vector2i(32, 1), Vector2i(35, 4)]:
+			img.set_pixel(xy.x, xy.y, Color8(180, 220, 255))
+	if prop == "sledge" and look.get("sledge"):  # A sledgehammer, carrying on from the forearm.
+		var d := (fha - fel).length()
+		if d == 0.0:
+			d = 1.0
+		var tip := Vector2(fha.x + (fha.x - fel.x) / d * 10, fha.y + (fha.y - fel.y) / d * 10)
+		_seg(img, fha, tip, 2, Color8(110, 75, 45))
+		_disc(img, tip.x, tip.y, 2.6, _c(look["sledge"]))
+	if prop == "worms" and look.get("worms"):  # Worms wriggling out of each fist.
+		var worm := _c(look["worms"])
+		var bits := [Vector2i(-1, 1), Vector2i(0, 2), Vector2i(1, 1), Vector2i(0, 3), Vector2i(-1, 4), Vector2i(1, 4), Vector2i(2, 3)]
+		for k in 2:
+			var h: Vector2 = fha if k == 0 else bha
+			for i in range(k, bits.size(), 1 + k):
+				_put(img, int(h.x + bits[i].x), int(h.y + bits[i].y), worm)
 	if prop == "sock" and look.get("sock"):  # A grubby sock puppet on the hand.
 		_disc(img, fha.x + 1, fha.y, 2.8, _c(look["sock"]))
 		_put(img, int(fha.x + 2), int(fha.y - 1), outline_col)

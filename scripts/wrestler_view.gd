@@ -26,7 +26,8 @@ enum Frame { IDLE, WALK_A, WALK_B, RUN, AIR, JAB, LARIAT, UPPERCUT, KICK,
 		LUMBER_0, LUMBER_1, LUMBER_2, LUMBER_3, LUMBER_4, LUMBER_5,
 		CHARGE_0, CHARGE_1, CHARGE_2, CHARGE_3, CHARGE_4, CHARGE_5,
 		CHOP_WIND, CHOP, CHOP_FOLLOW, HAMMER_WIND, HAMMER, HAYMAKER_WIND, HAYMAKER,
-		SUPERKICK_WIND, SUPERKICK, SHUFFLE_JAB, KIP_TUCK, KIP_SPRING }
+		SUPERKICK_WIND, SUPERKICK, SHUFFLE_JAB, KIP_TUCK, KIP_SPRING, WORM_EAT, SPIT, SLEDGE_UP,
+		SLEDGE_SWING, SALUTE }
 
 const WALK_CYCLE := [Frame.WALK_0, Frame.WALK_1, Frame.WALK_2, Frame.WALK_3,
 		Frame.WALK_4, Frame.WALK_5, Frame.WALK_6, Frame.WALK_7]
@@ -64,6 +65,14 @@ const STYLES := {
 	"mcmann": {"stance": "showman", "walk": "strut", "walk_time": 0.9, "strikes": {"jab": "chop", "signature_slap": "chop"}},
 	"shay": {"stance": "boxer", "kip_up": true, "strikes": {"jab": "shuffle", "signature_shuffle": "shuffle"}},
 	"johnny": {"stance": "showman", "walk": "strut"},
+	"spike": {"stance": "boxer", "strikes": {"signature_roundhouse": "superkick"}},
+	"bjorn": {"stance": "brawler", "run": "charge", "sell": 0.7, "strikes": {"jab": "haymaker"}},
+	"creeper": {"stance": "low", "walk": "lumber", "walk_time": 1.15, "strikes": {"jab": "hammer", "signature_club": "hammer"}},
+	"sarge": {"stance": "brawler", "walk": "strut", "strikes": {"jab": "haymaker"}},
+	"vance": {"stance": "low", "walk_time": 1.15},
+	"wildfire": {"stance": "brawler", "run": "charge", "walk_time": 0.85, "sell": 0.8, "strikes": {"jab": "hammer"}},
+	"hunter": {"stance": "brawler", "walk": "strut", "strikes": {"jab": "haymaker"}},
+	"glitter": {"stance": "showman", "walk": "strut", "sell": 1.3},
 }
 const NO_STYLE := {}
 const STANCES := {
@@ -124,6 +133,9 @@ const MOVE_FRAMES := {
 	"signature_backhand": Frame.LARIAT, "signature_shoulder": Frame.RUN, "signature_superman": Frame.JAB,
 	"signature_superkick": Frame.BIG_BOOT, "signature_slap": Frame.JAB, "signature_shuffle": Frame.JAB,
 	"signature_legsweep": Frame.LEG_SWEEP, "signature_hip_attack": Frame.STRUT,
+	"signature_roundhouse": Frame.BIG_BOOT, "signature_belly_to_belly": Frame.TOSS,
+	"signature_club": Frame.HAMMER, "signature_sarge_cannon": Frame.LARIAT, "signature_punt": Frame.BIG_BOOT,
+	"signature_wild_clothesline": Frame.LARIAT, "signature_spinebuster": Frame.SLAM_KNEEL, "signature_bulldog": Frame.DDT_FALL,
 }
 ## The pose held during each move's startup, before it can hit.
 const WINDUP_FRAMES := {
@@ -140,7 +152,9 @@ const WINDUP_FRAMES := {
 	"signature_backhand": Frame.LARIAT_WIND, "signature_shoulder": Frame.SPEAR_WIND,
 	"signature_superman": Frame.CROUCH, "signature_superkick": Frame.BOOT_WIND, "signature_slap": Frame.JAB_WIND,
 	"signature_shuffle": Frame.JAB_WIND, "signature_legsweep": Frame.SWEEP_WIND,
-	"signature_hip_attack": Frame.JIG,
+	"signature_hip_attack": Frame.JIG, "signature_roundhouse": Frame.BOOT_WIND, "signature_belly_to_belly": Frame.CLINCH,
+	"signature_club": Frame.HAMMER_WIND, "signature_sarge_cannon": Frame.LARIAT_WIND, "signature_punt": Frame.BOOT_WIND,
+	"signature_wild_clothesline": Frame.LARIAT_WIND, "signature_spinebuster": Frame.GRAB_WIND, "signature_bulldog": Frame.HEADLOCK,
 }
 ## The limb swinging through at the end of a strike's startup, from PASS_FROM
 ## of the way through it, so the windup doesn't jump straight to the hit.
@@ -329,6 +343,9 @@ func _process(delta: float) -> void:
 	if _flip_left > 0.0:
 		pivot.rotation.z -= wrestler.facing * TAU * (1.0 - _flip_left / FLIP_TIME)
 	sprite.flip_h = wrestler.facing < 0
+	var sheet := wrestler.belt_sheet if wrestler.wearing_belt and wrestler.belt_sheet else wrestler.sprite_sheet
+	if sprite.texture != sheet:
+		sprite.texture = sheet  # A champion with the belt on, or off.
 	sprite.frame = _pick_frame(delta)
 	# Squash and stretch ease back to normal, scaled from the feet.
 	sprite.scale = sprite.scale.lerp(Vector3.ONE, 1.0 - exp(-16.0 * delta))
@@ -353,6 +370,8 @@ func _process(delta: float) -> void:
 
 	shield.visible = wrestler.state == Wrestler.State.SHIELD
 	shield.scale = Vector3.ONE * (0.5 + 0.5 * wrestler.shield_ratio())
+	if wrestler.is_parrying():
+		shield.scale *= 1.25  # The parry window: a quick flare of the shield.
 	stars.visible = wrestler.state == Wrestler.State.DIZZY
 	stars.rotation.y += delta * 6.0
 	_update_escape_bar()
@@ -401,6 +420,8 @@ func _pick_frame(delta: float) -> int:
 			return MOVE_FRAMES.get(move, Frame.JAB)
 		Wrestler.State.SHIELD:
 			return Frame.BLOCK
+		Wrestler.State.PARRY_WHIFF:
+			return Frame.STAGGER  # Parried thin air: off balance.
 		Wrestler.State.TAUNT:
 			return Frame.get(wrestler.taunt_pose().to_upper(), Frame.TAUNT)
 		Wrestler.State.GRABBED:

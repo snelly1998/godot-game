@@ -14,8 +14,8 @@ const CPU_TYPES := ["CPU Easy", "CPU Normal", "CPU Hard"]
 const PLAYERS := 4
 
 ## The kinds of Vs match (see main.gd):
-##  standard - last one with stocks left wins. 2-4 players. The only way to
-##             lose a stock is to get pinned or tap out.
+##  standard - one fall: get pinned or tap out and you're out. 2-4 players,
+##             last one left wins. (Iron Man is the one with more falls.)
 ##  tag      - 2 on 2. One from each team in the ring, partners tag in from the apron.
 ##  rumble   - "Over the Top": entrants come in on a timer, over the top rope
 ##             and onto the floor eliminates you. Last one in the ring wins.
@@ -31,41 +31,73 @@ const PLAYERS := 4
 ## The rest are run by scripts/match_rules.gd:
 ##  tencount - "Ten Count": no pins or submissions. Stay down for the
 ##             referee's 10 and you lose a stock.
-##  iron     - "Iron Clock": a time limit (iron_minutes). Every pin or
+##  iron     - "Iron Man": a time limit (iron_minutes). Every pin or
 ##             submission is a fall, and the most falls when time runs out wins.
 ##  tapout   - "Tap Out": submissions only, pins don't count.
 ##  tlc      - "Tables, Ladders & Chairs": a Cash Grab with the ring full of
 ##             tables, ladders and chairs.
 ##  gauntlet - "Gauntlet": Player 1 fights one opponent after another, with
 ##             the damage carrying over. Beat them all to win.
+##  triple   - "Triple Threat": three at once, everyone for themselves. The
+##             first pin or submission wins it.
+##  fatal4   - "Fatal 4-Way": the same with four.
+##  tornado  - "Tornado Tag": two teams of two (like tag), but all four are
+##             in the ring at once and there are no tags. First fall wins.
+##  nhb      - "No Holds Barred": no rope breaks, weapons everywhere, and
+##             falls count anywhere. Walk out through the gate behind the
+##             ring and the fight goes backstage (and back again).
+##  casket   - "Casket Match": no pins. Get them into the casket at
+##             ringside and shut the lid on them.
+##  chamber  - "The Chamber": a steel chamber over the ring and ringside,
+##             with pods round the floor. Two start, another one's let out
+##             of a pod every so often (rumble_entrants in all), and pins
+##             and submissions eliminate. Last one left wins.
+##  staple   - "Staple Gun": hardcore rules, staple guns about. A staple
+##             freezes them in pain for a moment.
+##  barbed   - "Barbed Wire": the ropes are barbed wire (they cut, no
+##             bounce), with barbed wire bats and boards.
 const MATCH_TYPES := ["standard", "tag", "rumble", "cash", "cage", "backstage", "shed",
-		"tencount", "iron", "tapout", "tlc", "gauntlet"]
+		"tencount", "iron", "tapout", "tlc", "gauntlet", "triple", "fatal4", "tornado",
+		"nhb", "casket", "chamber", "staple", "barbed"]
 const MATCH_NAMES := {"standard": "Standard", "tag": "Tag Team", "rumble": "Over the Top", "cash": "Cash Grab",
 		"cage": "Steel Cage", "backstage": "Backstage Brawl", "shed": "Hell in a Cell",
-		"tencount": "Ten Count", "iron": "Iron Clock", "tapout": "Tap Out", "tlc": "Tables, Ladders & Chairs",
-		"gauntlet": "Gauntlet"}
+		"tencount": "Ten Count", "iron": "Iron Man", "tapout": "Tap Out", "tlc": "Tables, Ladders & Chairs",
+		"gauntlet": "Gauntlet", "triple": "Triple Threat", "fatal4": "Fatal 4-Way", "tornado": "Tornado Tag",
+		"nhb": "No Holds Barred", "casket": "Casket Match", "chamber": "The Chamber",
+		"staple": "Staple Gun", "barbed": "Barbed Wire"}
 
 var mode: Mode = Mode.VS
 var match_type: String = "standard"
 var slots: Array[String] = ["Human", "Human", "Off", "Off"]   ## Players 1 to 4.
 var rumble_entrants: int = 6   ## Over the Top: how many wrestlers enter in all.
 var rumble_cpu: String = "CPU Normal"  ## ...and how good the extra entrants are.
-## (The Gauntlet uses both too: Player 1 plus rumble_entrants - 1 opponents.)
-var iron_minutes: int = 5  ## Iron Clock: the time limit.
+## (The Gauntlet uses both too: Player 1 plus rumble_entrants - 1 opponents.
+## So does the Chamber.)
+var iron_minutes: int = 5  ## Iron Man: the time limit.
+const IRON_MINUTES := [3, 5, 10, 15, 20]
 ## Tag team: false = P1 & P3 vs P2 & P4, true = P1 & P2 vs P3 & P4.
 var partners_together: bool = false
+## Falls it takes to put a wrestler out. Always 1 now (the menu has no
+## Stocks setting; Iron Man is the match with more than one fall), but
+## tests can still set it.
 var stocks: int = 1
 var items: bool = true  ## Chairs, tables and ladders drop into the match.
+var venue: String = "tv"  ## Vs and Tournament: a Venue id (scripts/venue.gd), or "random".
 var entrances: bool = true  ## Ring entrances before the match (scripts/entrance.gd).
 ## The chance (in %) that someone from the back runs in during a Vs or
 ## Tournament match (scripts/interference.gd). 0 turns it off.
 var interference: int = 20
 const INTERFERENCE_STEPS := [0, 10, 20, 30, 50, 75, 100]
+## Vs: the title on the line ("" = none, or a Titles belt). The winner
+## becomes the Vs champion (saved, see scripts/titles.gd).
+var title_match: String = ""
 ## Character select sets this as it starts a match, so the entrances play
 ## then, and not on a rematch (or in a test that loads the match itself).
 var entrance_pending: bool = false
 ## Who each player picked on the character select screen (Roster ids).
 var characters: Array[String] = ["hank", "duke", "rayo", "boulder"]
+## And which outfit each one wears (Roster.outfit_sheet).
+var outfits: Array[int] = [0, 0, 0, 0]
 ## Which controller each human uses: pads[0] is the first human player's
 ## (usually Player 1), pads[1] the second human's, and so on. 0 means the
 ## first controller Godot sees, 1 the second, in the order they connected.
@@ -90,6 +122,11 @@ var career: Career = null
 ## Where Create a Wrestler's Back goes ("" = the title menu). Career sets it
 ## so you come straight back after making your wrestler.
 var creator_return: String = ""
+## Create a Wrestler's "Watch entrance": the match plays just the entrance of
+## Roster.PREVIEW_ID, then goes back to the editor, which picks up where it was
+## from creator_draft (and puts back the Vs settings it borrowed).
+var entrance_preview: bool = false
+var creator_draft: Dictionary = {}
 
 
 ## Everything a player can rebind on the Controls screen, with the names shown.
@@ -222,13 +259,26 @@ func cpu_difficulty(slot: int) -> String:
 	return t.trim_prefix("CPU ").to_lower() if t.begins_with("CPU") else ""
 
 
-## What's in a slot for the current match type. A tag match needs all four,
-## so an empty slot gets a Normal CPU.
+## What's in a slot for the current match type. A tag match and a Fatal
+## 4-Way need all four, and a Triple Threat three, so an empty slot gets a
+## Normal CPU (and a Triple Threat leaves Player 4 out). So does a Tornado Tag.
 func slot_type(slot: int) -> String:
 	var t := slots[slot]
-	if t == "Off" and match_type == "tag" and mode == Mode.VS:
+	if mode != Mode.VS:
+		return t
+	if match_type == "triple" and slot == 3:
+		return "Off"
+	if t == "Off" and slot < players_needed():
 		return "CPU Normal"
 	return t
+
+
+## How many slots the Vs match type has to fill (2 for most).
+func players_needed() -> int:
+	match match_type:
+		"tag", "fatal4", "tornado": return 4
+		"triple": return 3
+	return 2
 
 
 ## Which of the four slots are playing in this Vs match (or tournament).
@@ -244,7 +294,7 @@ func active_slots() -> Array[int]:
 	return list
 
 
-## Tag team: which team a slot is on (0 or 1).
+## Tag team and Tornado Tag: which team a slot is on (0 or 1).
 func team_of(slot: int) -> int:
 	if partners_together:
 		return 0 if slot < 2 else 1

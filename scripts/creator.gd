@@ -5,6 +5,8 @@ extends Control
 ## the built-in roster), then go through the tabs: Look, Gear, Body, Moves
 ## and Entrance. Every row is a button: press it (or Left / Right on it) to
 ## change it. The wrestler on the left is drawn live from your choices.
+## On the Gear tab, "Outfit" switches between their outfits: add up to
+## Outfits.MAX_EXTRA more and pick one on the character select screen.
 ## Save puts them on the character select screen (Roster saves them to
 ## user://wrestlers.json). An edited built-in wrestler can be reset.
 ##
@@ -64,7 +66,9 @@ const LAST_NAMES := ["Vinnie", "Thunder", "Kowalski", "Brutus", "McGraw", "Savag
 
 var editing: String = ""          ## Roster id being edited ("" = a new wrestler).
 var entry: Dictionary = {}        ## Everything about them (see Roster), as it'll be saved.
-var look: Dictionary = {}         ## Their look (SpriteMaker), changed by the rows.
+var look: Dictionary = {}         ## Their look (SpriteMaker), changed by the rows: the outfit they're wearing.
+var gear: Array = []              ## Their outfits: [name, look]. 0 is the main look, the rest are extras.
+var wearing := 0                  ## Which of `gear` is in `look` (and on the preview).
 var build := {"size": 2, "power": 3, "speed": 3, "air": 3}
 
 var _choices: Array = []          ## Who you can edit: "" (new), then Roster ids.
@@ -84,6 +88,7 @@ var _frames: Dictionary = {}      ## Pose index -> ImageTexture for the look as 
 var _anim_time: float = 0.0
 var _look_changed := false        ## Editing a built-in: only save a look if it changed...
 var _stats_changed := false       ## ...and stats only if they changed.
+var _gear_changed := false        ## ...and outfits only if they changed.
 var _confirm_delete := false
 var _audio: Node
 var _name_edit: LineEdit
@@ -143,7 +148,10 @@ func _ready() -> void:
 	_refresh_choices()
 	open("")
 	_show_tab(0)
-	_who_button.grab_focus()
+	if not GameSettings.creator_draft.is_empty():
+		_restore_draft()
+	else:
+		_who_button.grab_focus()
 	_show_hint()
 	Input.joy_connection_changed.connect(func(_id, _connected): _show_hint())
 	if _audio:
@@ -230,6 +238,8 @@ func open(id: String) -> void:
 	_confirm_delete = false
 	_look_changed = false
 	_stats_changed = false
+	_gear_changed = false
+	wearing = 0
 	if id == "":
 		entry = _new_entry()
 		look = _random_look()
@@ -247,6 +257,10 @@ func open(id: String) -> void:
 		entry["entrance"] = {"style": e["style"], "pyro": e["pyro"], "pose": ""}
 	if not entry.has("theme"):
 		entry["theme"] = id if Roster.ORDER.has(id) else "hank"
+	gear = [["Main gear", look]]
+	if id != "":
+		for n in range(2, Roster.outfit_count(id)):
+			gear.append([Roster.outfit_name(id, n), Roster.outfit_look(id, n)])
 	_tag_auto = id == ""
 	_unsaved = false
 	_confirm_back = false
@@ -313,6 +327,9 @@ func _row_defs() -> Array:
 			]
 		"Gear":
 			return [
+				["cycle", "Outfit", func(): return "%d/%d: %s" % [wearing + 1, gear.size(), gear[wearing][0]], func(s): _wear(wearing + s)],
+				["button", "Add an outfit" if gear.size() <= Outfits.MAX_EXTRA else "No room for more outfits", func(): _add_outfit()],
+				["button", "Take this outfit off the list" if wearing > 0 else "(The main gear stays)", func(): _remove_outfit()],
 				["cycle", "On the head", func(): return _pick_name(HEADS, _head()), func(s): _set_head(_step_pick(HEADS, _head(), s))],
 				["color", "Mask color" if _head() == "mask" else "Hat color", "head_color", PALETTE, false],
 				["color", "Mask trim" if _head() == "mask" else "Hat band", "head_trim", PALETTE, true],
@@ -350,8 +367,13 @@ func _row_defs() -> Array:
 				["cycle", "Music", func(): return Roster.info(entry["theme"])["name"] + "'s theme", func(s): _step_theme(s)],
 				["cycle", "Style", func(): return Entrance.STYLES[e["style"]]["name"], func(s): _step_entrance("style", Entrance.STYLE_ORDER, s)],
 				["info", func(): return Entrance.STYLES[e["style"]]["desc"]],
+				["cycle", "Pyro", func(): return Entrance.PYRO_KINDS[e.get("fx", "")], func(s): _step_entrance("fx", Entrance.PYRO_KINDS.keys(), s)],
 				["cycle", "Pyro color", func(): return e["pyro"], func(s): _step_entrance("pyro", Entrance.PYRO_ORDER, s)],
+				["cycle", "Lights", func(): return Entrance.LIGHTS[e.get("lights", "")], func(s): _step_entrance("lights", Entrance.LIGHTS.keys(), s)],
+				["cycle", "Light color", func(): return _light_color_name(e.get("light", "")), func(s): _step_entrance("light", Entrance.LIGHT_COLORS, s)],
+				["cycle", "Into the ring", func(): return Entrance.WAYS_IN[e.get("way_in", "")], func(s): _step_entrance("way_in", Entrance.WAYS_IN.keys(), s)],
 				["cycle", "Ring pose", func(): return Entrance.POSES.get(e.get("pose", ""), "The style's own"), func(s): _step_entrance("pose", Entrance.POSES.keys(), s)],
+				["action", "Watch the entrance", _watch_entrance],
 			]
 
 
@@ -410,15 +432,16 @@ func _build_rows() -> void:
 					_name_edit = edit
 				elif def[2] == "tag":
 					_tag_edit = edit
-			"button":
+			"button", "action":  # An action doesn't change the wrestler.
 				var b := Button.new()
 				b.text = def[1]
 				name_label.text = ""
 				b.custom_minimum_size = Vector2(520, 42)
 				b.add_theme_font_size_override("font_size", 20)
 				b.pressed.connect(def[2])
-				b.pressed.connect(_changed)
-				b.pressed.connect(_refresh)
+				if kind == "button":
+					b.pressed.connect(_changed)
+					b.pressed.connect(_refresh)
 				row.add_child(b)
 			"cycle":
 				var b := _value_button(row, func(s: int):
@@ -547,8 +570,68 @@ func _set_look(key: String, value) -> void:
 
 
 func _look_dirty() -> void:
-	_look_changed = true
+	if wearing == 0 or _body_changed():
+		_look_changed = true
+	if wearing > 0:
+		_gear_changed = true
 	_frames.clear()
+
+
+# ------------------------------------------------------------ outfits
+
+## Change into outfit `n` (round the list). Skin, hair and the rest of the
+## body go with them.
+func _wear(n: int) -> void:
+	gear[wearing][1] = look
+	wearing = posmod(n, gear.size())
+	look = Outfits.on_body(gear[wearing][1], look)
+	gear[wearing][1] = look
+	_frames.clear()
+	_build_rows()
+
+
+## A new outfit, the same as the one they've got on, to change.
+func _add_outfit() -> void:
+	if gear.size() > Outfits.MAX_EXTRA:
+		_say("That's as many outfits as they can have.")
+		return
+	gear[wearing][1] = look
+	gear.append(["Outfit %d" % (gear.size() + 1), look.duplicate(true)])
+	_gear_changed = true
+	_wear(gear.size() - 1)
+	_say("New outfit: change the gear, then save.")
+
+
+func _remove_outfit() -> void:
+	if wearing == 0:
+		_say("The main gear can't go. Change it instead.")
+		return
+	gear.remove_at(wearing)
+	for i in range(1, gear.size()):
+		if gear[i][0].begins_with("Outfit "):
+			gear[i][0] = "Outfit %d" % (i + 1)
+	_gear_changed = true
+	var body := look
+	wearing = 0
+	look = Outfits.on_body(gear[0][1], body)
+	gear[0][1] = look
+	_frames.clear()
+	_build_rows()
+
+
+## The main look, with the body as it is now.
+func main_look() -> Dictionary:
+	return Outfits.on_body(gear[0][1], look) if wearing > 0 else look
+
+
+## Editing an extra outfit: was the body changed (that's the main look too)?
+func _body_changed() -> bool:
+	var a: Dictionary = look["look"]
+	var b: Dictionary = gear[0][1]["look"]
+	for key in Outfits.BODY_KEYS:
+		if a.get(key) != b.get(key):
+			return true
+	return false
 
 
 func _skin() -> Array:
@@ -926,6 +1009,63 @@ func _step_theme(step: int) -> void:
 		_audio.play_music("theme_" + entry["theme"], 0.3)
 
 
+func _light_color_name(v: String) -> String:
+	return {"": "White", "pyro": "Same as the pyro"}.get(v, v)
+
+
+## Play their entrance in the arena as it is now (saved or not), then come
+## back here. The editor is kept in GameSettings.creator_draft meanwhile.
+func _watch_entrance() -> void:
+	var e := make_entry()
+	var whole: Dictionary = Roster.info(editing).duplicate(true) if editing != "" else {}
+	if e.has("look"):
+		whole.erase("sheets")
+	whole.merge(e, true)
+	whole["of"] = editing
+	Roster.set_preview(whole)
+	GameSettings.creator_draft = {
+		"editing": editing, "entry": entry.duplicate(true), "look": look.duplicate(true), "build": build.duplicate(),
+		"tab": _tab, "unsaved": _unsaved, "look_changed": _look_changed, "stats_changed": _stats_changed,
+		"tag_auto": _tag_auto, "mode": GameSettings.mode, "match_type": GameSettings.match_type,
+		"slots": GameSettings.slots.duplicate(), "characters": GameSettings.characters.duplicate(),
+	}
+	GameSettings.mode = GameSettings.Mode.VS
+	GameSettings.match_type = "standard"
+	GameSettings.slots = ["Human", "CPU Easy", "Off", "Off"] as Array[String]
+	GameSettings.characters[0] = Roster.PREVIEW_ID
+	GameSettings.characters[1] = "duke" if editing == "hank" else "hank"  # Kept out of sight.
+	GameSettings.entrance_preview = true
+	if _audio:
+		_audio.play("ui_lock")
+	get_tree().change_scene_to_file("res://scenes/main.tscn")
+
+
+## Back from watching the entrance: everything as it was.
+func _restore_draft() -> void:
+	var d: Dictionary = GameSettings.creator_draft
+	GameSettings.creator_draft = {}
+	GameSettings.entrance_preview = false
+	Roster.set_preview({})
+	GameSettings.mode = d["mode"]
+	GameSettings.match_type = d["match_type"]
+	GameSettings.slots = d["slots"]
+	GameSettings.characters = d["characters"]
+	open(d["editing"])
+	entry = d["entry"]
+	look = d["look"]
+	build = d["build"]
+	_unsaved = d["unsaved"]
+	_look_changed = d["look_changed"]
+	_stats_changed = d["stats_changed"]
+	_tag_auto = d["tag_auto"]
+	_frames.clear()
+	_show_tab(d["tab"])
+	var rows := _row_controls()
+	if not rows.is_empty():
+		rows[-1].grab_focus()  # Back on "Watch the entrance".
+	_say("That's the entrance. Save to keep it." if _unsaved else "That's the entrance.")
+
+
 func _step_entrance(key: String, options: Array, step: int) -> void:
 	var e: Dictionary = entry["entrance"]
 	e[key] = options[posmod(options.find(e.get(key, options[0])) + step, options.size())]
@@ -1010,10 +1150,19 @@ func make_entry() -> Dictionary:
 	if editing == "" or Roster.is_custom(editing) or _stats_changed:
 		e.merge(_stats(), true)
 		e["build"] = build.duplicate()
+	var main := main_look()
 	if editing == "" or Roster.is_custom(editing) or _look_changed:
-		var clean := look.duplicate(true)
+		var clean := main.duplicate(true)
 		e["look"] = clean
 		e["alt_look"] = alt_look(clean)
+	if _gear_changed or (_look_changed and gear.size() > 1):
+		gear[wearing][1] = look
+		var extras: Array = []
+		for i in range(1, gear.size()):
+			var l := Outfits.on_body(gear[i][1], main)
+			l["name"] = gear[i][0]
+			extras.append(l)
+		e["outfits"] = extras
 	e.erase("sheets")
 	e.erase("id")
 	return e
@@ -1058,6 +1207,8 @@ func save() -> String:
 	if e.has("look"):
 		Roster.look_texture(e["look"])
 		Roster.look_texture(e["alt_look"])
+	for n in range(2, Roster.outfit_count(editing)):
+		Roster.outfit_sheet(editing, n)
 	_refresh_choices()
 	_say("Saved %s. Find them on the character select screen." % e["name"])
 	_unsaved = false

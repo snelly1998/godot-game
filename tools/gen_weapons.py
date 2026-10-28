@@ -123,3 +123,59 @@ sheet("item_pipe", 36, pipe, True)
 sheet("item_kendo", 44, kendo, True)
 sheet("item_trash_can", 24, trash_can, True)
 sheet("item_extinguisher", 24, extinguisher, True)
+
+# Staple gun (Staple Gun match): a chunky yellow-and-black hand tool, the
+# grip at the bottom, the business end at the top.
+YELLOW = (230, 190, 40, 255); YELLOW_D = (170, 130, 20, 255); YELLOW_L = (255, 230, 120, 255)
+def staple_gun(img, dent):
+    bottom = img.size[1] - 2; cx = img.size[0] // 2
+    rect(img, cx - 1, bottom - 7, cx + 1, bottom, BLACK)                # grip
+    rect(img, cx - 4, bottom - 15, cx + 3, bottom - 8, YELLOW)          # body
+    rect(img, cx - 4, bottom - 15, cx + 3, bottom - 15, YELLOW_L)
+    rect(img, cx - 4, bottom - 9, cx + 3, bottom - 8, YELLOW_D)
+    rect(img, cx - 5, bottom - 17, cx + 4, bottom - 16, BLACK)          # head
+    rect(img, cx + 2, bottom - 7, cx + 3, bottom - 4, BLACK)            # trigger lever
+    img.putpixel((cx - 3, bottom - 12), SILVER)
+    img.putpixel((cx + 1, bottom - 12), SILVER)
+    if dent:
+        rect(img, cx - 4, bottom - 12, cx - 3, bottom - 10, YELLOW_D)
+
+# Barbed wire: dark grey wire with silver barbs, wound round whatever it's on.
+WIRE = (70, 72, 78, 255); BARB = (205, 208, 215, 255)
+def wound(img, x0, x1, top, bottom):
+    for y in range(top, bottom + 1, 3):
+        rect(img, x0, y, x1, y, WIRE)
+        img.putpixel((x0 - 1, y), BARB)
+        img.putpixel((x1 + 1, y + 1 if y + 1 <= bottom else y), BARB)
+
+# Barbed wire bat: a wooden baseball bat, thicker at the top, wrapped in wire.
+WOOD = (196, 150, 92, 255); WOOD_D = (140, 98, 52, 255); WOOD_L = (226, 190, 130, 255)
+def barbed_bat(img, dent):
+    cx = img.size[0] // 2; bottom = img.size[1] - 2
+    top = bottom - 34
+    for y in range(top, bottom + 1):
+        half = 2 if y < top + 16 else 1
+        if y > bottom - 3:
+            half = 2  # knob
+        x = cx + (1 if dent and y < top + 10 else 0)
+        rect(img, x - half, y, x + half - 1, y, WOOD)
+        img.putpixel((x - half, y), WOOD_L)
+        img.putpixel((x + half - 1, y), WOOD_D)
+    rect(img, cx - 1, bottom - 8, cx, bottom - 3, (40, 30, 30, 255))  # tape on the handle
+    wound(img, cx - 2, cx + 1, top + 1, top + 17)
+
+# Barbed wire board: a plank of wood wrapped in wire.
+def barbed_board(img, dent):
+    cx = img.size[0] // 2; bottom = img.size[1] - 2
+    top = bottom - 38
+    for y in range(top, bottom + 1):
+        x0, x1 = cx - 3, cx + 2
+        if dent and y < top + 8:
+            x1 -= 1  # split at the end
+        rect(img, x0, y, x1, y, WOOD_D if (y - top) % 9 == 0 else WOOD)
+        img.putpixel((x0, y), WOOD_L)
+    wound(img, cx - 3, cx + 2, top + 2, bottom - 8)
+
+sheet("item_staple_gun", 24, staple_gun, True)
+sheet("item_barbed_bat", 40, barbed_bat, True)
+sheet("item_barbed_board", 44, barbed_board, True)

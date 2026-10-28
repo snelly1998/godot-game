@@ -27,12 +27,13 @@ controller (stick/d-pad to move, **A** to pick, **B** to go back).
   current combo (hits in a row before the bag recovers), the damage it did and
   your best combo. Press **R** / **Start** to reset the bag to 0%.
 - **Vs:** set each player slot to **Human**, **CPU Easy**, **CPU Normal** or
-  **CPU Hard**, pick the number of stocks (1 to 5) and press **FIGHT!**. Two
+  **CPU Hard** and press **FIGHT!**. Every match is one fall: get pinned or
+  tap out and you're done (for more than one fall, play an **Iron Man**). Two
   CPUs can fight each other too.
   - Easy CPUs think slowly, make lots of mistakes, barely shield or mash, and
     often back off between attacks instead of swinging again.
   - Normal CPUs shield sometimes, mash out of grabs and use the rising knee to get back.
-  - Hard CPUs react fast, shield often, mash hard and save the hip toss for when you're at a high %.
+  - Hard CPUs react fast, shield often, parry now and then, mash hard and save the hip toss for when you're at a high %.
 - **Tournament:** see "Tournament" below.
 
 ## Career
@@ -51,7 +52,7 @@ starts in **May**, so Rasslemadness comes at the end of your first year.
 |---|---|---|
 | January | New Year's Riot | Standard |
 | February | Over the Top | Over the Top (8 entrants) |
-| March | Elimination Cage | Steel Cage |
+| March | Elimination Cage | The Chamber (6 wrestlers) |
 | April | Rasslemadness | Standard |
 | May | Blowback | Standard |
 | June | King of the Canvas | Gauntlet (3 opponents) |
@@ -63,18 +64,35 @@ starts in **May**, so Rasslemadness comes at the end of your first year.
 | December | End of Days | Hell in a Cell |
 
 - **Popularity** (0-100): wins (more at a big show, more again for a title
-  win) and the match's star rating raise it; losses and turning lower it. It
-  sets your spot: Opener, Midcard, Upper midcard, Main event.
-- **Belts:** the World Heavyweight, Continental and Tag Team Championships,
-  each held by someone on the roster (and changing hands now and then). Get
-  popular enough (Continental 30, Tag Team 25 with a partner, World 65) and
-  win two in a row for a title shot at the next one-on-one big show. Win
-  **Over the Top** or the **Cash Grab** for a World title shot. Hold a belt
-  and you defend it at the big shows (the Tag Team titles on TV too).
+  win), storylines and the match's star rating raise it; losses (a little)
+  and turning lower it. The more popular you are, the less each win adds,
+  and above 60 it slips by 2 a month unless you keep it up. It sets your
+  spot: Opener, Midcard, Upper midcard, Main event. A decent record on
+  Normal gets a World title shot in about a year to a year and a half
+  (`tests/career_balance.gd` sims careers and prints the numbers).
+- **Belts:** the World Heavyweight, TV, House, Tag Team and Hardcore
+  Championships, each held by someone on the roster (and changing hands now
+  and then, the Hardcore title most of all). Get popular enough (House 20,
+  TV 30, Hardcore 35, Tag Team 25 with a partner, World 70) and win two in a
+  row for a title shot. The TV title is on the line on your weekly show, the
+  Hardcore title always in a Hardcore Rules match, the House and World
+  titles at the big shows. You hold one of the TV, House and Hardcore titles
+  at a time, and give it up when you win the World title. Once in a while a
+  big show's title match is a ladder or TLC match: the belt hangs over the
+  ring and whoever pulls it down is champion. Win **Over the Top** or **The Chamber** (once
+  you're popular enough, 45) for a World title shot.
+- **The Cash Grab briefcase:** from 40 popularity you're in October's ladder
+  match (otherwise a CPU wins it). Win it and you can **Cash in** from the
+  career screen any time in the next 12 months: before the champion's
+  match, during it, after it (they start beaten up) or ambush them
+  backstage, for a World title match right then. A CPU with the briefcase
+  cashes in too: on the CPU champion, or on you right after a big show if
+  you're the champion.
 - **Rivalries:** lose to someone (or get jumped) and it can start. Your rival
   runs in on your next TV match, then you face them at the big show. Beat
   them and it's over; lose and they run in again, then it ends in a gimmick
-  match (Cage, Backstage Brawl, Ten Count, Hell in a Cell or Tap Out).
+  match (Cage, Backstage Brawl, Ten Count, Hell in a Cell, Tap Out, No Holds
+  Barred, Casket, Staple Gun or Barbed Wire).
 - **Manager:** an offer comes up once you're popular. They sometimes come
   out to help you. Brush them off too often and they run in against you.
 - **Partner:** someone offers to team up. They're with you in tag matches
@@ -106,6 +124,28 @@ starts in **May**, so Rasslemadness comes at the end of your first year.
   two awards gets you into the **Hall of Fame**, which is kept (in
   `user://hall_of_fame.cfg`) and shown on the Career screen.
 
+- **Storylines** run over a few months: one beat per match (TV, then the
+  big show, then TV...), each with its own booking, run-ins and a short scene
+  before or after the match (press **Next**, or **Skip**). When one ends
+  there's a break of a month or two, then a new one starts, picked to fit you:
+  - **The Betrayal**: your partner (or a friend) teams with you, then turns on
+    you, and it ends in a gimmick match against them.
+  - **The Boss's Problem** (a popular face): McMann's handicap matches, McMann
+    at ringside, then you against Mr. McMann in a cage.
+  - **The Boss's Man** (a heel): McMann helps you, then his son Shay comes for you.
+  - **Invasion**: the other brand comes after yours, ending in a brand vs
+    brand tag match.
+  - **The Mentor** (on the way up): a veteran teams with you, then faces you.
+  - **Road to the Gold** (a top star): contender matches, the champion
+    getting involved, then a World title match.
+  - **Stable War** (in a stable): your stable against another group.
+  - **When you're a champion**, McMann gets involved. A heel champion gets him
+    as a manager. A face champion is asked to turn heel: say yes and you turn
+    and he manages you; say no and he becomes your rival, ending with you
+    defending the belt against him in a cage.
+  Every storyline match adds a little popularity, win or lose, and winning
+  the last one adds more.
+
 Choices (an offer, McMann's orders, someone jumping you) come up between
 matches and need an answer before the next one. Every match is one fall. In
 Over the Top (and the tag match), once you're out the match is over for you.
@@ -126,7 +166,7 @@ A one-on-one, single-elimination bracket. On the Tournament screen pick:
   different one each round.
 - **Player 1 to 4:** **Human**, a CPU, or **Off** (Player 1 is always in).
 - **Other entrants:** how good the computer's wrestlers that fill up the bracket are.
-- **Stocks** and **Pads** work like the Vs screen.
+- **Pads** works like the Vs screen.
 
 Press **START!**, pick your wrestlers, and the bracket comes up. The players
 are spread out over it, so two of them can't meet before the final (with
@@ -148,11 +188,22 @@ Press **Esc** or **P** (or **Start** / **Back** on a controller) during a match 
   along the timeline, slow it down to 1/2x or 1/4x, and switch cameras (TV,
   Ringside, Close-Up, Overhead). It keeps the 4 seconds after the match ends,
   so the winning pin is still there when you pause after the bell. Esc / B
-  goes back to the pause menu. The replay has no sound yet.
+  goes back to the pause menu. The replay has no sound yet. **Save Highlight**
+  keeps it for the menu's Highlights screen.
 - **Hitboxes: On/Off** for the match itself.
 - **Restart Match** and **Quit to Menu**.
 - In **Training**: drop a steel chair, table or ladder in front of you, clear
   them away, turn the random drops off, or reset the bag.
+
+### Highlights
+**Highlights** on the main menu plays back the instant replays you saved, with
+the same buttons (timeline, slow motion, cameras). Big moments save
+themselves too: a finisher landing, someone going through a table or the
+announce table, or coming down off the Cell. Each one keeps the 6 seconds
+before it and 3 after, and up to 3 save themselves each match (turn that off
+at the bottom of the Highlights screen). Up to 30 are kept; past that the
+oldest one that saved itself goes first. Delete one by pressing Delete twice.
+They're saved in `user://highlights/`.
 
 ## Story mode
 Wrestling is real in here: the story never winks at the camera.
@@ -262,8 +313,8 @@ On the Vs screen, **Match** picks the kind of match. Players 3 and 4 can be
 Top they're **Off** or **Human**: a human Player 3 or 4 comes out as entrant
 #3 or #4, and the rest are the "Other entrants" CPUs.
 
-- **Standard:** 2 to 4 wrestlers, every one for themselves. Last one with
-  stocks left wins. A pin or a submission takes a stock.
+- **Standard:** 2 to 4 wrestlers, every one for themselves. A pin or a
+  submission puts you out, and the last one left wins.
 - **Tag Team:** 2 on 2 (**Teams** picks P1 & P3 vs P2 & P4, or P1 & P2 vs
   P3 & P4). One wrestler from each team fights in the ring while their partner
   waits on the apron in the team's corner (red on the left, blue on the right),
@@ -326,7 +377,7 @@ Top they're **Off** or **Human**: a human Player 3 or 4 comes out as entrant
   referee counts; if they're still down at **10** they lose a stock. Getting
   up stops the count. Fresh wrestlers bounce right back, but past about 75%
   they stay down a lot longer, and mashing helps less.
-- **Iron Clock:** a time limit (3, 5 or 10 minutes on the Vs screen). Nobody
+- **Iron Man:** a time limit (3, 5, 10, 15 or 20 minutes on the Vs screen). Nobody
   runs out of stocks: every pin or submission is a **fall**, and the clock
   and score sit under the HUD. Most falls when time runs out wins; if it's
   level, it's sudden death and the next fall wins.
@@ -338,6 +389,35 @@ Top they're **Off** or **Human**: a human Player 3 or 4 comes out as entrant
 - **Gauntlet:** Player 1 against a line of opponents (3, 5 or 7, the rest
   are CPUs), one at a time, with one stock. Your damage carries over, though
   you shake off 30% between fights. Beat them all to win.
+- **Triple Threat:** three wrestlers, every one for themselves (Player 3 is
+  a Normal CPU if you leave them Off). The **first** pin or submission, on
+  anyone, wins the match, so if two of them are pinning each other, run over
+  and hit the one on top to **break it up**. CPUs do it too.
+- **Fatal 4-Way:** the same with four.
+- **Tornado Tag:** two teams of two like a Tag Team match (**Teams** picks
+  who's with who), but all four are in the ring at once and there are no
+  tags. The first pin or submission wins it for that team, and your partner
+  can run in and break up a pin on you.
+- **No Holds Barred:** no rope breaks, weapons in and around the ring, and
+  falls count anywhere. Walk **Up** into the gate in the barricade behind the
+  ring and the whole fight goes backstage, to a corridor with crates, road
+  cases and more weapons; walk Up into its **ARENA** door to bring it back.
+  CPUs take it back there now and then too.
+- **Casket Match:** no pins and no stocks. A casket sits on the floor in front
+  of the ring, on the right. Slam someone beside it or whip them into it and they're
+  laid out inside; stand next to it and the lid closes (2 seconds). Get up
+  before it shuts and you climb out. The more beaten up you are, the longer
+  you stay down in there.
+- **The Chamber:** a steel chamber over ringside with glass pods round the
+  floor. Two start, a pod opens every 20 seconds (4, 6 or 8 wrestlers in
+  all, the rest CPUs), and one pin or submission eliminates you. Last one
+  left wins. You can stand on the pods' roofs.
+- **Staple Gun:** no rope breaks, with staple guns (and a chair) by the ring
+  and more dropping in. A staple barely moves them, but leaves them frozen in
+  pain for a moment, so follow it up.
+- **Barbed Wire:** the ropes are barbed wire. Knocked into them, you're
+  caught there and cut; whipped (or running) into them, you go down. Walking
+  into them is safe. Barbed wire bats and boards are lying about.
 
 ## Character select
 After Training or **FIGHT!** comes the character select screen. Each human
@@ -349,7 +429,11 @@ someone at random when the match starts. Once the first human player has
 picked, they pick for each CPU in turn: the CPU's cursor starts on Random, so
 press jump to leave it random, or move it to choose the CPU's wrestler
 (**grab** goes back a step). When everyone's picked, the match starts.
-If two players pick the same wrestler, the second one wears the other colors.
+**Heavy** changes your wrestler's outfit (or click their picture in your
+panel): everyone has their main gear, the alternate colors and at least two
+more outfits (`scripts/outfits.gd`), and your panel names the one you've got
+on. If two players pick the same wrestler in the same outfit, the second one
+gets the next outfit nobody's wearing. Random puts on any outfit.
 With three or four players in the match, everyone gets a smaller panel along
 the bottom, and all the human players pick at once.
 
@@ -375,6 +459,14 @@ the bottom, and all the human players pick at once.
 | Mr. McMann | The boss: weak, slow, fights in a suit | Jab (the slap), Chair Shot |
 | Shay McMann | Light, jumps high | Dropkick, Elbow Drop |
 | Jukebox Johnny | All-rounder, guitar in hand | Chair Shot, Jab, DDT |
+| Second City Spike | Quick striker, straight edge | Rising Knee, Big Boot (the roundhouse), Elbow Drop |
+| Bjorn the Beast | Big, strong and fast | German Suplex, every throw, Spear |
+| The Creeper | Heavy and spooky | Headbutt, Stomp, every throw |
+| Sgt. Smash | Strong and slow | Running Lariat, Lariat, Jab |
+| Vance the Viper | Quick striker | DDT, Big Boot (the punt), Stomp |
+| The Wildfire Warrior | Strong and very fast | Running Lariat, Gorilla Press, every throw |
+| Hunter Kingsley | Strong all-rounder | Rising Knee, Chair Shot, Jab |
+| Glitterdust | All-rounder | Uppercut, DDT (the bulldog), Jab |
 
 All original parody characters, loosely inspired by wrestling legends.
 Their "best at" moves do extra damage. The stats live in `scripts/roster.gd`.
@@ -399,8 +491,18 @@ you've made, then the 20 built-ins), then go through the tabs:
 - **Moves:** their three best moves (extra damage, like the built-ins), the
   signature move and its name, the finisher (any of the 20), and who they
   fight like (anyone's stance, walk and strikes, see Fighting styles).
+- **Outfits** (top of the Gear tab): **Add an outfit** copies what they've got
+  on, so you can change it; **Outfit** switches between them (up to five).
+  Skin, hair and build are the same in all of them. You pick one on character
+  select.
 - **Entrance:** their music (any wrestler's theme), the entrance style, the
-  pyro color and the pose they hit in the ring.
+  pyro (none, fire on the posts, sparks from the rafters, fireworks over the
+  ring, flames down the runway, or all of it) and its color, the lights
+  (up, dimmed, lights out or strobe) and their color, the way into the ring
+  (up the steps, slide under the ropes, flip or step over the top rope), and
+  the pose they hit in the ring. Each one can be left as the style's own.
+  **Watch the entrance** plays it in the arena as it is (saved or not) and
+  comes back to the editor.
 
 The wrestler on the left is drawn live from your choices. Every row is a
 button: press it, or **left/right** on it. **Shield/Grab** flip tabs (on a
@@ -418,6 +520,25 @@ drawn in the game by `scripts/sprite_maker.gd`, the same drawing code as
 `art/poses.json` and `art/looks.json` for it). Made-up wrestlers don't have
 an announcer voice for their name.
 
+## Venues
+
+Matches are held in one of four venues. They play the same (same ring,
+ringside and runway), but the crowd, lights and surroundings change:
+
+| Venue | What it looks like |
+|---|---|
+| **Small Gym** | A school gym: wooden court and bleachers, a thin crowd, basketball hoops, pennants, strip lights and a curtained doorway for the entrances. A quieter crowd. |
+| **TV Arena** | The weekly show: a packed arena, a lighting truss over the ring and the big screen over the tunnel. |
+| **Big Show Arena** | Wider stands, an upper deck, side screens either side of the tunnel and colored spotlights sweeping the crowd. |
+| **Rasslemadness Stadium** | Open to the night sky: a huge stage with scaffolding towers, a giant screen, floodlight towers, a deep upper deck and "RASSLEMADNESS" on the apron and over the stage. |
+
+Pick one with **Venue** on the Vs and Tournament screens (or Random).
+Career picks by the show: weekly TV in the TV arena, big shows in the big
+arena, Rasslemadness in the stadium, with the show's name on the apron.
+Training is in the gym, and the story's Rasslemadness Royale is in the
+stadium. The venues are data in `scripts/venue.gd` (`Venue.VENUES`), so
+they're easy to tweak or add to.
+
 ## Entrances
 Before a match from character select, everyone makes their entrance: the
 house lights go down, their music hits, their name comes up, and they walk
@@ -431,7 +552,35 @@ screen. A rematch goes straight to the bell, and the Backstage Brawl (no
 ring) and Training have none.
 
 Styles are in `Entrance.STYLES` (`scripts/entrance.gd`), and who does what
-in `Entrance.BUILTIN`.
+in `Entrance.BUILTIN`. The picks from Create a Wrestler (`PYRO_KINDS`,
+`LIGHTS`, `LIGHT_COLORS`, `WAYS_IN`) are laid over the style by
+`Entrance.style_of()`. `tests/custom_entrance_showcase.gd` records a clip.
+
+## Title belts
+Five belts: the **World Heavyweight** title (a big gold plate with a red
+stone and a crown, black strap), the **TV** title (a silver TV with a lit
+blue screen, blue strap), the **House** title (a bronze house, brown strap),
+the **Tag Team** titles (two gold plates on a red strap) and the **Hardcore**
+title (a dented, cracked plate held on with duct tape, battered strap).
+Champions come out last, wearing the belt
+round their waist ("THE WORLD HEAVYWEIGHT CHAMPION!" on their name card),
+take it off and hold it up in the ring once they've posed, and in a title
+match the referee holds it up in the middle of the ring before the bell.
+The belt's over the champion's name on the HUD, and on their card on
+character select. Win a title match and you hold it up while the crowd
+goes wild: "AND THE NEW..." (or "AND STILL...").
+
+- **Career:** the career's own champions (the belts on the career screen,
+  where yours shows in gold and your wrestler wears it).
+- **Vs:** pick **Title** on the Vs screen (World, TV, House or Hardcore in
+  singles matches, Tag Team in a tag match; not in Over the Top or the Gauntlet).
+  The Vs belts start vacant: the winner of a title match is the champion,
+  saved in `user://titles.cfg`, and defends it from then on. Tournaments
+  show the Vs champions too.
+
+The belts are drawn in `scripts/titles.gd` (held up), and round the waist by
+`SpriteMaker` (a look with `"belt"` set, so every frame of the sheet has it;
+`Roster.sheet(id, alt, belt)`).
 
 ## Faces, heels and run-ins
 Every wrestler is a **face** (good guy) or a **heel** (bad guy). Character
@@ -444,8 +593,8 @@ Their music hits, they come in from the side and brawl for 15 to 22 seconds,
 then head back. A face runs in to help a face and a heel to help a heel; if
 everyone in the match is on the same side, someone from the other side runs
 in and goes after all of them. Run-ins can't pin anyone or be pinned, and
-never count for the win. Not in Over the Top, the Gauntlet, the Steel Cage
-or Hell in a Cell (`scripts/interference.gd`).
+never count for the win. Not in Over the Top, the Gauntlet, the Steel Cage,
+Hell in a Cell or the Chamber (`scripts/interference.gd`).
 
 ## How you win
 - Hits raise your **damage %**. The higher it is, the further you fly, the
@@ -460,9 +609,9 @@ or Hell in a Cell (`scripts/interference.gd`).
   slams you into the barricade (or the wall backstage) and hurts, then you
   bounce off. Nothing knocks you out.
 - The only way to lose a **stock** is a **pinfall** (a 3-count) or a
-  **submission** (they tap). Matches are one stock by default (one fall, like a
-  real match); the Vs screen can set up to 5.
-- Last wrestler with stocks left wins. Press **R** (or Enter / Start) to play again.
+  **submission** (they tap). Every match is one fall, like a real match (the
+  Iron Man is the one with more).
+- Last wrestler left wins. Press **R** (or Enter / Start) to play again.
 
 ## Controls
 | Action | Player 1 | Player 2 | Controller (Xbox / PlayStation) |
@@ -473,7 +622,7 @@ or Hell in a Cell (`scripts/interference.gd`).
 | Strike | F | Numpad 1 or , | A / Cross |
 | Heavy | G | Numpad 2 or . | B / Circle |
 | Grab | H | Numpad 3 or / | RB / R1 |
-| Shield (hold) | Shift | Numpad - | LB / L1, LT / L2 or RT / R2 |
+| Shield (hold to block, tap to parry) | Shift | Numpad - | LB / L1, LT / L2 or RT / R2 |
 | Finisher (when it's ready; see below) | R | Numpad 5 or L | Y / Triangle |
 | Taunt (your own poses; see below) | T | Numpad 7 | R3 (click the right stick) |
 | Play again (or reset the bag in Training) | R / Enter | R / Enter | Pause, then Restart Match (or Reset Bag) |
@@ -689,6 +838,14 @@ Each player has a **meter** under their stocks. It fills as you deal damage
 | Mr. McMann | **The Pink Slip**: the power walk, a slap that spins them round, "YOU'RE FIRED!", and a cheap elbow (22%) |
 | Shay McMann | **Coast to Coast**: shuffle punches, whips them into the corner, climbs the far corner and dropkicks them from across the ring (24%) |
 | Jukebox Johnny | **Shimmy, Rattle and Roll**: shakes his hips, serenades the crowd on his guitar, smashes it over their head, then a swinging neckbreaker (23%) |
+| Second City Spike | **Go to Sleep**: two kicks to the chest, "It's clobberin' time!", up on the shoulders, dropped face first onto his knee (25%). His own hold is the Anaconda Vise |
+| Bjorn the Beast | **The F-5**: a trip to Suplex City (three German suplexes, back and forth), then up on his shoulders, legs swung out, face first (28%). CPU Bjorn picks the German suplex most of the time |
+| The Creeper | **Pumphandle Fallaway Slam**: eats a handful of worms, feeds them the rest, then up in the pumphandle and falls back with them (25%) |
+| Sgt. Smash | **The Cobra Clutch**: a salute, two right hands, the Sarge Cannon, then the Cobra Clutch until they fade out (25%). His own hold is the Cobra Clutch |
+| Vance the Viper | **RKO**: a kick puts them down, he coils on the mat, and when they get up, the RKO out of nowhere (25%) |
+| The Wildfire Warrior | **Press and Splash**: shakes the ropes, clothesline, Gorilla Press, drop, splash (26%). Enters with the new Sprint entrance |
+| Hunter Kingsley | **The Pedigree**: spits water into the lights, a sledgehammer to the gut, then the Pedigree (26%) |
+| Glitterdust | **The Curtain Call**: presents himself to the crowd, an uppercut, then across his back and down on top of them (24%) |
 
 Each finisher is a timeline of poses and positions in `scripts/finishers.gd`,
 with "beats" (smaller hits, rope rattles, bumps on the canvas), on-screen
@@ -816,6 +973,16 @@ constants near the top of `wrestler.gd`.
 breaks, that wrestler is dizzy for 2 seconds. So the rock-paper-scissors is:
 strikes beat grabs (they're faster), shields beat strikes, grabs beat shields.
 
+**Parries**: *tap* shield just as a strike lands (within `PARRY_WINDOW`, 0.1 s
+of the press) and it's parried: no damage, the striker reels for
+`PARRY_STAGGER` (0.75 s, a free hit) and you get a little meter. Tap it and
+let go with nothing coming and you're off balance (`State.PARRY_WHIFF`) for
+`PARRY_RECOVERY` (0.35 s). Holding shield past `PARRY_TAP` (0.2 s) is the old
+block, with no whiff. Finishers can't be parried (a parry just blocks the
+finisher strike, as a held shield does), and grabs and throws go through as
+before. CPUs parry now and then: the `"parry"` chance in `CpuBrain.SETTINGS`
+(3% of strikes on Easy, 10% Normal, 25% Hard). Tested by `tests/parry_test.gd`.
+
 ## Match rating
 Every match (not Training) gets a star rating, 0 to 5 in quarter stars, shown
 in the top-right corner as it goes. It only ever goes up. Points come from:
@@ -897,12 +1064,15 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `scenes/bracket.tscn` + `scripts/bracket.gd` | The bracket screen between bouts, and the champion screen. |
 | `scenes/main.tscn` + `scripts/main.gd` | The match: ring and floor layout, HUD, countdown, KOs, the winner screen, and the Training mode bag and combo counter. |
 | `scripts/replay.gd` | Instant replay: records what the 3D views look like every frame (plus hit flashes and afterimages) and plays it back while the game is paused. |
+| `scripts/highlight_store.gd` | Saved highlights on disk: writing, listing, deleting and loading them (`user://highlights/`). |
+| `scripts/highlights_screen.gd` | The menu's Highlights screen: the list, playing one back, deleting. |
 | `scripts/pause_menu.gd` | The pause menu: move list with animated hitbox previews (drawn straight from the move data in `wrestler.gd`), the hitbox toggle, and Training's weapon drops. |
 | `scripts/item.gd` + `scripts/item_view.gd` | Chairs, tables, ladders and the backstage weapons (`WEAPONS` holds each one's damage and how many shots it lasts): how they fall, get carried and thrown, and break, plus their 3D sprite. `main.gd` drops them in. |
 | `scripts/cpu_brain.gd` | The computer player. It "presses buttons" for a wrestler, so CPUs use exactly the same moves as people. The `SETTINGS` table at the top holds each difficulty's reaction time, shield and mash chance and mistake rate. It also knows the match types: tagging out when tired, throwing people toward the nearest ropes in Over the Top, and going for the ladder in the Cash Grab. |
 | `scenes/wrestler.tscn` + `scripts/wrestler.gd` | One wrestler: movement, every move, grabs, throws, rope bounces, knockback, stocks and respawning. Both players use this scene. |
 | `scripts/stage_block.gd` | The 2D ring (with ropes) and ringside floor, plus the solid props you can stand on (announce tables; backstage, crates and road cases). `main.gd` places the props (`_build_venue()`), and breakable ones give way when someone's slammed on them. Each prop gets its own physics layer, so standing on one doesn't bump you into another behind it. |
 | `scenes/arena.tscn` + `scripts/arena.gd` | The 3D arena: builds the ring, ropes, floor and crowd. Lights, fog and blur are nodes in the scene you can tweak. |
+| `scripts/venue.gd` | The venues (gym, TV arena, big show arena, stadium): crowd size, lights, sky, and what's built round the stands. |
 | `scenes/wrestler_view.tscn` + `scripts/wrestler_view.gd` | One wrestler's pixel sprite, shadow, shield bubble and name tag. Picks the sprite frame from what the wrestler is doing. |
 | `scripts/story.gd` | Story mode's shared tools: dialogue box, camera shots, skipping, puppets, the TV overlay, the belt, the gunshot, end cards. |
 | `scripts/story_chapter_1.gd` / `_2.gd` / `_3.gd` | The chapters: the street ambush and the gang's "two at a time" fighting; the hospital, the Hardcore Gun Match (and Hank's CPU going for the gun) and the coffin; the vacant title and the Gravedigger. |
@@ -918,13 +1088,15 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `scripts/roster.gd` | The built-in wrestlers, plus loading and saving made-up and edited ones (`Roster.info()`, `Roster.ids()`, `Roster.sheet()`). |
 | `scripts/sprite_maker.gd` | Draws a full sprite sheet from a look, in the game (the same drawing as `tools/gen_sprites.py`). |
 | `scripts/entrance.gd` | Ring entrances: the walk-out, music, lights, pyro and the name card. |
+| `scripts/titles.gd` / `scripts/belt_prop.gd` | The title belts: what they look like, who holds them (Career, or the saved Vs champions), and a belt held up over someone's head. `tests/titles_test.gd` tests them, `tests/titles_showcase.gd` records a clip. |
+| `tests/outfits_test.gd` | Test the outfits: everyone has some, picking them on character select, the match wearing them (and mirror matches), and saving them in Create a Wrestler. |
 | `tests/creator_test.gd` / `tests/creator_pad_test.gd` / `tests/entrance_test.gd` / `tests/creator_showcase.gd` | Test Create a Wrestler (drawing, saving, character select, editing and resetting a built-in, using it with a controller) and the entrances (skipping, tag team, rematches), and record a clip of both. |
 | `art/` | Placeholder sprite sheets and crowd. See `art/README.txt` to swap in your own pixel art. |
 | `tools/gen_sprites.py` | The Python script that drew the placeholder art (optional). |
-| `tools/gen_weapons.py` | Draws the backstage weapon sprites (pipe, kendo stick, trash can, extinguisher). |
+| `tools/gen_weapons.py` | Draws the backstage weapon sprites (pipe, kendo stick, trash can, extinguisher, staple gun, barbed wire bat and board). |
 | `scripts/audio.gd` | All the sound: effects, crowd, announcer, music and volume buses. It's an autoload called `Audio`. Menu buttons click on their own. |
 | `scripts/match_rating.gd` | The star rating: listens to the wrestlers' signals, draws the stars in the corner and the final card. `main.gd` adds one. |
-| `scripts/match_rules.gd` | The rules for Ten Count (the referee's count), Iron Clock (the clock and the falls), Tap Out, Tables Ladders & Chairs (setting up the ring) and the Gauntlet (bringing out the next opponent). `main.gd` adds one for those match types. |
+| `scripts/match_rules.gd` | The rules for Ten Count (the referee's count), Iron Man (the clock and the falls), Tap Out, Tables Ladders & Chairs (setting up the ring), the Gauntlet (bringing out the next opponent), the Triple Threat / Fatal 4-Way / Tornado Tag (first fall wins, break-ups), No Holds Barred (the trip backstage), the Casket Match (the lid), the Chamber (the pods) and the Staple Gun and Barbed Wire matches. `main.gd` adds one for those match types. |
 | `scripts/match_audio.gd` | Listens to a match (wrestler signals, plus watching their states) and decides what to play and how excited the crowd is. `main.gd` adds one. |
 | `audio/` + `tools/audio/` | The sound files, and the Python scripts that generated them. |
 | `tests/sim_test.gd` | An automated test that plays a few moves and checks the results (see below). |
@@ -936,6 +1108,8 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `tests/pause_test.gd` | Tests the pause menu: pausing, every move list preview, the hitbox toggle and dropping weapons in Training. |
 | `tests/replay_test.gd` | Tests the instant replay: recording, playback, scrubbing, speeds, cameras, and putting everything back after. |
 | `tests/replay_showcase.gd` | A clip of the instant replay after a CPU match. |
+| `tests/highlights_test.gd` | Tests saved highlights: Save Highlight, big moments saving themselves, the cap, and the Highlights screen. |
+| `tests/highlights_showcase.gd` | A clip of saving a highlight and watching it from the menu. |
 | `tests/pause_showcase.gd` | Screenshots (or a clip) of the pause menu and move list. |
 | `tests/depth_test.gd` | Tests moving around the ring: walking in depth, the front and back ropes, rolling out the back, the apron and barricades, lining up hits, knocking someone over the front ropes, and the four turnbuckles. |
 | `tests/depth_showcase.gd` | Records a clip of moving around the ring, then a CPU match. |
@@ -945,7 +1119,9 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `tests/shed_showcase.gd` | Records a clip of Hell in a Cell. |
 | `tests/match_types_test.gd` | Tests Tag Team, Over the Top, Cash Grab and 4-way matches, and has CPUs play each to a finish. Run it with `--fixed-fps 60` so the CPU matches go fast. |
 | `tests/interference_test.gd` / `tests/interference_showcase.gd` | Tests faces and heels and run-ins (the menu setting, who runs in and who they help, no pinning them, leaving, a CPU match with one), and records a clip of one. Run it with `--fixed-fps 60`. |
-| `tests/new_match_types_test.gd` | Tests Ten Count, Iron Clock, Tap Out, Tables Ladders & Chairs and the Gauntlet, plus a CPU match of each to a finish. Run it with `--fixed-fps 60`. |
+| `tests/multi_man_test.gd` | Tests the Triple Threat, Fatal 4-Way and Tornado Tag: the menu filling their slots, first pin wins, breaking up a pin (by hand and by a CPU), and CPU matches of both to a finish. Run it with `--fixed-fps 60`. |
+| `tests/new_match_types_test.gd` | Tests Ten Count, Iron Man, Tap Out, Tables Ladders & Chairs and the Gauntlet, plus a CPU match of each to a finish. Run it with `--fixed-fps 60`. |
+| `tests/hardcore_types_test.gd` | Tests No Holds Barred, the Casket Match, the Chamber, the Staple Gun and the Barbed Wire rules. `tests/hardcore_cpu_test.gd` has CPUs play each to a finish (`ONLY=casket` runs just one). Both with `--fixed-fps 60`. |
 | `tests/match_types_showcase.gd` | Records a clip of the three match types. |
 | `tests/demo_match.gd` | A scripted demo match. Record a video of it with `godot --write-movie demo.avi --fixed-fps 60 -s tests/demo_match.gd`. |
 
@@ -1012,6 +1188,7 @@ godot --headless -s tests/depth_test.gd
 godot --headless -s tests/finisher_test.gd
 godot --headless --fixed-fps 60 -s tests/match_types_test.gd
 godot --headless --fixed-fps 60 -s tests/new_match_types_test.gd
+godot --headless --fixed-fps 60 -s tests/multi_man_test.gd
 godot --headless --fixed-fps 60 -s tests/arena_test.gd
 godot --headless --fixed-fps 60 -s tests/story_test.gd
 godot --headless --fixed-fps 60 -s tests/rating_test.gd
@@ -1019,11 +1196,14 @@ godot --headless --fixed-fps 60 -s tests/story_chapters_test.gd
 godot --headless --fixed-fps 60 -s tests/story_timing.gd
 godot --headless --fixed-fps 60 -s tests/story_unlock_test.gd
 godot --headless --fixed-fps 60 -s tests/career_test.gd
+godot --headless -s tests/career_balance.gd
 godot --headless --fixed-fps 60 -s tests/story_tag_partner_test.gd
 godot --headless --fixed-fps 60 -s tests/story_road_test.gd
 godot --headless -s tests/creator_test.gd
 godot --headless -s tests/creator_pad_test.gd
 godot --headless --fixed-fps 60 -s tests/entrance_test.gd
+godot --headless --fixed-fps 60 -s tests/titles_test.gd
+godot --headless -s tests/entrance_custom_test.gd
 godot --headless --fixed-fps 60 -s tests/taunt_test.gd
 ```
 

@@ -31,6 +31,10 @@ const MOVE_LIST := [
 		["Uppercut", "Up + {heavy}", "strike", "uppercut", "Launches straight up."],
 		["Stomp", "Down + {heavy}", "strike", "stomp", "Hits whoever is lying at your feet."],
 	]],
+	["DEFENSE", [
+		["Block", "Hold {shield}", "", "", "Blocks strikes (not grabs). The shield shrinks while held and when hit; if it breaks you're dizzy."],
+		["Parry", "Tap {shield} just as a strike lands", "", "", "No damage, and they reel: a free hit. Tap too early and you're off balance for a moment. Finishers can't be parried."],
+	]],
 	["OFF THE ROPES", [
 		["Running Spear", "Double-tap to run off the ropes, then {attack}", "strike", "running_spear", "A low tackle as you come off the ropes."],
 		["Running Lariat", "Double-tap to run off the ropes, then {heavy}", "strike", "running_lariat", "Hits like a truck."],
@@ -302,9 +306,11 @@ func _drop(kind: Item.Kind) -> void:
 
 var _next_backstage := 0
 
-## The lead pipe, kendo stick, trash can and fire extinguisher, in turn.
+## The lead pipe, kendo stick, trash can, fire extinguisher, staple gun and
+## barbed wire bat and board, in turn.
 func _drop_backstage_weapon() -> void:
-	var kinds := [Item.Kind.PIPE, Item.Kind.KENDO, Item.Kind.TRASH_CAN, Item.Kind.EXTINGUISHER]
+	var kinds := [Item.Kind.PIPE, Item.Kind.KENDO, Item.Kind.TRASH_CAN, Item.Kind.EXTINGUISHER,
+			Item.Kind.STAPLE_GUN, Item.Kind.BARBED_BAT, Item.Kind.BARBED_BOARD]
 	_drop(kinds[_next_backstage % kinds.size()])
 	_next_backstage += 1
 

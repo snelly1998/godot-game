@@ -51,6 +51,10 @@ func setup(main: Node) -> void:
 	_numbers[hero] = 1
 
 
+func venue() -> String:
+	return "stadium"
+
+
 func _build_set() -> void:
 	_coffin = StorySets.coffin(_main.arena, StoryChapter2.COFFIN_AT)
 

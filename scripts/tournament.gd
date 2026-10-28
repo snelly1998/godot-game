@@ -7,7 +7,7 @@ extends RefCounted
 ## the champion. scripts/bracket.gd shows it, main.gd plays the bouts.
 
 ## Match types that need more than two wrestlers can't be a bout.
-const NOT_ONE_ON_ONE := ["tag", "rumble", "gauntlet"]
+const NOT_ONE_ON_ONE := ["tag", "rumble", "gauntlet", "triple", "fatal4", "tornado", "chamber"]
 
 ## Everyone in the bracket: {character, slot (0-3 for Players 1-4, -1 for
 ## the computer's own entrants), level ("" for a human, else "easy"...)}.
@@ -35,7 +35,8 @@ static func create(settings: Node) -> Tournament:
 	for slot in settings.active_slots():
 		if players.size() >= size:
 			break
-		players.append({"character": settings.characters[slot], "slot": slot, "level": settings.cpu_difficulty(slot)})
+		players.append({"character": settings.characters[slot], "outfit": settings.outfits[slot],
+				"slot": slot, "level": settings.cpu_difficulty(slot)})
 		taken.append(settings.characters[slot])
 	var others: Array[Dictionary] = []
 	var pool: Array = Roster.ids().filter(func(id): return not id in taken)
@@ -136,7 +137,7 @@ func bout_lineup() -> Array[Dictionary]:
 		var info := entrants[e]
 		var slot: int = info["slot"]
 		list.append({"slot": slot if slot >= 0 else 4 + e, "level": info["level"],
-				"character": info["character"], "team": k, "entrant": e})
+				"character": info["character"], "outfit": info.get("outfit", 0), "team": k, "entrant": e})
 	return list
 
 
