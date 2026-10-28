@@ -46,6 +46,7 @@ func _run() -> void:
 		await wait(50)
 		p2.global_position.x = p1.global_position.x + 70 * p1.facing
 		await wait(30)
+		p1.has_finisher = true  # (In case the signature whiffed.)
 		await tap("p1_finisher")  # ...then the finisher (once the strike connects).
 		var n := 0
 		while p1.state != Wrestler.State.FINISHER and n < 60: await wait(1); n += 1
