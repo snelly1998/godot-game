@@ -129,7 +129,7 @@ func _run() -> void:
 	check(p1.state == Wrestler.State.SUBMITTING and p2.state == Wrestler.State.SUBMITTED, "heavy in a ground hold = submission")
 	var pct := p2.percent
 	stocks = p2.stocks
-	await wait(int(Wrestler.SUB_TIME * 60.0) + 70)
+	await wait(int(p1.sub_time() * 60.0) + 70)
 	check(tapped[0] and p2.percent > pct + 5.0, "no escape: they tap out, and it hurt (%.0f%%)" % p2.percent)
 	await wait(80)
 	check(p2.stocks == stocks - 1, "a tap out takes a stock (%d -> %d)" % [stocks, p2.stocks])
@@ -147,6 +147,119 @@ func _run() -> void:
 			"mash out of it: reversal, the attacker ends up down (p1 %s)" % p1.state)
 	check(p1.percent >= 6.0, "and it hurts them (%.0f%%)" % p1.percent)
 	await wait(150)
+
+	# Ground strikes: strike in a ground hold punches them.
+	p2.stocks = 5
+	await floor_p2(0.0)
+	await tap("p1_grab"); await wait(12)
+	await tap("p1_attack"); await wait(2)
+	check(p2.percent > 1.0 and p1.state == Wrestler.State.GROUND_HOLD, "strike in a ground hold: a punch (%.1f%%, p1 %s p2 %s)" % [p2.percent, p1.state, p2.state])
+	await wait(int(Wrestler.GROUND_PUNCH_TIME * 60.0) + 2)
+	var one := p2.percent
+	await tap("p1_attack"); await wait(2)
+	check(p2.percent > one, "and another")
+	await wait(150)
+
+	# Side + heavy in a ground hold: the figure four.
+	await floor_p2(0.0)
+	await tap("p1_grab"); await wait(12)
+	Input.action_press("p1_right"); await tap("p1_heavy"); Input.action_release("p1_right")
+	check(p1.state == Wrestler.State.SUBMITTING and p1.current_hold == "figure_four", "side + heavy = figure four (%s)" % p1.current_hold)
+	for i in 14: await tap("p2_attack")
+	await wait(150)
+
+	# Rope breaks: pin them with a foot on the ropes and the ref stops the count.
+	check(p1.rope_breaks, "rope breaks are on in a standard match")
+	await floor_p2(0.0)
+	var broke := [false]
+	p2.rope_break.connect(func(): broke[0] = true)
+	p2.global_position.x = p1.ring.rope_right() - 25.0
+	p1.global_position.x = p2.global_position.x - 50.0
+	await wait(2)
+	Input.action_press("p1_down"); await tap("p1_grab"); Input.action_release("p1_down")
+	await wait(10)
+	check(broke[0] and p1.state != Wrestler.State.PINNING and p2.state != Wrestler.State.PINNED, "a foot on the ropes breaks the pin")
+	await wait(150)
+
+	# In a submission, crawl to the ropes to break it.
+	await floor_p2(0.0)
+	broke[0] = false
+	p2.global_position.x = p1.ring.rope_right() - 100.0
+	p1.global_position.x = p2.global_position.x - 50.0
+	await wait(2)
+	await tap("p1_grab"); await wait(12)
+	await tap("p1_heavy")
+	check(p1.state == Wrestler.State.SUBMITTING and not broke[0], "submission away from the ropes holds")
+	Input.action_press("p2_right")
+	var n := 0
+	while not broke[0] and n < 150: await wait(1); n += 1
+	Input.action_release("p2_right")
+	check(broke[0] and p1.state != Wrestler.State.SUBMITTING, "crawl to the ropes: rope break (%d frames)" % n)
+	await wait(150)
+
+	# Whip them into the corner (hold down on the whip), then superplex them.
+	await place(Vector2(640, 470), Vector2(690, 470))
+	await tap("p1_grab"); await wait(8)
+	Input.action_press("p1_down"); await tap("p1_grab"); Input.action_release("p1_down")
+	n = 0
+	while not p2.in_corner() and n < 150: await wait(1); n += 1
+	check(p2.in_corner() and p2.depth > p1.ring.rope_front() - Wrestler.CORNER_REACH, "whipped into the front corner (depth %.0f)" % p2.depth)
+	p1.depth = p2.depth
+	p1.global_position.x = p2.global_position.x - 45.0
+	p1.facing = 1
+	await wait(1)
+	await tap("p1_grab"); await wait(8)
+	check(p1.state == Wrestler.State.HOLDING and p1._corner_hold, "grab them out of the corner")
+	var before := p2.percent
+	await tap("p1_attack"); await wait(2)
+	check(p1.current_throw == "superplex", "strike: superplex (%s)" % p1.current_throw)
+	await wait(90)
+	check(p2.state == Wrestler.State.KNOCKDOWN and p2.percent >= before + 15.0, "off the top and down (%.0f%%)" % p2.percent)
+	await wait(200)
+
+	# Corner splash: run into someone slumped in the corner.
+	await place(Vector2(640, 470), Vector2(690, 470))
+	await tap("p1_grab"); await wait(8)
+	Input.action_press("p1_up"); await tap("p1_grab"); Input.action_release("p1_up")
+	n = 0
+	while not p2.in_corner() and n < 150: await wait(1); n += 1
+	check(p2.in_corner() and p2.depth < p1.ring.rope_back() + Wrestler.CORNER_REACH, "hold up on the whip: the back corner")
+	var splashed := [false]
+	p1.corner_splash.connect(func(): splashed[0] = true)
+	p1.depth = p2.depth
+	p1.global_position.x = p2.global_position.x - 200.0
+	p1.facing = 1
+	p1._start_running(1, false)
+	await wait(6)
+	await tap("p1_heavy")
+	await wait(30)
+	check(splashed[0] and p2.state == Wrestler.State.KNOCKDOWN, "running lariat into the corner: splash, and they crumple")
+	await wait(200)
+
+	# Catch them coming off the ropes after a whip: back body drop.
+	await place(Vector2(640, 470), Vector2(690, 470))
+	await tap("p1_grab"); await wait(8)
+	await tap("p1_grab")
+	n = 0
+	while n < 150:
+		if p2.state == Wrestler.State.RUNNING and p2.facing == -1 and absf(p2.global_position.x - p1.global_position.x) < 110.0:
+			break
+		await wait(1); n += 1
+	await tap("p1_grab"); await wait(6)
+	check(p1.current_throw == "back_body_drop" and p1.state == Wrestler.State.THROWING, "grab them coming back: back body drop (%s)" % p1.current_throw)
+	await wait(150)
+
+	# Wear and comebacks: hurt wrestlers slow down; a late kick-out fires you up.
+	await floor_p2(120.0)
+	check(p2.wear_speed() < 0.9, "at 120%% they're slower (%.2f)" % p2.wear_speed())
+	var fired := [false]
+	p2.comeback.connect(func(): fired[0] = true)
+	Input.action_press("p1_down"); await tap("p1_grab"); Input.action_release("p1_down")
+	for i in 30: await tap("p2_attack")
+	await wait(4)
+	check(fired[0] and p2.is_fired_up() and p2.wear_speed() > 1.0, "kick out at 120%%: fired up, and faster (%.2f)" % p2.wear_speed())
+	await wait(int(Wrestler.COMEBACK_TIME * 60.0) + 10)
+	check(not p2.is_fired_up(), "and it wears off")
 
 	# Higher % = harder to kick out.
 	await floor_p2(0.0)

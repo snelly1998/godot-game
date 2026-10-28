@@ -48,6 +48,11 @@ const MOVE_LIST := [
 		["German Suplex", "Grab, then {attack}", "throw", "german_suplex", "Over your head: they land on their back behind you."],
 		["DDT", "Grab, then {heavy}", "throw", "ddt", "Spike them head first. They stay down longest."],
 		["Irish Whip", "Grab, then {grab}", "throw", "irish_whip", "Fling them into the ropes, then meet them coming back."],
+		["Whip Into the Corner", "Grab, then Up or Down + {grab}", "throw", "irish_whip", "They crash into that corner's turnbuckle and slump there."],
+		["Back Body Drop", "As they come back off the ropes: {grab}", "throw", "back_body_drop", "Flip them up over your back."],
+		["Spinebuster", "As they come back off the ropes: Down + {grab}", "throw", "spinebuster", "Catch them, spin round and slam them flat."],
+		["Corner Splash", "They're in the corner: run at them, {heavy} or {attack}", "", "", "Hits harder and they crumple out of the corner."],
+		["Superplex", "They're in the corner: {grab}, then {attack}", "throw", "superplex", "Climb up with them and suplex them off the top."],
 		["Gorilla Press", "Grab, then {finisher}", "throw", "gorilla_press", "Lift them overhead and drop them face first."],
 		["Hip Toss", "Grab, then {shield}", "throw", "hip_toss", "The throw that launches: wins ring-outs at high %."],
 		["Air Suplex", "Grab, {jump}, then {attack}", "air_throw", "air_suplex", "Flip them over and spike them behind you."],
@@ -59,7 +64,11 @@ const MOVE_LIST := [
 		["Pin", "Next to them: Down + {grab}", "pin", "", "Cover them for the 3-count. They mash to kick out."],
 		["Ground Hold", "Next to them: {grab}", "ground_hold", "", "Hold them on the mat, then pick what's next. They mash to wriggle free."],
 		["Pull Up", "In a ground hold: {grab}", "pull_up", "", "Drag them to their feet in a normal hold, ready for a throw."],
-		["Submission", "In a ground hold: {heavy}", "submission", "", "Crank a hold until they tap. Escaping it reverses it."],
+		["Ground Strike", "In a ground hold: {attack}", "", "", "Punch them while they're down. Each one sets back their escape."],
+		["Your Submission", "In a ground hold: {heavy}", "submission", "", "Your own hold: hurts more and they tap sooner."],
+		["Figure Four", "In a ground hold: Side + {heavy}", "submission", "figure_four", "Hurts the most, slowest to tap."],
+		["Crossface", "In a ground hold: Up + {heavy}", "submission", "crossface", "Quickest to tap, easiest to escape."],
+		["Rope Break", "Pinned or in a hold near the ropes", "", "", "A foot on the ropes breaks it (standard and tag matches). In a hold, push toward the ropes to crawl."],
 		["Cover", "In a ground hold: Down + {grab}", "pin", "", "Go for the pin from the hold."],
 	]],
 	["WEAPONS", [
@@ -478,7 +487,12 @@ func _stats(e: Array, w: Wrestler) -> String:
 		"pin":
 			return "Range %d     They need %d+ presses to kick out (more at high %%)" % [Wrestler.PIN_RANGE, Wrestler.PIN_ESCAPE]
 		"submission":
-			return "Range %d     Taps after %ds     %d%% a second" % [Wrestler.PIN_RANGE, Wrestler.SUB_TIME, Wrestler.SUB_DAMAGE_PER_SECOND]
+			var id: String = e[3] if e[3] != "" else w.signature_hold
+			var h: Dictionary = Wrestler.SUBMISSIONS[id]
+			var mine := id == w.signature_hold
+			var bonus := Wrestler.SIGNATURE_HOLD_BONUS if mine else 1.0
+			return "%s     Taps after %.1fs     %.1f%% a second%s" % [h["name"], float(h["time"]) / bonus,
+					float(h["damage"]) * bonus * w.power, "     Your hold!" if mine else ""]
 		"ground_hold", "pull_up":
 			return "Range %d     Lasts %.0fs (longer at high %%)     They need %d+ presses to escape" % [Wrestler.PIN_RANGE,
 					Wrestler.GROUND_HOLD_TIME, Wrestler.GROUND_ESCAPE]
@@ -785,8 +799,10 @@ class MovePreview extends Control:
 			var count := clampi(int((_t - 0.6) / 0.33) + 1, 1, 3)
 			_draw_text("%d!" % count, _to_screen(target + Vector2(0, -130)), 30, Color.WHITE)
 		else:
-			_draw_sprite(_other, target, WrestlerView.Frame.LIE_DOWN, -1)
-			_draw_sprite(_w, target + Vector2(-12, -14), WrestlerView.Frame.HEADLOCK, 1)
+			var h: Dictionary = Wrestler.SUBMISSIONS[_move if Wrestler.SUBMISSIONS.has(_move) else _w.signature_hold]
+			var at: Vector2 = h["at"]
+			_draw_sprite(_other, target, WrestlerView.Frame.get(String(h["victim"]).to_upper(), WrestlerView.Frame.LIE_DOWN), -1)
+			_draw_sprite(_w, target + at, WrestlerView.Frame.get(String(h["pose"]).to_upper(), WrestlerView.Frame.HEADLOCK), 1)
 
 	# --- drawing helpers ---
 

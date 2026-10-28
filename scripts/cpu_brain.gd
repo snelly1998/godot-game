@@ -69,6 +69,10 @@ func think(me: Wrestler, _delta: float) -> void:
 	_cooldown -= 1
 
 	match me.state:
+		Wrestler.State.SUBMITTED when me.rope_breaks and me.ring:
+			_crawl_to_ropes(me)
+			if randf() < float(_cfg["mash"]):
+				_tap(["attack", "jump", "grab"].pick_random())
 		Wrestler.State.GRABBED, Wrestler.State.KNOCKDOWN, Wrestler.State.PINNED, Wrestler.State.SUBMITTED, \
 				Wrestler.State.GROUND_HELD:
 			if randf() < float(_cfg["mash"]):  # Mash to escape / get up.
@@ -76,22 +80,33 @@ func think(me: Wrestler, _delta: float) -> void:
 		Wrestler.State.HOLDING:
 			if me.finisher_ready():
 				_tap("finisher")
+			elif me._corner_hold and _cooldown <= 0:
+				_tap("attack")  # Superplex!
+				_cooldown = _cfg["think"]
 			elif _cooldown <= 0 and me.is_on_floor():
 				if randf() < float(_cfg["air_throw"]):
 					_tap("jump")  # Leap with them, then throw on the way up.
 					_plan(14, _pick_air_throw(me, foe), 2)
 					_cooldown = 40
 				else:
-					_tap(_pick_throw(me, foe))
+					var pick := _pick_throw(me, foe)
+					if pick == "grab" and randf() < 0.5:
+						_hold(["up", "down"].pick_random(), 3)  # Whip them into a corner.
+					_tap(pick)
 					_cooldown = _cfg["think"]
 		Wrestler.State.GROUND_HOLD:
 			# Holding them on the mat: cover, crank a submission, or drag them up for a throw.
 			if _cooldown <= 0:
 				var roll := randf()
-				if foe.percent > 60.0 and roll < 0.6:
+				if roll < 0.35:
+					_tap("attack")  # A few punches first.
+					_cooldown = 20
+					return
+				if foe.percent > 60.0 and roll < 0.7:
 					_hold("down", 3)
 					_tap("grab")
-				elif roll < 0.6:
+				elif roll < 0.8:
+					_hold(["left", "up", "right"].pick_random(), 3)  # Pick a hold.
 					_tap("heavy")
 				else:
 					_tap("grab")
@@ -160,6 +175,15 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	if match_type == "cage" and _cage_plan(me, foe):
 		return
 
+	# Slumped in the corner: walk up and grab them for a superplex (or splash them).
+	if foe.in_corner() and me.is_on_floor():
+		if absf(dx) < 70.0 and absf(dz) < Wrestler.HIT_DEPTH and _cooldown <= 0:
+			_tap("grab" if randf() < 0.6 else "heavy")
+			_cooldown = _cfg["think"]
+		else:
+			_hold(toward, 3)
+			_line_up(dz)
+		return
 	# They're down and we're next to them: go for the pin, or grab them
 	# (a ground hold, then a submission or pulling them up).
 	if me.pins_allowed and foe.state == Wrestler.State.KNOCKDOWN and foe._down_on_mat and absf(dx) < Wrestler.PIN_RANGE - 10.0 \
@@ -319,6 +343,19 @@ func _pick_air_throw(me: Wrestler, foe: Wrestler) -> String:
 	if _cfg["smart"] and foe.percent >= 100.0:
 		return "grab"  # Air toss: hurl them out of the ring.
 	return ["attack", "heavy", "grab", "finisher"].pick_random()
+
+
+## Stuck in a submission: drag ourselves toward the nearest rope.
+func _crawl_to_ropes(me: Wrestler) -> void:
+	var r := me.ring
+	var x := me.global_position.x
+	var options := {"left": x - r.rope_left(), "right": r.rope_right() - x,
+			"up": me.depth - r.rope_back(), "down": r.rope_front() - me.depth}
+	var best := "left"
+	for k in options:
+		if options[k] < options[best]:
+			best = k
+	_hold(best, 2)
 
 
 ## Are the ropes we're facing nearer than the ones behind us?
