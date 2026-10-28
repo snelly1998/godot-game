@@ -128,9 +128,13 @@ func _ready() -> void:
 		_setup_wrestler(w, lineup[i], i, settings)
 	if career:
 		career.apply_to(wrestlers[0])  # Training, learned moves, wrestling hurt.
+		if wrestlers.size() > 1:
+			career.apply_to_foe(wrestlers[1])  # A cash-in: the champion's had a match already.
 	_layout_hud(count)
-	if career and wrestlers[0].percent > 0.0:
-		wrestlers[0].percent_changed.emit(wrestlers[0].percent)
+	if career:
+		for w in wrestlers.slice(0, 2):
+			if w.percent > 0.0:
+				w.percent_changed.emit(w.percent)
 	for i in range(wrestlers.size(), count):
 		_placeholder_panel(i, _rumble_queue[i - wrestlers.size()])
 	if story:
@@ -544,7 +548,7 @@ func _setup_cash() -> void:
 	briefcase.position = Vector2(ring.global_position.x, ring.global_position.y - Item.SIZES[Item.Kind.LADDER].y - 120.0)
 	briefcase.set_meta("hanging", true)
 	gameplay.add_child(briefcase)
-	arena.add_briefcase(briefcase)
+	arena.add_briefcase(briefcase, String(career.card.get("title", "")) if career else "")  # A career title ladder match hangs the belt.
 	for w in wrestlers:
 		w.briefcase = briefcase
 		_panels[wrestlers.find(w)]["stocks"].hide()  # KOs just send you back in.
@@ -1272,7 +1276,7 @@ func _end_career_match(winner: Wrestler, how: String) -> void:
 	if how == "OVER THE TOP":
 		wins = "WINS OVER THE TOP"
 	elif how == "BRIEFCASE":
-		wins = "GRABS THE BRIEFCASE"
+		wins = "GRABS THE TITLE" if String(career.card.get("title", "")) != "" else "GRABS THE BRIEFCASE"
 	elif how == "ESCAPE":
 		wins = "ESCAPES THE CAGE"
 	var who := _team_name(winner.team) if match_type == "tag" else _display_name(winner)

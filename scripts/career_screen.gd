@@ -43,6 +43,7 @@ func _ready() -> void:
 	add_child(_buttons)
 	if career:
 		_show_calendar()
+		_play_pending_scenes()
 	else:
 		_show_new()
 	if _audio:
@@ -205,8 +206,10 @@ func _show_calendar() -> void:
 		_status.text += "\nYou're hurt: rest, or wrestle hurt (you start the match at %d%%)." % int(Career.HURT_PERCENT)
 	var fight := _button("Wrestle hurt" if career.injury > 0 else "FIGHT!", _fight)
 	_button("Sim it", _sim)
-	if career.injury > 0:
+	if career.injury > 0 and not career.card.has("cash_in"):
 		_button("Rest", _rest)
+	if career.can_cash_in():
+		_button("Cash in", _show_cash_in)
 	_button("Training (%d)" % career.points, _show_training)
 	_button("Turn " + ("heel" if career.alignment == "face" else "face"), _turn)
 	_retire_button = _button("Retire", _retire)
@@ -233,6 +236,14 @@ func _people_line() -> String:
 	if not career.stable.is_empty():
 		bits.append(career.stable["name"])
 	bits.append("Mr. McMann %s" % career.boss_mood())
+	var story := CareerStory.progress(career)
+	if story != "":
+		bits.append("Storyline: " + story)
+	var holder: String = career.briefcase.get("holder", "")
+	if holder != "":
+		var left := int(career.briefcase["months"])
+		bits.append("Briefcase: %s (%d month%s)" % ["YOU" if holder == career.wrestler else Career.tag_of(holder),
+				left, "" if left == 1 else "s"])
 	var line := "   ·   ".join(bits)
 	if not career.shots.is_empty():
 		var shots: Array[String] = []
@@ -370,6 +381,93 @@ func _quit() -> void:
 	get_tree().change_scene_to_file(menu_scene)
 
 
+# --- Storyline scenes ---
+
+var _scene_lines: Array = []
+var _scene_page: Control
+var _scene_face: TextureRect
+var _scene_name: Label
+var _scene_text: Label
+var _scene_next: Button
+
+
+## The scene after the last storyline match, then the one before the next.
+## Each is shown once (it's marked as seen before it plays).
+func _play_pending_scenes() -> void:
+	var lines: Array = career.scene.duplicate()
+	career.scene.clear()
+	if not career.card.get("scene_seen", true) and career.event.is_empty():
+		lines.append_array(career.card.get("scene", []))
+		career.card["scene_seen"] = true
+	if lines.is_empty():
+		return
+	career.save()
+	_scene_lines = lines
+	_scene_page = _overlay(career.card.get("note", "") if career.card.has("arc") else "")
+	_scene_page.color = Color(0.0, 0.0, 0.0, 0.9)
+	_scene_face = TextureRect.new()
+	_scene_face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_scene_face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_scene_face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	_scene_face.size = Vector2(300, 300)
+	_scene_face.position = Vector2(120, 170)
+	_scene_page.add_child(_scene_face)
+	_scene_name = _label("", 30)
+	_scene_name.add_theme_color_override("font_color", GOLD)
+	_scene_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_scene_name.position = Vector2(470, 220)
+	_scene_name.size = Vector2(700, 40)
+	_scene_page.add_child(_scene_name)
+	_scene_text = _label("", 28)
+	_scene_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_scene_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_scene_text.position = Vector2(470, 270)
+	_scene_text.size = Vector2(700, 200)
+	_scene_page.add_child(_scene_text)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.position = Vector2(0, 620)
+	row.size = Vector2(1280, 52)
+	row.add_theme_constant_override("separation", 20)
+	_scene_page.add_child(row)
+	_scene_next = Button.new()
+	_scene_next.custom_minimum_size = Vector2(200, 50)
+	_scene_next.add_theme_font_size_override("font_size", 22)
+	_scene_next.pressed.connect(_next_line)
+	row.add_child(_scene_next)
+	var skip := Button.new()
+	skip.text = "Skip"
+	skip.custom_minimum_size = Vector2(200, 50)
+	skip.add_theme_font_size_override("font_size", 22)
+	skip.pressed.connect(_end_scene)
+	row.add_child(skip)
+	_show_line()
+	_scene_next.grab_focus()
+
+
+func _show_line() -> void:
+	var line: Array = _scene_lines[0]
+	var id: String = line[0]
+	_scene_face.texture = _portrait(id) if Roster.has(id) else null
+	_scene_name.text = Career.name_of(id).to_upper() if Roster.has(id) else ""
+	_scene_text.text = "\"%s\"" % line[1]
+	_scene_next.text = "Next" if _scene_lines.size() > 1 else "Done"
+
+
+func _next_line() -> void:
+	_scene_lines.pop_front()
+	if _audio:
+		_audio.play("ui_move")
+	if _scene_lines.is_empty():
+		_end_scene()
+	else:
+		_show_line()
+
+
+func _end_scene() -> void:
+	get_tree().reload_current_scene()  # Back to the calendar (the scene's been seen).
+
+
 # --- Training ---
 
 var _training: Control
@@ -422,6 +520,33 @@ func _show_training() -> void:
 	learn_sig.disabled = career.points < Career.SIGNATURE_COST
 	var back := _row_button(col, "Done", func(): get_tree().reload_current_scene())
 	(first if first and not first.disabled else back).grab_focus()
+
+
+## Cash in the briefcase: pick when.
+func _show_cash_in() -> void:
+	var page := _overlay("CASH IN")
+	var col := VBoxContainer.new()
+	col.position = Vector2(290, 150)
+	col.size = Vector2(700, 0)
+	col.add_theme_constant_override("separation", 10)
+	page.add_child(col)
+	var champ: String = career.champion_of("world")[0]
+	var info := _label("A World title match against %s, now. The later you hit them, the more beaten up they are." % Career.tag_of(champ), 20)
+	info.custom_minimum_size = Vector2(700, 60)
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(info)
+	var first: Button = null
+	for timing in Career.CASH_INS:
+		var how: Dictionary = Career.CASH_INS[timing]
+		var b := _row_button(col, "%s   (they start at %d%%)" % [how["name"], int(how["percent"])], func():
+			career.cash_in(timing)
+			if _audio:
+				_audio.play("ui_lock")
+			get_tree().reload_current_scene())
+		if first == null:
+			first = b
+	_row_button(col, "Not yet", func(): get_tree().reload_current_scene())
+	first.grab_focus()
 
 
 func _train(stat: String) -> void:
@@ -535,7 +660,7 @@ func _portrait(id: String) -> Texture2D:
 func _button(text: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(160, 50)
+	b.custom_minimum_size = Vector2(145, 50)
 	b.add_theme_font_size_override("font_size", 20)
 	b.pressed.connect(action)
 	_buttons.add_child(b)

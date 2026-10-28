@@ -1,0 +1,450 @@
+class_name CareerStory
+extends RefCounted
+## Career mode's storylines: arcs that run over a few months, one beat per
+## match. Each arc has a cast (picked when it starts, to fit your alignment,
+## brand and stable), and each beat books that match (who, what kind, who
+## runs in) with a short scene before it, and maybe one after. When an arc
+## ends there's a break of a month or two, then a new one starts.
+##
+## Beats alternate TV, big show, TV, big show. A beat waits for a match of
+## its kind: if this month's big show is Over the Top, the Cash Grab or the
+## Gauntlet, that show goes ahead as usual and the beat comes at the next one.
+##
+## In the text, {you} is you, {role} is that member of the cast, {brand} and
+## {other} are your brand and the other one, {stable} your stable, and
+## {next} the next big show.
+
+## Big shows a story beat never replaces.
+const FIXED_SHOWS := ["rumble", "cash", "gauntlet"]
+const BREAK := Vector2i(1, 2)  ## Months between arcs.
+const STORY_POP := 1           ## Popularity for every storyline match, win or lose (finales add more).
+
+## Each beat: kind ("tv"/"ppv"), match (a match type, "show" for the big
+## show's own match if it's one-on-one, "gimmick" for one of
+## Career.GIMMICKS), foes and partner (cast roles), run_in ({role, side}),
+## title, note, scene (lines before it: [role, text]), after_win /
+## after_loss (lines after), win / loss (what it does: pop, points, favor,
+## betray: the role stops being your partner), end_on_loss.
+const ARCS := {
+	"betrayal": {
+		"name": "The Betrayal",
+		"beats": [
+			{"kind": "tv", "match": "tag", "partner": "friend", "foes": ["villain", "goon"], "note": "Teaming with {friend}",
+				"scene": [["friend", "{you}, you and me. Let's show {brand} what a real team looks like."],
+						["you", "Let's go."]]},
+			{"kind": "ppv", "match": "tag", "partner": "friend", "foes": ["villain", "goon"], "note": "{you} & {friend} vs {villain} & {goon}",
+				"after_win": [["friend", "Good win. Enjoy it."], ["friend", "Because I'm done carrying you."]],
+				"after_loss": [["friend", "That's the last time you cost me."]],
+				"win": {"betray": "friend"}, "loss": {"betray": "friend"}},
+			{"kind": "tv", "match": "standard", "foes": ["goon"], "run_in": {"role": "friend", "side": "them"},
+				"note": "{friend} is lurking",
+				"scene": [["friend", "Every night they cheer for {you}. Nobody remembers who stood next to them."],
+						["friend", "I'll make sure they remember me."]]},
+			{"kind": "ppv", "match": "gimmick", "foes": ["friend"], "note": "{you} vs {friend}: it ends tonight",
+				"scene": [["you", "You made this personal, {friend}. Tonight it ends."]],
+				"after_win": [["you", "It's over, {friend}."]],
+				"win": {"pop": 3, "points": 2}, "loss": {"pop": 1}},
+		],
+	},
+	"boss": {
+		"name": "The Boss's Problem",
+		"beats": [
+			{"kind": "tv", "match": "standard", "foes": ["goon", "goon2"], "note": "Handicap match, booked by Mr. McMann",
+				"scene": [["boss", "{you}. The people like you. I don't."],
+						["boss", "Tonight you're in a handicap match. Good luck."]]},
+			{"kind": "ppv", "match": "show", "foes": ["goon"], "run_in": {"role": "boss", "side": "them"},
+				"note": "Mr. McMann is at ringside",
+				"scene": [["boss", "Let's see you win with me watching."]],
+				"loss": {"favor": 5}},
+			{"kind": "tv", "match": "standard", "foes": ["goon2"],
+				"scene": [["you", "McMann, you want me gone? Get in the ring yourself."],
+						["boss", "You want me? You've got me. {next}."]]},
+			{"kind": "ppv", "match": "cage", "foes": ["boss"], "note": "{you} vs Mr. McMann",
+				"scene": [["boss", "Tonight I show everybody who's still in charge here."]],
+				"after_win": [["boss", "This isn't over, {you}."]],
+				"win": {"pop": 3, "favor": 30, "points": 2}, "loss": {"pop": 1}},
+		],
+	},
+	"boss_man": {
+		"name": "The Boss's Man",
+		"beats": [
+			{"kind": "tv", "match": "standard", "foes": ["hero"], "run_in": {"role": "boss", "side": "you"},
+				"scene": [["boss", "{you}, you've got a mean streak. I like that."],
+						["boss", "Stick with me and you'll go a long way."]]},
+			{"kind": "ppv", "match": "show", "foes": ["hero"], "run_in": {"role": "boss", "side": "you"},
+				"note": "Mr. McMann is in your corner",
+				"after_win": [["boss", "That's my guy."]],
+				"win": {"favor": 20}},
+			{"kind": "tv", "match": "standard", "foes": ["goon"], "run_in": {"role": "shay", "side": "them"},
+				"scene": [["shay", "My father's picked his favourite."], ["shay", "I'm going to fix that."]]},
+			{"kind": "ppv", "match": "backstage", "foes": ["shay"], "note": "{you} vs Shay McMann",
+				"scene": [["boss", "Take care of my son, {you}. Nothing personal."]],
+				"after_loss": [["shay", "Tell my father I said hello."]],
+				"win": {"pop": 3, "favor": 20, "points": 2}, "loss": {"favor": -10}},
+		],
+	},
+	"invasion": {
+		"name": "Invasion",
+		"beats": [
+			{"kind": "tv", "match": "standard", "foes": ["goon"], "run_in": {"role": "invader", "side": "them"},
+				"note": "{other} is in the building",
+				"scene": [["invader", "{brand} thinks it's the top show. We're here to take it."]]},
+			{"kind": "ppv", "match": "show", "foes": ["invader"], "note": "{brand} vs {other}: {you} vs {invader}",
+				"scene": [["you", "You want {brand}? You go through me."]]},
+			{"kind": "tv", "match": "tag", "partner": "ally", "foes": ["invader", "invader2"],
+				"note": "{brand} vs {other}",
+				"scene": [["ally", "They came to our show. Let's send them home."]]},
+			{"kind": "ppv", "match": "tag", "partner": "ally", "foes": ["invader", "invader2"],
+				"note": "{brand} vs {other}: winner takes the night",
+				"scene": [["invader", "After tonight, {brand} belongs to {other}."]],
+				"after_win": [["ally", "That's {brand}!"]],
+				"win": {"pop": 3, "points": 2}, "loss": {"pop": 1}},
+		],
+	},
+	"mentor": {
+		"name": "The Mentor",
+		"beats": [
+			{"kind": "tv", "match": "tag", "partner": "mentor", "foes": ["villain", "goon"],
+				"note": "Teaming with {mentor}",
+				"scene": [["mentor", "Kid, you've got something."], ["mentor", "Let me show you how this business works."]]},
+			{"kind": "ppv", "match": "show", "foes": ["villain"], "run_in": {"role": "mentor", "side": "you"},
+				"note": "{mentor} is in your corner"},
+			{"kind": "tv", "match": "standard", "foes": ["goon"],
+				"scene": [["mentor", "You don't need me in your corner any more."],
+						["mentor", "Prove it. Face me at {next}."]]},
+			{"kind": "ppv", "match": "show", "foes": ["mentor"], "note": "{you} vs {mentor}",
+				"after_win": [["mentor", "You're ready. Go and take it."]],
+				"after_loss": [["mentor", "Not yet. But you're close."]],
+				"win": {"pop": 3, "points": 3}, "loss": {"pop": 1, "points": 1}},
+		],
+	},
+	"gold": {
+		"name": "Road to the Gold",
+		"beats": [
+			{"kind": "tv", "match": "standard", "foes": ["goon"], "note": "Number one contender's match",
+				"scene": [["champ", "{you} wants my title? Win something first."]],
+				"end_on_loss": true},
+			{"kind": "ppv", "match": "show", "foes": ["goon2"], "run_in": {"role": "champ", "side": "them"},
+				"note": "The champion is watching", "end_on_loss": true},
+			{"kind": "tv", "match": "standard", "foes": ["goon"],
+				"scene": [["you", "{champ}, I've beaten everyone you've put in front of me."],
+						["you", "{next}. You and me. For the title."]]},
+			{"kind": "ppv", "match": "show", "foes": ["champ"], "title": "world", "note": "World title match",
+				"scene": [["champ", "Take a good look at it, {you}. It's as close as you'll get."]],
+				"win": {"pop": 3}},
+		],
+	},
+	# The champion arcs (they come first when you hold a singles belt):
+	# a face champion gets McMann's offer to turn, a heel champion gets him
+	# as a manager, and turning him down starts a feud with him.
+	"boss_offer": {
+		"name": "Mr. McMann's Offer",
+		"beats": [
+			{"kind": "any", "match": "standard", "foes": ["goon"], "note": "Mr. McMann wants a word",
+				"scene": [["boss", "Champion. You and I should talk."],
+						["boss", "Turn your back on these people, and I'll make you bigger than you've ever been."],
+						["boss", "Think about it."]],
+				"choice": {"id": "arc_turn_offer", "who": "boss",
+						"text": "Mr. McMann wants you to turn heel, with him as your manager.",
+						"choices": ["Turn heel", "Refuse"]}},
+		],
+	},
+	"boss_corner": {
+		"name": "The Boss's Champion",
+		"start": {"manager": "boss"},
+		"beats": [
+			{"kind": "any", "match": "show", "title": "held", "foes": ["hero"], "run_in": {"role": "boss", "side": "you"},
+				"note": "Mr. McMann is your manager",
+				"scene": [["boss", "A champion needs somebody in his corner. From now on, that's me."],
+						["boss", "Nobody takes that belt from my champion."]]},
+			{"kind": "any", "match": "standard", "foes": ["goon"], "run_in": {"role": "boss", "side": "you"},
+				"scene": [["hero", "McMann can't hide you forever, {you}."]]},
+			{"kind": "any", "match": "gimmick", "title": "held", "foes": ["hero"], "run_in": {"role": "boss", "side": "you"},
+				"note": "{you} vs {hero}",
+				"scene": [["hero", "No more help. Just you and me."]],
+				"after_win": [["boss", "That's my champion."]],
+				"win": {"pop": 3, "favor": 20}, "loss": {"pop": 1}},
+		],
+	},
+	"boss_feud": {
+		"name": "You Said No",
+		"start": {"rival": "boss", "favor": -60},
+		"beats": [
+			{"kind": "any", "match": "standard", "foes": ["goon", "goon2"], "note": "Handicap match, booked by Mr. McMann",
+				"scene": [["boss", "You said no to me. Nobody says no to me."]]},
+			{"kind": "any", "match": "show", "title": "held", "foes": ["goon"], "run_in": {"role": "boss", "side": "them"},
+				"note": "Mr. McMann is at ringside",
+				"scene": [["boss", "Let's see you keep that belt with me at ringside."]]},
+			{"kind": "any", "match": "standard", "foes": ["goon2"],
+				"scene": [["you", "You want this belt, McMann? Come and take it."],
+						["boss", "You and me. And I'm taking it."]]},
+			{"kind": "any", "match": "cage", "title": "held", "foes": ["boss"], "note": "{you} vs Mr. McMann",
+				"after_win": [["you", "Still champion."]],
+				"after_loss": [["boss", "Told you. Nobody says no to me."]],
+				"win": {"pop": 3, "favor": 20}, "loss": {"pop": 1}},
+		],
+	},
+	"stable_war": {
+		"name": "Stable War",
+		"beats": [
+			{"kind": "tv", "match": "standard", "foes": ["villain"], "run_in": {"role": "goon", "side": "them"},
+				"scene": [["villain", "{stable} doesn't run anything here."],
+						["villain", "We're taking you apart, one at a time."]]},
+			{"kind": "ppv", "match": "tag", "partner": "mate", "foes": ["villain", "goon"],
+				"note": "{stable} vs {villain} & {goon}"},
+			{"kind": "tv", "match": "standard", "foes": ["goon"], "run_in": {"role": "mate", "side": "you"},
+				"scene": [["mate", "They want a war? They've got one."]]},
+			{"kind": "ppv", "match": "tag", "partner": "mate", "foes": ["villain", "goon"],
+				"note": "Stable war: the last battle",
+				"after_win": [["mate", "{stable} runs this place."]],
+				"win": {"pop": 3, "points": 2}, "loss": {"pop": 1}},
+		],
+	},
+}
+
+
+## Arcs that fit where you are now.
+static func fitting(c: Career) -> Array[String]:
+	var out: Array[String] = []
+	for id in ARCS:
+		var ok := true
+		match id:
+			"boss": ok = c.alignment == "face" and c.popularity >= 35
+			"boss_man": ok = c.alignment == "heel"
+			"mentor": ok = c.popularity < 50
+			"gold": ok = c.popularity >= 55 and not c.holds("world")
+			"stable_war": ok = not c.stable.is_empty()
+			"boss_offer", "boss_corner", "boss_feud": ok = false  # Only through champion_arc().
+		if ok:
+			out.append(id)
+	return out
+
+
+## The singles belt you hold ("world" first), or "".
+static func held_belt(c: Career) -> String:
+	for belt in ["world"] + Career.UNDERCARD:
+		if c.holds(belt):
+			return belt
+	return ""
+
+
+## The champion arc for you now ("" if you're not a champion, or had it).
+static func champion_arc(c: Career) -> String:
+	if held_belt(c) == "" or "boss_offer" in c.arcs_done or "boss_corner" in c.arcs_done or "boss_feud" in c.arcs_done:
+		return ""
+	return "boss_corner" if c.alignment == "heel" else "boss_offer"
+
+
+## Pick the cast for arc `id`: the roles its beats use.
+static func cast_for(c: Career, id: String) -> Dictionary:
+	var cast := {"boss": Career.BOSS, "shay": "shay"}
+	var taken := ["shay"]
+	var other: String = Career.BRANDS[1 - Career.BRANDS.find(c.brand)]
+	var opposite := "heel" if c.alignment == "face" else "face"
+	var mates: Array = c.stable.get("members", [])
+	for role in _roles(id):
+		if cast.has(role):
+			continue
+		var pick := ""
+		match role:
+			"friend":
+				pick = c.partner if c.partner != "" else _find(c, taken, c.alignment, c.brand)
+			"mate":
+				pick = mates[0] if not mates.is_empty() else _find(c, taken, c.alignment, "")
+			"ally", "mentor":
+				pick = _find(c, taken, c.alignment, c.brand)
+			"invader", "invader2":
+				pick = _find(c, taken, "", other)
+			"hero":
+				pick = _find(c, taken, "face", "")
+			"champ":
+				pick = "champ"  # Whoever holds the World title at the time.
+			_:
+				pick = _find(c, taken, opposite, c.brand)
+		cast[role] = pick
+		taken.append(pick)
+	return cast
+
+
+## Every role an arc's beats use.
+static func _roles(id: String) -> Array:
+	var roles := []
+	for beat in ARCS[id]["beats"]:
+		for r in beat.get("foes", []) + [beat.get("partner", ""), beat.get("run_in", {}).get("role", "")]:
+			if r != "" and not r in roles:
+				roles.append(r)
+		for line in beat.get("scene", []) + beat.get("after_win", []) + beat.get("after_loss", []):
+			if line[0] != "you" and not line[0] in roles:
+				roles.append(line[0])
+	return roles
+
+
+## Someone free to cast, of that alignment and brand if possible ("" for any).
+static func _find(c: Career, taken: Array, align: String, on_brand: String) -> String:
+	var pool := c._free(taken)
+	for strict in [true, false]:
+		for id in pool:
+			if align != "" and Roster.alignment(id) != align:
+				continue
+			if strict and on_brand != "" and c.brand_of(id) != on_brand:
+				continue
+			return id
+	return pool[0] if not pool.is_empty() else Roster.ids()[0]
+
+
+## A cast member's Roster id now ("champ" is the current World champion).
+static func who(c: Career, role: String) -> String:
+	if role == "you":
+		return c.wrestler
+	var id: String = c.arc.get("cast", {}).get(role, "")
+	if id == "champ":
+		var champs := c.champion_of("world")
+		return champs[0] if not champs.is_empty() else ""
+	return id
+
+
+static func beats(c: Career) -> Array:
+	return ARCS[c.arc["id"]]["beats"] if not c.arc.is_empty() and ARCS.has(c.arc["id"]) else []
+
+
+static func current_beat(c: Career) -> Dictionary:
+	var list := beats(c)
+	var i := int(c.arc.get("beat", 0))
+	return list[i] if i < list.size() else {}
+
+
+## Is the next match a story beat?
+static func due(c: Career) -> bool:
+	var beat := current_beat(c)
+	if beat.is_empty() or (beat["kind"] != "any" and beat["kind"] != ("ppv" if c.is_ppv() else "tv")):
+		return false
+	return not (c.is_ppv() and c.show()["match"] in FIXED_SHOWS)
+
+
+## Book the beat into card `card`.
+static func book(c: Career, card: Dictionary) -> void:
+	var beat := current_beat(c)
+	var type: String = beat.get("match", "standard")
+	if type == "show":
+		type = c.show()["match"] if c.is_ppv() and c.show()["match"] in Career.SINGLES else "standard"
+	elif type == "gimmick":
+		type = Career.GIMMICKS[(int(c.year) + int(c.month)) % Career.GIMMICKS.size()]
+	card["match"] = type
+	var foes := []
+	for role in beat.get("foes", []):
+		var id := who(c, role)
+		if id == c.wrestler or id == "":
+			id = who(c, "goon")  # (You're the champion already: face the next in line.)
+		foes.append(id)
+	card["foes"] = foes
+	card["partner"] = who(c, beat["partner"]) if beat.get("partner", "") != "" else ""
+	var r: Dictionary = beat.get("run_in", {})
+	card["run_in"] = {"id": who(c, r["role"]), "side": r["side"]} if not r.is_empty() and type in Career.RUN_IN_TYPES else {}
+	var title: String = beat.get("title", "")
+	if title == "held":
+		card["title"] = held_belt(c)  # A defense (none if you've lost it since).
+	else:
+		card["title"] = title if title != "" and not c.holds(title) and foes == c.champion_of(title) else ""
+	card["note"] = fill(c, "%s: %s" % [ARCS[c.arc["id"]]["name"], beat.get("note", "part %d" % (int(c.arc["beat"]) + 1))])
+	card["arc"] = c.arc["id"]
+	card["scene"] = lines(c, beat.get("scene", []))
+	card["scene_seen"] = false
+
+
+## Scene lines with the names filled in: [speaker id, text].
+static func lines(c: Career, raw: Array) -> Array:
+	var out := []
+	for line in raw:
+		out.append([who(c, line[0]), fill(c, line[1])])
+	return out
+
+
+static func fill(c: Career, text: String) -> String:
+	var other: String = Career.BRANDS[1 - Career.BRANDS.find(c.brand)]
+	var next_show: String = Career.SHOWS[c.month % 12]["name"] if c.is_ppv() else c.show()["name"]
+	text = text.replace("{you}", Career.tag_of(c.wrestler)).replace("{brand}", c.brand).replace("{other}", other)
+	text = text.replace("{stable}", c.stable.get("name", "your stable")).replace("{next}", next_show)
+	for role in c.arc.get("cast", {}):
+		text = text.replace("{%s}" % role, Career.tag_of(who(c, role)))
+	return text
+
+
+## The beat's match is over: what it does, the scene after it, and on to the
+## next beat (or the end of the arc).
+static func result(c: Career, won: bool) -> void:
+	if c.card.get("arc", "") == "" or c.card["arc"] != c.arc.get("id", ""):
+		return
+	var beat := current_beat(c)
+	var effect: Dictionary = beat.get("win" if won else "loss", {})
+	c._gain(STORY_POP + int(effect.get("pop", 0)))  # Being in a storyline gets you noticed.
+	c.points += int(effect.get("points", 0))
+	c.boss_favor = clampi(c.boss_favor + int(effect.get("favor", 0)), -100, 100)
+	if effect.has("betray") and c.partner == who(c, effect["betray"]):
+		c.partner = ""
+		c.shots.erase("tag")
+	c.scene.append_array(lines(c, beat.get("after_win" if won else "after_loss", [])))
+	c.arc["beat"] = int(c.arc["beat"]) + 1
+	if beat.has("choice"):
+		var e: Dictionary = beat["choice"].duplicate()
+		e["who"] = who(c, e["who"])
+		c.event = e  # The answer picks the next arc (Career.answer).
+		c.arcs_done.append(c.arc["id"])
+		c.arc = {}
+		return
+	if c.arc["beat"] >= beats(c).size() or (not won and beat.get("end_on_loss", false)):
+		finish(c)
+
+
+static func finish(c: Career) -> void:
+	c.news.append("That's the end of the storyline: %s." % ARCS[c.arc["id"]]["name"])
+	if ARCS[c.arc["id"]].get("start", {}).get("rival", "") != "" and c.rival == who(c, ARCS[c.arc["id"]]["start"]["rival"]):
+		c.rival = ""
+	c.arcs_done.append(c.arc["id"])
+	c.arc = {}
+	# (Ended at a big show: the month's about to tick over, and that doesn't count.)
+	c.arc_break = randi_range(BREAK.x, BREAK.y) + (1 if c.is_ppv() else 0)
+
+
+## Between matches: start a new arc when the break's over (always on a TV week,
+## so the beats line up).
+static func tick(c: Career) -> void:
+	if not c.arc.is_empty() or c.arc_break > 0 or c.is_ppv():
+		return
+	var champ := champion_arc(c)
+	if champ != "":
+		start(c, champ)
+		return
+	var options := fitting(c)
+	var fresh := options.filter(func(id): return not id in c.arcs_done)
+	if fresh.is_empty():
+		c.arcs_done.clear()  # Seen them all: they can come round again.
+		fresh = options
+	if fresh.is_empty():
+		return
+	var id: String = fresh.pick_random()
+	start(c, id)
+
+
+static func start(c: Career, id: String) -> void:
+	c.arc = {"id": id, "beat": 0, "cast": {}}
+	c.arc["cast"] = cast_for(c, id)
+	c.arc_break = 0
+	c.news.append("A new storyline begins: %s." % ARCS[id]["name"])
+	var opening: Dictionary = ARCS[id].get("start", {})
+	if opening.has("manager"):
+		c.manager = who(c, opening["manager"])
+		c.manager_trust = 5
+		c.news.append("%s is your manager now." % Career.name_of(c.manager))
+	if opening.has("rival"):
+		c.rival = who(c, opening["rival"])
+		c.heat = 0  # (The storyline books it, not the usual rivalry.)
+		c.news.append("%s is your rival now." % Career.name_of(c.rival))
+	if opening.has("favor"):
+		c.boss_favor = int(opening["favor"])
+
+
+## "The Betrayal, part 2 of 4" (or "").
+static func progress(c: Career) -> String:
+	if c.arc.is_empty():
+		return ""
+	return "%s, part %d of %d" % [ARCS[c.arc["id"]]["name"], int(c.arc["beat"]) + 1, beats(c).size()]

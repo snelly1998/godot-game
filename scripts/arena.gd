@@ -100,11 +100,16 @@ func add_wrestler(w: Wrestler) -> void:
 
 
 ## Cash Grab: a silver briefcase on a cable over the ring. It follows the 2D
-## `briefcase` node, and the cable goes once someone pulls it down.
-func add_briefcase(briefcase: Node2D) -> void:
+## `briefcase` node, and the cable goes once someone pulls it down. With a
+## `belt` (a Career title ladder match), that title belt hangs there instead.
+func add_briefcase(briefcase: Node2D, belt := "") -> void:
 	_briefcase = briefcase
 	_briefcase_view = Node3D.new()
 	add_child(_briefcase_view)
+	if belt != "":
+		_add_hanging_belt(belt)
+		_cable = _cylinder(0.012, 4.0, Vector3(0, 2.25, 0), Color(0.15, 0.15, 0.15), _briefcase_view)
+		return
 	var case := _box(Vector3(0.5, 0.36, 0.14), Vector3.ZERO, Color(0.75, 0.77, 0.8))
 	case.reparent(_briefcase_view, false)
 	(case.mesh.material as StandardMaterial3D).metallic = 0.8
@@ -114,6 +119,29 @@ func add_briefcase(briefcase: Node2D) -> void:
 	var handle := _box(Vector3(0.16, 0.06, 0.04), Vector3(0, 0.22, 0), Color(0.1, 0.1, 0.1))
 	handle.reparent(_briefcase_view, false)
 	_cable = _cylinder(0.012, 4.0, Vector3(0, 2.25, 0), Color(0.15, 0.15, 0.15), _briefcase_view)
+
+
+## The belt's own art (scripts/titles.gd, once it's there), or a plain gold
+## plate on a black strap.
+func _add_hanging_belt(belt: String) -> void:
+	const TITLES := "res://scripts/titles.gd"
+	if ResourceLoader.exists(TITLES):
+		var titles: GDScript = load(TITLES)
+		if titles and titles.get_script_method_list().any(func(m): return m["name"] == "held_texture"):
+			var art := Sprite3D.new()
+			art.texture = titles.call("held_texture", belt)
+			art.pixel_size = 0.025
+			art.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			art.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+			art.shaded = false
+			_briefcase_view.add_child(art)
+			return
+	var strap := _box(Vector3(0.7, 0.1, 0.04), Vector3.ZERO, Color(0.08, 0.08, 0.08))
+	strap.reparent(_briefcase_view, false)
+	var plate := _box(Vector3(0.26, 0.2, 0.06), Vector3.ZERO, Color(0.95, 0.78, 0.2))
+	plate.reparent(_briefcase_view, false)
+	(plate.mesh.material as StandardMaterial3D).metallic = 0.9
+	(plate.mesh.material as StandardMaterial3D).roughness = 0.25
 
 
 ## Steel Cage: chain-link walls all the way round the ring, with a steel

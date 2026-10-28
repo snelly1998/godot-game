@@ -12,6 +12,13 @@ func check(cond: bool, what: String) -> void:
 	print(("PASS " if cond else "FAIL ") + what)
 	if not cond: fails += 1
 
+## A new career with no storylines for a while (they'd change the bookings
+## these checks expect; the storyline checks start their own).
+func fresh(level: String) -> Career:
+	var c := Career.create("hank", level)
+	c.arc_break = 999
+	return c
+
 func wait(frames: int) -> void:
 	for i in frames:
 		await physics_frame
@@ -36,7 +43,7 @@ func _init() -> void:
 	check(Career.SHOWS[9]["match"] == "cash", "Month 10 is the Cash Grab")
 	check(Career.SHOWS.all(func(s): return s["match"] in gs.MATCH_TYPES), "Every show is a real match type")
 
-	var c := Career.create("hank", "easy")
+	var c := fresh("easy")
 	check(c.month == 5 and c.year == 1 and not c.is_ppv(), "A career starts with May's TV show, year 1")
 	check(c.show_name() == c.brand and c.brand in Career.BRANDS, "...on your brand's show, %s" % c.brand)
 	check(c.foes().size() >= 1 and not c.foes().has("hank") and not c.foes().has(Career.BOSS), "Opponents aren't you or the boss (%s)" % [c.foes()])
@@ -52,12 +59,12 @@ func _init() -> void:
 			and l.popularity == 33 and l.belts == c.belts, "It saves and loads, card, popularity and belts too")
 
 	# A month: the TV match, then the big show.
-	c = Career.create("hank", "easy")
+	c = fresh("easy")
 	c.rival = ""
 	var pop := c.popularity
 	c.report(true, "PINFALL", 3.0)
 	check(c.is_ppv() and c.month == 5 and c.show_name() == "Blowback", "After TV comes the big show (%s)" % c.show_name())
-	check(c.popularity == pop + 5 + 3, "A win and a 3-star match: +8 popularity (%d -> %d)" % [pop, c.popularity])
+	check(c.popularity == pop + 3, "A TV win and a 3-star match: +3 popularity (%d -> %d)" % [pop, c.popularity])
 	c.event = {}
 	c.rival = ""
 	c.report(false, "SUBMISSION")
@@ -66,27 +73,50 @@ func _init() -> void:
 			"The calendar knows how they went")
 
 	# Popularity and a win streak earn a title shot; win it and you're champion.
-	c = Career.create("hank", "easy")
+	c = fresh("easy")
 	c.popularity = 40
 	c.streak = 1
 	c.event = {}
 	c.report(true, "PINFALL")
-	check("mid" in c.shots, "Popular enough and on a streak: a Continental title shot (%s)" % [c.shots])
-	check(c.card["title"] == "mid" and c.foes() == c.champion_of("mid"), "The big show is a title match against the champion")
+	check("tv" in c.shots and not "house" in c.shots, "Popular enough and on a streak: a TV title shot, one belt at a time (%s)" % [c.shots])
+	check(c.is_ppv() and c.card["title"] == "", "The TV title isn't on the line at the big show...")
 	c.event = {}
 	c.report(true, "PINFALL")
-	check(c.holds("mid") and not "mid" in c.shots, "Win it and you're the Continental Champion")
+	check(not c.is_ppv() and c.card["title"] == "tv" and c.foes() == c.champion_of("tv"), "...it's next month's TV show, against the champion")
+	c.event = {}
+	c.report(true, "PINFALL")
+	check(c.holds("tv") and not "tv" in c.shots, "Win it and you're the TV Champion")
 	skip_to(c, 7)
+	c.event = {}
+	c.report(true, "PINFALL")
 	c.shots.clear()  # (Popular enough for a World title shot by now.)
 	c.rival = ""
 	c.pick_card()
-	check(c.card["title"] == "mid" and c.holds("mid") and not c.foes().has("hank"), "...and you defend it at the next big show")
+	check(not c.is_ppv() and c.card["title"] == "tv" and c.holds("tv") and not c.foes().has("hank"), "...and you defend it on TV")
 	c.event = {}
 	c.report(false, "PINFALL")
-	check(not c.holds("mid") and c.champion_of("mid") == [c.history[-1]["foes"][0]], "Lose a defense and they take the belt")
+	check(not c.holds("tv") and c.champion_of("tv") == [c.history[-1]["foes"][0]], "Lose a defense and they take the belt")
+
+	# The other belts: House at the big shows, Hardcore in Hardcore Rules matches.
+	check(Career.BELTS == ["world", "tv", "house", "tag", "hardcore"], "Five belts: World, TV, House, Tag Team, Hardcore")
+	c = fresh("normal")
+	c.event = {}
+	c.report(true, "PINFALL")
+	c.shots.assign(["hardcore"])
+	c.pick_card()
+	check(c.is_ppv() and c.card["title"] == "hardcore" and c.match_type() == Career.HARDCORE_MATCH, "A Hardcore title match is Hardcore Rules")
+	c.shots.assign(["house"])
+	c.pick_card()
+	check(c.card["title"] == "house" and c.foes() == c.champion_of("house"), "The House title is on the line at a big show")
+	c.belts["house"] = ["hank"]
+	c.shots.assign(["world"])
+	c.pick_card()
+	c.event = {}
+	c.report(true, "PINFALL")
+	check(c.holds("world") and not c.holds("house") and not c.champion_of("house").is_empty(), "Win the World title and you give up the House title")
 
 	# Over the Top: an 8-man rumble; winning it is a World title shot.
-	c = Career.create("hank", "normal")
+	c = fresh("normal")
 	skip_to(c, 2)
 	check(c.match_type() == "rumble" and c.foes().size() == 7, "February: an 8-man Over the Top")
 	check(c.lineup().all(func(e): return e["team"] == 0 or e["level"] == "normal"), "Everyone else in it is a CPU")
@@ -94,13 +124,104 @@ func _init() -> void:
 		if c.holds(belt):
 			c._crown(belt)
 	c.shots.clear()
+	c.popularity = 60
 	c.report(true, "OVER THE TOP")
 	check("world" in c.shots, "Winning Over the Top earns a World title shot")
 	check(c.year == 2, "It's year 2 by then")
 	check(c.results_for(12)["ppv"] == true, "Last year's December still shows until it comes round again")
 
+	# Over the Top before you're popular enough: no shot yet.
+	c = fresh("normal")
+	skip_to(c, 2)
+	for belt in Career.BELTS:
+		if c.holds(belt):
+			c._crown(belt)
+	c.shots.clear()
+	c.popularity = 20
+	c.report(true, "OVER THE TOP")
+	check(not "world" in c.shots, "Win Over the Top too early and it's just a big win")
+
+	# The Cash Grab: win the briefcase, cash it in when you like.
+	c = fresh("normal")
+	skip_to(c, 10)
+	for belt in Career.BELTS:
+		if c.holds(belt):
+			c._crown(belt)
+	c.shots.clear()
+	c.rival = ""
+	c.popularity = 50
+	c.pick_card()
+	check(c.match_type() == "cash" and c.foes().size() == 1, "October: the Cash Grab ladder match")
+	c.event = {}
+	c.report(true, "LADDER")
+	check(c.has_briefcase() and int(c.briefcase["months"]) == Career.BRIEFCASE_MONTHS, "Win it and the briefcase is yours for a year")
+	c.event = {}
+	c.shots.clear()
+	c.rival = ""
+	c.pick_card()
+	check(c.can_cash_in(), "You can cash in any time")
+	var champ: String = c.champion_of("world")[0]
+	var was_month := c.month
+	var was_week := c.week
+	var was_card := c.card.duplicate()
+	c.cash_in("after")
+	check(c.card["title"] == "world" and c.foes() == [champ] and float(c.card["foe_percent"]) == Career.CASH_INS["after"]["percent"],
+			"Cashing in: a World title match against the beaten-up champion")
+	check(not c.has_briefcase() and not c.can_cash_in(), "...and the briefcase is used up")
+	c.save()
+	check(Career.load_saved().card.has("cash_in"), "A cash-in waiting to happen is saved")
+	c.report(true, "PINFALL")
+	check(c.holds("world") and c.month == was_month and c.week == was_week, "Win it and you're the World Champion, then the show goes on")
+	check(c.card.get("foes", []) == was_card["foes"] and not c.card.has("cash_in"), "...with the match that was next")
+
+	# Not popular enough: someone else gets the briefcase. And it runs out.
+	c = fresh("normal")
+	skip_to(c, 10)
+	for belt in Career.BELTS:
+		if c.holds(belt):
+			c._crown(belt)
+	c.shots.clear()
+	c.popularity = 10
+	c.pick_card()
+	check(c.match_type() != "cash", "Not popular enough: you're not in the ladder match")
+	c.event = {}
+	c.report(true, "PINFALL")
+	check(c.briefcase.get("holder", "") != "" and not c.has_briefcase(), "...and a CPU wins the briefcase (%s)" % c.briefcase.get("holder", ""))
+	c.briefcase = {"holder": "hank", "months": 1}
+	c._next_month()
+	check(c.briefcase.is_empty(), "Don't cash in for a year and it runs out")
+
+	# A CPU with the briefcase cashes in on you, right after a big show.
+	c = fresh("normal")
+	skip_to(c, 6)
+	c.belts["world"] = ["hank"]
+	c.briefcase = {"holder": "rex", "months": 1}
+	c.rival = ""
+	c.event = {}
+	c.report(true, "PINFALL")
+	check(c.card.get("cash_in", "") == "them" and c.foes() == ["rex"] and c.card["title"] == "world", "Its last month: REX cashes in on the champion, you")
+	c.turn()
+	check(c.card.get("cash_in", "") == "them", "...and nothing else gets booked over it")
+	c.event = {}
+	c.report(false, "PINFALL")
+	check(c.champion_of("world") == ["rex"] and not c.card.has("cash_in"), "Lose and REX is the World Champion")
+
+	# Old saves: the Continental title is the TV title now.
+	c = fresh("normal")
+	c.save()
+	var old := ConfigFile.new()
+	old.load(Career.save_path)
+	var old_belts: Dictionary = old.get_value("titles", "belts")
+	old_belts["mid"] = old_belts["tv"]
+	old_belts.erase("tv")
+	old.set_value("titles", "belts", old_belts)
+	old.set_value("titles", "shots", ["mid"])
+	old.save(Career.save_path)
+	l = Career.load_saved()
+	check(l.belts.has("tv") and not l.belts.has("mid") and l.shots.size() == 1 and l.shots[0] == "tv", "An old save's Continental title is the TV title")
+
 	# Rivalries: they run in on your TV match, then the grudge match, then a gimmick blowoff.
-	c = Career.create("hank", "normal")
+	c = fresh("normal")
 	c.shots.clear()
 	c.popularity = 0  # No title shots to get in the way.
 	c.streak = 0
@@ -128,7 +249,7 @@ func _init() -> void:
 	check(c.rival == "" and c.heat == 0, "And then it's over")
 
 	# A manager, and what happens when you push them too far.
-	c = Career.create("hank", "normal")
+	c = fresh("normal")
 	c.event = {"id": "manager_offer", "who": "duke", "text": "", "choices": ["Accept", "No thanks"]}
 	c.answer(0)
 	check(c.manager == "duke", "Accept a manager")
@@ -144,7 +265,7 @@ func _init() -> void:
 		check(c.manager == "", "...and they're not your manager any more")
 
 	# A partner for tag matches and the tag belts.
-	c = Career.create("hank", "normal")
+	c = fresh("normal")
 	c.event = {"id": "partner_offer", "who": "rayo", "text": "", "choices": ["Team up", "No thanks"]}
 	c.answer(0)
 	check(c.partner == "rayo", "Team up with a partner")
@@ -156,7 +277,7 @@ func _init() -> void:
 			"November is a tag match with your partner")
 
 	# McMann: a heel who takes his hand gets backing; a face who refuses him doesn't.
-	c = Career.create("hank", "normal")
+	c = fresh("normal")
 	c.event = {"id": "boss_job", "who": "rex", "text": "", "choices": ["Do as he says", "Refuse"]}
 	var before := c.losses
 	c.answer(0)
@@ -167,14 +288,14 @@ func _init() -> void:
 	check(c.boss_favor == 0, "Refuse him and he likes you less")
 
 	# Turning.
-	c = Career.create("hank", "normal")
+	c = fresh("normal")
 	c.manager = "duke"  # A face.
 	pop = c.popularity
 	c.turn()
 	check(c.alignment == "heel" and c.manager == "" and c.popularity == maxi(pop - 10, 0), "Turn heel: a face manager walks out")
 
 	# Simmed matches.
-	c = Career.create("hank", "hard")
+	c = fresh("hard")
 	var wins := 0
 	for i in 40:
 		c.event = {}
@@ -184,7 +305,7 @@ func _init() -> void:
 	check(c.history.all(func(h): return h["how"] == "SIM"), "...and say so")
 
 	# Brands: the roster is split, TV is your brand, Survivor Showdown is brand vs brand.
-	c = Career.create("hank", "normal")
+	c = fresh("normal")
 	check(Roster.ids().all(func(id): return id == "hank" or c.brands.has(id)), "Everyone else is on a brand")
 	var on_brand: Array = Roster.ids().filter(func(id): return c.brand_of(id) == c.brand and id != "hank")
 	check(on_brand.size() >= 5 and on_brand.size() <= 14, "The roster is split about in half (%d on %s)" % [on_brand.size(), c.brand])
@@ -207,7 +328,7 @@ func _init() -> void:
 	check(c.brand != was_brand and c.contract == Career.CONTRACT_MONTHS, "Jump to the other brand, on a new contract")
 
 	# Injuries: rest heals; wrestling hurt starts you beaten up.
-	c = Career.create("hank", "normal")
+	c = fresh("normal")
 	c.injury = 1
 	var w0: Wrestler = load("res://scenes/wrestler.tscn").instantiate()
 	c.apply_to(w0)
@@ -219,7 +340,7 @@ func _init() -> void:
 	check(c.win_odds() > 0.0, "Odds are a number")
 
 	# Training.
-	c = Career.create("hank", "normal")
+	c = fresh("normal")
 	c.points = 10
 	check(c.train("strength") and c.stats["strength"] == 1 and c.points == 8, "Train Strength: 2 points for level 1")
 	check(c.learn_finisher("tombstone_drop") and c.points == 3, "Learn a finisher for %d points" % Career.FINISHER_COST)
@@ -232,7 +353,7 @@ func _init() -> void:
 	check(Career.finisher_list().size() >= 10 and Career.signature_list().size() >= 10, "There are moves to learn")
 
 	# Stables.
-	c = Career.create("hank", "normal")
+	c = fresh("normal")
 	c.event = {"id": "stable_invite", "who": ["duke", "rayo"], "name": "The Order", "text": "", "choices": ["Join", "No thanks"]}
 	c.answer(0)
 	check(c.stable.get("name", "") == "The Order" and not c.foes().has("duke") and not c.foes().has("rayo"),
@@ -243,7 +364,7 @@ func _init() -> void:
 	# Awards and retirement.
 	Career.hall_path = "user://career_test_hall.cfg"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Career.hall_path))
-	c = Career.create("hank", "normal")
+	c = fresh("normal")
 	c.history.append({"year": 1, "month": 8, "week": 1, "show": "SummerSmash", "match": "standard", "foes": ["rex"],
 			"partner": "", "title": "", "won": true, "how": "PINFALL", "stars": 4.5})
 	c._year_end_awards()
@@ -255,8 +376,73 @@ func _init() -> void:
 	check(Career.hall_of_fame().size() == 1 and Career.load_saved() == null, "The Hall of Fame keeps them, and the career save is gone")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Career.hall_path))
 
+	# Storylines: a cast, one beat per match, scenes, then a break and another.
+	c = fresh("normal")
+	c.partner = "duke"
+	CareerStory.start(c, "betrayal")
+	c.pick_card()
+	check(c.card.get("arc", "") == "betrayal" and c.match_type() == "tag" and c.card["partner"] == "duke",
+			"The Betrayal starts: a tag match with your partner")
+	check(not c.card["scene"].is_empty() and c.card["scene"][0][0] == "duke" and not "{" in c.card["scene"][0][1],
+			"...with a scene first, names filled in (%s)" % [c.card["scene"][0]])
+	var villain: String = c.arc["cast"]["villain"]
+	check(Roster.alignment(villain) != c.alignment and villain != "duke", "The villain is from the other side (%s)" % villain)
+	pop = c.popularity
+	c.event = {}
+	c.report(false, "PINFALL")
+	check(c.popularity == pop, "A storyline loss on TV costs nothing (%d -> %d)" % [pop, c.popularity])
+	check(c.is_ppv() and c.card.get("arc", "") == "betrayal" and int(c.arc["beat"]) == 1, "The next beat is at the big show")
+	c.event = {}
+	c.report(true, "PINFALL")
+	check(c.partner == "" and not c.scene.is_empty(), "After it, your partner turns on you (with a scene)")
+	var guard2 := 0
+	while not c.arc.is_empty() and guard2 < 10:
+		c.event = {}
+		c.report(true, "PINFALL")
+		guard2 += 1
+	check(c.arc.is_empty() and "betrayal" in c.arcs_done and c.arc_break >= 1, "It ends, then there's a break")
+	check(c.history.slice(-2).all(func(h): return h["foes"].has("duke") or h["foes"].size() == 1), "...after facing your old partner")
+	c.arc_break = 0
+	c.week = 0
+	CareerStory.tick(c)
+	check(not c.arc.is_empty() and c.arc["id"] != "betrayal", "After the break, a new storyline (%s)" % c.arc.get("id", ""))
+	c.save()
+	check(Career.load_saved().arc.get("id", "") == c.arc["id"], "The storyline is saved")
+
+	# The champion storylines: a face champion gets McMann's offer.
+	c = fresh("normal")
+	c.alignment = "face"
+	c.belts["tv"] = ["hank"]
+	check(CareerStory.champion_arc(c) == "boss_offer", "A face champion gets Mr. McMann's offer")
+	c.arc_break = 0
+	CareerStory.tick(c)
+	c.pick_card()
+	check(c.card.get("arc", "") == "boss_offer", "...as the next match")
+	c.event = {}
+	c.report(true, "PINFALL")
+	check(c.event.get("id", "") == "arc_turn_offer", "After it he asks you to turn heel")
+	var keep := c.event.duplicate()
+	c.answer(1)
+	check(c.arc.get("id", "") == "boss_feud" and c.rival == Career.BOSS and c.alignment == "face",
+			"Refuse: Mr. McMann is your rival")
+	c.event = keep
+	c.arc = {}
+	c.rival = ""
+	c.answer(0)
+	check(c.alignment == "heel" and c.manager == Career.BOSS and c.arc.get("id", "") == "boss_corner",
+			"Accept: you turn heel and he's your manager")
+	c = fresh("normal")
+	c.alignment = "heel"
+	c.belts["world"] = ["hank"]
+	check(CareerStory.champion_arc(c) == "boss_corner", "A heel champion gets him as a manager")
+	c.arc_break = 0
+	CareerStory.tick(c)
+	check(c.manager == Career.BOSS, "...straight away")
+	c.pick_card()
+	check(c.card["title"] == "world", "...and the story's matches are title defenses (%s)" % c.card["title"])
+
 	# A match: the card, and the result goes back to the career.
-	c = Career.create("hank", "easy")
+	c = fresh("easy")
 	c.rival = ""
 	c.pick_card()
 	c.card["foes"] = ["duke"]
