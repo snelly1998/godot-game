@@ -765,7 +765,7 @@ func _update_panels() -> void:
 
 ## "HANK (CPU1)", or just "P1" without a roster pick (scene run on its own).
 func _display_name(w: Wrestler) -> String:
-	if w.character == "":
+	if w.character == "" or story:
 		return w.tag
 	var tag: String = Roster.WRESTLERS[w.character]["tag"]
 	var name := tag if w.tag.begins_with("P") else "%s (%s)" % [tag, w.tag]
@@ -1199,7 +1199,7 @@ func _on_stock_lost(w: Wrestler) -> void:
 	if match_type == "rumble":
 		_show_message("%s IS ELIMINATED!" % _display_name(w), 1.0)
 		wrestler_eliminated.emit(w)
-	elif w.stocks > 0 and not w.infinite_stocks:
+	elif w.stocks > 0 and not w.infinite_stocks and not story:
 		_show_message("%s LOSES A STOCK!" % _display_name(w), 1.0)
 
 
@@ -1224,6 +1224,9 @@ func _end_match(winner: Wrestler, how: String) -> void:
 	if _game_over:
 		return
 	_game_over = true
+	if story:
+		match_ended.emit(winner, how)  # The story takes it from here (no "play again").
+		return
 	var who := _display_name(winner)
 	if match_type == "tag":
 		who = _team_name(winner.team)

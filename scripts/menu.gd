@@ -14,7 +14,7 @@ extends Control
 
 var _main_page: VBoxContainer
 var _vs_page: GridContainer
-var _story_page: VBoxContainer
+var _story_page: GridContainer
 var _slot_buttons: Array[Button] = []
 var _match_button: Button
 var _entrants_button: Button
@@ -47,11 +47,20 @@ func _ready() -> void:
 	_button(_main_page, "Controls", func(): get_tree().change_scene_to_file(controls_scene))
 	_button(_main_page, "Quit", func(): get_tree().quit())
 
-	# Story: pick a chapter.
-	_story_page = _page()
+	# Story: pick a chapter (three columns of them, the Road to Rasslemadness).
+	_story_page = GridContainer.new()
+	_story_page.columns = 3
+	_story_page.position = Vector2(40, 190)
+	_story_page.add_theme_constant_override("h_separation", 10)
+	_story_page.add_theme_constant_override("v_separation", 8)
+	add_child(_story_page)
 	for i in StoryMode.CHAPTER_NAMES.size():
-		_button(_story_page, "Chapter %d: %s" % [i + 1, StoryMode.CHAPTER_NAMES[i]], _on_story.bind(i + 1))
-	_button(_story_page, "Back", _show_main)
+		var b := _button(_story_page, "%d. %s" % [i + 1, StoryMode.CHAPTER_NAMES[i]], _on_story.bind(i + 1))
+		b.custom_minimum_size = Vector2(390, 46)
+		b.add_theme_font_size_override("font_size", 19)
+	var back := _button(_story_page, "Back", _show_main)
+	back.custom_minimum_size = Vector2(390, 46)
+	back.add_theme_font_size_override("font_size", 19)
 
 	# Two columns of buttons. Ones that don't apply to the match type are hidden.
 	_vs_page = GridContainer.new()
@@ -112,6 +121,8 @@ func _show_vs() -> void:
 
 func _show_story() -> void:
 	_main_page.hide()
+	for p in _portraits:
+		p.hide()  # The chapter list needs the room.
 	_story_page.show()
 	(_story_page.get_child(0) as Button).grab_focus()
 

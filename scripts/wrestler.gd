@@ -399,6 +399,8 @@ var team: int = 0                       ## Teammates can't hit each other. Set b
 var partner: Wrestler = null            ## Tag team: the one on the apron (or in the ring).
 var corner: int = -1                    ## Tag team: our corner, -1 left, 1 right.
 var pins_allowed: bool = true           ## Off in the Rumble and Cash Grab (no pins or submissions there).
+var submissions_only: bool = false      ## A submission match: grab on someone who's down always goes for the hold.
+var pin_speed: float = 1.0              ## Our pins count this much faster (a cheat with his feet on the ropes).
 var rope_break_speed: float = ROPE_BREAK_SPEED  ## Lower in the Rumble, so people fly out more.
 var briefcase: Node2D = null            ## Cash Grab: the briefcase hanging over the ring.
 var briefcase_pull: float = 0.0         ## Seconds spent pulling it down (BRIEFCASE_PULL_TIME wins).
@@ -763,7 +765,7 @@ func _state_normal(delta: float) -> void:
 			climber.drag_off_cage(self)  # Grab their leg and yank them down.
 		elif downed:
 			# Grab someone who's down: a submission. Hold down too for a pin.
-			if _pressed("down"):
+			if _pressed("down") and not submissions_only:
 				_start_pin(downed)
 			else:
 				_start_submission(downed)
@@ -1980,7 +1982,7 @@ func _state_pinning(delta: float) -> void:
 		t.kicked_out.emit()
 		_stun(0.35, Vector2(-facing * 160.0, -220.0))
 		return
-	_hold_timer += delta
+	_hold_timer += delta * pin_speed
 	var count := int(_hold_timer / PIN_COUNT_TIME)
 	if count > _hold_count:
 		_hold_count = count

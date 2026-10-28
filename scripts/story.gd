@@ -15,9 +15,21 @@ extends Node
 ##  - decides when the fight is won or lost.
 
 const HERO := {"tag": "COLE", "name": "Cole Carter", "sheet": "res://art/story_hero.png", "power": 1.1, "stocks": 3}
-const CHAPTERS := ["res://scripts/story_chapter_1.gd", "res://scripts/story_chapter_2.gd", "res://scripts/story_chapter_3.gd"]
-const CHAPTER_NAMES := ["Ambushed", "Hardcore Gun Match", "The Vacant Title"]
-const BOSS_SHEET := "res://art/story_boss.png"     ## Mr. McMann, who runs the place.
+## The Road to Rasslemadness: one chapter per script (4 on extend StoryBout).
+const CHAPTERS := ["res://scripts/story_chapter_1.gd", "res://scripts/story_chapter_2.gd", "res://scripts/story_chapter_3.gd",
+		"res://scripts/story_chapter_4.gd", "res://scripts/story_chapter_5.gd", "res://scripts/story_chapter_6.gd",
+		"res://scripts/story_chapter_7.gd", "res://scripts/story_chapter_8.gd", "res://scripts/story_chapter_9.gd",
+		"res://scripts/story_chapter_10.gd", "res://scripts/story_chapter_11.gd", "res://scripts/story_chapter_12.gd",
+		"res://scripts/story_chapter_13.gd", "res://scripts/story_chapter_14.gd", "res://scripts/story_chapter_15.gd",
+		"res://scripts/story_chapter_16.gd", "res://scripts/story_chapter_17.gd", "res://scripts/story_chapter_18.gd",
+		"res://scripts/story_chapter_19.gd", "res://scripts/story_chapter_20.gd", "res://scripts/story_chapter_21.gd",
+		"res://scripts/story_chapter_22.gd"]
+const CHAPTER_NAMES := ["Ambushed", "Hardcore Gun Match", "The Vacant Title", "Rest in Pieces",
+		"Wee Problem", "The Big Turn", "Snake Eyes", "Robes and Regrets", "The Bodyslam Challenge",
+		"Sock It to Me", "Hey, Yo, Ladder", "One Hit Wonder", "Back Alley Beer Bash",
+		"Heartbreak Kid Gloves", "Rulebook", "Lightning in a Cage", "Lights, Camera, Boulder", "Dazzled",
+		"Acknowledge Me", "Hostile Takeover", "You're Fired", "Rasslemadness Royale"]
+const BOSS_SHEET := "res://art/mcmann_a.png"       ## Mr. McMann, who runs the place.
 const REF_SHEET := "res://art/story_ref.png"
 const TYPE_SPEED := 45.0       ## Letters per second in the dialogue box.
 const PISTOL_PIXEL := 0.018
@@ -370,7 +382,7 @@ func _say(who: String, text: String) -> void:
 				t = type_time
 			if _line.visible_ratio >= 1.0:
 				_more.show()
-		elif _advance or t > type_time + 1.3 + text.length() * 0.03:
+		elif _advance or t > type_time + 0.9 + text.length() * 0.02:
 			break
 	_advance = false
 
@@ -389,8 +401,8 @@ func _title_card(title: String, subtitle: String) -> void:
 	_title.show()
 	_subtitle.show()
 	create_tween().tween_property(_title, "modulate:a", 1.0, 0.6)
-	create_tween().tween_property(_subtitle, "modulate:a", 1.0, 0.6).set_delay(0.5)
-	await _wait(2.6)
+	create_tween().tween_property(_subtitle, "modulate:a", 1.0, 0.6).set_delay(0.4)
+	await _wait(2.0)
 	var tween := create_tween().set_parallel()
 	tween.tween_property(_title, "modulate:a", 0.0, 0.5)
 	tween.tween_property(_subtitle, "modulate:a", 0.0, 0.5)

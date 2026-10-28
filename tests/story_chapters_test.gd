@@ -67,7 +67,7 @@ func _init() -> void:
 	check(story._tv != null and story._tv.visible, "Cut to the TV (%.1fs)" % took)
 	await until(func(): return story._belt != null and story._belt.visible, 60.0)
 	check(story._belt != null and story._belt.visible and story._tv_lower.text.contains("NEW CHAMPION"), "Hank wins the belt on TV")
-	await until(func(): return story._line.text.begins_with("Carter! You look"), 60.0)
+	await until(func(): return story._line.text.begins_with("Carter! I don't"), 60.0)
 	check(not story._tv.visible, "Back in the hospital, the boss walks in")
 	check(story._bpm > 100.0, "The heart monitor's racing (%d)" % story._bpm)
 	await until(func(): return story._line.text.contains("HARDCORE. GUN. MATCH"), 60.0)

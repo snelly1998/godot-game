@@ -46,8 +46,10 @@ Press **Esc** or **P** (or **Start** / **Back** on a controller) during a match 
 ## Story mode
 Wrestling is real in here: the story never winks at the camera.
 
-Pick a chapter from **Story** on the title screen. It's meant to be funny:
-over-the-top promos, and the language isn't family-friendly.
+Pick a chapter from **Story** on the title screen. The story is called
+**Road to Rasslemadness**: 22 chapters, one fight against each wrestler on the
+roster, and a finale against all of them at once. Over-the-top promos, and the
+language isn't family-friendly. Every cut-scene runs under a minute.
 
 **Chapter 1: Ambushed.** Cole Carter, a babyface on the rise, leaves the arena
 after a big main-event win, and the Wrecking Crew (Hurricane Hank and five more
@@ -75,6 +77,48 @@ coffin's still sitting at ringside. Win, hold the belt up... and the lights go
 out, fire shoots off the turnbuckles, a gong sounds, and the Gravedigger sits up
 in the coffin holding a Cash Grab briefcase.
 
+**Chapter 4: Rest in Pieces.** The Gravedigger cashes in on a hurt Cole. Pin
+him once and he sits straight up: you have to put him down twice. McMann opens
+a binder labelled THE GAUNTLET.
+
+**Act 2, McMann's Gauntlet (chapters 5 to 13).** Every week, someone worse:
+- **5, Wee Problem:** Wee Clover hides under the ring and pops out somewhere else.
+- **6, The Big Turn:** a tag match with the Colossus as your partner. When you go
+  for the winning pin he breaks it up, turns on you, and it's you vs. him.
+- **7, Snake Eyes:** Silas the Serpent, with a snake bag at ringside. Wee Clover
+  trips you from under the ring.
+- **8, Robes and Regrets:** Dandy Rex Royal cheats (fast pins, eye gouges). Jacques
+  and the Colossus run in, and Brent Hartley makes the save with a chair.
+- **9, The Bodyslam Challenge:** Over the Top tag team, you and Brent vs. Jacques
+  and the Colossus.
+- **10, Sock It to Me:** Hell in a Cell (Satan's Shed) vs. the Mangler, two falls.
+- **11, Hey, Yo, Ladder:** Santos and Jukebox Johnny jump you in the locker room,
+  then a Cash Grab ladder match. Johnny runs in with a guitar.
+- **12, One Hit Wonder:** tag team with Brent vs. Johnny and Santos. Johnny pulls
+  an acoustic guitar from under the ring (a weapon that breaks on the first hit).
+- **13, Back Alley Beer Bash:** a street fight with Ice Cold Clint in the chapter 1
+  alley. He drives in on a beer truck and hoses McMann down.
+
+**Act 3, The Road (chapters 14 to 21).**
+- **14, Heartbreak Kid Gloves:** tag team with Brent vs. Heartthrob Hayden and Rex.
+  When you reach for the tag, Brent walks out, and it's 2 on 1.
+- **15, Rulebook:** a submission match vs. Brent. Pins don't count.
+- **16, Lightning in a Cage:** a steel cage. The ref locked in with you is El Rayo.
+- **17, Lights, Camera, Boulder:** a Backstage Brawl on the Boulder's movie set.
+  Dazzlin' Duke elbow drops you off a crate.
+- **18, Dazzled:** Duke jumps you in the parking lot, then a Hardcore match.
+- **19, Acknowledge Me:** Ronan the Ruler and his two cousins, 1 vs. 3. Pin Ronan
+  to win. Shay McMann hits you with a chair after the bell.
+- **20, Hostile Takeover:** a Cash Grab vs. Shay for 51% of the company. The
+  cousins come out to hold the ladder.
+- **21, You're Fired:** a Backstage Brawl through Mr. McMann's office. Security
+  piles in.
+
+**Chapter 22: Rasslemadness Royale.** Over the Top with all 21 entrants: Cole is
+#1, the Wrecking Crew come in together, and Hurricane Hank is last, out of the
+coffin. Up to six are in the ring at once; when someone's thrown out, the next
+one comes out from the floor.
+
 - The cut-scenes are played in the engine with the same sprites, camera and
   letterbox bars as the finishers. **Enter / A / Strike** moves the dialogue on
   (it moves on by itself too), and **Esc / Start** skips the whole scene.
@@ -91,7 +135,11 @@ in the coffin holding a Cash Grab briefcase.
   move a wrestler, `_puppet()` / `_walk_puppet()` for someone who's only in
   the cut-scenes, `_shot()` for the camera, `_wait()` for a pause, `_tv_on()`
   for watching it on TV. Every one of them already handles being skipped. Add
-  the new script to `StoryMode.CHAPTERS`.
+  the new script to `StoryMode.CHAPTERS` and its name to `CHAPTER_NAMES`.
+- Chapters 4 on extend `scripts/story_bout.gd` (`StoryBout`), which runs one
+  match: `cast_list()` says who's in it, `falls_to_win` / `falls_to_lose` how
+  it ends, `_twist(condition, scene, required)` plays a scene mid-match (a
+  run-in, a turn), and `_intro()` / `_outro()` are the cut-scenes either side.
 
 ## Match types
 On the Vs screen, **Match** picks the kind of match. Players 3 and 4 are
@@ -521,10 +569,13 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `scenes/wrestler_view.tscn` + `scripts/wrestler_view.gd` | One wrestler's pixel sprite, shadow, shield bubble and name tag. Picks the sprite frame from what the wrestler is doing. |
 | `scripts/story.gd` | Story mode's shared tools: dialogue box, camera shots, skipping, puppets, the TV overlay, the belt, the gunshot, end cards. |
 | `scripts/story_chapter_1.gd` / `_2.gd` / `_3.gd` | The chapters: the street ambush and the gang's "two at a time" fighting; the hospital, the Hardcore Gun Match (and Hank's CPU going for the gun) and the coffin; the vacant title and the Gravedigger. |
-| `scripts/story_puppet.gd` / `scripts/story_sets.gd` | Cut-scene-only characters (a sprite that poses and walks), and the hospital room, the coffin and the turnbuckle flames. |
+| `scripts/story_bout.gd` | `StoryBout`, the base for chapters 4 to 22: the cast, falls, mid-match twists and run-ins, ringside entrances. |
+| `scripts/story_chapter_4.gd` to `_22.gd` | The rest of Road to Rasslemadness (see Story mode above). Chapter 22 re-dresses seven bodies as 21 Royale entrants. |
+| `scripts/story_puppet.gd` / `scripts/story_sets.gd` | Cut-scene-only characters (a sprite that poses and walks), and the sets: hospital room, office, locker room, parking lot, coffin, turnbuckle flames, beer truck, stretcher, confetti, movie set. |
 | `scripts/street_set.gd` | The story's night street: shop fronts, a parked car, streetlamps, the wall and the fence. |
 | `tools/gen_story.py` + `tools/audio/story_sfx.py` | Draw the story's sprites (Cole, the Wrecking Crew, the boss, the ref, Big Jon Hustle, the Gravedigger, the belt, the mic, the pistol), and make the gunshot and the gong. |
 | `tests/story_test.gd` / `tests/story_chapters_test.gd` / `tests/story_showcase.gd` | Test chapter 1, and chapters 2 and 3 (the scenes, loading and firing the gun, the CPU going for it, the title match, losing and trying again), and record a clip of any chapter. |
+| `tests/story_road_test.gd` / `tests/story_timing.gd` | Play chapters 4 to 22 through (opening, the match, every twist, the ending, losing and trying again), and time every cut-scene in chapters 1 to 3 (none over a minute). Pass chapter numbers to `story_road_test.gd` to run only those. |
 | `scripts/ring_camera.gd` | Follows both wrestlers, zooms out when they're apart, shakes on big hits. |
 | `art/` | Placeholder sprite sheets and crowd. See `art/README.txt` to swap in your own pixel art. |
 | `tools/gen_sprites.py` | The Python script that drew the placeholder art (optional). |
@@ -600,6 +651,8 @@ godot --headless --fixed-fps 60 -s tests/match_types_test.gd
 godot --headless --fixed-fps 60 -s tests/arena_test.gd
 godot --headless --fixed-fps 60 -s tests/story_test.gd
 godot --headless --fixed-fps 60 -s tests/story_chapters_test.gd
+godot --headless --fixed-fps 60 -s tests/story_timing.gd
+godot --headless --fixed-fps 60 -s tests/story_road_test.gd
 ```
 
 It plays through walking, double jumps, a jab, a blocked lariat, a grab
