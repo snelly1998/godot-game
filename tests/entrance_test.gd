@@ -1,6 +1,6 @@
 extends SceneTree
 # Ring entrances before a match. Run with:
-#   godot --headless --fixed-fps 60 -s tests/entrance_test.gd
+#   godot --headless -s tests/entrance_test.gd   (--fixed-fps 60 works too)
 
 var fails := 0
 var settings
@@ -8,6 +8,14 @@ var settings
 func wait(frames: int) -> void:
 	for i in frames:
 		await process_frame
+
+## Wait this much game time. The entrances run on time, not frames, so this
+## works with or without --fixed-fps.
+func wait_time(seconds: float) -> void:
+	var t := 0.0
+	while t < seconds:
+		await process_frame
+		t += root.get_process_delta_time()
 
 func check(cond: bool, what: String) -> void:
 	print(("PASS " if cond else "FAIL ") + what)
@@ -47,11 +55,13 @@ func _run() -> void:
 	check(p2.state == Wrestler.State.OUT, "P2 waits in the back (hidden)")
 	check(p1.global_position.x < 100.0 and p1.global_position.y > 600.0, "P1 starts out by the curtain (%s)" % p1.global_position)
 	check(not main._started, "no bell yet")
-	await wait(240)
+	await wait_time(4.0)
 	check(p1.global_position.x > 150.0, "P1 walks to the ring (%s)" % p1.global_position)
 	var seen_inside := false
-	for i in 600:
+	var t := 0.0
+	while t < 10.0:
 		await process_frame
+		t += root.get_process_delta_time()
 		if p1.global_position.y < 480.0 and p1.global_position.x > 280.0:
 			seen_inside = true
 		if p2.state != Wrestler.State.OUT:
@@ -60,12 +70,12 @@ func _run() -> void:
 	check(p2.state == Wrestler.State.FINISHED, "then P2 comes out")
 	check(absf(p1.global_position.x - start1.x) < 2.0 and p1.state == Wrestler.State.NORMAL, "P1 back on their starting spot")
 	main.entrance.skip()
-	await wait(30)
+	await wait_time(0.5)
 	check(p2.state == Wrestler.State.NORMAL and p2.global_position.y < 480.0, "skipping puts P2 straight in the ring")
-	for i in 200:
+	t = 0.0
+	while t < 4.0 and not main._started:
 		await process_frame
-		if main._started:
-			break
+		t += root.get_process_delta_time()
 	check(main._started and main.entrance == null, "then the bell")
 	check(main.get_node("HUD").visible, "the HUD's back")
 	main.queue_free()
