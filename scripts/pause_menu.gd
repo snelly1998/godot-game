@@ -49,7 +49,8 @@ const MOVE_LIST := [
 		["German Suplex", "Grab, then {attack}", "throw", "german_suplex", "Over your head: they land on their back behind you."],
 		["DDT", "Grab, then {heavy}", "throw", "ddt", "Spike them head first. They stay down longest."],
 		["Irish Whip", "Grab, then {grab}", "throw", "irish_whip", "Fling them into the ropes, then meet them coming back."],
-		["Whip Into the Corner", "Grab, then Up or Down + {grab}", "throw", "irish_whip", "They crash into that corner's turnbuckle and slump there."],
+		["Whip Any Way", "Grab, then a direction + {grab}", "throw", "irish_whip", "8 ways: straight, back, or up and down the ring into the far ropes."],
+		["Whip Into the Corner", "Grab, then a diagonal + {grab}", "throw", "irish_whip", "They crash into that corner's turnbuckle and slump there."],
 		["Back Body Drop", "As they come back off the ropes: {grab}", "throw", "back_body_drop", "Flip them up over your back."],
 		["Spinebuster", "As they come back off the ropes: Down + {grab}", "throw", "spinebuster", "Catch them, spin round and slam them flat."],
 		["Corner Splash", "They're in the corner: run at them, {heavy} or {attack}", "", "", "Hits harder and they crumple out of the corner."],
@@ -63,7 +64,7 @@ const MOVE_LIST := [
 	]],
 	["ON A DOWNED OPPONENT", [
 		["Pin", "Next to them: Down + {grab}", "pin", "", "Cover them for the 3-count. They mash to kick out."],
-		["Ground Hold", "Next to them: {grab}", "ground_hold", "", "Hold them on the mat, then pick what's next. They mash to wriggle free."],
+		["Ground Hold", "Next to them: {grab}", "ground_hold", "", "By the head or the legs (whichever end you're at). Walk to drag them. They mash to wriggle free."],
 		["Pull Up", "In a ground hold: {grab}", "pull_up", "", "Drag them to their feet in a normal hold, ready for a throw."],
 		["Ground Strike", "In a ground hold: {attack}", "", "", "Punch them while they're down. Each one sets back their escape."],
 		["Your Submission", "In a ground hold: {heavy}", "submission", "", "Your own hold: hurts more and they tap sooner."],

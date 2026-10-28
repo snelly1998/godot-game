@@ -93,7 +93,8 @@ func think(me: Wrestler, _delta: float) -> void:
 				else:
 					var pick := _pick_throw(me, foe)
 					if pick == "grab" and randf() < 0.5:
-						_hold(["up", "down"].pick_random(), 3)  # Whip them into a corner.
+						_hold(["up", "down"].pick_random(), 3)  # Whip them into a corner (a diagonal).
+						_hold("right" if me.facing == 1 else "left", 3)
 					_tap(pick)
 					_cooldown = _cfg["think"]
 		Wrestler.State.GROUND_HOLD:
