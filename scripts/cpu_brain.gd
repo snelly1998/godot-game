@@ -49,6 +49,9 @@ var _fetch: Item = null           ## The weapon we're walking over to pick up.
 var _fetch_think: int = 0         ## Frames until we next think about fetching one.
 var _break_up: Wrestler = null    ## Triple Threat / Fatal 4-Way: the one covering someone else, who we're stopping...
 var _break_up_seen: Wrestler = null  ## ...and the last cover we decided about (once each).
+var _trip_in: int = randi_range(900, 1800)  ## No Holds Barred: frames until we think about taking it backstage (or back)...
+var _heading_out: int = 0         ## ...frames left on the way to the gate (or the door)...
+var _trip_exit := Vector2.INF     ## ...and where it is (a new one means we went through).
 
 
 func _init(level: String = "normal") -> void:
@@ -92,6 +95,8 @@ func think(me: Wrestler, _delta: float) -> void:
 	var holding := me.state == Wrestler.State.HOLDING
 	if holding and not _was_holding:
 		_table = _nearest_table(me) if randf() < float(_cfg["tables"]) / calm else null
+		if match_type == "casket" and foe.toll() >= 30.0 and randf() < 0.85:
+			_table = _casket(me)  # Into the casket with them!
 	_was_holding = holding
 
 	match me.state:
@@ -129,6 +134,10 @@ func think(me: Wrestler, _delta: float) -> void:
 			if me.submissions_only and me.rope_breaks and me.ring and _rope_dist(foe) < SUB_ROPE_CLEARANCE \
 					and me._hold_timer < me._ground_hold_left * 0.6:
 				_drag_to_middle(me)
+				return
+			if match_type == "casket" and _cooldown <= 0:
+				_tap("grab")  # Haul them up and over to the casket.
+				_cooldown = _cfg["think"]
 				return
 			if _cooldown <= 0:
 				var roll := randf()
@@ -178,7 +187,7 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 		return
 
 	# 1. Falling toward the pit: get back.
-	if not me.in_shed() and not me.is_on_floor() and (me.global_position.x < 120.0 or me.global_position.x > 1160.0
+	if not me.in_shed() and not me.is_on_floor() and (me.global_position.x < me.walls.position.x + 80.0 or me.global_position.x > me.walls.end.x - 80.0
 			or me.global_position.y > 600.0 or me.depth > 620.0):
 		_recover(me)
 		return
@@ -186,6 +195,10 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	if match_type == "shed" and _shed_plan(me, foe):
 		return
 	if me.break_ups and _break_up_plan(me):
+		return
+	if match_type == "nhb" and _nhb_plan(me, foe):
+		return
+	if match_type == "casket" and _casket_plan(me, foe):
 		return
 
 	# 2. Down on the ringside floor while they're in the ring: climb back in.
@@ -218,7 +231,8 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 		return
 
 	# Laid out on a table: jump up and drop a leg on them, through it.
-	if foe._laid_on and foe.is_lying() and is_instance_valid(foe._laid_on) and me.is_on_floor():
+	if foe._laid_on and foe.is_lying() and is_instance_valid(foe._laid_on) and me.is_on_floor() \
+			and not (foe._laid_on is StageBlock and (foe._laid_on as StageBlock).kind == "casket"):
 		_drop_through_table(me, dx, dz)
 		return
 
@@ -233,7 +247,8 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 		return
 	# They're down and we're next to them: go for the pin, or grab them
 	# (a ground hold, then a submission or pulling them up).
-	if (me.pins_allowed or me.submissions_only) and foe.state == Wrestler.State.KNOCKDOWN and foe._down_on_mat and absf(dx) < Wrestler.PIN_RANGE - 10.0 \
+	var hold_down := me.pins_allowed or me.submissions_only or match_type == "casket"  # (Casket: grab them, to haul them over to it.)
+	if hold_down and foe.state == Wrestler.State.KNOCKDOWN and foe._down_on_mat and absf(dx) < Wrestler.PIN_RANGE - 10.0 \
 			and absf(dz) < Wrestler.HIT_DEPTH and me.is_on_floor() and _cooldown <= 0 and randf() < 0.5:
 		if foe.toll() > 60.0 and randf() < 0.75:
 			_hold("down", 3)  # Pin: more likely to stick at high %.
@@ -242,7 +257,7 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 		return
 	# They're down further away: walk over for the cover (pins and submissions
 	# are the only way to take a stock).
-	if (me.pins_allowed or me.submissions_only) and foe.state == Wrestler.State.KNOCKDOWN and foe._down_on_mat and me.is_on_floor() \
+	if hold_down and foe.state == Wrestler.State.KNOCKDOWN and foe._down_on_mat and me.is_on_floor() \
 			and absf(dx) < 400.0 and randf() < 0.8:
 		if absf(dx) > Wrestler.PIN_RANGE - 30.0:
 			_hold(toward, 3)
@@ -365,6 +380,62 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 		else:
 			_hold("up", 3)
 			_tap("heavy")  # Uppercut
+
+
+## Casket Match: the casket (a prop by the ring), or null.
+func _casket(me: Wrestler) -> StageBlock:
+	for block in me._props():
+		if block.kind == "casket":
+			return block
+	return null
+
+
+## Casket Match: they're lying in the casket, so go and stand by it (that
+## shuts the lid). Returns true while doing that.
+func _casket_plan(me: Wrestler, foe: Wrestler) -> bool:
+	var c := _casket(me)
+	if c == null or not foe.is_lying() or not c.covers(foe.global_position.x, foe.depth) \
+			or absf(foe.global_position.y - c.global_position.y) > 8.0 or _on_ring(me):
+		return false
+	var side := 1.0 if me.global_position.x > c.global_position.x else -1.0
+	_walk_to(me, Vector2(c.global_position.x + side * (c.width / 2.0 + 40.0), c.depth_center))
+	return true
+
+
+## No Holds Barred: now and then, with them down (or just because), head
+## for the way out (the gate behind the ring, or the corridor's ARENA door)
+## and walk into it: the fight goes through with us. Returns true while
+## heading there.
+func _nhb_plan(me: Wrestler, foe: Wrestler) -> bool:
+	_trip_in -= 1
+	var exit: Vector2 = me.get_meta("exit", Vector2.INF)
+	if exit == Vector2.INF:
+		return false
+	if exit != _trip_exit:
+		_trip_exit = exit  # (Just went through: forget about it for now.)
+		_heading_out = 0
+	if _heading_out <= 0:
+		if _trip_in > 0 or not me.is_on_floor() or (foe.state != Wrestler.State.KNOCKDOWN and randf() > 0.01):
+			return false
+		_trip_in = randi_range(1500, 3000)
+		_heading_out = 600
+	_heading_out -= 1
+	var ring := me.ring
+	var x := me.global_position.x
+	if _on_ring(me):
+		# Out under the back ropes first (walking into them rolls us under).
+		_walk_to(me, Vector2(clampf(x, ring.rope_left() + 60.0, ring.rope_right() - 60.0), ring.rope_back() - 60.0))
+		return true
+	# The ring's in the way of the gate: round the side of it first.
+	if ring.width > 0.0 and absf(x - ring.global_position.x) < ring.width / 2.0 + 50.0 and me.depth > ring.rope_back() - 40.0 \
+			and absf(exit.x - ring.global_position.x) < ring.width / 2.0:
+		var side := 1.0 if x > ring.global_position.x else -1.0
+		_walk_to(me, Vector2(ring.global_position.x + side * (ring.width / 2.0 + 90.0), me.depth - 40.0))
+		return true
+	_walk_to(me, Vector2(exit.x, exit.y))
+	if absf(x - exit.x) < 50.0:
+		_hold("up", 3)
+	return true
 
 
 ## The nearest unbroken table to us, down on the floor with it: an announce
@@ -970,7 +1041,7 @@ func _briefcase_ladder(me: Wrestler) -> Item:
 
 
 func _recover(me: Wrestler) -> void:
-	var to_center := "right" if me.global_position.x < 640.0 else "left"
+	var to_center := "right" if me.global_position.x < me.walls.get_center().x else "left"
 	_hold(to_center, 3)
 	_line_up(-me.depth)
 	if me.velocity.y > 0.0 and me._jumps_left > 0:

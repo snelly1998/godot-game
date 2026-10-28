@@ -55,6 +55,8 @@ var show_title: String = ""           ## The show's name, on the apron and over 
 var venue_set: Venue                  ## The gym walls, lighting rigs, stadium sky... (null backstage and in the street).
 var _venue: Dictionary = {}           ## Venue.VENUES[venue].
 var _stands: Array = []               ## Every row of seats: {center, size, row} (3D), for the venue to build under.
+var _casket_lids := {}                ## Casket Match: StageBlock -> the lid's hinge (a Node3D).
+var _pod_doors := {}                  ## The Chamber: StageBlock -> [glass door, name sign].
 
 @onready var camera: RingCamera = $Camera3D
 @onready var fx: ImpactFx = ImpactFx.new()
@@ -76,7 +78,7 @@ func setup(ring: StageBlock, ringside_floor: StageBlock, wrestlers: Array, walls
 	if street:
 		_build_street(ringside_floor)
 	elif backstage:
-		_build_backstage(ringside_floor)
+		_build_backstage(to_3d(ringside_floor.global_position).y, _walls, true)
 	else:
 		_build_ring(ring)
 		_build_floor(ringside_floor)
@@ -254,6 +256,124 @@ func add_shed(shed: Rect2, top_y: float, door_x: float, floor_y: float) -> void:
 	camera.max_z = z1 + 0.6  # Round the front of the shed too.
 
 
+## The Chamber: chain link all the way round ringside (where the barricades
+## are, `walls` in 2D) up to a steel frame. The front is faint so the
+## camera sees through it.
+func add_chamber(walls: Rect2, floor_y: float) -> void:
+	var node := Node3D.new()
+	node.name = "Chamber"
+	add_child(node)
+	_hoisted.append(node)
+	var bottom := to_3d(Vector2(0, floor_y)).y
+	var h := 4.6
+	var x0 := (walls.position.x - ORIGIN_2D.x) / PIXELS_PER_METER
+	var x1 := (walls.end.x - ORIGIN_2D.x) / PIXELS_PER_METER
+	var z0 := walls.position.y / PIXELS_PER_METER
+	var z1 := walls.end.y / PIXELS_PER_METER
+	var mid := Vector3((x0 + x1) / 2.0, bottom + h / 2.0, (z0 + z1) / 2.0)
+	_mesh_panel(Vector2(x1 - x0, h), Vector3(mid.x, mid.y, z0), Vector3.ZERO, 0.9, node)
+	_mesh_panel(Vector2(x1 - x0, h), Vector3(mid.x, mid.y, z1), Vector3.ZERO, 0.18, node)
+	_mesh_panel(Vector2(z1 - z0, h), Vector3(x0, mid.y, mid.z), Vector3(0, PI / 2.0, 0), 0.75, node)
+	_mesh_panel(Vector2(z1 - z0, h), Vector3(x1, mid.y, mid.z), Vector3(0, PI / 2.0, 0), 0.75, node)
+	var steel := Color(0.3, 0.32, 0.36)
+	var roof := bottom + h
+	for x in [x0, x1]:
+		for z in [z0, z1]:
+			var post := _box(Vector3(0.16, h, 0.16), Vector3(x, mid.y, z), steel, node)
+			if z == z1:
+				_see_through(post, 0.5)
+	# A steel frame round the top (no girders across it: they'd be in the camera's way).
+	for z in [z0, z1]:
+		var beam := _box(Vector3(x1 - x0, 0.14, 0.14), Vector3(mid.x, roof, z), steel, node)
+		if z == z1:
+			_see_through(beam, 0.5)
+	for x in [x0, x1]:
+		_box(Vector3(0.14, 0.14, z1 - z0), Vector3(x, roof, mid.z), steel, node)
+
+
+## Casket Match: a black casket with gold handles, red satin inside, and its
+## lid propped open on a hinge along the back. set_casket_lid() closes it.
+func _build_casket(block: StageBlock, top: Vector3, size: Vector3, whole: Node3D) -> void:
+	var black := Color(0.08, 0.07, 0.08)
+	var gold := Color(0.85, 0.68, 0.25)
+	_box(Vector3(size.x, size.y - 0.02, size.z), top + Vector3(0, -size.y / 2.0 - 0.01, 0), black, whole)
+	var satin := _box(Vector3(size.x - 0.08, 0.02, size.z - 0.08), top + Vector3(0, -0.01, 0), Color(0.55, 0.06, 0.08), whole)
+	(satin.mesh.material as StandardMaterial3D).roughness = 0.3
+	for z in [-1, 1]:  # The rim.
+		_box(Vector3(size.x, 0.05, 0.04), top + Vector3(0, 0.0, z * (size.z / 2.0 - 0.02)), black, whole)
+	for x in [-1, 1]:
+		_box(Vector3(0.04, 0.05, size.z), top + Vector3(x * (size.x / 2.0 - 0.02), 0.0, 0), black, whole)
+	for i in [-1, 0, 1]:  # Handles along the front.
+		_box(Vector3(0.22, 0.04, 0.03), top + Vector3(i * size.x / 3.0, -size.y / 2.0, size.z / 2.0 + 0.02), gold, whole)
+	_box(Vector3(size.x + 0.01, 0.03, size.z + 0.01), top + Vector3(0, -size.y + 0.03, 0), gold, whole)
+	var hinge := Node3D.new()
+	hinge.position = top + Vector3(0, 0.03, -size.z / 2.0)
+	whole.add_child(hinge)
+	_box(Vector3(size.x, 0.05, size.z), Vector3(0, 0.025, size.z / 2.0), black, hinge)
+	_box(Vector3(size.x * 0.5, 0.012, 0.05), Vector3(0, 0.055, size.z / 2.0), gold, hinge)  # A cross on the lid.
+	_box(Vector3(0.05, 0.012, size.z * 0.6), Vector3(-size.x * 0.12, 0.055, size.z / 2.0), gold, hinge)
+	_casket_lids[block] = hinge
+	set_casket_lid(block, 0.0)
+
+
+## How shut the casket's lid is: 0 propped wide open, 1 slammed shut.
+func set_casket_lid(block: StageBlock, shut: float) -> void:
+	var hinge: Node3D = _casket_lids.get(block)
+	if hinge:
+		hinge.rotation.x = lerpf(-1.9, 0.0, clampf(shut, 0.0, 1.0))
+
+
+## The Chamber: a glass pod on a steel base, with a solid roof you can stand
+## on. The glass door faces the ring; the name of whoever's waiting inside is
+## on the front (block meta "entrant").
+func _build_pod(block: StageBlock, top: Vector3, size: Vector3, whole: Node3D) -> void:
+	var steel := Color(0.32, 0.34, 0.38)
+	var floor_y := top.y - size.y
+	_box(Vector3(size.x, 0.12, size.z), Vector3(top.x, floor_y + 0.06, top.z), steel, whole)
+	_box(Vector3(size.x, 0.1, size.z), top + Vector3(0, -0.05, 0), steel, whole)
+	for x in [-1, 1]:
+		for z in [-1, 1]:
+			_box(Vector3(0.07, size.y, 0.07), Vector3(top.x + x * (size.x / 2.0 - 0.035), floor_y + size.y / 2.0,
+					top.z + z * (size.z / 2.0 - 0.035)), steel, whole)
+	var glass := Color(0.6, 0.8, 0.95, 0.22)
+	var panes := [  # [size, offset from the middle]
+		[Vector3(size.x, size.y - 0.22, 0.02), Vector3(0, 0, -size.z / 2.0)],
+		[Vector3(size.x, size.y - 0.22, 0.02), Vector3(0, 0, size.z / 2.0)],
+		[Vector3(0.02, size.y - 0.22, size.z), Vector3(-size.x / 2.0, 0, 0)],
+		[Vector3(0.02, size.y - 0.22, size.z), Vector3(size.x / 2.0, 0, 0)],
+	]
+	var toward_ring := signf(-top.x) if top.x != 0.0 else 1.0  # The ring's in the middle.
+	var door: MeshInstance3D = null
+	for pane in panes:
+		var p := _box(pane[0], Vector3(top.x, floor_y + 0.12 + (size.y - 0.22) / 2.0, top.z) + pane[1], glass, whole)
+		_see_through(p, glass.a)
+		(p.mesh.material as StandardMaterial3D).metallic = 0.3
+		if (pane[1] as Vector3).x * toward_ring > 0.0:
+			door = p
+	var light := _box(Vector3(size.x * 0.6, 0.03, size.z * 0.6), top + Vector3(0, -0.12, 0), Color(0.8, 0.9, 1.0), whole)
+	_glow(light, Color(0.6, 0.8, 1.0), 1.5)
+	var sign := Label3D.new()
+	sign.text = String(block.get_meta("entrant", ""))
+	sign.font_size = 36
+	sign.pixel_size = 0.005
+	sign.outline_size = 8
+	sign.position = Vector3(top.x, floor_y + size.y * 0.75, top.z + size.z / 2.0 + 0.03)
+	whole.add_child(sign)
+	_pod_doors[block] = [door, sign]
+
+
+## The Chamber: slide a pod's glass door up and out of the way.
+func open_pod(block: StageBlock) -> void:
+	var parts: Array = _pod_doors.get(block, [])
+	if parts.is_empty():
+		return
+	var door: MeshInstance3D = parts[0]
+	var tween := create_tween().set_parallel()
+	if door:
+		tween.tween_property(door, "position:y", door.position.y + block.thickness / PIXELS_PER_METER, 0.6)
+	tween.tween_property(parts[1], "modulate:a", 0.0, 0.6)
+
+
 ## A sheet of chain link (see _chain_link_texture()), `size` in meters.
 func _mesh_panel(size: Vector2, pos: Vector3, rot: Vector3, alpha: float, parent: Node) -> MeshInstance3D:
 	var quad := QuadMesh.new()
@@ -392,8 +512,10 @@ func _build_ring(ring: StageBlock) -> void:
 		for i in StageBlock.ROPE_HEIGHTS.size():
 			var y: float = StageBlock.ROPE_HEIGHTS[i] / PIXELS_PER_METER
 			var rope := _cylinder(0.025, rope_x * 2.0, center + Vector3(0, y, side * post_z),
-					ROPE_COLORS[i % ROPE_COLORS.size()], holder)
+					_rope_color(ring, i), holder)
 			rope.rotation.z = PI / 2.0
+			if ring.barbed:
+				_barbs(center + Vector3(-rope_x, y, side * post_z), Vector3(rope_x * 2.0, 0, 0), holder)
 	for side in [-1, 1]:  # Side ropes run front to back.
 		var holder := Node3D.new()
 		add_child(holder)
@@ -401,8 +523,23 @@ func _build_ring(ring: StageBlock) -> void:
 		for i in StageBlock.ROPE_HEIGHTS.size():
 			var y: float = StageBlock.ROPE_HEIGHTS[i] / PIXELS_PER_METER
 			var rope := _cylinder(0.025, post_z * 2.0, center + Vector3(side * rope_x, y, 0),
-					ROPE_COLORS[i % ROPE_COLORS.size()], holder)
+					_rope_color(ring, i), holder)
 			rope.rotation.x = PI / 2.0
+			if ring.barbed:
+				_barbs(center + Vector3(side * rope_x, y, -post_z), Vector3(0, 0, post_z * 2.0), holder)
+
+
+## Barbed Wire match: the ropes are dull grey wire instead of red, white and blue.
+func _rope_color(ring: StageBlock, i: int) -> Color:
+	return Color(0.42, 0.43, 0.47) if ring.barbed else ROPE_COLORS[i % ROPE_COLORS.size()]
+
+
+## Little silver barbs all along a wired rope, from `from` along `length`.
+func _barbs(from: Vector3, length: Vector3, parent: Node3D) -> void:
+	var steps := int(length.length() / 0.12)
+	for k in steps:
+		var barb := _box(Vector3(0.07, 0.012, 0.012), from + length * (k + 0.5) / steps, Color(0.8, 0.82, 0.86), parent)
+		barb.rotation = Vector3(0.0, PI / 2.0 if length.x != 0.0 else 0.0, PI / 4.0 if k % 2 == 0 else -PI / 4.0)
 
 
 func _build_floor(ringside_floor: StageBlock) -> void:
@@ -527,6 +664,10 @@ func _build_prop(block: StageBlock) -> void:
 				var plank := _box(Vector3(size.x * 0.9, 0.04, 0.12), Vector3(top.x + randf_range(-0.3, 0.3),
 						floor_y + 0.03 + i * 0.03, top.z + randf_range(-0.3, 0.3)), wood if i % 2 else wood.darkened(0.2), broken)
 				plank.rotation = Vector3(randf_range(-0.2, 0.2), randf_range(0, PI), randf_range(-0.3, 0.3))
+		"casket":
+			_build_casket(block, top, size, whole)
+		"pod":
+			_build_pod(block, top, size, whole)
 		"steps":
 			# One tread of the steel ring steps (main.gd stacks three).
 			var steel := Color(0.55, 0.56, 0.6)
@@ -562,11 +703,19 @@ func _build_prop(block: StageBlock) -> void:
 				_box(size, top + Vector3(0, -size.y / 2.0, 0), block.side_color, whole)
 
 
+## No Holds Barred: the corridor out the back, off to one side of the arena
+## (`walls` is where it is, x and depth, in 2D), for when the fight spills
+## through the gate. The arena's lights stay as they are.
+func add_backstage_area(floor_y: float, walls: Rect2) -> void:
+	_build_backstage(to_3d(Vector2(0, floor_y)).y, walls, false)
+
+
 ## Backstage: a concrete corridor with brick walls, hanging strip lights,
-## doors and signs (and no ring).
-func _build_backstage(ringside_floor: StageBlock) -> void:
-	var top := to_3d(ringside_floor.global_position)
-	var inner := Rect2(_walls.position / PIXELS_PER_METER, _walls.size / PIXELS_PER_METER)
+## doors and signs (and no ring). `walls` is the corridor (2D x and depth);
+## `dim` turns the arena lights down (Backstage Brawl: nothing else to see).
+func _build_backstage(floor_top: float, walls: Rect2, dim: bool) -> void:
+	var top := Vector3(0, floor_top, 0)
+	var inner := Rect2(walls.position / PIXELS_PER_METER, walls.size / PIXELS_PER_METER)
 	var mid := Vector3(inner.get_center().x - ORIGIN_2D.x / PIXELS_PER_METER, top.y, inner.get_center().y)
 	var height := 4.0
 	_box(Vector3(inner.size.x + 2.0, 0.2, inner.size.y + 4.0), mid + Vector3(0, -0.1, 1.0), Color(0.36, 0.36, 0.37))  # Concrete.
@@ -589,7 +738,7 @@ func _build_backstage(ringside_floor: StageBlock) -> void:
 	var doors := [[-3.2, "LOCKER ROOM", Color(0.25, 0.3, 0.38)], [1.0, "CATERING", Color(0.3, 0.28, 0.25)],
 			[4.2, "ARENA  >>", Color(0.05, 0.05, 0.06)]]
 	for d in doors:
-		var x: float = d[0]
+		var x: float = mid.x + d[0]
 		_box(Vector3(1.2, 2.0, 0.06), Vector3(x, top.y + 1.0, inner.position.y + 0.03), d[2])
 		var sign := Label3D.new()
 		sign.text = d[1]
@@ -600,7 +749,7 @@ func _build_backstage(ringside_floor: StageBlock) -> void:
 		sign.position = Vector3(x, top.y + 2.2, inner.position.y + 0.07)
 		add_child(sign)
 	# Strip lights hanging from the ceiling, and a cool light to see by.
-	for x in [-4.0, 0.0, 4.0]:
+	for x in [mid.x - 4.0, mid.x, mid.x + 4.0]:
 		var lamp := _box(Vector3(1.4, 0.06, 0.18), Vector3(x, top.y + 3.6, mid.z - 0.5), Color(0.9, 0.95, 1.0))
 		(lamp.mesh.material as StandardMaterial3D).emission_enabled = true
 		(lamp.mesh.material as StandardMaterial3D).emission = Color(0.9, 0.95, 1.0)
@@ -610,7 +759,7 @@ func _build_backstage(ringside_floor: StageBlock) -> void:
 		light.light_energy = 1.4
 		light.omni_range = 7.0
 		add_child(light)
-	for n in ["CrowdLight", "WarmFill", "CoolFill"]:
+	for n in ["CrowdLight", "WarmFill", "CoolFill"] if dim else []:
 		var l := get_node_or_null(n) as Light3D
 		if l:
 			l.light_energy *= 0.4

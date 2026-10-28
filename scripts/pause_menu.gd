@@ -306,9 +306,11 @@ func _drop(kind: Item.Kind) -> void:
 
 var _next_backstage := 0
 
-## The lead pipe, kendo stick, trash can and fire extinguisher, in turn.
+## The lead pipe, kendo stick, trash can, fire extinguisher, staple gun and
+## barbed wire bat and board, in turn.
 func _drop_backstage_weapon() -> void:
-	var kinds := [Item.Kind.PIPE, Item.Kind.KENDO, Item.Kind.TRASH_CAN, Item.Kind.EXTINGUISHER]
+	var kinds := [Item.Kind.PIPE, Item.Kind.KENDO, Item.Kind.TRASH_CAN, Item.Kind.EXTINGUISHER,
+			Item.Kind.STAPLE_GUN, Item.Kind.BARBED_BAT, Item.Kind.BARBED_BOARD]
 	_drop(kinds[_next_backstage % kinds.size()])
 	_next_backstage += 1
 

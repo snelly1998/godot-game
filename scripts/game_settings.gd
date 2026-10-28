@@ -43,19 +43,36 @@ const PLAYERS := 4
 ##  fatal4   - "Fatal 4-Way": the same with four.
 ##  tornado  - "Tornado Tag": two teams of two (like tag), but all four are
 ##             in the ring at once and there are no tags. First fall wins.
+##  nhb      - "No Holds Barred": no rope breaks, weapons everywhere, and
+##             falls count anywhere. Walk out through the gate behind the
+##             ring and the fight goes backstage (and back again).
+##  casket   - "Casket Match": no pins. Get them into the casket at
+##             ringside and shut the lid on them.
+##  chamber  - "The Chamber": a steel chamber over the ring and ringside,
+##             with pods round the floor. Two start, another one's let out
+##             of a pod every so often (rumble_entrants in all), and pins
+##             and submissions eliminate. Last one left wins.
+##  staple   - "Staple Gun": hardcore rules, staple guns about. A staple
+##             freezes them in pain for a moment.
+##  barbed   - "Barbed Wire": the ropes are barbed wire (they cut, no
+##             bounce), with barbed wire bats and boards.
 const MATCH_TYPES := ["standard", "tag", "rumble", "cash", "cage", "backstage", "shed",
-		"tencount", "iron", "tapout", "tlc", "gauntlet", "triple", "fatal4", "tornado"]
+		"tencount", "iron", "tapout", "tlc", "gauntlet", "triple", "fatal4", "tornado",
+		"nhb", "casket", "chamber", "staple", "barbed"]
 const MATCH_NAMES := {"standard": "Standard", "tag": "Tag Team", "rumble": "Over the Top", "cash": "Cash Grab",
 		"cage": "Steel Cage", "backstage": "Backstage Brawl", "shed": "Hell in a Cell",
 		"tencount": "Ten Count", "iron": "Iron Man", "tapout": "Tap Out", "tlc": "Tables, Ladders & Chairs",
-		"gauntlet": "Gauntlet", "triple": "Triple Threat", "fatal4": "Fatal 4-Way", "tornado": "Tornado Tag"}
+		"gauntlet": "Gauntlet", "triple": "Triple Threat", "fatal4": "Fatal 4-Way", "tornado": "Tornado Tag",
+		"nhb": "No Holds Barred", "casket": "Casket Match", "chamber": "The Chamber",
+		"staple": "Staple Gun", "barbed": "Barbed Wire"}
 
 var mode: Mode = Mode.VS
 var match_type: String = "standard"
 var slots: Array[String] = ["Human", "Human", "Off", "Off"]   ## Players 1 to 4.
 var rumble_entrants: int = 6   ## Over the Top: how many wrestlers enter in all.
 var rumble_cpu: String = "CPU Normal"  ## ...and how good the extra entrants are.
-## (The Gauntlet uses both too: Player 1 plus rumble_entrants - 1 opponents.)
+## (The Gauntlet uses both too: Player 1 plus rumble_entrants - 1 opponents.
+## So does the Chamber.)
 var iron_minutes: int = 5  ## Iron Man: the time limit.
 const IRON_MINUTES := [3, 5, 10, 15, 20]
 ## Tag team: false = P1 & P3 vs P2 & P4, true = P1 & P2 vs P3 & P4.

@@ -52,7 +52,7 @@ starts in **May**, so Rasslemadness comes at the end of your first year.
 |---|---|---|
 | January | New Year's Riot | Standard |
 | February | Over the Top | Over the Top (8 entrants) |
-| March | Elimination Cage | Steel Cage |
+| March | Elimination Cage | The Chamber (6 wrestlers) |
 | April | Rasslemadness | Standard |
 | May | Blowback | Standard |
 | June | King of the Canvas | Gauntlet (3 opponents) |
@@ -79,7 +79,7 @@ starts in **May**, so Rasslemadness comes at the end of your first year.
   titles at the big shows. You hold one of the TV, House and Hardcore titles
   at a time, and give it up when you win the World title. Once in a while a
   big show's title match is a ladder or TLC match: the belt hangs over the
-  ring and whoever pulls it down is champion. Win **Over the Top** (once
+  ring and whoever pulls it down is champion. Win **Over the Top** or **The Chamber** (once
   you're popular enough, 45) for a World title shot.
 - **The Cash Grab briefcase:** from 40 popularity you're in October's ladder
   match (otherwise a CPU wins it). Win it and you can **Cash in** from the
@@ -91,7 +91,8 @@ starts in **May**, so Rasslemadness comes at the end of your first year.
 - **Rivalries:** lose to someone (or get jumped) and it can start. Your rival
   runs in on your next TV match, then you face them at the big show. Beat
   them and it's over; lose and they run in again, then it ends in a gimmick
-  match (Cage, Backstage Brawl, Ten Count, Hell in a Cell or Tap Out).
+  match (Cage, Backstage Brawl, Ten Count, Hell in a Cell, Tap Out, No Holds
+  Barred, Casket, Staple Gun or Barbed Wire).
 - **Manager:** an offer comes up once you're popular. They sometimes come
   out to help you. Brush them off too often and they run in against you.
 - **Partner:** someone offers to team up. They're with you in tag matches
@@ -397,6 +398,26 @@ Top they're **Off** or **Human**: a human Player 3 or 4 comes out as entrant
   who's with who), but all four are in the ring at once and there are no
   tags. The first pin or submission wins it for that team, and your partner
   can run in and break up a pin on you.
+- **No Holds Barred:** no rope breaks, weapons in and around the ring, and
+  falls count anywhere. Walk **Up** into the gate in the barricade behind the
+  ring and the whole fight goes backstage, to a corridor with crates, road
+  cases and more weapons; walk Up into its **ARENA** door to bring it back.
+  CPUs take it back there now and then too.
+- **Casket Match:** no pins and no stocks. A casket sits on the floor in front
+  of the ring, on the right. Slam someone beside it or whip them into it and they're
+  laid out inside; stand next to it and the lid closes (2 seconds). Get up
+  before it shuts and you climb out. The more beaten up you are, the longer
+  you stay down in there.
+- **The Chamber:** a steel chamber over ringside with glass pods round the
+  floor. Two start, a pod opens every 20 seconds (4, 6 or 8 wrestlers in
+  all, the rest CPUs), and one pin or submission eliminates you. Last one
+  left wins. You can stand on the pods' roofs.
+- **Staple Gun:** no rope breaks, with staple guns (and a chair) by the ring
+  and more dropping in. A staple barely moves them, but leaves them frozen in
+  pain for a moment, so follow it up.
+- **Barbed Wire:** the ropes are barbed wire. Knocked into them, you're
+  caught there and cut; whipped (or running) into them, you go down. Walking
+  into them is safe. Barbed wire bats and boards are lying about.
 
 ## Character select
 After Training or **FIGHT!** comes the character select screen. Each human
@@ -572,8 +593,8 @@ Their music hits, they come in from the side and brawl for 15 to 22 seconds,
 then head back. A face runs in to help a face and a heel to help a heel; if
 everyone in the match is on the same side, someone from the other side runs
 in and goes after all of them. Run-ins can't pin anyone or be pinned, and
-never count for the win. Not in Over the Top, the Gauntlet, the Steel Cage
-or Hell in a Cell (`scripts/interference.gd`).
+never count for the win. Not in Over the Top, the Gauntlet, the Steel Cage,
+Hell in a Cell or the Chamber (`scripts/interference.gd`).
 
 ## How you win
 - Hits raise your **damage %**. The higher it is, the further you fly, the
@@ -1072,10 +1093,10 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `tests/creator_test.gd` / `tests/creator_pad_test.gd` / `tests/entrance_test.gd` / `tests/creator_showcase.gd` | Test Create a Wrestler (drawing, saving, character select, editing and resetting a built-in, using it with a controller) and the entrances (skipping, tag team, rematches), and record a clip of both. |
 | `art/` | Placeholder sprite sheets and crowd. See `art/README.txt` to swap in your own pixel art. |
 | `tools/gen_sprites.py` | The Python script that drew the placeholder art (optional). |
-| `tools/gen_weapons.py` | Draws the backstage weapon sprites (pipe, kendo stick, trash can, extinguisher). |
+| `tools/gen_weapons.py` | Draws the backstage weapon sprites (pipe, kendo stick, trash can, extinguisher, staple gun, barbed wire bat and board). |
 | `scripts/audio.gd` | All the sound: effects, crowd, announcer, music and volume buses. It's an autoload called `Audio`. Menu buttons click on their own. |
 | `scripts/match_rating.gd` | The star rating: listens to the wrestlers' signals, draws the stars in the corner and the final card. `main.gd` adds one. |
-| `scripts/match_rules.gd` | The rules for Ten Count (the referee's count), Iron Man (the clock and the falls), Tap Out, Tables Ladders & Chairs (setting up the ring), the Gauntlet (bringing out the next opponent) and the Triple Threat / Fatal 4-Way / Tornado Tag (first fall wins, break-ups). `main.gd` adds one for those match types. |
+| `scripts/match_rules.gd` | The rules for Ten Count (the referee's count), Iron Man (the clock and the falls), Tap Out, Tables Ladders & Chairs (setting up the ring), the Gauntlet (bringing out the next opponent), the Triple Threat / Fatal 4-Way / Tornado Tag (first fall wins, break-ups), No Holds Barred (the trip backstage), the Casket Match (the lid), the Chamber (the pods) and the Staple Gun and Barbed Wire matches. `main.gd` adds one for those match types. |
 | `scripts/match_audio.gd` | Listens to a match (wrestler signals, plus watching their states) and decides what to play and how excited the crowd is. `main.gd` adds one. |
 | `audio/` + `tools/audio/` | The sound files, and the Python scripts that generated them. |
 | `tests/sim_test.gd` | An automated test that plays a few moves and checks the results (see below). |
@@ -1100,6 +1121,7 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `tests/interference_test.gd` / `tests/interference_showcase.gd` | Tests faces and heels and run-ins (the menu setting, who runs in and who they help, no pinning them, leaving, a CPU match with one), and records a clip of one. Run it with `--fixed-fps 60`. |
 | `tests/multi_man_test.gd` | Tests the Triple Threat, Fatal 4-Way and Tornado Tag: the menu filling their slots, first pin wins, breaking up a pin (by hand and by a CPU), and CPU matches of both to a finish. Run it with `--fixed-fps 60`. |
 | `tests/new_match_types_test.gd` | Tests Ten Count, Iron Man, Tap Out, Tables Ladders & Chairs and the Gauntlet, plus a CPU match of each to a finish. Run it with `--fixed-fps 60`. |
+| `tests/hardcore_types_test.gd` | Tests No Holds Barred, the Casket Match, the Chamber, the Staple Gun and the Barbed Wire rules. `tests/hardcore_cpu_test.gd` has CPUs play each to a finish (`ONLY=casket` runs just one). Both with `--fixed-fps 60`. |
 | `tests/match_types_showcase.gd` | Records a clip of the three match types. |
 | `tests/demo_match.gd` | A scripted demo match. Record a video of it with `godot --write-movie demo.avi --fixed-fps 60 -s tests/demo_match.gd`. |
 

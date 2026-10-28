@@ -57,7 +57,7 @@ static var _held: Dictionary = {}   ## Belt -> ImageTexture, drawn once.
 ## (or a Tornado Tag), the singles belts in the rest (but not the ones with no
 ## single winner).
 static func allowed(belt: String, match_type: String) -> bool:
-	if match_type in ["rumble", "gauntlet"]:
+	if match_type in ["rumble", "gauntlet", "chamber"]:
 		return false
 	return (belt == "tag") == (match_type in ["tag", "tornado"])
 
