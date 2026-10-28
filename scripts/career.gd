@@ -949,7 +949,7 @@ func _briefcase_result(won: bool) -> void:
 		if pool.is_empty():
 			return
 		winner = pool[0]
-	briefcase = {"holder": winner, "months": BRIEFCASE_MONTHS}
+	briefcase = {"holder": winner, "months": BRIEFCASE_MONTHS + 1}  # (A month comes off straight away, at the end of the show.)
 	if winner == wrestler:
 		news.append("You won the Cash Grab briefcase! Cash it in for a World title match any time in the next %d months." % BRIEFCASE_MONTHS)
 	else:
