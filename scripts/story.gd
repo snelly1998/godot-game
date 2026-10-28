@@ -568,8 +568,80 @@ func _puppet(sheet: String, at: Vector3, facing := 1, pose := "idle", size := 1.
 	return p
 
 
-## Walk a puppet to `to`. Doesn't wait unless you await it.
+## Walk a puppet to `to`. Doesn't wait unless you await it. Walking into or
+## out of the ring, they go to the edge and hop over the apron (instead of
+## walking straight through it).
 func _walk_puppet(p: StoryPuppet, to: Vector3, speed := 1.6) -> void:
+	var hop := _ring_crossing(p.position, to)
+	if not hop.is_empty():
+		await _walk_puppet_straight(p, hop[0], speed)
+		await _hop_puppet(p, hop[1], 0.45, 0.4)
+	await _walk_puppet_straight(p, to, speed)
+
+
+## Where a walk from `from` to `to` (3D) gets into or out of the ring: [the
+## edge on this side, the edge on the other side], or [] if it doesn't (or
+## there's no ring).
+func _ring_crossing(from: Vector3, to: Vector3) -> Array:
+	var ring: StageBlock = _main.ring if _main else null
+	if ring == null or ring.width <= 0.0 or not is_instance_valid(ring):
+		return []
+	var mat := Arena.to_3d(ring.global_position)
+	var half := Vector2(ring.width, ring.depth) / 2.0 / Arena.PIXELS_PER_METER
+	var inside := func(q: Vector3) -> bool:
+		return absf(q.x - mat.x) < half.x and absf(q.z - mat.z) < half.y
+	var up := func(q: Vector3) -> bool:
+		return inside.call(q) and q.y > mat.y - 0.3
+	var from_up: bool = up.call(from)
+	if from_up == up.call(to) or (not from_up and inside.call(from)) or (from_up and inside.call(to)):
+		return []  # Same level (or one end under the ring, which nobody walks to).
+	var flat := Vector3(to.x - from.x, 0.0, to.z - from.z)
+	if flat.length() < 0.05:
+		return []
+	# Find the edge along the way.
+	var lo := 0.0
+	var hi := 1.0
+	for i in 16:
+		var mid := (lo + hi) / 2.0
+		if inside.call(from + flat * mid) == from_up:
+			lo = mid
+		else:
+			hi = mid
+	var edge := from + flat * lo
+	var dir := flat.normalized()
+	var in_ring := edge + dir * (-0.35 if from_up else 0.35)
+	var on_floor := edge + dir * (0.45 if from_up else -0.45)
+	in_ring.y = from.y if from_up else to.y
+	on_floor.y = to.y if from_up else from.y
+	return [in_ring, on_floor] if from_up else [on_floor, in_ring]
+
+
+## A puppet hops to `to` (onto the apron and through the ropes, or back out):
+## an arc `height` meters over the higher end.
+func _hop_puppet(p: StoryPuppet, to: Vector3, height: float, seconds: float) -> void:
+	var from := p.position
+	var was := p.frame
+	if absf(to.x - from.x) > 0.02:
+		p.facing = 1 if to.x > from.x else -1
+	p.frame = WrestlerView.Frame.APEX
+	# Going up: up first, then over (so they're never inside the apron). Going
+	# down: over the edge first, then down.
+	var rising := to.y > from.y
+	var t := 0.0
+	while t < seconds and not _skipping and is_inside_tree():
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		var k := minf(t / seconds, 1.0)
+		var k_up := clampf(k / 0.45, 0.0, 1.0) if rising else clampf((k - 0.55) / 0.45, 0.0, 1.0)
+		var k_over := clampf((k - 0.3) / 0.7, 0.0, 1.0) if rising else clampf(k / 0.7, 0.0, 1.0)
+		var pos := from.lerp(to, k_over)
+		pos.y = lerpf(from.y, to.y, k_up) + height * 4.0 * k * (1.0 - k)
+		p.position = pos
+	p.position = to
+	p.frame = was
+
+
+func _walk_puppet_straight(p: StoryPuppet, to: Vector3, speed: float) -> void:
 	while p.position.distance_to(to) > 0.01 and not _skipping and is_inside_tree():
 		await get_tree().process_frame
 		p.step_toward(to, speed, get_process_delta_time())

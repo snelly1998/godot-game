@@ -96,10 +96,16 @@ func _clover_trips() -> void:
 	var at := Vector2(clampf(hero.global_position.x, 380.0, 900.0), 40.0)
 	_place(hero, at, 1)
 	_place(silas, at + Vector2(260, 0), -1)
-	var wee := _roster_puppet("clover", _floor_at(at.x - 330.0, 330.0), 1, "crouch")
+	# Out from under the apron, and in under the bottom rope.
+	var wx := clampf(at.x - 300.0, 330.0, 880.0)
+	var wee := _roster_puppet("clover", _floor_at(wx, 230.0), 1, "crouch")  # Under the ring, out of sight.
 	_shot(_at(hero) + Vector3(-1.0, 0.6, 0), 4.0, {"cut": true, "side": 0.4, "tilt": 0.2})
-	await _wait(0.6)
-	wee.position = _mat(at.x - 60.0, 40.0)
+	if not _skipping:
+		create_tween().tween_property(wee, "position", _floor_at(wx, 350.0), 0.35)
+		await _wait(0.4)
+	wee.position = _floor_at(wx, 350.0)
+	await _walk_puppet(wee, _mat(wx + 40.0, 240.0), 4.0)
+	await _walk_puppet(wee, _mat(at.x - 60.0, 40.0), 4.0)
 	wee.pose("leg_sweep")
 	_sound("hit_medium_1")
 	_floor(hero, 6.0, Vector2(-80.0, -160.0))
@@ -108,9 +114,13 @@ func _clover_trips() -> void:
 	_hide_box()
 	wee.pose("jig")
 	await _wait(0.5)
-	await _walk_puppet(wee, _floor_at(at.x - 400.0, 400.0), 2.4)
+	# Back out under the ropes, and under the ring again.
+	await _walk_puppet(wee, _floor_at(wx, 350.0), 3.0)
+	wee.pose("crouch")
+	if not _skipping:
+		create_tween().tween_property(wee, "position", _floor_at(wx, 230.0), 0.35)
+		await _wait(0.4)
 	wee.hide()
-
 
 func _outro() -> void:
 	_bench(silas)
