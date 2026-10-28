@@ -259,6 +259,10 @@ func _fill_info(i: int) -> void:
 	var d := Roster.info(id)
 	var who := "P%d" % (i + 1) if _picking[i] else ("CPU %d (random)" % (i + 1) if _compact else "CPU (random)")
 	ui["who"].text = who + ("   READY!" if _ready_flags[i] and _picking[i] else "")
+	var align: Label = ui["align"]
+	align.text = Roster.alignment(id).to_upper()
+	align.add_theme_color_override("font_color", ALIGN_COLORS[Roster.alignment(id)])
+	align.position.x = ui["who"].position.x + ui["who"].get_minimum_size().x + 14.0
 	ui["name"].text = d["name"]
 	ui["bio"].text = d["bio"]
 	ui["best"].text = "Best at: %s\nFinisher: %s" % [d["best"], Finishers.TIMELINES[d["finisher"]]["name"].capitalize()]
@@ -307,6 +311,10 @@ func _add_card(n: int, pos: Vector2) -> void:
 	title.size = Vector2(_card.x, 40.0 if small else _card.y - side - 4.0)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(title)
+	# FACE or HEEL in the top corner.
+	var align := _alignment_label(id, 11 if small else 15)
+	align.position = Vector2(pad, 2.0)
+	card.add_child(align)
 
 
 ## Slot `i`'s panel, `k`th along the bottom. Two players get big panels
@@ -331,6 +339,7 @@ func _add_info_panel(i: int, k: int, pos: Vector2, is_bag: bool) -> Dictionary:
 	var x := 0.0 if _compact or right else 180.0
 	ui["who"] = _left_label(box, Vector2(x, 0), 20 if _compact else 22)
 	ui["who"].add_theme_color_override("font_color", PLAYER_COLORS[i])
+	ui["align"] = _left_label(box, Vector2(x, 2), 16 if _compact else 18)  # FACE / HEEL, after "P1".
 	ui["name"] = _left_label(box, Vector2(x, 24 if _compact else 28), 24 if _compact else 32)
 	ui["bio"] = _left_label(box, Vector2(x, 72), 16)
 	ui["bio"].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -362,6 +371,21 @@ func _add_info_panel(i: int, k: int, pos: Vector2, is_bag: bool) -> Dictionary:
 	ui["best"] = _left_label(box, Vector2(x, y + 2), 15 if _compact else 18)
 	ui["best"].add_theme_color_override("font_color", Color(1, 0.85, 0.35))
 	return ui
+
+
+const ALIGN_COLORS := {"face": Color(0.45, 0.75, 1.0), "heel": Color(1.0, 0.4, 0.35)}
+
+
+## "FACE" in blue or "HEEL" in red.
+func _alignment_label(id: String, font_size: int) -> Label:
+	var side := Roster.alignment(id)
+	var l := Label.new()
+	l.text = side.to_upper()
+	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_color_override("font_color", ALIGN_COLORS[side])
+	l.add_theme_color_override("font_outline_color", Color.BLACK)
+	l.add_theme_constant_override("outline_size", 4)
+	return l
 
 
 func _portrait(sheet: Texture2D, dims: Vector2) -> TextureRect:

@@ -19,10 +19,13 @@ extends RefCounted
 ##  signature   - full meter + heavy (a move in Wrestler.SIGNATURES)
 ##  finisher    - ready after landing the signature (Finishers.TIMELINES)
 ##  hold        - optional: their own submission (Wrestler.SUBMISSIONS), camel clutch if left out
+##  align       - "face" (a good guy) or "heel" (a bad guy). Run-ins side with
+##                their own kind (scripts/interference.gd)
 
 const WRESTLERS := {
 	"hank": {
 		"name": "Hurricane Hank", "tag": "HANK",
+		"align": "face",
 		"bio": "Big, blond and unstoppable. Slow, but he hits like a truck.",
 		"sheets": ["res://art/hank_a.png", "res://art/hank_b.png"],
 		"weight": 1.25, "speed": 0.88, "jump": 0.94, "jumps": 2, "power": 1.12,
@@ -32,6 +35,7 @@ const WRESTLERS := {
 	},
 	"duke": {
 		"name": "Dazzlin' Duke", "tag": "DUKE",
+		"align": "face",
 		"bio": "Shades, hat, attitude. Flies off anything for his elbow drop.",
 		"sheets": ["res://art/duke_a.png", "res://art/duke_b.png"],
 		"weight": 1.0, "speed": 1.05, "jump": 1.03, "jumps": 2, "power": 1.0,
@@ -41,6 +45,7 @@ const WRESTLERS := {
 	},
 	"rayo": {
 		"name": "El Rayo", "tag": "RAYO",
+		"align": "face",
 		"bio": "Masked high-flyer. Light and fast, with a triple jump.",
 		"sheets": ["res://art/rayo_a.png", "res://art/rayo_b.png"],
 		"weight": 0.8, "speed": 1.15, "jump": 1.08, "jumps": 3, "power": 0.9,
@@ -50,6 +55,7 @@ const WRESTLERS := {
 	},
 	"boulder": {
 		"name": "The Boulder", "tag": "BOULDER",
+		"align": "face",
 		"bio": "Raises one eyebrow, then slams you. Best throws in the game.",
 		"sheets": ["res://art/boulder_a.png", "res://art/boulder_b.png"],
 		"weight": 1.1, "speed": 1.0, "jump": 1.0, "jumps": 2, "power": 1.05,
@@ -60,6 +66,7 @@ const WRESTLERS := {
 	# The legends update. Loose parodies, original names.
 	"colossus": {
 		"name": "The Colossus", "tag": "COLOSSUS",
+		"align": "heel",
 		"bio": "Seven feet of giant. Barely jumps, barely flies, hits like a wrecking ball.",
 		"sheets": ["res://art/colossus_a.png", "res://art/colossus_b.png"],
 		"weight": 1.5, "speed": 0.78, "jump": 0.86, "jumps": 2, "power": 1.2,
@@ -69,6 +76,7 @@ const WRESTLERS := {
 	},
 	"clover": {
 		"name": "Wee Clover", "tag": "CLOVER",
+		"align": "face",
 		"bio": "A tiny leprechaun with a mean shin kick. Hard to hit, easy to launch.",
 		"sheets": ["res://art/clover_a.png", "res://art/clover_b.png"],
 		"weight": 0.62, "speed": 1.2, "jump": 1.08, "jumps": 3, "power": 0.82,
@@ -78,6 +86,7 @@ const WRESTLERS := {
 	},
 	"silas": {
 		"name": "Silas the Serpent", "tag": "SILAS",
+		"align": "heel",
 		"bio": "Quiet, cold, and always carrying a bag. You don't want to know what's in it.",
 		"sheets": ["res://art/silas_a.png", "res://art/silas_b.png"],
 		"weight": 1.05, "speed": 0.98, "jump": 0.98, "jumps": 2, "power": 1.05,
@@ -87,6 +96,7 @@ const WRESTLERS := {
 	},
 	"clint": {
 		"name": "Ice Cold Clint", "tag": "CLINT",
+		"align": "face",
 		"bio": "Bald, mean and thirsty. Kicks you in the gut, then drops you with the Stunner.",
 		"sheets": ["res://art/clint_a.png", "res://art/clint_b.png"],
 		"weight": 1.08, "speed": 1.05, "jump": 1.0, "jumps": 2, "power": 1.08,
@@ -96,6 +106,7 @@ const WRESTLERS := {
 	},
 	"digger": {
 		"name": "The Gravedigger", "tag": "DIGGER",
+		"align": "face",
 		"bio": "Sits straight up when you think he's done. Then it's lights out.",
 		"sheets": ["res://art/digger_a.png", "res://art/digger_b.png"],
 		"weight": 1.28, "speed": 0.92, "jump": 0.96, "jumps": 2, "power": 1.12,
@@ -105,6 +116,7 @@ const WRESTLERS := {
 	},
 	"rex": {
 		"name": "Dandy Rex Royal", "tag": "REX",
+		"align": "heel",
 		"bio": "Sixteen-time champ (he says). Chops, struts, and the figure four. WOOO!",
 		"sheets": ["res://art/rex_a.png", "res://art/rex_b.png"],
 		"weight": 0.98, "speed": 1.02, "jump": 1.0, "jumps": 2, "power": 1.02,
@@ -114,6 +126,7 @@ const WRESTLERS := {
 	},
 	"jacques": {
 		"name": "Jacques the Giant", "tag": "JACQUES",
+		"align": "heel",
 		"bio": "The biggest man in the game. One jump, all power. Just try to slam him.",
 		"sheets": ["res://art/jacques_a.png", "res://art/jacques_b.png"],
 		"weight": 1.6, "speed": 0.7, "jump": 0.82, "jumps": 1, "power": 1.25,
@@ -123,6 +136,7 @@ const WRESTLERS := {
 	},
 	"mangler": {
 		"name": "The Mangler", "tag": "MANGLER",
+		"align": "face",
 		"bio": "Masked, unhinged and impossible to keep down. Brings a sock to every fight.",
 		"sheets": ["res://art/mangler_a.png", "res://art/mangler_b.png"],
 		"weight": 1.15, "speed": 0.94, "jump": 0.98, "jumps": 2, "power": 1.08,
@@ -132,6 +146,7 @@ const WRESTLERS := {
 	},
 	"santos": {
 		"name": "Switchblade Santos", "tag": "SANTOS",
+		"align": "heel",
 		"bio": "Slick hair, gold chains, a toothpick, and the best crucifix powerbomb around.",
 		"sheets": ["res://art/santos_a.png", "res://art/santos_b.png"],
 		"weight": 1.1, "speed": 1.0, "jump": 0.98, "jumps": 2, "power": 1.06,
@@ -141,6 +156,7 @@ const WRESTLERS := {
 	},
 	"hustle": {
 		"name": "Big Jon Hustle", "tag": "HUSTLE",
+		"align": "face",
 		"bio": "Never gives up. Shoulder blocks, the shuffle, and you can't see him coming.",
 		"sheets": ["res://art/hustle_a.png", "res://art/hustle_b.png"],
 		"weight": 1.12, "speed": 1.02, "jump": 1.0, "jumps": 2, "power": 1.06,
@@ -150,6 +166,7 @@ const WRESTLERS := {
 	},
 	"ronan": {
 		"name": "Ronan the Ruler", "tag": "RONAN",
+		"align": "heel",
 		"bio": "Head of the table. Superman punch, then a spear that folds you in half.",
 		"sheets": ["res://art/ronan_a.png", "res://art/ronan_b.png"],
 		"weight": 1.15, "speed": 1.06, "jump": 1.02, "jumps": 2, "power": 1.1,
@@ -159,6 +176,7 @@ const WRESTLERS := {
 	},
 	"hayden": {
 		"name": "Heartthrob Hayden", "tag": "HAYDEN",
+		"align": "face",
 		"bio": "The showstopper. Kips up, flies off the top, and tunes up the band.",
 		"sheets": ["res://art/hayden_a.png", "res://art/hayden_b.png"],
 		"weight": 0.92, "speed": 1.1, "jump": 1.06, "jumps": 2, "power": 1.0,
@@ -168,6 +186,7 @@ const WRESTLERS := {
 	},
 	"mcmann": {
 		"name": "Mr. McMann", "tag": "McMANN",
+		"align": "heel",
 		"bio": "The boss. Wrestles in a suit, power-walks everywhere, and fires people.",
 		"sheets": ["res://art/mcmann_a.png", "res://art/mcmann_b.png"],
 		"weight": 1.0, "speed": 0.9, "jump": 0.92, "jumps": 2, "power": 0.95,
@@ -177,6 +196,7 @@ const WRESTLERS := {
 	},
 	"shay": {
 		"name": "Shay McMann", "tag": "SHAY",
+		"align": "face",
 		"bio": "The boss's kid. Can't punch, will jump off anything. Coast to coast!",
 		"sheets": ["res://art/shay_a.png", "res://art/shay_b.png"],
 		"weight": 0.95, "speed": 1.08, "jump": 1.1, "jumps": 2, "power": 0.95,
@@ -186,6 +206,7 @@ const WRESTLERS := {
 	},
 	"brent": {
 		"name": "Brent Hartley", "tag": "BRENT",
+		"align": "face",
 		"bio": "The excellence of execution. Pink shades, crisp technique, the Sharpshooter.",
 		"sheets": ["res://art/brent_a.png", "res://art/brent_b.png"],
 		"weight": 1.0, "speed": 1.0, "jump": 1.0, "jumps": 2, "power": 1.05,
@@ -195,6 +216,7 @@ const WRESTLERS := {
 	},
 	"johnny": {
 		"name": "Jukebox Johnny", "tag": "JOHNNY",
+		"align": "heel",
 		"bio": "Sideburns, a white jumpsuit, a guitar, and a hip shake. Says he's the greatest ever.",
 		"sheets": ["res://art/johnny_a.png", "res://art/johnny_b.png"],
 		"weight": 1.02, "speed": 1.0, "jump": 0.98, "jumps": 2, "power": 0.98,
@@ -226,6 +248,11 @@ static func apply(w: Wrestler, id: String, alt: bool) -> void:
 	w.signature_name = d["signature_name"]
 	w.finisher = d["finisher"]
 	w.signature_hold = d.get("hold", "camel_clutch")
+
+
+## "face" or "heel" (made-up wrestlers saved before there was a choice are faces).
+static func alignment(id: String) -> String:
+	return "heel" if str(info(id).get("align", "face")) == "heel" else "face"
 
 
 ## 0..1 bars for the select screen.
