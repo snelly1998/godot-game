@@ -1,6 +1,6 @@
 extends Control
-## Title menu: pick Story, Training or Vs, set up the Vs slots, then on to
-## character select.
+## Title menu: pick Story, Training, Vs or Tournament, set up the players,
+## then on to character select.
 ## Works with mouse, keyboard (arrows + Enter) and gamepad (d-pad + A),
 ## because Godot buttons handle focus for us.
 
@@ -16,7 +16,14 @@ extends Control
 var _main_page: VBoxContainer
 var _vs_page: GridContainer
 var _story_page: GridContainer
+var _tournament_page: GridContainer
 var _slot_buttons: Array[Button] = []
+var _t_slot_buttons: Array[Button] = []   ## The tournament page's own Player 1-4 buttons.
+var _t_size_button: Button
+var _t_match_button: Button
+var _t_cpu_button: Button
+var _t_stocks_button: Button
+var _t_pads_button: Button
 var _match_button: Button
 var _entrants_button: Button
 var _rumble_cpu_button: Button
@@ -46,6 +53,7 @@ func _ready() -> void:
 	_button(_main_page, "Story", _show_story)
 	_button(_main_page, "Training", _on_training)
 	_button(_main_page, "Vs", _show_vs)
+	_button(_main_page, "Tournament", _show_tournament)
 	_button(_main_page, "Create a Wrestler", func(): get_tree().change_scene_to_file(creator_scene))
 	_button(_main_page, "Controls", func(): get_tree().change_scene_to_file(controls_scene))
 	_button(_main_page, "Quit", func(): get_tree().quit())
@@ -88,6 +96,23 @@ func _ready() -> void:
 	_button(_vs_page, "FIGHT!", _on_fight)
 	_button(_vs_page, "Back", _show_main)
 
+	# Tournament: 4 or 8 in a bracket, one-on-one, winners go through.
+	_tournament_page = GridContainer.new()
+	_tournament_page.columns = 2
+	_tournament_page.position = Vector2(252, 205)
+	_tournament_page.add_theme_constant_override("h_separation", 16)
+	_tournament_page.add_theme_constant_override("v_separation", 10)
+	add_child(_tournament_page)
+	_t_size_button = _button(_tournament_page, "", _cycle_tournament_size)
+	_t_match_button = _button(_tournament_page, "", _cycle_tournament_match)
+	for i in 4:
+		_t_slot_buttons.append(_button(_tournament_page, "", _cycle_slot.bind(i)))
+	_t_cpu_button = _button(_tournament_page, "", _cycle_tournament_cpu)
+	_t_stocks_button = _button(_tournament_page, "", _cycle_stocks)
+	_t_pads_button = _button(_tournament_page, "", _swap_pads)
+	_button(_tournament_page, "START!", _on_tournament)
+	_button(_tournament_page, "Back", _show_main)
+
 	_pads_label = _label("", 18)
 	_pads_label.modulate = Color(1, 1, 1, 0.6)
 	_pads_label.position = Vector2(0, 660)
@@ -103,7 +128,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel") and (_vs_page.visible or _story_page.visible):
+	if event.is_action_pressed("ui_cancel") and (_vs_page.visible or _story_page.visible or _tournament_page.visible):
 		_show_main()
 
 
@@ -112,6 +137,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _show_main() -> void:
 	_vs_page.hide()
 	_story_page.hide()
+	_tournament_page.hide()
 	for p in _portraits:
 		p.show()
 	_main_page.show()
@@ -119,11 +145,25 @@ func _show_main() -> void:
 
 
 func _show_vs() -> void:
+	GameSettings.mode = GameSettings.Mode.VS
+	if GameSettings.slots[1] == "Off":
+		GameSettings.slots[1] = "CPU Normal"  # (Only a tournament can leave Player 2 out.)
+	_refresh()
 	_main_page.hide()
 	for p in _portraits:
 		p.hide()  # The two columns of buttons need the room.
 	_vs_page.show()
 	_slot_buttons[0].grab_focus()
+
+
+func _show_tournament() -> void:
+	GameSettings.mode = GameSettings.Mode.TOURNAMENT
+	_refresh()
+	_main_page.hide()
+	for p in _portraits:
+		p.hide()
+	_tournament_page.show()
+	_t_size_button.grab_focus()
 
 
 func _show_story() -> void:
@@ -152,13 +192,43 @@ func _on_fight() -> void:
 	get_tree().change_scene_to_file(select_scene)
 
 
+func _on_tournament() -> void:
+	GameSettings.mode = GameSettings.Mode.TOURNAMENT
+	GameSettings.tournament = null  # Character select makes a new bracket.
+	get_tree().change_scene_to_file(select_scene)
+
+
+func _cycle_tournament_size() -> void:
+	GameSettings.tournament_size = 4 if GameSettings.tournament_size == 8 else 8
+	_refresh()
+
+
+## Every one-on-one match type, then "mixed" (a different one each round).
+func _cycle_tournament_match() -> void:
+	var types: Array = Tournament.one_on_one_types()
+	types.append("mixed")
+	GameSettings.tournament_match = types[(types.find(GameSettings.tournament_match) + 1) % types.size()]
+	_refresh()
+
+
+func _cycle_tournament_cpu() -> void:
+	var types: Array = GameSettings.CPU_TYPES
+	GameSettings.tournament_cpu = types[(types.find(GameSettings.tournament_cpu) + 1) % types.size()]
+	_refresh()
+
+
 ## Each slot cycles Human -> CPU Easy -> CPU Normal -> CPU Hard -> Human.
-## Players 3 and 4 cycle Off -> CPU Easy -> ... (a tag match skips Off).
+## Players 3 and 4 cycle Off -> Human -> CPU Easy -> ... (a tag match skips
+## Off; Over the Top only has Off and Human, the rest come from "Other entrants").
+## In a tournament Player 2 can be Off too.
 func _cycle_slot(slot: int) -> void:
-	var types: Array = GameSettings.SLOT_TYPES if slot < 2 else GameSettings.EXTRA_SLOT_TYPES
-	var current := GameSettings.slot_type(slot)
+	var tournament := GameSettings.mode == GameSettings.Mode.TOURNAMENT
+	var types: Array = GameSettings.EXTRA_SLOT_TYPES if slot >= 2 or (tournament and slot == 1) else GameSettings.SLOT_TYPES
+	if not tournament and slot >= 2 and GameSettings.match_type == "rumble":
+		types = ["Off", "Human"]
+	var current := _slot_text(slot)
 	var next := (types.find(current) + 1) % types.size()
-	if types[next] == "Off" and GameSettings.match_type == "tag":
+	if types[next] == "Off" and GameSettings.match_type == "tag" and not tournament:
 		next = 1
 	GameSettings.slots[slot] = types[next]
 	_refresh()
@@ -176,7 +246,7 @@ func _cycle_entrants() -> void:
 
 
 func _cycle_rumble_cpu() -> void:
-	var types: Array = GameSettings.EXTRA_SLOT_TYPES.slice(1)
+	var types: Array = GameSettings.CPU_TYPES
 	GameSettings.rumble_cpu = types[(types.find(GameSettings.rumble_cpu) + 1) % types.size()]
 	_refresh()
 
@@ -210,8 +280,13 @@ func _refresh() -> void:
 	var type := GameSettings.match_type
 	_match_button.text = "Match:  %s" % GameSettings.MATCH_NAMES[type]
 	for i in 4:
-		_slot_buttons[i].text = "Player %d:  %s" % [i + 1, GameSettings.slot_type(i)]
-		_slot_buttons[i].visible = i < 2 or type != "rumble"
+		_slot_buttons[i].text = "Player %d:  %s" % [i + 1, _slot_text(i)]
+		_t_slot_buttons[i].text = "Player %d:  %s" % [i + 1, GameSettings.slots[i]]
+	_t_size_button.text = "Entrants:  %d" % GameSettings.tournament_size
+	var t_match := GameSettings.tournament_match
+	_t_match_button.text = "Match:  %s" % ("Mixed" if t_match == "mixed" else GameSettings.MATCH_NAMES.get(t_match, t_match))
+	_t_cpu_button.text = "Other entrants:  %s" % GameSettings.tournament_cpu
+	_t_stocks_button.text = "Stocks:  %d" % GameSettings.stocks
 	_stocks_button.text = "Stocks:  %d" % GameSettings.stocks
 	_stocks_button.visible = type in ["standard", "tag", "backstage", "shed"]
 	_entrants_button.text = "Entrants:  %d" % GameSettings.rumble_entrants
@@ -223,15 +298,36 @@ func _refresh() -> void:
 	_items_button.text = "Items:  %s" % ("On" if GameSettings.items else "Off")
 	_entrances_button.text = "Entrances:  %s" % ("On" if GameSettings.entrances else "Off")
 	_entrances_button.visible = type != "backstage"
-	_pads_button.text = "Pads:  P1 = %d,  P2 = %d" % [GameSettings.pads[0] + 1, GameSettings.pads[1] + 1]
+	_pads_button.text = _pads_text()
+	_t_pads_button.text = _pads_text()
 	var pads := Input.get_connected_joypads()
 	if pads.is_empty():
-		_pads_label.text = "No controllers connected. Keyboard works for both players."
+		_pads_label.text = "No controllers connected. The keyboard has room for Players 1 and 2 (3 and 4 need controllers)."
 	else:
 		var names: Array[String] = []
 		for i in pads.size():
 			names.append("Pad %d: %s" % [i + 1, Input.get_joy_name(pads[i])])
 		_pads_label.text = "   ".join(names)
+
+
+## What a slot's button says. Over the Top's Players 3 and 4 are Off or Human.
+func _slot_text(slot: int) -> String:
+	if GameSettings.mode == GameSettings.Mode.TOURNAMENT:
+		return GameSettings.slots[slot]
+	if slot >= 2 and GameSettings.match_type == "rumble" and GameSettings.slots[slot] != "Human":
+		return "Off"
+	return GameSettings.slot_type(slot)
+
+
+## "Pads:  P1 = 1,  P3 = 2": which controller each human player is on.
+func _pads_text() -> String:
+	var humans := GameSettings.human_slots()
+	if humans.size() <= 1:
+		return "Pads:  any controller"
+	var parts: Array[String] = []
+	for slot in humans:
+		parts.append("P%d = %d" % [slot + 1, GameSettings.pad_index(slot) + 1])
+	return "Pads:  " + ",  ".join(parts)
 
 
 # --- Building the UI in code (so it's all in one readable place) ---

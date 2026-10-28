@@ -19,6 +19,7 @@ signal cage_escaped(w: Wrestler)                     ## Steel Cage: they got out
 @export var respawn_position := Vector2(640, 100)
 @export var bag_sprite_sheet: Texture2D   ## What the training punching bag looks like.
 @export_file("*.tscn") var menu_scene: String = "res://scenes/menu.tscn"
+@export_file("*.tscn") var tournament_scene: String = "res://scenes/bracket.tscn"  ## Where a tournament bout goes back to.
 @export var use_roster: bool = true           ## Off in scripted tests: default stats, no character picks.
 @export var items_enabled: bool = true         ## Chairs, tables and ladders drop in (menu can turn this off).
 @export var item_spawn_time := Vector2(7.0, 12.0)  ## Seconds between drops (random in this range).
@@ -76,6 +77,7 @@ var replay: Replay  ## The pause menu's instant replay of the last few seconds.
 var story: StoryMode = null  ## Story mode: the chapter being played (scripts/story.gd).
 var entrance: Entrance = null  ## The ring entrances, while they're on (scripts/entrance.gd).
 var rating: MatchRating = null  ## The match's star rating (none in Training).
+var tournament: Tournament = null  ## Tournament mode: the bracket this bout is in (scripts/tournament.gd).
 const GOAL_SECONDS := 8.0  ## How long a match's "how to win" line stays up after the bell.
 
 
@@ -87,6 +89,9 @@ func _ready() -> void:
 		items_enabled = items_enabled and settings.items
 		if not _training:
 			match_type = settings.match_type
+		if settings.mode == settings.Mode.TOURNAMENT and settings.tournament:
+			tournament = settings.tournament
+			match_type = tournament.bout_match_type()
 		if settings.mode == settings.Mode.STORY:
 			story = StoryMode.create(settings.story_chapter)
 			match_type = story.match_type()
@@ -171,6 +176,8 @@ func _lineup(settings: Node) -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
 	if story:
 		return story.lineup()
+	if tournament:
+		return tournament.bout_lineup()
 	if settings == null or _training:
 		for i in 2:
 			list.append({"slot": i, "level": "", "character": "", "team": i})
@@ -191,7 +198,7 @@ func _lineup(settings: Node) -> Array[Dictionary]:
 ## Players 3 and up come from the same scene as Player 1 and 2.
 func _new_wrestler(i: int) -> Wrestler:
 	var w: Wrestler = WRESTLER_SCENE.instantiate()
-	w.player_prefix = "p%d_" % (i + 1)  # Never read: extra wrestlers are always CPUs.
+	w.player_prefix = "p%d_" % (i + 1)  # A human's is set from their slot in _setup_wrestler.
 	w.sprite_sheet = p1.sprite_sheet if i % 2 == 0 else p2.sprite_sheet
 	w.position = Vector2(START_X[i % START_X.size()], _start_y())
 	w.start_facing = 1 if w.position.x < 640.0 else -1
@@ -212,6 +219,8 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 		w.wall_name = "WALL"
 	w.team = info["team"]
 	w.set_meta("entry", i + 1)
+	w.set_meta("entrant", info.get("entrant", -1))  # Tournament: who they are in the bracket.
+	var slot: int = info.get("slot", i)
 	w.body_color = TEAM_COLORS[w.team] if match_type == "tag" else PLAYER_COLORS[i % PLAYER_COLORS.size()]
 	w.pins_allowed = match_type in ["standard", "tag", "backstage", "shed"]
 	w.rope_breaks = match_type in ["standard", "tag"]  # No DQ anywhere else: the ropes don't save you.
@@ -229,8 +238,11 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 		w.brain = CpuBrain.new(level)
 		w.brain.match_type = match_type
 		w.tag = "CPU%d" % (i + 1)
-	elif i >= 2:
-		w.tag = "P%d" % (i + 1)
+	elif settings and slot < settings.PLAYERS:
+		# A human reads their own slot's controls, whichever wrestler they are
+		# (in a tournament bout, Player 3 can be the first one out).
+		w.player_prefix = "p%d_" % (slot + 1)
+		w.tag = "P%d" % (slot + 1)
 	if settings and not _training:
 		w.stocks = 1 if match_type == "rumble" else settings.stocks
 	w.infinite_stocks = match_type == "cash" or match_type == "cage"
@@ -245,11 +257,11 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 		p1.infinite_stocks = true
 		w.got_hit.connect(_on_bag_hit)
 	# Rumble a human player's controller when they get hit or slammed.
-	if settings and i < 2 and level == "":
+	if settings and level == "" and slot < settings.PLAYERS:
 		w.got_hit.connect(func(damage: float):
-			if w.brain == null: settings.rumble(i, 0.4, minf(damage / 15.0, 1.0), 0.15))
+			if w.brain == null: settings.rumble(slot, 0.4, minf(damage / 15.0, 1.0), 0.15))
 		w.slammed.connect(func(strength: float):
-			if w.brain == null: settings.rumble(i, 0.2, minf(strength / 500.0, 1.0), 0.25))
+			if w.brain == null: settings.rumble(slot, 0.2, minf(strength / 500.0, 1.0), 0.25))
 	w.got_hit.connect(func(damage: float): arena.camera.add_shake(damage * 0.035))
 	w.slammed.connect(func(strength: float):
 		arena.camera.add_shake(strength / 1200.0)
@@ -741,7 +753,7 @@ var _slowed: bool = false             ## We set Engine.time_scale, so we put it 
 ## A meter bar under each player's stocks, and a "FINISHER!" prompt when
 ## their finisher is ready.
 func _connect_finisher(w: Wrestler, i: int) -> void:
-	var slot := clampi(w.player_prefix.substr(1, 1).to_int() - 1, 0, 1)  # Whose buttons to show.
+	var slot := clampi(w.player_prefix.substr(1, 1).to_int() - 1, 0, 3)  # Whose buttons to show.
 	var bar_width := minf(160.0, float(_panels[i]["width"]) - 20.0)
 	var box := Control.new()
 	box.position = Vector2(float(_panels[i]["center"]) - bar_width / 2.0, 154.0 if _panels.size() <= 4 else 140.0)
@@ -1008,7 +1020,7 @@ func _process(delta: float) -> void:
 		_update_struggle_bar()
 	if _training and Input.is_action_just_pressed("restart"):
 		_reset_bag()
-	elif _game_over and Input.is_action_just_pressed("restart"):
+	elif _game_over and not tournament and Input.is_action_just_pressed("restart"):
 		get_tree().reload_current_scene()
 	# F1 swaps to the flat 2D view, handy for checking hitboxes.
 	if Input.is_action_just_pressed("toggle_view"):
@@ -1131,6 +1143,9 @@ func _end_match(winner: Wrestler, how: String) -> void:
 	if story:
 		match_ended.emit(winner, how)  # The story takes it from here (no "play again").
 		return
+	if tournament:
+		_end_bout(winner, how)
+		return
 	var who := _display_name(winner)
 	if match_type == "tag":
 		who = _team_name(winner.team)
@@ -1143,6 +1158,26 @@ func _end_match(winner: Wrestler, how: String) -> void:
 		wins = "ESCAPES THE CAGE"
 	_show_message("%s %s!\nR: play again     Esc: pause" % [who, wins])
 	match_ended.emit(winner, how)
+
+
+## Tournament: the winner goes through, then it's back to the bracket.
+func _end_bout(winner: Wrestler, how: String) -> void:
+	var wins := "WINS" + ("" if how == "" else " BY " + how)
+	if how == "OVER THE TOP":
+		wins = "WINS OVER THE TOP"
+	elif how == "BRIEFCASE":
+		wins = "GRABS THE BRIEFCASE"
+	elif how == "ESCAPE":
+		wins = "ESCAPES THE CAGE"
+	var final := tournament.is_final()
+	_show_message("%s %s!\n%s" % [_display_name(winner), wins, "AND IS YOUR TOURNAMENT CHAMPION!" if final else "On to the next round!"])
+	match_ended.emit(winner, how)
+	await get_tree().create_timer(4.0, false).timeout
+	if not is_inside_tree():
+		return  # Left for the menu (or restarted the bout) from the pause menu.
+	tournament.report(int(winner.get_meta("entrant", -1)))
+	if tournament_scene != "":  # Empty in tests.
+		get_tree().change_scene_to_file(tournament_scene)
 
 
 ## The briefcase hangs over the ring until someone pulls it down; then it's

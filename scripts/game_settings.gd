@@ -3,12 +3,15 @@ extends Node
 ## "autoload" (Project Settings > Globals), so every scene can read
 ## GameSettings.mode and friends.
 
-enum Mode { VS, TRAINING, STORY }
+enum Mode { VS, TRAINING, STORY, TOURNAMENT }
 
 ## What sits in each player slot. HUMAN reads that player's keys/gamepad.
 const SLOT_TYPES := ["Human", "CPU Easy", "CPU Normal", "CPU Hard"]
-## Players 3 and 4 are always the computer (there are two sets of controls).
-const EXTRA_SLOT_TYPES := ["Off", "CPU Easy", "CPU Normal", "CPU Hard"]
+## Players 3 and 4 can also be left out. They play on controllers 3 and 4
+## (the keyboard only has room for two).
+const EXTRA_SLOT_TYPES := ["Off", "Human", "CPU Easy", "CPU Normal", "CPU Hard"]
+const CPU_TYPES := ["CPU Easy", "CPU Normal", "CPU Hard"]
+const PLAYERS := 4
 
 ## The kinds of Vs match (see main.gd):
 ##  standard - last one with stocks left wins. 2-4 players. The only way to
@@ -44,9 +47,16 @@ var entrances: bool = true  ## Ring entrances before the match (scripts/entrance
 var entrance_pending: bool = false
 ## Who each player picked on the character select screen (Roster ids).
 var characters: Array[String] = ["hank", "duke", "rayo", "boulder"]
-## Which controller each player uses: pads[0] is Player 1's. 0 means the
+## Which controller each human uses: pads[0] is the first human player's
+## (usually Player 1), pads[1] the second human's, and so on. 0 means the
 ## first controller Godot sees, 1 the second, in the order they connected.
-var pads: Array[int] = [0, 1]
+## So with Player 1 and Player 3 playing, Player 3 is on the second pad.
+var pads: Array[int] = [0, 1, 2, 3]
+## Tournament mode: the bracket being played (scripts/tournament.gd).
+var tournament: Tournament = null
+var tournament_size: int = 8              ## 4 or 8 entrants.
+var tournament_cpu: String = "CPU Normal"  ## How good the computer's entrants are.
+var tournament_match: String = "standard"  ## Every bout's match type, or "mixed".
 var show_hitboxes: bool = true  ## Hitbox outlines in the match (pause menu toggle).
 ## Story mode (scripts/story.gd): which chapter, and whether to skip straight
 ## to the fight (after losing it, "try again" doesn't replay the cut-scene).
@@ -75,6 +85,7 @@ const PAD_NAMES := {
 
 
 func _ready() -> void:
+	add_extra_player_actions()
 	load_controls()
 	load_story()
 	# Plugging a controller in (or out) changes the device numbers, so re-map.
@@ -98,15 +109,35 @@ func unlock_chapter(chapter: int) -> void:
 	cfg.save(STORY_FILE)
 
 
+## Pass the controllers round the human players: with two playing it swaps
+## them, with three or four the first human gets the second one's pad, and so on.
 func swap_pads() -> void:
-	pads.reverse()
+	var n := clampi(human_count(), 2, pads.size())
+	var first: int = pads.pop_front()
+	pads.insert(n - 1, first)
 
 
 ## How many people are playing (Training is always one).
 func human_count() -> int:
 	if mode == Mode.TRAINING:
 		return 1
-	return slots.count("Human")
+	return human_slots().size()
+
+
+## The human players' slots, in order.
+func human_slots() -> Array[int]:
+	var list: Array[int] = []
+	for i in slots.size():
+		if slots[i] == "Human" and (i == 0 or mode != Mode.TRAINING):
+			list.append(i)
+	return list
+
+
+## Which of pads[] a player's controller is (the first human gets pads[0]).
+func pad_index(slot: int) -> int:
+	var n := human_slots().find(slot)
+	var k := n if n >= 0 else slot
+	return pads[k] if k < pads.size() else k
 
 
 ## The Godot device number a player's controller has right now, or -1 for
@@ -117,13 +148,32 @@ func pad_device(slot: int) -> int:
 	if human_count() <= 1:
 		return -1
 	var joys := Input.get_connected_joypads()
-	return joys[pads[slot]] if pads[slot] < joys.size() else pads[slot]
+	var pad := pad_index(slot)
+	return joys[pad] if pad < joys.size() else pad
 
 
-## Point every p1_/p2_ controller binding in the Input Map at the right pad,
-## so "Swap controllers" in the menu works.
+## Players 3 and 4 get the same controller buttons as Player 2 (on their
+## own pads) and no keys. They're made here rather than in the Input Map,
+## so they always match the default layout. Rebinding works the same.
+func add_extra_player_actions() -> void:
+	for slot in range(2, PLAYERS):
+		for control in CONTROLS:
+			var action := "p%d_%s" % [slot + 1, control]
+			if InputMap.has_action(action):
+				continue
+			var from := "p2_" + control
+			InputMap.add_action(action, InputMap.action_get_deadzone(from))
+			for e in InputMap.action_get_events(from):
+				if e is InputEventJoypadButton or e is InputEventJoypadMotion:
+					var copy: InputEvent = e.duplicate()
+					copy.device = slot
+					InputMap.action_add_event(action, copy)
+
+
+## Point every player's controller bindings in the Input Map at the right
+## pad, so "Swap controllers" in the menu works.
 func apply_pad_mapping() -> void:
-	for slot in 2:
+	for slot in PLAYERS:
 		var prefix := "p%d_" % (slot + 1)
 		var device := pad_device(slot)
 		for action in InputMap.get_actions():
@@ -152,17 +202,17 @@ func cpu_difficulty(slot: int) -> String:
 ## so an empty slot gets a Normal CPU.
 func slot_type(slot: int) -> String:
 	var t := slots[slot]
-	if t == "Off" and match_type == "tag":
+	if t == "Off" and match_type == "tag" and mode == Mode.VS:
 		return "CPU Normal"
 	return t
 
 
-## Which of the four slots are playing in this Vs match.
+## Which of the four slots are playing in this Vs match (or tournament).
 func active_slots() -> Array[int]:
 	var list: Array[int] = []
 	for i in slots.size():
-		if match_type == "rumble" and i >= 2:
-			break  # Rumble entrants after the first two come from rumble_cpu.
+		if match_type == "rumble" and mode == Mode.VS and i >= 2 and slots[i] != "Human":
+			continue  # The other entrants come from rumble_cpu (players 3 and 4 can still join in).
 		if slot_type(i) != "Off":
 			list.append(i)
 	return list
@@ -202,13 +252,14 @@ func rebind(slot: int, control: String, event: InputEvent) -> void:
 
 func reset_controls() -> void:
 	InputMap.load_from_project_settings()
+	add_extra_player_actions()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(CONTROLS_FILE))
 	apply_pad_mapping()
 
 
 func save_controls() -> void:
 	var cfg := ConfigFile.new()
-	for slot in 2:
+	for slot in PLAYERS:
 		for control in CONTROLS:
 			var action := "p%d_%s" % [slot + 1, control]
 			var keys: Array[int] = []

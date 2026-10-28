@@ -5,11 +5,13 @@ extends Control
 ## rows, once the roster needs two) and locks in with
 ## jump or strike. Grab un-picks (or, if you haven't picked, goes back to the
 ## menu). CPU players pick at random. In Training only Player 1 picks.
+## Up to four players pick at once (players 3 and 4 on controllers 3 and 4).
 ## You can also click (or tap) a wrestler to pick them for Player 1.
-## Once everyone has picked, the match starts.
+## Once everyone has picked, the match starts (or, in a tournament, the bracket).
 
 @export_file("*.tscn") var match_scene: String = "res://scenes/main.tscn"
 @export_file("*.tscn") var menu_scene: String = "res://scenes/menu.tscn"
+@export_file("*.tscn") var bracket_scene: String = "res://scenes/bracket.tscn"
 
 const CARD_MAX := Vector2(220, 260)
 const ROW_WIDTH := 1240.0
@@ -20,14 +22,17 @@ var _card := CARD_MAX           ## Shrinks to fit a big roster.
 var _card_gap := 30.0
 var _per_row := 1               ## Cards in each row (up/down jumps this many).
 var _cards_y := 110.0
-const PLAYER_COLORS := [Color(1.0, 0.35, 0.3), Color(0.4, 0.65, 1.0)]
+const PLAYER_COLORS := [Color(1.0, 0.35, 0.3), Color(0.4, 0.65, 1.0), Color(0.35, 0.9, 0.4), Color(1.0, 0.85, 0.25)]
 
-var _cursor: Array[int] = [0, 1]
-var _ready_flags: Array[bool] = [false, false]
-var _picking: Array[bool] = [true, true]   ## false for a CPU (or the training bag).
+## Indexed by slot (Player 1 to 4).
+var _cursor: Array[int] = [0, 1, 2, 3]
+var _ready_flags: Array[bool] = [false, false, false, false]
+var _picking: Array[bool] = [true, true, true, true]   ## false for a CPU (or the training bag).
+var _players: Array[int] = []              ## The slots on this screen, in order.
+var _compact := false                      ## Three or four players: smaller info panels.
 var _cards: Array[Panel] = []
-var _cursor_tags: Array[Label] = []
-var _info: Array[Dictionary] = []          ## Labels/bars for each player's panel.
+var _cursor_tags: Array[Label] = []        ## Indexed by slot (null when not on screen).
+var _info: Array[Dictionary] = []          ## Labels/bars for each slot's panel.
 var _status: Label
 var _starting := false
 var _audio: Node                           ## The Audio autoload (null in some tests).
@@ -37,7 +42,12 @@ var _ids: Array = []                       ## Everyone to pick from (Roster.ids(
 func _ready() -> void:
 	_ids = Roster.ids()
 	var training := GameSettings.mode == GameSettings.Mode.TRAINING
-	for i in 2:
+	if training:
+		_players.assign([0, 1])
+	else:
+		_players = GameSettings.active_slots()
+	_compact = _players.size() > 2
+	for i in _players:
 		if i == 1 and training:
 			_picking[i] = false
 		elif GameSettings.cpu_difficulty(i) != "":
@@ -71,13 +81,17 @@ func _ready() -> void:
 		var total := in_row * _card.x + (in_row - 1) * _card_gap
 		_add_card(n, Vector2((1280 - total) / 2.0 + (n % _per_row) * (_card.x + _card_gap),
 				_cards_y + row * (_card.y + _card_gap + 20.0)))
-	for i in 2:
+	_cursor_tags.resize(4)
+	_info.resize(4)
+	for k in _players.size():
+		var i := _players[k]
 		var t := _label("P%d" % (i + 1), 22)
 		t.add_theme_color_override("font_color", PLAYER_COLORS[i])
 		t.size = Vector2(60, 30)
 		add_child(t)
-		_cursor_tags.append(t)
-		_add_info_panel(i, Vector2(70 + i * 600, 400), training and i == 1)
+		_cursor_tags[i] = t
+		var pos := Vector2(20 + k * 315, 400) if _compact else Vector2(70 + k * 600, 400)
+		_info[i] = _add_info_panel(i, k, pos, training and i == 1)
 
 	_status = _label("", 20)
 	_status.modulate = Color(1, 1, 1, 0.7)
@@ -90,12 +104,14 @@ func _ready() -> void:
 	if _audio:
 		_audio.announce("choose")
 		_play_theme(_cursor[0])
+	if _players.all(func(i): return not _picking[i]):
+		_maybe_start.call_deferred()  # All CPUs: nobody to wait for.
 
 
 func _process(_delta: float) -> void:
 	if _starting:
 		return
-	for i in 2:
+	for i in _players:
 		if not _picking[i]:
 			continue
 		var p := "p%d_" % (i + 1)
@@ -175,19 +191,22 @@ func _play_theme(n: int) -> void:
 
 
 func _maybe_start() -> void:
-	for i in 2:
+	for i in _players:
 		if _picking[i] and not _ready_flags[i]:
 			return
 	_starting = true
 	GameSettings.entrance_pending = true
-	for i in 2:
-		GameSettings.characters[i] = _ids[_cursor[i]]
-	for i in range(2, GameSettings.characters.size()):
-		GameSettings.characters[i] = _ids.pick_random()  # Players 3 and 4 are CPUs.
-	_status.text = "FIGHT!"
+	for i in GameSettings.characters.size():
+		# Anyone not on screen (Player 3 and 4 when they're off) gets someone random.
+		GameSettings.characters[i] = _ids[_cursor[i]] if i in _players else _ids.pick_random()
+	var tournament := GameSettings.mode == GameSettings.Mode.TOURNAMENT
+	if tournament:
+		GameSettings.tournament = Tournament.create(GameSettings)
+	_status.text = "LET THE TOURNAMENT BEGIN!" if tournament else "FIGHT!"
 	await get_tree().create_timer(0.7).timeout
-	if match_scene != "":  # Empty in tests.
-		get_tree().change_scene_to_file(match_scene)
+	var next := bracket_scene if tournament else match_scene
+	if next != "":  # Empty in tests.
+		get_tree().change_scene_to_file(next)
 
 
 func _on_card_clicked(event: InputEvent, n: int) -> void:
@@ -199,22 +218,29 @@ func _on_card_clicked(event: InputEvent, n: int) -> void:
 
 
 func _refresh() -> void:
+	var backwards := _players.duplicate()
+	backwards.reverse()
 	for n in _cards.size():
 		var style: StyleBoxFlat = _cards[n].get_theme_stylebox("panel")
 		style.border_color = Color(1, 1, 1, 0.15)
-		for i in [1, 0]:  # Player 1's color wins when both are on the same card.
+		for i in backwards:  # Player 1's color wins when several are on the same card.
 			if _shows_cursor(i) and _cursor[i] == n:
 				style.border_color = PLAYER_COLORS[i]
-	for i in 2:
+	for i in _players:
 		var tag := _cursor_tags[i]
 		tag.visible = _shows_cursor(i)
 		var card := _cards[_cursor[i]]
-		var both := _shows_cursor(0) and _shows_cursor(1) and _cursor[0] == _cursor[1]
-		tag.position = card.position + Vector2(_card.x / 2.0 - 30 + (i * 2 - 1) * 30 * float(both), -30)
+		# Everyone on the same card: spread their tags out along the top.
+		var here: Array[int] = []
+		for j in _players:
+			if _shows_cursor(j) and _cursor[j] == _cursor[i]:
+				here.append(j)
+		var spread := (here.find(i) - (here.size() - 1) / 2.0) * 50.0
+		tag.position = card.position + Vector2(_card.x / 2.0 - 30 + spread, -30)
 		tag.text = "P%d" % (i + 1) if _picking[i] else "CPU"
 		_fill_info(i)
 	var waiting: Array[String] = []
-	for i in 2:
+	for i in _players:
 		if _picking[i] and not _ready_flags[i]:
 			waiting.append("P%d" % (i + 1))
 	if not waiting.is_empty():
@@ -231,22 +257,28 @@ func _fill_info(i: int) -> void:
 		return
 	var id: String = _ids[_cursor[i]]
 	var d := Roster.info(id)
-	var who := "P%d" % (i + 1) if _picking[i] else "CPU (random)"
+	var who := "P%d" % (i + 1) if _picking[i] else ("CPU %d (random)" % (i + 1) if _compact else "CPU (random)")
 	ui["who"].text = who + ("   READY!" if _ready_flags[i] and _picking[i] else "")
 	ui["name"].text = d["name"]
 	ui["bio"].text = d["bio"]
 	ui["best"].text = "Best at: %s\nFinisher: %s" % [d["best"], Finishers.TIMELINES[d["finisher"]]["name"].capitalize()]
 	var bars := Roster.stat_bars(id)
 	for stat in bars:
-		ui["bars"][stat].size.x = 260.0 * bars[stat]
+		ui["bars"][stat].size.x = float(ui["bar_width"]) * bars[stat]
 	var portrait: TextureRect = ui["portrait"]
 	(portrait.texture as AtlasTexture).atlas = _sheet(id, i)
 
 
-## Mirror matches: Player 2 wears the alternate colors (same as in the match).
+## Mirror matches: the second one on a wrestler wears the alternate colors
+## (same as in the match).
 func _sheet(id: String, i: int) -> Texture2D:
-	var alt := i == 1 and _cursor[0] == _cursor[1]
-	return Roster.sheet(id, alt)
+	var before := 0
+	for j in _players:
+		if j == i:
+			break
+		if _cursor[j] == _cursor[i]:
+			before += 1
+	return Roster.sheet(id, before % 2 == 1)
 
 
 # --- Building the UI in code (like the menu) ---
@@ -277,7 +309,9 @@ func _add_card(n: int, pos: Vector2) -> void:
 	card.add_child(title)
 
 
-func _add_info_panel(i: int, pos: Vector2, is_bag: bool) -> void:
+## Slot `i`'s panel, `k`th along the bottom. Two players get big panels
+## facing each other; three or four get smaller ones side by side.
+func _add_info_panel(i: int, k: int, pos: Vector2, is_bag: bool) -> Dictionary:
 	var box := Control.new()
 	box.position = pos
 	add_child(box)
@@ -286,30 +320,34 @@ func _add_info_panel(i: int, pos: Vector2, is_bag: bool) -> void:
 		bag.modulate = Color(1, 1, 1, 0.5)
 		bag.size = Vector2(540, 40)
 		box.add_child(bag)
-		_info.append({})
-		return
+		return {}
 	var ui := {}
-	var portrait := _portrait(Roster.sheet(_ids[0]), Vector2(170, 170))
-	portrait.position = Vector2(0, 50) if i == 0 else Vector2(370, 50)
-	portrait.flip_h = i == 1
+	var right := k == 1 and not _compact  # Player 2's big panel is mirrored.
+	var portrait := _portrait(Roster.sheet(_ids[0]), Vector2(100, 100) if _compact else Vector2(170, 170))
+	portrait.position = Vector2(0, 60) if _compact else (Vector2(370, 50) if right else Vector2(0, 50))
+	portrait.flip_h = right
 	box.add_child(portrait)
 	ui["portrait"] = portrait
-	var x := 180.0 if i == 0 else 0.0
-	ui["who"] = _left_label(box, Vector2(x, 0), 22)
+	var x := 0.0 if _compact or right else 180.0
+	ui["who"] = _left_label(box, Vector2(x, 0), 20 if _compact else 22)
 	ui["who"].add_theme_color_override("font_color", PLAYER_COLORS[i])
-	ui["name"] = _left_label(box, Vector2(x, 28), 32)
+	ui["name"] = _left_label(box, Vector2(x, 24 if _compact else 28), 24 if _compact else 32)
 	ui["bio"] = _left_label(box, Vector2(x, 72), 16)
 	ui["bio"].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ui["bio"].size = Vector2(360, 44)
+	ui["bio"].visible = not _compact  # No room for it.
 	ui["bars"] = {}
-	var y := 124.0
+	ui["bar_width"] = 120.0 if _compact else 260.0
+	if _compact:
+		x = 108.0  # Stats beside the portrait.
+	var y := 66.0 if _compact else 124.0
 	for stat in ["Power", "Speed", "Weight", "Air"]:
-		var l := _left_label(box, Vector2(x, y - 4), 16)
+		var l := _left_label(box, Vector2(x, y - 4), 14 if _compact else 16)
 		l.text = stat
 		var back := ColorRect.new()
 		back.color = Color(1, 1, 1, 0.12)
-		back.position = Vector2(x + 80, y)
-		back.size = Vector2(260, 14)
+		back.position = Vector2(x + (60 if _compact else 80), y)
+		back.size = Vector2(ui["bar_width"], 14)
 		box.add_child(back)
 		var bar := ColorRect.new()
 		bar.color = PLAYER_COLORS[i]
@@ -318,9 +356,12 @@ func _add_info_panel(i: int, pos: Vector2, is_bag: bool) -> void:
 		box.add_child(bar)
 		ui["bars"][stat] = bar
 		y += 24.0
-	ui["best"] = _left_label(box, Vector2(x, y + 2), 18)
+	if _compact:
+		x = 0.0  # Under the portrait, across the panel.
+		y = 166.0
+	ui["best"] = _left_label(box, Vector2(x, y + 2), 15 if _compact else 18)
 	ui["best"].add_theme_color_override("font_color", Color(1, 0.85, 0.35))
-	_info.append(ui)
+	return ui
 
 
 func _portrait(sheet: Texture2D, dims: Vector2) -> TextureRect:
