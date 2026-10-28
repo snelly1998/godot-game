@@ -856,6 +856,21 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
   `match_ended`, so sound and announcer calls can hook in without touching the rules.
 - **Physics layers:** 1 floor, 2 ring, 3 fighters, 4 hitboxes, 5 hurtboxes.
 
+## Menu look
+Every menu shares one theme, `ui/theme.tres`, set as the project's theme
+(Project Settings > GUI > Theme > Custom), so new screens get it for free:
+
+- **Fonts:** Barlow Condensed for text and buttons, Anton for big titles (both
+  free, SIL Open Font License, in `ui/fonts/`). Give a Label the title font with
+  `label.theme_type_variation = &"Title"`.
+- **Buttons:** slanted plum plates; the one the controller is on turns gold.
+- **Background:** `scripts/ui_backdrop.gd` draws the arena behind the menus
+  (spotlights, the crowd, the ring ropes). Use it as a screen's `Background` node.
+
+The theme is built in code in `scripts/ui_style.gd` (colors, fonts, boxes).
+After changing it, rebuild the file with `godot --headless -s tools/make_theme.gd`.
+Screenshots of every menu: `xvfb-run godot --rendering-driver opengl3 -s tests/menus_showcase.gd -- /abs/out/dir`.
+
 ## Running the tests
 From this folder, with Godot on your PATH:
 
