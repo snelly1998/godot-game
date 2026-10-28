@@ -83,6 +83,10 @@ var rating: MatchRating = null  ## The match's star rating (none in Training).
 var tournament: Tournament = null  ## Tournament mode: the bracket this bout is in (scripts/tournament.gd).
 var career: Career = null  ## Career mode: this month's show (scripts/career.gd).
 var interference: Interference = null  ## Run-ins from the back (Vs and Tournament, scripts/interference.gd).
+## Where it's held (scripts/venue.gd): Vs and Tournament pick it, Career
+## by the show, Training is in the gym, and the story's finale in the stadium.
+var venue: String = "tv"
+var show_title: String = ""  ## The show's name on the apron and over the tunnel.
 const GOAL_SECONDS := 8.0  ## How long a match's "how to win" line stays up after the bell.
 
 
@@ -106,6 +110,8 @@ func _ready() -> void:
 			story = StoryMode.create(settings.story_chapter)
 			match_type = story.match_type()
 			items_enabled = items_enabled and story.items_drop()
+	if settings:
+		venue = _pick_venue(settings)
 	# Career mode can turn your wrestler heel (or face) for the run-ins.
 	Roster.align_override = {career.wrestler: career.alignment} if career else {}
 
@@ -138,6 +144,8 @@ func _ready() -> void:
 	_build_venue()
 	arena.backstage = match_type == "backstage"
 	arena.street = match_type == "street"
+	arena.venue = venue
+	arena.show_title = show_title
 	# The 2D gameplay is hidden; players see the 3D arena built from it.
 	arena.setup(ring, $Gameplay/Floor, wrestlers, walls)
 	if match_type == "shed":
@@ -177,7 +185,7 @@ func _ready() -> void:
 
 	# Sound: hits, the crowd and the announcer (see scripts/match_audio.gd).
 	var match_audio := MatchAudio.new()
-	match_audio.setup(wrestlers, ring, _training)  # The same array, so Over the Top entrants are heard too.
+	match_audio.setup(wrestlers, ring, _training, Venue.get_info(venue)["crowd_volume"])  # The same array, so Over the Top entrants are heard too.
 	add_child(match_audio)
 	if not _training:
 		# The star rating in the top-right corner (scripts/match_rating.gd).
@@ -346,6 +354,22 @@ func _apply_look(w: Wrestler, id: String) -> void:
 
 
 # --- The arena around the ring ---
+
+## Which venue (and the show's name, for the apron): see `venue`.
+func _pick_venue(settings: Node) -> String:
+	if _training:
+		return "gym"
+	if career:
+		show_title = career.show_name()
+		return Venue.for_career(career)
+	if story:
+		var v := story.venue()
+		show_title = "Rasslemadness" if v == "stadium" else ""
+		return v
+	var v := Venue.pick(settings.venue)
+	show_title = "Rasslemadness" if v == "stadium" else ""
+	return v
+
 
 const FIRST_PROP_LAYER := 6  ## Physics layers 1-5 are taken (see Wrestler); each prop gets the next one.
 

@@ -39,10 +39,15 @@ var _meter_full := {}            ## Wrestler -> had a full meter last frame.
 var _game_over := false
 
 
-func setup(the_wrestlers: Array, the_ring: StageBlock, is_training: bool) -> void:
+var crowd_volume: float = 1.0
+
+
+## `crowd_level`: how loud the venue's crowd is (a gym's is smaller, see Venue).
+func setup(the_wrestlers: Array, the_ring: StageBlock, is_training: bool, crowd_level: float = 1.0) -> void:
 	wrestlers = the_wrestlers
 	ring = the_ring
 	training = is_training
+	crowd_volume = crowd_level
 
 
 func _ready() -> void:
@@ -60,8 +65,8 @@ func _ready() -> void:
 	if main.has_signal("entrant_entered"):
 		main.entrant_entered.connect(_on_entrant)
 	_audio.stop_music()
-	# An empty-ish arena for training; a full house for a real match.
-	_audio.crowd_start(0.45 if training else 1.0)
+	# An empty-ish gym for training; a full house for a real match.
+	_audio.crowd_start(0.45 if training else crowd_volume)
 
 
 ## Hook up one wrestler's signals (everyone at the start, Over the Top
