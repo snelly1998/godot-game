@@ -9,17 +9,19 @@ extends RefCounted
 
 const SETTINGS := {
 	#  think every N frames, shield chance, mash per frame, mistakes, smart throws,
-	#  recovers with knee, chance to jump with a grabbed opponent for an air throw
-	"easy":   {"think": 24, "shield": 0.0,  "mash": 0.04, "mistakes": 0.45, "smart": false, "knee": false, "air_throw": 0.1},
-	"normal": {"think": 12, "shield": 0.25, "mash": 0.08, "mistakes": 0.2,  "smart": false, "knee": true,  "air_throw": 0.25},
-	"hard":   {"think": 5,  "shield": 0.55, "mash": 0.15, "mistakes": 0.05, "smart": true,  "knee": true,  "air_throw": 0.4},
-	"bag":    {"think": 9999, "shield": 0.0, "mash": 0.0, "mistakes": 1.0,  "smart": false, "knee": false, "air_throw": 0.0},
+	#  recovers with knee, chance to jump with a grabbed opponent for an air throw,
+	#  chance to back off and catch a breath after an attack
+	"easy":   {"think": 34, "shield": 0.0,  "mash": 0.04, "mistakes": 0.5,  "smart": false, "knee": false, "air_throw": 0.1,  "rest": 0.4},
+	"normal": {"think": 12, "shield": 0.25, "mash": 0.08, "mistakes": 0.2,  "smart": false, "knee": true,  "air_throw": 0.25, "rest": 0.1},
+	"hard":   {"think": 5,  "shield": 0.55, "mash": 0.15, "mistakes": 0.05, "smart": true,  "knee": true,  "air_throw": 0.4,  "rest": 0.0},
+	"bag":    {"think": 9999, "shield": 0.0, "mash": 0.0, "mistakes": 1.0,  "smart": false, "knee": false, "air_throw": 0.0, "rest": 0.0},
 }
 const ATTACK_RANGE := 70.0
 const LINE_UP := 22.0       ## Get within this much of their depth before swinging.
 
 var difficulty: String
 var match_type: String = "standard"  ## Set by main.gd: "tag", "rumble" and "cash" change the plan.
+var calm: float = 1.0      ## Over 1: waits longer between attacks and backs off more (early story chapters).
 var _cfg: Dictionary
 var _wants_tag: bool = false  ## Tag team: heading to our corner to tag out.
 var _held := {}            ## action -> frames left to hold it.
@@ -268,9 +270,15 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 
 	if _cooldown > 0:
 		return
-	_cooldown = _cfg["think"]
+	_cooldown = int(float(_cfg["think"]) * calm)
 	if randf() < float(_cfg["mistakes"]):
 		_hold(away, 8)  # Hesitate. Easy CPUs do this a lot.
+		return
+	if randf() < minf(float(_cfg["rest"]) * calm, 0.8):
+		# Catch a breath: back off a step and wait, instead of swinging again.
+		var rest := int(randf_range(20.0, 45.0) * calm)
+		_hold(away, rest / 2)
+		_cooldown += rest
 		return
 
 	# 5. Pick an attack. Holding a direction changes the move, so only hold

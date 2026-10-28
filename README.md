@@ -28,7 +28,8 @@ controller (stick/d-pad to move, **A** to pick, **B** to go back).
 - **Vs:** set each player slot to **Human**, **CPU Easy**, **CPU Normal** or
   **CPU Hard**, pick the number of stocks (1 to 5) and press **FIGHT!**. Two
   CPUs can fight each other too.
-  - Easy CPUs think slowly, make lots of mistakes and barely shield or mash.
+  - Easy CPUs think slowly, make lots of mistakes, barely shield or mash, and
+    often back off between attacks instead of swinging again.
   - Normal CPUs shield sometimes, mash out of grabs and use the rising knee to get back.
   - Hard CPUs react fast, shield often, mash hard and save the hip toss for when you're at a high %.
 

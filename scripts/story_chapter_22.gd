@@ -64,7 +64,7 @@ func _fight_music() -> String:
 
 
 func _brain_for(_id: String, w: Wrestler) -> CpuBrain:
-	var b := CpuBrain.new(w.get_meta("level", "normal"))
+	var b := _pace(CpuBrain.new(_level(w.get_meta("level", "normal"))))
 	b.match_type = "rumble"
 	return b
 

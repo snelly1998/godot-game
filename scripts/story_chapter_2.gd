@@ -274,7 +274,7 @@ func _start_fight() -> void:
 		w.can_act = true
 		w.pose_override = ""
 	hero.brain = null
-	var b := GunBrain.new("normal")
+	var b := _pace(GunBrain.new(_level("normal"))) as GunBrain
 	b.match_type = "standard"
 	hank.brain = b
 	gun = _main.spawn_item(Item.Kind.GUN, Vector2(640.0, RING_Y - 260.0), 0.0)

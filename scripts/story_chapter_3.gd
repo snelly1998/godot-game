@@ -148,7 +148,7 @@ func _start_fight() -> void:
 		w.pose_override = ""
 		w.pins_allowed = true
 	hero.brain = null
-	var b := CpuBrain.new("normal")
+	var b := _pace(CpuBrain.new(_level("normal")))
 	b.match_type = "standard"
 	hustle.brain = b
 	_main._started = true
