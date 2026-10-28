@@ -1,0 +1,22 @@
+Sound credits
+=============
+
+Recorded in a real wrestling ring (freesound.org), cut straight from the
+recordings by tools/audio/ring_recordings.py:
+
+  slam, slam_small and land (the bumps):
+    "thud impact wrestling ring heavy wrestler fall on mat +breath exhale"
+    by kyles, CC0 (public domain)
+    https://freesound.org/people/kyles/sounds/454221/
+
+  bell_start and bell_end (the ring bell):
+    "Ring the Bell! Wrestling.wav" by Demon1696, CC-BY 3.0
+    https://freesound.org/s/531061/
+    (https://creativecommons.org/licenses/by/3.0/)
+
+Everything else is made by this game's own scripts:
+
+  audio/sfx/    the other effects, synthesized (tools/audio/sfx.py, story_sfx.py)
+  audio/crowd/  synthesized (tools/audio/crowd.py)
+  audio/music/  synthesized (tools/audio/music.py)
+  audio/voice/  Kokoro text-to-speech (Apache 2.0), voice am_michael (tools/audio/voice.py)

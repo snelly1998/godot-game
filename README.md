@@ -39,6 +39,11 @@ Press **Esc** or **P** (or **Start** / **Back** on a controller) during a match 
   hitbox drawn in red (grabs in purple, hurtboxes in green, ranges in yellow),
   plus its startup, active and recovery frames and its damage. In Vs, switch
   to Player 2's list with the button at the top.
+- **Instant Replay**: the last 12 seconds of the match, TV style. Scrub
+  along the timeline, slow it down to 1/2x or 1/4x, and switch cameras (TV,
+  Ringside, Close-Up, Overhead). It keeps the 4 seconds after the match ends,
+  so the winning pin is still there when you pause after the bell. Esc / B
+  goes back to the pause menu. The replay has no sound yet.
 - **Hitboxes: On/Off** for the match itself.
 - **Restart Match** and **Quit to Menu**.
 - In **Training**: drop a steel chair, table or ladder in front of you, clear
@@ -198,7 +203,7 @@ always CPUs (there are two sets of controls), and can be switched **Off**.
 - **Hell in a Cell:** a steel cell with a **roof** goes over the ring and the
   ringside floor, with a walkway round the outside. Inside, its walls are the
   walls. To get out, just **walk into the door** (front wall, on the right);
-  walk into it from outside to get back in. Outside, **jump at the wall** and
+  walk into it from outside to get back in. Outside, **walk into the wall** (or jump at it) and
   keep pushing into it to climb; at the top keep pushing and you haul
   yourself onto the roof. Grab someone's leg from below to pull them off the
   wall. Up top you can fight, pin and submit like anywhere else, but: knock
@@ -268,8 +273,10 @@ you've made, then the 20 built-ins), then go through the tabs:
   pyro color and the pose they hit in the ring.
 
 The wrestler on the left is drawn live from your choices. Every row is a
-button: press it, or **left/right** on it. **Shield/Grab** flip tabs, **Esc**
-goes back. **Save** puts them on the character select screen. Editing a
+button: press it, or **left/right** on it. **Shield/Grab** flip tabs (on a
+controller: LB/RB or the triggers), **Esc** or **B** goes back (it asks first if
+you haven't saved). With a controller, press **A** on a name box for the
+on-screen keyboard (**X** deletes, **Y** is a space, **B** is done). **Save** puts them on the character select screen. Editing a
 built-in keeps only what you changed (untouched stats stay exactly the same,
 and an untouched look keeps the original art); **Reset to original** throws
 the edits away. **Delete** removes one you made (press it twice).
@@ -299,7 +306,11 @@ in `Entrance.BUILTIN`.
 ## How you win
 - Hits raise your **damage %**. The higher it is, the further you fly, the
   longer you stay down and the harder it is to kick out. Wrestlers are tough:
-  150% hits like 100% does in Smash (`Wrestler.TOUGHNESS`).
+  150% hits like 100% does in Smash (`Wrestler.TOUGHNESS`), and hits, slams,
+  whips and finishers only do 70% of their listed damage
+  (`Wrestler.DAMAGE_SCALE`). Kick-outs get harder slowly
+  (`PIN_ESCAPE_PER_PERCENT`), so matches go long: two Hard CPUs take about
+  2.5 minutes, two Normal CPUs about 75 seconds.
 - Nobody gets thrown out of the arena: there are **barricades** all the way
   round the ringside floor, and the roof stops you going up. A big launch
   slams you into the barricade (or the wall backstage) and hurts, then you
@@ -366,7 +377,11 @@ and right.
 - The ring sits on a **ringside floor**, so you can fight outside the ring too.
 - Two **announce tables** sit at ringside: a long one in front of the ring and
   one on the left. Jump up and stand on them. Slam someone onto one (or knock
-  them flat on it) and they go **through the announce table**: big damage and
+  them flat on it), or slam them on the floor right beside one, and they go
+  **through the announce table**. **Irish whip** someone into an announce table
+  (or a table standing on the floor) and they're laid out on top of it: hit
+  them with a **leg drop** or an **elbow drop** (Down + Heavy or Down + Attack
+  in the air), or dive on them, and they go through it. Big damage and
   a long time in the wreckage, and the table's gone for the rest of the match.
   Jump back up onto the apron to get back in.
 - **Double-tap left or right to run.** Run into the ropes and you bounce off at
@@ -379,8 +394,8 @@ and right.
 - **Springboard**: stand next to the ropes, push into them and press jump. You
   bounce off them and fly back into the ring; strike or heavy in the air for a
   flying dropkick or elbow (it counts as a high dive).
-- **Turnbuckles**: all four corners have one. Walk into a corner and press jump
-  to climb straight up onto it. Jump off the top for a dive into the ring
+- **Turnbuckles**: all four corners have one. Walk into a corner and keep
+  walking (or press jump) to climb straight up onto it. Jump off the top for a dive into the ring
   (strike or heavy on the way down), or hold down to climb back down.
 - **Leave the ring** by jumping over the ropes from a step back (jumping while
   pushing into them springboards instead), or **keep walking into the ropes**
@@ -453,11 +468,15 @@ Each player has a **meter** under their stocks. It fills as you deal damage
 
 1. **Meter full:** **heavy** on the ground does your **signature** (Hurricane
    Boot, Dazzle Elbow, Rayo Rocket or Boulder Spear). That spends the meter.
-2. **Land the signature** (not blocked) and your **finisher** is ready for 6
-   seconds. The HUD says "FINISHER!" with your button.
-3. **Finisher button** (Y on a pad, R / Numpad 5 for the keyboards) next to
-   them, or while holding them: the finisher. It can't be blocked or escaped,
-   works on someone shielding, dizzy or lying down, and plays as its own
+2. **Land the signature** (not blocked) and you've **earned a finisher**. It
+   stays until you use it (or lose a stock). The HUD says "FINISHER!" with
+   your button.
+3. **Finisher button** (Y on a pad, R / Numpad 5 for the keyboards) throws a
+   quick, telegraphed **finisher strike**. It's not an auto hit: they have to
+   be in reach (about a lariat's range) and it has to connect. Whiff it, or
+   hit a shield, and the finisher is gone ("MISSED!"). You can also press it
+   while holding someone. Once it connects there's no escape, and it plays
+   as its own
    show: a freeze-frame and flash as it starts, the house lights go down
    with one spotlight on the ring, cameras flash in the crowd, the camera
    swings round to a low angle, slow motion at the top of every leap, and a
@@ -604,9 +623,28 @@ constants near the top of `wrestler.gd`.
 breaks, that wrestler is dizzy for 2 seconds. So the rock-paper-scissors is:
 strikes beat grabs (they're faster), shields beat strikes, grabs beat shields.
 
+## Match rating
+Every match (not Training) gets a star rating, 0 to 5 in quarter stars, shown
+in the top-right corner as it goes. It only ever goes up. Points come from:
+
+- **Variety:** each new move is worth a lot; landing the same one again is
+  worth less every time. Big slams and throws count extra.
+- **Near falls:** a kick-out is worth more the later the count, and kicking
+  out of a finisher is the biggest pop there is.
+- **Reversals, comebacks, rope breaks, signatures and finishers.**
+- **Spots:** high flying, tables, announce tables, the cage and the Cell.
+
+Stars come slower near the top, so five stars takes a real match. When it
+ends, a card shows the final rating and the best moments. The final rating
+also looks at how even it was: an even fight gets a quarter star more, a
+squash loses half a star. During a match there are no control reminders on
+screen (the pause menu's move list has them); Steel Cage, Hell in a Cell,
+Backstage and story fights show one line on how to win for a few seconds.
+
 ## Sound
-Everything you hear was made for this game by the scripts in `tools/audio/`,
-so it's all original and free to change.
+The bumps and the ring bell are real recordings made in a wrestling ring
+(credited in `audio/CREDITS.txt`). Everything else was made for this game by
+the scripts in `tools/audio/`.
 
 - **Hits and moves:** every strike whooshes when you swing and lands with a
   light, medium or heavy smack (picked by its damage). Slams boom off the
@@ -633,6 +671,7 @@ To change a sound, edit its function in `tools/audio/` and run the script
 
 ```
 python3 tools/audio/sfx.py     # effects   -> audio/sfx/*.wav
+python3 tools/audio/ring_recordings.py  # then the real bumps and bell over them (see the top of the file)
 python3 tools/audio/crowd.py   # the crowd -> audio/crowd/*.ogg
 python3 tools/audio/music.py   # themes    -> audio/music/*.ogg
 python3 tools/audio/voice.py   # announcer -> audio/voice/*.ogg (see the top of the file)
@@ -662,6 +701,7 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `scenes/menu.tscn` + `scripts/menu.gd` | The main menu and the Vs setup screen. |
 | `scripts/game_settings.gd` | Remembers the menu choices (mode, Human/CPU slots, stocks, which controller is which) between scenes. It's an autoload called `GameSettings`. |
 | `scenes/main.tscn` + `scripts/main.gd` | The match: ring and floor layout, HUD, countdown, KOs, the winner screen, and the Training mode bag and combo counter. |
+| `scripts/replay.gd` | Instant replay: records what the 3D views look like every frame (plus hit flashes and afterimages) and plays it back while the game is paused. |
 | `scripts/pause_menu.gd` | The pause menu: move list with animated hitbox previews (drawn straight from the move data in `wrestler.gd`), the hitbox toggle, and Training's weapon drops. |
 | `scripts/item.gd` + `scripts/item_view.gd` | Chairs, tables, ladders and the backstage weapons (`WEAPONS` holds each one's damage and how many shots it lasts): how they fall, get carried and thrown, and break, plus their 3D sprite. `main.gd` drops them in. |
 | `scripts/cpu_brain.gd` | The computer player. It "presses buttons" for a wrestler, so CPUs use exactly the same moves as people. The `SETTINGS` table at the top holds each difficulty's reaction time, shield and mash chance and mistake rate. It also knows the match types: tagging out when tired, throwing people toward the nearest ropes in Over the Top, and going for the ladder in the Cash Grab. |
@@ -683,11 +723,12 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `scripts/roster.gd` | The built-in wrestlers, plus loading and saving made-up and edited ones (`Roster.info()`, `Roster.ids()`, `Roster.sheet()`). |
 | `scripts/sprite_maker.gd` | Draws a full sprite sheet from a look, in the game (the same drawing as `tools/gen_sprites.py`). |
 | `scripts/entrance.gd` | Ring entrances: the walk-out, music, lights, pyro and the name card. |
-| `tests/creator_test.gd` / `tests/entrance_test.gd` / `tests/creator_showcase.gd` | Test Create a Wrestler (drawing, saving, character select, editing and resetting a built-in) and the entrances (skipping, tag team, rematches), and record a clip of both. |
+| `tests/creator_test.gd` / `tests/creator_pad_test.gd` / `tests/entrance_test.gd` / `tests/creator_showcase.gd` | Test Create a Wrestler (drawing, saving, character select, editing and resetting a built-in, using it with a controller) and the entrances (skipping, tag team, rematches), and record a clip of both. |
 | `art/` | Placeholder sprite sheets and crowd. See `art/README.txt` to swap in your own pixel art. |
 | `tools/gen_sprites.py` | The Python script that drew the placeholder art (optional). |
 | `tools/gen_weapons.py` | Draws the backstage weapon sprites (pipe, kendo stick, trash can, extinguisher). |
 | `scripts/audio.gd` | All the sound: effects, crowd, announcer, music and volume buses. It's an autoload called `Audio`. Menu buttons click on their own. |
+| `scripts/match_rating.gd` | The star rating: listens to the wrestlers' signals, draws the stars in the corner and the final card. `main.gd` adds one. |
 | `scripts/match_audio.gd` | Listens to a match (wrestler signals, plus watching their states) and decides what to play and how excited the crowd is. `main.gd` adds one. |
 | `audio/` + `tools/audio/` | The sound files, and the Python scripts that generated them. |
 | `tests/sim_test.gd` | An automated test that plays a few moves and checks the results (see below). |
@@ -697,6 +738,8 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `tests/items_showcase.gd` | Records a clip of the items. |
 | `tests/moves_showcase.gd` | Every directional move and air throw, with its input on screen. |
 | `tests/pause_test.gd` | Tests the pause menu: pausing, every move list preview, the hitbox toggle and dropping weapons in Training. |
+| `tests/replay_test.gd` | Tests the instant replay: recording, playback, scrubbing, speeds, cameras, and putting everything back after. |
+| `tests/replay_showcase.gd` | A clip of the instant replay after a CPU match. |
 | `tests/pause_showcase.gd` | Screenshots (or a clip) of the pause menu and move list. |
 | `tests/depth_test.gd` | Tests moving around the ring: walking in depth, the front and back ropes, rolling out the back, the apron and barricades, lining up hits, knocking someone over the front ropes, and the four turnbuckles. |
 | `tests/depth_showcase.gd` | Records a clip of moving around the ring, then a CPU match. |
@@ -757,11 +800,14 @@ godot --headless -s tests/finisher_test.gd
 godot --headless --fixed-fps 60 -s tests/match_types_test.gd
 godot --headless --fixed-fps 60 -s tests/arena_test.gd
 godot --headless --fixed-fps 60 -s tests/story_test.gd
+godot --headless --fixed-fps 60 -s tests/rating_test.gd
 godot --headless --fixed-fps 60 -s tests/story_chapters_test.gd
 godot --headless --fixed-fps 60 -s tests/story_timing.gd
 godot --headless --fixed-fps 60 -s tests/story_unlock_test.gd
+godot --headless --fixed-fps 60 -s tests/story_tag_partner_test.gd
 godot --headless --fixed-fps 60 -s tests/story_road_test.gd
 godot --headless -s tests/creator_test.gd
+godot --headless -s tests/creator_pad_test.gd
 godot --headless --fixed-fps 60 -s tests/entrance_test.gd
 ```
 

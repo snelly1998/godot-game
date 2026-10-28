@@ -123,7 +123,7 @@ func _run() -> void:
 	await wait_for_go(main)
 	var tag_count := [0]
 	main.tag_made.connect(func(_a, _b): tag_count[0] += 1)
-	var t := await play_out(main, 360.0)
+	var t := await play_out(main, 540.0)
 	check(main._game_over, "CPU tag match finishes (%.0fs, %d tags): %s" % [t, tag_count[0], main.message.text.split("\n")[0]])
 
 	# --- Over the Top rules ---
@@ -174,7 +174,7 @@ func _run() -> void:
 	main.rumble_interval = 8.0
 	main._rumble_timer = 8.0
 	await wait_for_go(main)
-	t = await play_out(main, 300.0)
+	t = await play_out(main, 450.0)
 	var outs := 0
 	for w in main.wrestlers:
 		if w.state == Wrestler.State.OUT: outs += 1
@@ -252,7 +252,7 @@ func _run() -> void:
 	main = await start_match("standard", ["CPU Hard", "CPU Normal", "CPU Normal", "CPU Hard"], true)
 	await wait_for_go(main)
 	check(main.wrestlers.size() == 4, "standard match with four")
-	t = await play_out(main, 400.0)
+	t = await play_out(main, 900.0)
 	check(main._game_over, "4-way free-for-all finishes (%.0fs): %s" % [t, main.message.text.split("\n")[0]])
 
 	settings.match_type = "standard"

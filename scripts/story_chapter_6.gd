@@ -76,8 +76,19 @@ func _fight_started() -> void:
 	_twist(_going_for_the_win, _the_turn, true)
 
 
-## Cole's got one of them beat: a pin at two, or a hold nearly done.
+## The Colossus as Cole's partner: he never pins (that's Cole's), and he
+## tags Cole back in a few seconds after he's tagged in.
+func _brain_for(id: String, w: Wrestler) -> CpuBrain:
+	if id == "colossus":
+		return _pace(PartnerBrain.new(_level("normal")))
+	return super(id, w)
+
+
+## Cole's got one of them beat: a pin at two, or a hold nearly done. (Only
+## while Cole's the one in there: the Colossus beating on them doesn't count.)
 func _going_for_the_win() -> bool:
+	if hero.state == Wrestler.State.APRON or not hero.is_in_play():
+		return false
 	if hero.state == Wrestler.State.PINNING and hero._hold_count >= 2:
 		return true
 	if hero.state == Wrestler.State.SUBMITTING and hero.hold_progress() > 0.6:
@@ -150,3 +161,24 @@ func _outro() -> void:
 
 func _end_card() -> Array:
 	return ["CHAPTER 6 COMPLETE", "The Colossus took McMann's money."]
+
+
+# ------------------------------------------------------------ brains
+
+class PartnerBrain extends CpuBrain:
+	const TAG_BACK := 300  ## Frames in the ring before he goes to tag Cole back in.
+	var _legal_frames: int = 0
+
+	func _init(level: String) -> void:
+		super(level)
+		match_type = "tag"
+
+	func think(me: Wrestler, delta: float) -> void:
+		var p := me.partner
+		if p and p.state == Wrestler.State.APRON and me.is_in_play():
+			_legal_frames += 1
+			if _legal_frames >= TAG_BACK:
+				_wants_tag = true
+		else:
+			_legal_frames = 0
+		super.think(me, delta)

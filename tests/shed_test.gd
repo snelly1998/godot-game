@@ -112,16 +112,18 @@ func _run() -> void:
 	await hold("p1_down", 40)
 	check(doors == [false, true, false] and p1.outside_shed(), "...and out again (%s)" % [doors])
 	p1.global_position.x = main.SHED_DOOR_X - 250.0
-	await hold("p1_up", 30)
-	check(p1.outside_shed() and p1.depth >= shed.end.y + Wrestler.BODY_DEPTH / 2.0 - 1.0,
+	p1.depth = shed.end.y + Wrestler.BODY_DEPTH / 2.0 + 6.0
+	p1.depth_velocity = 0.0
+	await hold("p1_up", 10)
+	check(p1.state == Wrestler.State.NORMAL and p1.outside_shed() and p1.depth >= shed.end.y + Wrestler.BODY_DEPTH / 2.0 - 1.0,
 			"away from the door, the wall keeps you out (depth %.0f)" % p1.depth)
 
 	# Up the outside and onto the roof.
 	var climbs := [0, 0]
 	p1.shed_climb_started.connect(func(): climbs[0] += 1)
 	p1.reached_shed_roof.connect(func(): climbs[1] += 1)
-	Input.action_press("p1_up"); await tap("p1_jump")
-	check(p1.state == Wrestler.State.CLIMBING and p1.shed_wall == Vector2(0, -1), "jump at the wall to climb it")
+	Input.action_press("p1_up"); await wait(int(Wrestler.CLIMB_PUSH_TIME * 60.0) + 4)
+	check(p1.state == Wrestler.State.CLIMBING and p1.shed_wall == Vector2(0, -1), "keep walking into the wall: you climb it, no jump needed")
 	await wait(int((floor_y - main.SHED_TOP) / Wrestler.SHED_CLIMB_SPEED * 60.0 + Wrestler.SHED_OVER_TIME * 60.0) + 40)
 	Input.action_release("p1_up")
 	await wait(30)
@@ -185,7 +187,7 @@ func _run() -> void:
 	var roof_trips := [0]
 	for w in [p1, p2]:
 		w.reached_shed_roof.connect(func(): roof_trips[0] += 1)
-	var t := await play_out(300.0)
+	var t := await play_out(480.0)
 	check(main._game_over, "CPU vs CPU in the shed finishes (%.0fs, %d trips to the roof): %s" % [t, roof_trips[0], main.message.text.split("\n")[0]])
 
 	print("DONE, %d failures" % fails)

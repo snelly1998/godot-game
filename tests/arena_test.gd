@@ -57,6 +57,16 @@ func place(a: Vector2, a_depth: float, b: Vector2, b_depth: float) -> void:
 	p1.facing = 1; p2.facing = -1
 	await wait(20)
 
+## Jump up over `w` and leg drop them (Down + Heavy in the air).
+func leg_drop_onto(w: Wrestler) -> void:
+	p1.state = Wrestler.State.NORMAL
+	p1.global_position = w.global_position + Vector2(-10.0, -150.0)
+	p1.depth = w.depth
+	p1.velocity = Vector2.ZERO
+	await wait(2)
+	Input.action_press("p1_down"); await tap("p1_heavy"); Input.action_release("p1_down")
+	await wait(60)
+
 ## Let the CPUs play until somebody wins (or time runs out). Returns seconds taken.
 func play_out(max_seconds: float) -> float:
 	var frames := 0
@@ -124,7 +134,7 @@ func _ringside() -> void:
 			"you can stand on the announce table (y %.0f)" % p1.global_position.y)
 	await tap("p1_grab"); await wait(8)
 	await tap("p1_attack"); await wait(90)
-	check(table.broken and absf(p2.global_position.y - floor_y) < 3.0 and p2.percent > 20.0,
+	check(table.broken and absf(p2.global_position.y - floor_y) < 3.0 and p2.percent > 14.0,
 			"a suplex on the announce table goes through it (broken %s, y %.0f, %.0f%%)" % [table.broken, p2.global_position.y, p2.percent])
 	check(not p1.is_on_floor() or absf(p1.global_position.y - floor_y) < 3.0, "...and nobody stands on the wreckage")
 	# Walking into the side of the other table from the floor stops you.
@@ -132,6 +142,43 @@ func _ringside() -> void:
 	await place(Vector2(side.global_position.x + 150.0, floor_y), side.depth_center, Vector2(900, 470), 0.0)
 	await hold("p1_left", 40)
 	check(p1.global_position.x > side.global_position.x + side.width / 2.0, "the side announce table is solid from the floor (x %.0f)" % p1.global_position.x)
+	# DDT them on the floor right beside it: onto the table and through it.
+	await place(Vector2(side.global_position.x + 150.0, floor_y), side.depth_center,
+			Vector2(side.global_position.x + 95.0, floor_y), side.depth_center)
+	p2.percent = 30.0
+	await tap("p1_grab"); await wait(8)
+	await tap("p1_heavy"); await wait(90)
+	check(side.broken and absf(p2.global_position.y - floor_y) < 3.0 and p2.percent >= 30.0 + Wrestler.PROP_DAMAGE,
+			"slam them beside the announce table: through it (broken %s, %.0f%%)" % [side.broken, p2.percent])
+	await wait(120)
+	# Irish whip them into the front table from the floor: laid out on top of it...
+	await start_match("standard", ["Human", "Human", "Off", "Off"])
+	var front: StageBlock = main.props[0]
+	var right_edge := front.global_position.x + front.width / 2.0
+	await place(Vector2(right_edge + 150.0, floor_y), front.depth_center, Vector2(right_edge + 100.0, floor_y), front.depth_center)
+	p2.percent = 0.0
+	await tap("p1_grab"); await wait(8)
+	await tap("p1_grab"); await wait(60)
+	check(not front.broken and p2.state == Wrestler.State.KNOCKDOWN and absf(p2.global_position.y - front.global_position.y) < 3.0,
+			"Irish whip into the announce table: laid out on top of it (broken %s, y %.0f)" % [front.broken, p2.global_position.y])
+	# ...then leg drop them through it.
+	await leg_drop_onto(p2)
+	check(front.broken and absf(p2.global_position.y - floor_y) < 3.0 and p2.percent >= Wrestler.WHIP_WALL_DAMAGE + Wrestler.PROP_DAMAGE,
+			"...and a leg drop puts them through it (broken %s, y %.0f, %.0f%%)" % [front.broken, p2.global_position.y, p2.percent])
+	await wait(150)
+	# Same with a table (the item) standing on the floor.
+	var item_table: Item = main.spawn_item(Item.Kind.TABLE, Vector2(300.0, floor_y - 5.0), 420.0)
+	await wait(60)
+	await place(Vector2(item_table.global_position.x + 170.0, floor_y), item_table.depth, Vector2(item_table.global_position.x + 120.0, floor_y), item_table.depth)
+	await tap("p1_grab"); await wait(8)
+	await tap("p1_grab"); await wait(60)
+	check(item_table.is_standing() and p2.state == Wrestler.State.KNOCKDOWN and absf(p2.global_position.y - item_table.top_y()) < 3.0,
+			"Irish whip into a table: laid out on it (mode %d, y %.0f)" % [item_table.mode, p2.global_position.y])
+	await leg_drop_onto(p2)
+	var smashed := not is_instance_valid(item_table) or item_table.mode == Item.Mode.BROKEN
+	check(smashed and absf(p2.global_position.y - floor_y) < 3.0,
+			"...and a leg drop puts them through the table (smashed %s, y %.0f)" % [smashed, p2.global_position.y])
+	await wait(120)
 
 
 func _cage() -> void:
@@ -221,7 +268,7 @@ func _backstage() -> void:
 	await tap("p1_grab"); await wait(5)
 	check(p1.item == pipe, "grab next to the lead pipe picks it up")
 	await tap("p1_attack"); await wait(40)
-	check(absf(p2.percent - 16.0) < 0.5, "a pipe shot does 16%% (%.0f%%)" % p2.percent)
+	check(absf(p2.percent - 16.0 * Wrestler.DAMAGE_SCALE) < 0.5, "a pipe shot does 16 x %.2f%% (%.1f%%)" % [Wrestler.DAMAGE_SCALE, p2.percent])
 
 	# The extinguisher: heavy sprays, and leaves them dazed.
 	var ext: Item = null
@@ -256,5 +303,5 @@ func _backstage() -> void:
 
 	await start_match("backstage", ["CPU Normal", "CPU Normal", "Off", "Off"])
 	check(main.match_type == "backstage" and p1.pins_allowed, "Backstage Brawl: pins count")
-	var secs := await play_out(240.0)
+	var secs := await play_out(420.0)
 	check(main._game_over, "CPU vs CPU Backstage Brawl finishes (%.0fs)" % secs)

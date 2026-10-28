@@ -9,11 +9,13 @@ extends Control
 ## user://wrestlers.json). An edited built-in wrestler can be reset.
 ##
 ## Works with mouse, keyboard and gamepad, like the other menus. Names are
-## typed (keyboard), or press "Random name".
+## typed on the keyboard; with a controller, press A on a name box for the
+## on-screen keyboard. Or press "Random name".
 
 @export_file("*.tscn") var menu_scene: String = "res://scenes/menu.tscn"
 
 const TABS := ["Look", "Gear", "Body", "Moves", "Entrance"]
+const KEY_ROWS := ["1234567890", "QWERTYUIOP", "ASDFGHJKL'", "ZXCVBNM.-!"]  ## The on-screen keyboard.
 const POINTS := 10        ## Stat points to spend on Power, Speed and Air (1-5 each).
 const FAVORITE_BONUS := [1.3, 1.25, 1.2]
 
@@ -87,6 +89,16 @@ var _audio: Node
 var _name_edit: LineEdit
 var _tag_edit: LineEdit
 var _tag_auto := true             ## The short name follows the name until you type one.
+var _unsaved := false             ## Changed since the last save: Back asks first.
+var _confirm_back := false
+var _focus_first_row := false     ## After a new tab is built, focus its first row.
+var _hint: Label
+var _pad_used := false            ## The last button pressed was on a controller.
+var _keyboard: ColorRect          ## The on-screen keyboard (controllers), null when shut.
+var _keyboard_edit: LineEdit      ## The name box it types into.
+var _keyboard_text: Label
+var _keyboard_keys: Array[Button] = []
+var _keyboard_caps := 0           ## 0: capitals start each word, 1: ABC, 2: abc.
 
 
 func _ready() -> void:
@@ -131,11 +143,20 @@ func _ready() -> void:
 	open("")
 	_show_tab(0)
 	_who_button.grab_focus()
+	_show_hint()
+	Input.joy_connection_changed.connect(func(_id, _connected): _show_hint())
 	if _audio:
 		_audio.play_music("theme_menu")
 
 
 func _process(delta: float) -> void:
+	# Shoulder buttons (shield / grab) flip through the tabs. Checked here, not
+	# as input events: a trigger sends a stream of them while it's pressed.
+	if _keyboard == null and not _typing():
+		if Input.is_action_just_pressed("p1_shield"):
+			_show_tab(posmod(_tab - 1, TABS.size()))
+		elif Input.is_action_just_pressed("p1_grab"):
+			_show_tab(posmod(_tab + 1, TABS.size()))
 	# The preview breathes, walks a few steps, then shows off.
 	_anim_time += delta
 	var t := fmod(_anim_time, 6.0)
@@ -152,13 +173,38 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel") and not (get_viewport().gui_get_focus_owner() is LineEdit):
+	if _keyboard:
+		# X deletes, Y is a space, B or Start is done.
+		if event is InputEventJoypadButton and event.pressed:
+			match event.button_index:
+				JOY_BUTTON_X: _keyboard_delete()
+				JOY_BUTTON_Y: _keyboard_type(" ")
+				JOY_BUTTON_START: _close_keyboard()
+		if event.is_action_pressed("ui_cancel"):
+			_close_keyboard()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_cancel") and (event is InputEventJoypadButton or not _typing()):
 		_back()
-	# Shoulder buttons (shield / grab) flip through the tabs.
-	elif event.is_action_pressed("p1_shield"):
-		_show_tab(posmod(_tab - 1, TABS.size()))
-	elif event.is_action_pressed("p1_grab"):
-		_show_tab(posmod(_tab + 1, TABS.size()))
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.5):
+		_pad_used = true
+	elif event is InputEventKey or event is InputEventMouseButton:
+		_pad_used = false
+
+
+## Typing in a name box with the keyboard (so Shift and Esc are for that).
+func _typing() -> bool:
+	var focused := get_viewport().gui_get_focus_owner()
+	return not _pad_used and focused is LineEdit and (focused as LineEdit).is_editing()
+
+
+func _show_hint() -> void:
+	if Input.get_connected_joypads().is_empty():
+		_hint.text = "Esc: back    Shift / H: tabs    Left / Right: change"
+	else:
+		_hint.text = "B: back    LB / RB: tabs    Left / Right: change    A on a name: type"
 
 
 # ------------------------------------------------------------ who's being edited
@@ -174,6 +220,7 @@ func _refresh_choices() -> void:
 func _cycle_who(step: int) -> void:
 	var i := _choices.find(editing)
 	open(_choices[posmod(i + step, _choices.size())])
+	_build_rows()  # The name boxes show the new wrestler.
 
 
 ## Load wrestler `id` into the editor ("" = start a new one).
@@ -200,6 +247,8 @@ func open(id: String) -> void:
 	if not entry.has("theme"):
 		entry["theme"] = id if Roster.ORDER.has(id) else "hank"
 	_tag_auto = id == ""
+	_unsaved = false
+	_confirm_back = false
 	_frames.clear()
 	_refresh()
 
@@ -236,6 +285,8 @@ func _show_tab(i: int) -> void:
 	_tab = i
 	for n in _tab_buttons.size():
 		_tab_buttons[n].button_pressed = n == i
+	var focused := get_viewport().gui_get_focus_owner()
+	_focus_first_row = focused == null or _rows.is_ancestor_of(focused)
 	_build_rows()
 
 
@@ -302,6 +353,12 @@ func _row_defs() -> Array:
 
 
 func _build_rows() -> void:
+	# The rows are made again, so remember which one had the focus.
+	var focused := get_viewport().gui_get_focus_owner()
+	var focus_at := _row_controls().find(focused) if focused and _rows.is_ancestor_of(focused) else -1
+	if _focus_first_row:
+		focus_at = 0
+		_focus_first_row = false
 	for c in _rows.get_children():
 		_rows.remove_child(c)
 		c.queue_free()
@@ -341,6 +398,10 @@ func _build_rows() -> void:
 				edit.text = str(entry.get(def[2], ""))
 				edit.placeholder_text = _tag_from(entry["name"]) if def[2] == "tag" else ""
 				edit.text_changed.connect(_on_text.bind(def[2]))
+				edit.gui_input.connect(func(event: InputEvent):
+					if event is InputEventJoypadButton and event.is_action_pressed("ui_accept"):
+						edit.accept_event()
+						_open_keyboard(edit, def[2]))
 				row.add_child(edit)
 				if def[2] == "name":
 					_name_edit = edit
@@ -353,11 +414,13 @@ func _build_rows() -> void:
 				b.custom_minimum_size = Vector2(520, 42)
 				b.add_theme_font_size_override("font_size", 20)
 				b.pressed.connect(def[2])
+				b.pressed.connect(_changed)
 				b.pressed.connect(_refresh)
 				row.add_child(b)
 			"cycle":
 				var b := _value_button(row, func(s: int):
 					def[3].call(s)
+					_changed()
 					_refresh(), 520)
 				b.set_meta("get", def[2])
 			"color":
@@ -365,6 +428,7 @@ func _build_rows() -> void:
 				var palette: Array = def[3]
 				var b := _value_button(row, func(s: int):
 					_step_color(key, palette, def[4], s)
+					_changed()
 					_refresh(), 470)
 				b.set_meta("get", func(): return _color_name(key, palette))
 				var swatch := ColorRect.new()
@@ -375,18 +439,28 @@ func _build_rows() -> void:
 				var shown := _color_row_shown(key)
 				row.visible = shown
 	_refresh()
-	_fix_focus()
+	var list := _row_controls()
+	if focus_at >= 0 and not list.is_empty():
+		list[mini(focus_at, list.size() - 1)].grab_focus()
 
 
-## Up/down between the rows, left/right changes the row.
-func _fix_focus() -> void:
-	var focusable: Array[Control] = [_who_button]
+## The buttons and name boxes in the rows that are showing, top to bottom.
+func _row_controls() -> Array[Control]:
+	var list: Array[Control] = []
 	for row in _rows.get_children():
-		if not (row as Control).visible:
+		if not (row as Control).visible or row.is_queued_for_deletion():
 			continue
 		for c in row.get_children():
 			if c is Button or c is LineEdit:
-				focusable.append(c)
+				list.append(c)
+	return list
+
+
+## Up/down between the rows, left/right changes the row. Done again whenever
+## rows show or hide (a mask brings in its color rows).
+func _fix_focus() -> void:
+	var focusable: Array[Control] = [_who_button]
+	focusable.append_array(_row_controls())
 	focusable.append_array([_save_button, _delete_button])
 	for i in focusable.size():
 		var c := focusable[i]
@@ -437,6 +511,7 @@ func _refresh() -> void:
 		else:
 			_delete_button.disabled = not Roster.is_edited(editing)
 			_delete_button.text = "Really reset?" if _confirm_delete else "Reset to original"
+		_fix_focus()
 
 
 func _row_key(row: Node) -> String:
@@ -829,8 +904,14 @@ func _step_entrance(key: String, options: Array, step: int) -> void:
 	_stats_changed = true
 
 
+func _changed() -> void:
+	_unsaved = true
+	_confirm_back = false
+
+
 func _on_text(text: String, key: String) -> void:
 	entry[key] = text if key != "tag" else text.to_upper()
+	_changed()
 	if key == "tag":
 		_tag_auto = text == ""
 	if key == "name":
@@ -951,6 +1032,7 @@ func save() -> String:
 		Roster.look_texture(e["alt_look"])
 	_refresh_choices()
 	_say("Saved %s. Find them on the character select screen." % e["name"])
+	_unsaved = false
 	if _audio:
 		_audio.play("ui_lock")
 	_refresh()
@@ -974,6 +1056,10 @@ func _delete() -> void:
 
 
 func _back() -> void:
+	if _unsaved and not _confirm_back:
+		_confirm_back = true
+		_say("Not saved yet. Press Back again to leave without saving.")
+		return
 	if _audio:
 		_audio.play("ui_back")
 	get_tree().change_scene_to_file(menu_scene)
@@ -1044,11 +1130,124 @@ func _build_preview() -> void:
 	_save_button = _plain_button(buttons, "Save", func(): save(), 100)
 	_delete_button = _plain_button(buttons, "Delete", _delete, 170)
 	_plain_button(buttons, "Back", _back, 90)
-	var back_hint := _label("Esc: back    Shield / Grab: tabs    Left / Right: change", 14)
-	back_hint.modulate = Color(1, 1, 1, 0.5)
-	back_hint.position = Vector2(0, 586)
-	back_hint.size = Vector2(420, 20)
-	stage.add_child(back_hint)
+	_hint = _label("", 14)
+	_hint.modulate = Color(1, 1, 1, 0.5)
+	_hint.position = Vector2(0, 586)
+	_hint.size = Vector2(420, 20)
+	stage.add_child(_hint)
+
+
+# ------------------------------------------------------------ on-screen keyboard
+
+## Type into a name box with a controller: pick letters with the d-pad and A.
+func _open_keyboard(edit: LineEdit, key: String) -> void:
+	_keyboard_edit = edit
+	_keyboard_edit.set_meta("key", key)
+	_keyboard_caps = 1 if key == "tag" else 0
+	_keyboard = ColorRect.new()
+	_keyboard.color = Color(0, 0, 0, 0.75)
+	_keyboard.size = Vector2(1280, 720)
+	add_child(_keyboard)
+	var box := VBoxContainer.new()
+	box.position = Vector2(330, 150)
+	box.add_theme_constant_override("separation", 8)
+	_keyboard.add_child(box)
+	_keyboard_text = _label("", 30)
+	_keyboard_text.custom_minimum_size = Vector2(620, 60)
+	box.add_child(_keyboard_text)
+	_keyboard_keys.clear()
+	var grid: Array = []  # Rows of buttons, for moving between them.
+	for chars in KEY_ROWS:
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 8)
+		box.add_child(line)
+		var keys: Array[Button] = []
+		for ch in chars:
+			var b := _plain_button(line, ch, _keyboard_type.bind(ch), 54)
+			b.custom_minimum_size.y = 54
+			b.set_meta("char", ch)
+			keys.append(b)
+			_keyboard_keys.append(b)
+		grid.append(keys)
+	var last := HBoxContainer.new()
+	last.add_theme_constant_override("separation", 8)
+	box.add_child(last)
+	var caps := _plain_button(last, "", _keyboard_case, 120)
+	caps.set_meta("caps", true)
+	_keyboard_keys.append(caps)
+	grid.append([caps, _plain_button(last, "Space", _keyboard_type.bind(" "), 190),
+			_plain_button(last, "Delete", _keyboard_delete, 120), _plain_button(last, "Done", _close_keyboard, 160)])
+	var help := _label("A: type    X: delete    Y: space    B: done", 16)
+	help.modulate = Color(1, 1, 1, 0.6)
+	help.custom_minimum_size = Vector2(620, 30)
+	box.add_child(help)
+	# Up / down keep roughly the same place along the row; everything wraps.
+	for r in grid.size():
+		var keys: Array = grid[r]
+		for i in keys.size():
+			var b: Button = keys[i]
+			var up: Array = grid[posmod(r - 1, grid.size())]
+			var down: Array = grid[(r + 1) % grid.size()]
+			b.focus_neighbor_left = b.get_path_to(keys[posmod(i - 1, keys.size())])
+			b.focus_neighbor_right = b.get_path_to(keys[(i + 1) % keys.size()])
+			b.focus_neighbor_top = b.get_path_to(up[int(float(i) * up.size() / keys.size())])
+			b.focus_neighbor_bottom = b.get_path_to(down[int(float(i) * down.size() / keys.size())])
+			b.focus_previous = b.focus_neighbor_left
+			b.focus_next = b.focus_neighbor_right
+	_keyboard_refresh()
+	(grid[1][0] as Button).grab_focus()
+
+
+func _keyboard_type(ch: String) -> void:
+	var text := _keyboard_edit.text
+	if text.length() >= _keyboard_edit.max_length:
+		return
+	_keyboard_set(text + _keyboard_char(ch))
+
+
+func _keyboard_delete() -> void:
+	_keyboard_set(_keyboard_edit.text.left(-1))
+
+
+func _keyboard_case() -> void:
+	_keyboard_caps = (_keyboard_caps + 1) % 3
+	_keyboard_refresh()
+
+
+## A letter as it'd be typed now.
+func _keyboard_char(ch: String) -> String:
+	var t := _keyboard_edit.text
+	var upper := _keyboard_caps == 1 or (_keyboard_caps == 0 and (t == "" or t.ends_with(" ")))
+	return ch.to_upper() if upper else ch.to_lower()
+
+
+func _keyboard_set(text: String) -> void:
+	_keyboard_edit.text = text
+	_keyboard_edit.caret_column = text.length()
+	_on_text(text, _keyboard_edit.get_meta("key"))
+	if _audio:
+		_audio.play("ui_move")
+	_keyboard_refresh()
+
+
+func _keyboard_refresh() -> void:
+	var t := _keyboard_edit.text
+	_keyboard_text.text = (t if t != "" else " ") + "_"
+	for b in _keyboard_keys:
+		if b.has_meta("char"):
+			b.text = _keyboard_char(b.get_meta("char"))
+		elif b.has_meta("caps"):
+			b.text = ["Aa", "ABC", "abc"][_keyboard_caps]
+
+
+func _close_keyboard() -> void:
+	if _keyboard == null:
+		return
+	remove_child(_keyboard)
+	_keyboard.queue_free()
+	_keyboard = null
+	_keyboard_keys.clear()
+	_keyboard_edit.grab_focus()
 
 
 # ------------------------------------------------------------ UI pieces
@@ -1064,7 +1263,15 @@ func _value_button(parent: Control, step: Callable, width: float) -> Button:
 			_audio.play("ui_move"))
 	b.gui_input.connect(func(event: InputEvent):
 		var s := 0
-		if event.is_action_pressed("ui_left"):
+		if event is InputEventJoypadMotion and event.axis == JOY_AXIS_LEFT_X:
+			# The stick sends a stream of these as it's pushed: step once a push.
+			var dir := signi(int(event.axis_value * 2.0))
+			b.accept_event()
+			if dir == b.get_meta("stick", 0):
+				return
+			b.set_meta("stick", dir)
+			s = dir
+		elif event.is_action_pressed("ui_left"):
 			s = -1
 		elif event.is_action_pressed("ui_right"):
 			s = 1

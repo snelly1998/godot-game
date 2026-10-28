@@ -72,9 +72,12 @@ const SHED_DOOR_X := 1000.0
 @onready var gameplay: Node2D = $Gameplay
 @onready var training_info: Label = $HUD/TrainingInfo
 var pause_menu: PauseMenu  ## Esc / Start: move list, hitboxes, training weapons.
+var replay: Replay  ## The pause menu's instant replay of the last few seconds.
 var referee: Referee = null  ## The ref in the ring (only when pins count).
 var story: StoryMode = null  ## Story mode: the chapter being played (scripts/story.gd).
 var entrance: Entrance = null  ## The ring entrances, while they're on (scripts/entrance.gd).
+var rating: MatchRating = null  ## The match's star rating (none in Training).
+const GOAL_SECONDS := 8.0  ## How long a match's "how to win" line stays up after the bell.
 
 
 func _ready() -> void:
@@ -146,12 +149,20 @@ func _ready() -> void:
 	var match_audio := MatchAudio.new()
 	match_audio.setup(wrestlers, ring, _training)  # The same array, so Over the Top entrants are heard too.
 	add_child(match_audio)
+	if not _training:
+		# The star rating in the top-right corner (scripts/match_rating.gd).
+		rating = MatchRating.new()
+		rating.setup(self)
+		$HUD.add_child(rating)
 
 	_update_controls_label()
 	apply_hitbox_setting()
 	pause_menu = PauseMenu.new()
 	pause_menu.setup(self)
 	add_child(pause_menu)
+	replay = Replay.new()
+	replay.setup(self)
+	add_child(replay)  # After the pause menu, so it gets Esc first while it's playing.
 	if story:
 		add_child(story)  # Plays the opening cut-scene, then starts the fight.
 	else:
@@ -252,22 +263,18 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 		if not blocked and power >= 9.0:
 			arena.camera.punch(power / 50.0))
 	w.high_flying.connect(func(_bonus: float):
-		arena.cheer()
-		_show_message("HIGH FLYER!", 0.7))
+		arena.cheer())
 	w.table_broken.connect(func():
 		arena.camera.add_shake(0.6)
-		arena.cheer()
-		_show_message("THROUGH THE TABLE!", 0.9))
+		arena.cheer())
 	w.prop_broken.connect(func(block: StageBlock):
 		arena.camera.add_shake(0.9)
-		arena.cheer()
-		_show_message(PROP_NAMES.get(block.kind, "THROUGH IT!"), 1.0))
+		arena.cheer())
 	w.sprayed.connect(func(): arena.spray_cloud(w))
 	w.wall_crash.connect(func(hard: bool):
 		arena.camera.add_shake(0.8 if hard else 0.4)
 		if hard:
-			arena.cheer()
-		_show_message("INTO THE %s!" % w.wall_name, 0.7))
+			arena.cheer())
 	w.eliminated.connect(_check_winner)
 	w.stock_lost.connect(_on_stock_lost.bind(w))
 	w.went_over_top.connect(_on_over_top.bind(w))
@@ -298,7 +305,6 @@ func _apply_look(w: Wrestler, id: String) -> void:
 
 # --- The arena around the ring ---
 
-const PROP_NAMES := {"announce_table": "THROUGH THE ANNOUNCE TABLE!", "crate": "THROUGH THE CRATE!"}
 const FIRST_PROP_LAYER := 6  ## Physics layers 1-5 are taken (see Wrestler); each prop gets the next one.
 
 
@@ -515,11 +521,9 @@ func _setup_cage() -> void:
 		_panels[wrestlers.find(w)]["stocks"].hide()  # No KOs in here: just get out.
 		w.wall_name = "STEEL"
 		w.escaped_cage.connect(_on_escaped.bind(w))
-		w.cage_climb_started.connect(func(): _show_message("%s IS CLIMBING!" % _display_name(w), 0.6))
 		w.dragged_off_cage.connect(func():
 			arena.camera.add_shake(0.5)
-			arena.cheer()
-			_show_message("DRAGGED DOWN!", 0.8))
+			arena.cheer())
 
 
 func _on_escaped(w: Wrestler) -> void:
@@ -555,23 +559,12 @@ func _build_shed_roof() -> void:
 
 func _setup_shed() -> void:
 	for w in wrestlers:
-		w.shed_climb_started.connect(func():
-			_show_message("%s IS CLIMBING THE CELL!" % _display_name(w), 0.8))
-		w.reached_shed_roof.connect(func():
-			arena.cheer()
-			_show_message("ON TOP OF THE CELL!", 0.9))
-		w.fell_from_shed.connect(func(thrown: bool, through_roof: bool):
+		w.reached_shed_roof.connect(arena.cheer)
+		w.fell_from_shed.connect(func(thrown: bool, _through_roof: bool):
 			arena.camera.add_shake(1.0 if thrown else 0.5)
 			if thrown:
-				arena.cheer()
-				if not through_roof:
-					_show_message("OFF THE TOP OF THE CELL!", 1.2))
-		w.prop_broken.connect(func(block: StageBlock):
-			if block.kind == "roof":
-				_show_message("THROUGH THE ROOF!", 1.2))
-		w.dragged_off_cage.connect(func():
-			arena.cheer()
-			_show_message("DRAGGED DOWN!", 0.8))
+				arena.cheer())
+		w.dragged_off_cage.connect(arena.cheer)
 	# Something to hit people with: in the ring, by the ring, and up on the roof.
 	var floor_y: float = $Gameplay/Floor.global_position.y
 	spawn_item(Item.Kind.CHAIR, Vector2(ring.rope_left() + 90.0, 465.0), -60.0)
@@ -679,8 +672,10 @@ func _on_bag_hit(damage: float) -> void:
 	_update_training_info()
 
 
-## The button reminder along the bottom. Training spells out every move,
-## with the player's own buttons (controller ones if a pad is plugged in).
+## Training spells out every move along the bottom, with the player's own
+## buttons (controller ones if a pad is plugged in). Matches don't show
+## controls (the pause menu's move list has them); a match with a special way
+## to win gets one line saying how, which fades once the fight's going.
 func _update_controls_label() -> void:
 	var gs := get_node_or_null("/root/GameSettings")
 	var label: Label = $HUD/Controls
@@ -700,32 +695,36 @@ func _update_controls_label() -> void:
 				"Holding a chair: Strike swings it, Heavy throws it") % [
 				b.call("attack"), b.call("heavy"), b.call("jump"), b.call("shield"), b.call("grab"), b.call("finisher")]
 		return
-	var parts: Array[String] = []
-	for slot in 2:
-		var names: Array[String] = []
-		for c in ["jump", "attack", "heavy", "grab", "shield", "finisher"]:
-			names.append("%s %s" % [gs.CONTROLS[c], gs.key_names(slot, c)])
-		parts.append("P%d: %s" % [slot + 1, ", ".join(names)])
-	var pad_names: Array[String] = []
-	for c in ["jump", "attack", "heavy", "grab", "shield", "finisher"]:
-		pad_names.append("%s %s" % [gs.CONTROLS[c], gs.pad_names(0, c)])
-	parts.append("Pad: " + ", ".join(pad_names))
-	label.text = "     ".join(parts) + "     Up/Down: walk around the ring     Esc: pause, move list"
+	var goal := ""
 	if story:
-		label.text = story.controls_hint(parts[0])
-		return
-	if match_type == "cage" or match_type == "backstage":
-		label.offset_top = 640.0  # Room for one more line.
-	if match_type == "shed":
-		label.offset_top = 640.0
-		label.text += "\nHELL IN A CELL: walk into the door (front right) to get out. Outside, jump at the wall to climb it, " + \
+		goal = story.controls_hint("").replace("Esc: pause, move list", "").strip_edges()
+	elif match_type == "shed":
+		goal = "HELL IN A CELL: walk into the door (front right) to get out. Outside, walk into the wall to climb it, " + \
 				"keep pushing to get on the roof. Beat them up enough and slam them through it."
-	if match_type == "cage":
-		label.text += "\nSTEEL CAGE: jump at a wall to climb it, keep pushing (or Up) to go over the top, " + \
+	elif match_type == "cage":
+		goal = "STEEL CAGE: jump at a wall to climb it, keep pushing (or Up) to go over the top, " + \
 				"or hold Right + Grab at the door. Grab someone climbing above you to drag them down."
 	elif match_type == "backstage":
-		label.text += "\nBACKSTAGE: Grab picks up a weapon, Strike swings it, Heavy throws it (the extinguisher sprays). " + \
+		goal = "BACKSTAGE: Grab picks up a weapon, Strike swings it, Heavy throws it (the extinguisher sprays). " + \
 				"Slam them through the crates!"
+	label.text = goal
+	label.visible = goal != ""
+	if goal != "":
+		label.offset_top = 676.0
+		label.add_theme_font_size_override("font_size", 15)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_fade_goal(label)
+
+
+## The match's goal stays up for a few seconds after the bell, then goes.
+func _fade_goal(label: Label) -> void:
+	while not _started and is_inside_tree():
+		await get_tree().create_timer(0.25, false).timeout
+	await get_tree().create_timer(GOAL_SECONDS, false).timeout
+	var tween := create_tween()
+	tween.tween_property(label, "modulate:a", 0.0, 0.6)
+	await tween.finished
+	label.hide()
 
 
 # --- Meter, signatures and finishers ---
@@ -790,8 +789,7 @@ func _connect_finisher(w: Wrestler, i: int) -> void:
 	w.finisher_ready_changed.connect(refresh)
 	refresh.call()
 	w.signature_landed.connect(func(move_name: String):
-		arena.cheer()
-		_show_message(move_name + "!", 0.8))
+		arena.cheer())
 	w.finisher_started.connect(func(move_name: String):
 		_finishing = w
 		# Freeze-frame on the setup, a flash, and the name slams in.
@@ -802,6 +800,7 @@ func _connect_finisher(w: Wrestler, i: int) -> void:
 		arena.spotlight_on(Arena.to_3d(w.global_position, w.depth), 99.0)
 		_play_cinematic(move_name, float(Finishers.TIMELINES[w.finisher]["duration"])))
 	w.finisher_call.connect(_callout)
+	w.finisher_missed.connect(func(): _show_message("MISSED!", 0.6))
 	w.finisher_beat.connect(func(power: float):
 		arena.camera.add_shake(power * 0.03)
 		arena.camera.punch(0.35)
@@ -1074,8 +1073,7 @@ func spawn_item(kind: Item.Kind, where: Vector2, depth: float = 0.0) -> Item:
 	arena.add_item_view(it)
 	it.toppled.connect(func():
 		arena.camera.add_shake(0.5)
-		arena.cheer()
-		_show_message("TIMBER!", 0.7))
+		arena.cheer())
 	return it
 
 
@@ -1180,19 +1178,16 @@ func _connect_pins(w: Wrestler) -> void:
 	w.ground_strike.connect(func(): arena.camera.add_shake(0.08))
 	w.rope_break.connect(func(): _show_message("ROPE BREAK!", 0.8))
 	w.corner_crash.connect(func():
-		arena.camera.add_shake(0.25)
-		_show_message("INTO THE CORNER!", 0.6))
+		arena.camera.add_shake(0.25))
 	w.corner_splash.connect(func():
 		arena.cheer()
 		arena.camera.add_shake(0.35))
 	w.comeback.connect(func():
 		arena.cheer()
-		arena.camera.add_shake(0.4)
-		_show_message("%s IS FIRED UP!" % _display_name(w), 1.0))
+		arena.camera.add_shake(0.4))
 	w.reversal.connect(func():
 		arena.cheer()
-		arena.camera.add_shake(0.4)
-		_show_message("REVERSAL!", 0.9))
+		arena.camera.add_shake(0.4))
 	w.pin_won.connect(_on_hold_won.bind(w, "PINFALL"))
 	w.submission_won.connect(_on_hold_won.bind(w, "SUBMISSION"))
 

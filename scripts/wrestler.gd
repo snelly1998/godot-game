@@ -37,8 +37,10 @@ signal slammed(strength: float)  ## Hit the canvas: dust, rope rattle, camera sh
 ## A strike connected with us at `contact` (2D, global): the hit flash goes
 ## there. `power` is about the damage; `dir` is which way it was going.
 signal struck(contact: Vector2, power: float, dir: int, blocked: bool)
+signal move_landed(move_name: String, damage: float)  ## We hit someone with this (the match rating counts them).
 signal high_flying(bonus: float)  ## Landed a dive from way up high (main.gd cheers).
 signal table_broken  ## Went through a table.
+signal laid_on_table  ## Whipped into a table: lying on top of it, waiting for the leg drop.
 signal prop_broken(block: StageBlock)  ## Went through an announce table (or a crate backstage).
 signal wall_crash(hard: bool)  ## Knocked into the barricade (or a wall, or the cage). `hard`: a really big one.
 signal escaped_cage          ## Steel Cage: over the top (or out the door) and down on the floor. Match over.
@@ -51,7 +53,8 @@ signal through_shed_door     ## Hell in a Cell: in or out of the door.
 signal fell_from_shed(thrown: bool, through_roof: bool)  ## Hell in a Cell: came down from the roof, the hard way (or not).
 # For the HUD, the crowd and sound effects:
 signal meter_changed(meter: float)          ## 0 to METER_MAX.
-signal signature_landed(move_name: String)  ## Our finisher is now ready for a few seconds.
+signal signature_landed(move_name: String)  ## We've earned a finisher (it stays until we use it).
+signal finisher_missed                       ## Threw the finisher and didn't connect (or got blocked).
 signal finisher_ready_changed(ready: bool)
 signal finisher_started(move_name: String)
 signal finisher_impact(move_name: String)   ## The moment it lands.
@@ -357,7 +360,9 @@ const WALL_HARD_SPEED := 900.0        ## ...and faster than this hurts twice as 
 const WALL_BOUNCE := 0.35             ## How much speed you keep, bouncing off it.
 const WHIP_WALL_DAMAGE := 10.0        ## Irish whipped into a wall (backstage) or the barricade.
 const DEPTH_BLAST := 950.0            ## Somehow further than this in depth (past the walls)? Back you come.
+const TABLE_REACH := 70.0             ## Slammed (or whipped) this close to an announce table: through it.
 const PROP_DAMAGE := 12.0             ## Extra damage for going through an announce table or crate...
+const TABLE_LAID_TIME := 1.5          ## Extra time lying on a table after being whipped onto it.
 const PROP_DOWN_TIME := 0.8           ## ...and extra time lying in the wreckage.
 # Steel Cage
 const CAGE_CLIMB_SPEED := 110.0       ## Slower than a ladder.
@@ -399,6 +404,7 @@ const PICKUP_RANGE := 48.0            ## How close you need to be to pick up a c
 const TURNBUCKLE_RANGE := 35.0        ## How close to a corner to climb the turnbuckle.
 const SPRINGBOARD_RANGE := 40.0       ## How close to the ropes to springboard off them.
 const LADDER_RANGE := 80.0            ## How close to a ladder's middle you need to be to climb it.
+const CLIMB_PUSH_TIME := 0.3          ## Walk into a turnbuckle (or the cell wall, from outside) this long to climb it.
 const CLIMB_SPEED := 170.0
 const CHAIR_ARM := 27.0               ## Shoulder to hands, when swinging a chair.
 const CHAIR_LENGTH := 55.0            ## A folded chair, end to end.
@@ -425,6 +431,9 @@ var percent: float = 0.0
 ## with damage (knockback, time down, getting dizzy, kicking out) goes by
 ## toll(), which is percent / TOUGHNESS. So 150% now hits like 100% used to.
 const TOUGHNESS := 1.5
+## Hits, slams, whips and finishers do this much of their listed damage
+## (lower = longer matches).
+const DAMAGE_SCALE := 0.7
 var facing: int = 1
 var can_act: bool = false             ## main.gd turns this on after "GO!".
 ## Who we're fighting right now: the nearest wrestler on another team.
@@ -451,6 +460,7 @@ var cage: bool = false                  ## Steel Cage: the ring is walled in. Se
 var cage_wall := Vector2.ZERO           ## Climbing the cage: which wall, as the way out ((1, 0) = right).
 var cage_over: float = 0.0              ## Seconds spent swinging over the top.
 var door_time: float = 0.0              ## Seconds spent crawling out the door.
+var _climb_push: float = 0.0           ## Seconds spent walking into a turnbuckle or the cell wall.
 ## Hell in a Cell: its walls (x left to right, y depth back to front; empty when
 ## there's no shed), the roof's y and where the door is in the front wall.
 ## Set by main.gd.
@@ -462,6 +472,8 @@ var shed_over: float = 0.0              ## Seconds spent hauling ourselves onto 
 var _shed_inside: bool = true           ## In the shed (or on its roof), not outside it.
 var _through_roof: bool = false         ## Falling through a hole we just made in the roof.
 var _slammed_down: bool = false         ## In the middle of being slammed (only slams break the roof).
+var _laid_on: Node2D = null             ## Whipped onto a table (an announce table, or a table item): lying on it, waiting for the leg drop.
+var _no_table_break: bool = false       ## Going down on a table without breaking it (see _lay_on_table()).
 var _escaping: bool = false             ## Over the cage (or out the door), dropping to the floor.
 var _rope_push_time: float = 0.0        ## How long we've been walking into the ropes (long enough = roll under).
 var _rope_pushed: bool = false          ## Pushed into the ropes this frame.
@@ -520,7 +532,8 @@ var signature: String = "signature_boot"         ## Set by Roster.apply().
 var signature_name: String = "SIGNATURE BOOT"
 var finisher: String = "boulder_slam"            ## A key of Finishers.TIMELINES.
 var pose_override: String = ""        ## Set during a finisher: the frame to show (WrestlerView).
-var _finisher_ready_left: float = 0.0
+var _finisher_whiff_told: bool = false
+var has_finisher: bool = false        ## Landed our signature: the finisher button throws the finisher.
 var _cinematic: Dictionary = {}       ## The finisher we're doing (or getting).
 var _cinematic_time: float = 0.0
 var _cinematic_anchor := Vector2.ZERO
@@ -639,6 +652,9 @@ func _physics_process(delta: float) -> void:
 		State.GRABBED: _state_grabbed()
 		State.CLIMBING: _state_climbing()
 
+	if _laid_on and state != State.KNOCKDOWN:
+		_laid_on = null  # Got up (or got grabbed) off the table.
+
 	# The holder moves us around while we're grabbed, so skip physics then.
 	if state != State.GRABBED:
 		_update_stage_collision()
@@ -721,11 +737,26 @@ func _state_normal(delta: float) -> void:
 		if climbable == null:
 			climbable = _nearest_item(Item.Kind.LADDER, LADDER_RANGE)
 	var rope := _rope_behind_push()
+	# Players can also just walk into a turnbuckle, or the cell wall from
+	# outside, and keep pushing: up they go. (CPUs still jump to climb.)
+	var shed_wall_ahead := _shed_wall_ahead() if in_shed() and is_on_floor() and not _at_shed_door() else Vector2.ZERO
+	var corner := climbable if climbable and climbable.kind == Item.Kind.TURNBUCKLE and _pushing_into_corner(climbable) else null
+	if brain == null and (corner or shed_wall_ahead != Vector2.ZERO):
+		_climb_push += delta
+	else:
+		_climb_push = 0.0
+	if _climb_push >= CLIMB_PUSH_TIME:
+		_climb_push = 0.0
+		if corner:
+			_start_climbing(corner)
+		else:
+			_start_shed_climb(shed_wall_ahead)
+		return
 	if climbable and _just_pressed("jump"):  # (Reading jump uses it up, so check the rest first.)
 		_start_climbing(climbable)
 		return
-	elif in_shed() and is_on_floor() and _shed_wall_ahead() != Vector2.ZERO and _just_pressed("jump"):
-		_start_shed_climb(_shed_wall_ahead())  # Hell in a Cell: jump at the outside wall to climb it.
+	elif shed_wall_ahead != Vector2.ZERO and _just_pressed("jump"):
+		_start_shed_climb(shed_wall_ahead)  # Hell in a Cell: jump at the outside wall to climb it.
 		return
 	elif cage and is_on_floor() and rope != Vector2.ZERO and _just_pressed("jump"):
 		_start_cage_climb(rope)  # Steel Cage: jump at the wall to climb it.
@@ -952,6 +983,13 @@ func _nearest_turnbuckle() -> Item:
 				and absf(t.global_position.y - global_position.y) < 10.0:
 			return t
 	return null
+
+
+## Walking out toward the corner post (left/right or up/down, either will do).
+func _pushing_into_corner(t: Item) -> bool:
+	var side_x := signf(t.global_position.x - ring.global_position.x) if ring else 0.0
+	var side_z := signf(t.depth)
+	return _input_dir() * side_x > 0.5 or _depth_dir() * side_z > 0.5
 
 
 ## Which ropes we're right by and pushing into: (1, 0) for the right-hand
@@ -1497,6 +1535,7 @@ func _start_move(move_name: String) -> void:
 	_move_time = 0.0
 	_move_connected = false
 	_hit_ladder = false
+	_finisher_whiff_told = false
 
 	# Let the player turn around as they start a move (not mid-run).
 	var dir := _input_dir()
@@ -1531,7 +1570,11 @@ func _state_attack(delta: float) -> void:
 		hitbox_shape.position = chair_center()  # The chair is the hitbox.
 	if is_hitbox_active() and not _move_connected:
 		_check_hitbox()
-	if _move_time >= active_end + float(_move["recovery"]):
+	if _move_time >= active_end and current_move == "finisher_strike" and not _finisher_whiff_told:
+		_finisher_whiff_told = true
+		if not (_move_connected and state == State.FINISHER):
+			finisher_missed.emit()  # Whiffed or blocked: it's gone.
+	if state == State.ATTACK and _move_time >= active_end + float(_move["recovery"]):
 		state = State.NORMAL
 
 
@@ -1617,6 +1660,15 @@ func _check_hitbox() -> void:
 			continue  # No hitting your own tag partner.
 		if absf(target.depth - depth) > HIT_DEPTH:
 			continue  # Lined up sideways, but they're in front of or behind us.
+		if current_move == "finisher_strike":
+			# The finisher only happens if this connects. A shield stops it cold.
+			if target.state == State.SHIELD:
+				target.receive_hit(_move, self)
+				_move_connected = true
+			elif target.can_be_finished():
+				_move_connected = true
+				_start_finisher(target)
+			return
 		if _move["type"] == "grab":
 			if target.can_be_grabbed():
 				var coming_back := target.state == State.RUNNING and target._whipped
@@ -1643,7 +1695,7 @@ func _check_hitbox() -> void:
 					ring.shake_ropes()
 					corner_splash.emit()
 				if SIGNATURES.has(current_move) and target.state != State.SHIELD:
-					_finisher_ready_left = FINISHER_WINDOW
+					has_finisher = true
 					signature_landed.emit(signature_name)
 					finisher_ready_changed.emit(true)
 				if current_move == "chair_shot" and item:
@@ -1785,14 +1837,20 @@ const SIGNATURES := {
 const METER_MAX := 100.0
 const METER_PER_DAMAGE_DEALT := 1.0
 const METER_PER_DAMAGE_TAKEN := 0.6
-const FINISHER_WINDOW := 6.0          ## Seconds to use the finisher after landing the signature.
-const FINISHER_RANGE := 120.0         ## How close they need to be.
+const FINISHER_RANGE := 90.0          ## The finisher strike's reach (it has to connect).
+## Finisher button with a finisher banked: a quick, telegraphed strike. Only
+## if it connects does the finisher play; whiff it or get blocked and it's gone.
+const FINISHER_STRIKE := {
+	"type": "strike", "startup": 0.16, "active": 0.14, "recovery": 0.45,
+	"damage": 3.0, "base_knockback": 120.0, "knockback_growth": 0.5, "angle": 30.0,
+	"hitbox_offset": Vector2(46, -62), "hitbox_size": Vector2(64, 56), "lunge": 260.0,
+}
 const PIN_RANGE := 90.0               ## How close to a downed opponent to pin or submit them.
 const PIN_COUNT_TIME := 0.85          ## Seconds per count of the 3-count.
 const PIN_ESCAPE := 4.0               ## Presses to kick out at 0%...
-const PIN_ESCAPE_PER_PERCENT := 0.09  ## ...plus this many per % of damage.
+const PIN_ESCAPE_PER_PERCENT := 0.06  ## ...plus this many per % of damage (by toll()).
 const SUB_ESCAPE := 7.0               ## Presses to escape a submission at 0%...
-const SUB_ESCAPE_PER_PERCENT := 0.1   ## ...plus this many per %.
+const SUB_ESCAPE_PER_PERCENT := 0.075 ## ...plus this many per % (by toll()).
 const GROUND_HOLD_TIME := 2.0         ## Seconds we can keep someone held on the mat at 0%...
 const GROUND_HOLD_PER_PERCENT := 0.01 ## ...plus this many per %.
 const GROUND_ESCAPE := 5.0            ## Presses to wriggle out of a ground hold at 0%...
@@ -1839,6 +1897,8 @@ const SIGNATURE_HOLD_BONUS := 1.3     ## Your own hold: more damage and they tap
 
 ## A move's numbers, from MOVES or SIGNATURES.
 static func move_data(move_name: String) -> Dictionary:
+	if move_name == "finisher_strike":
+		return FINISHER_STRIKE
 	return SIGNATURES[move_name] if SIGNATURES.has(move_name) else MOVES[move_name]
 
 
@@ -1849,36 +1909,30 @@ func set_meter(value: float) -> void:
 		meter_changed.emit(meter)
 
 
-## Landed our signature a moment ago: the finisher button does the finisher.
+## Landed our signature: the finisher button throws the finisher strike.
 func finisher_ready() -> bool:
-	return _finisher_ready_left > 0.0
+	return has_finisher
 
 
-## Seconds left to use the finisher (0 if it isn't ready).
-func finisher_time_left() -> float:
-	return maxf(_finisher_ready_left, 0.0)
-
-
-## Finisher button with the finisher ready: it works on anyone close enough,
-## shielding, lying down or dizzy. It can't be blocked.
+## Finisher button with a finisher banked: throw the strike. It's spent
+## either way; it plays only if the strike connects (see _check_hitbox).
 func _try_finisher() -> void:
-	var best: Wrestler = null
-	var best_d := FINISHER_RANGE
-	for o in foes():
-		if o.state == State.GRABBED or o.state == State.GETUP or absf(o.global_position.y - global_position.y) > 40.0 \
-				or absf(o.depth - depth) > HIT_DEPTH * 1.5:
-			continue
-		var d := absf(o.global_position.x - global_position.x)
-		if d <= best_d:
-			best = o
-			best_d = d
-	if best:
-		_start_finisher(best)
+	has_finisher = false
+	finisher_ready_changed.emit(false)
+	_start_move("finisher_strike")
+
+
+## Can our finisher strike start the show on them? Not someone who's already
+## in one, pinned, held by someone else or just respawned.
+func can_be_finished() -> bool:
+	return _invincible_left <= 0.0 and not state in [State.RESPAWNING, State.OUT, State.APRON, State.GRABBED,
+			State.FINISHER, State.FINISHED, State.PINNING, State.PINNED, State.SUBMITTING, State.SUBMITTED]
 
 
 func _start_finisher(target: Wrestler) -> void:
-	_finisher_ready_left = 0.0
-	finisher_ready_changed.emit(false)
+	if has_finisher:
+		has_finisher = false
+		finisher_ready_changed.emit(false)
 	if _held:
 		_held = null
 	_cinematic = Finishers.TIMELINES[finisher]
@@ -1949,7 +2003,7 @@ func _state_finisher(delta: float) -> void:
 			finisher_call.emit(call[1])
 	if not _cinematic_hit and _cinematic_time >= float(_cinematic["impact"]):
 		_cinematic_hit = true
-		var damage := float(_cinematic["damage"]) * power
+		var damage := float(_cinematic["damage"]) * power * DAMAGE_SCALE
 		target.percent += damage
 		target.percent_changed.emit(target.percent)
 		target.got_hit.emit(damage)
@@ -2742,7 +2796,7 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 			State.GROUND_HOLD, State.GROUND_HELD]:
 		return false  # Nothing interrupts a finisher (or a pin, or a hold).
 
-	var damage: float = move["damage"]
+	var damage: float = float(move["damage"]) * DAMAGE_SCALE
 	last_hit_was_combo = state == State.HITSTUN or state == State.KNOCKDOWN or state == State.DIZZY
 	if state == State.SHIELD and not is_throw:
 		# Blocked: no percent, the shield takes the damage instead.
@@ -2758,6 +2812,8 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 	percent_changed.emit(percent)
 	got_hit.emit(damage)
 	struck.emit(_contact_point(attacker), damage, attacker.facing if attacker != self else facing, false)
+	if attacker != self:
+		attacker.move_landed.emit(attacker.current_throw if is_throw else attacker.current_move, damage)
 	set_meter(meter + damage * METER_PER_DAMAGE_TAKEN)
 	if attacker != self:
 		attacker.set_meter(attacker.meter + damage * METER_PER_DAMAGE_DEALT)
@@ -2771,6 +2827,12 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 	_reaching = false
 	briefcase_pull = 0.0  # Knocked off: start pulling again from scratch.
 	_clear_buttons()  # Don't fire something you pressed before you got hit.
+
+	# Laid out on a table: a leg drop, an elbow drop or a dive puts us through it.
+	if _laid_on and is_lying() and attacker != self \
+			and (attacker.current_move in ["elbow_drop", "leg_drop"] or not attacker.is_on_floor()):
+		_through_laid_table()
+		return true
 
 	# The core Smash formula: more percent = more knockback.
 	var knockback: float = (float(move["base_knockback"])
@@ -2829,11 +2891,12 @@ func _contact_point(attacker: Wrestler) -> Vector2:
 
 ## A slam (suplex, DDT, press): bounce off the canvas and stay down.
 func get_slammed(throw: Dictionary, attacker: Wrestler) -> void:
-	var damage: float = throw["damage"]
+	var damage: float = float(throw["damage"]) * DAMAGE_SCALE
 	last_hit_was_combo = false
 	percent += damage
 	percent_changed.emit(percent)
 	got_hit.emit(damage)
+	attacker.move_landed.emit(attacker.current_throw, damage)
 	_holder = null
 	_flash_left = 0.12
 	_hitlag_left = HITLAG * 2.0
@@ -2843,10 +2906,99 @@ func get_slammed(throw: Dictionary, attacker: Wrestler) -> void:
 		away = -attacker.facing
 	facing = -int(away)
 	var pop := SLAM_BOUNCE + toll() * SLAM_BOUNCE_PER_PERCENT
+	# Slammed on the floor right next to an announce table (or a crate):
+	# onto it, and through it.
+	var table := _table_beside()
+	if table:
+		_onto_table(table)
 	_slammed_down = true
 	_knock_down(throw["knockdown"] == "face_up", Vector2(away * 60.0, -pop))
 	_slammed_down = false
 	_down_left += float(throw.get("extra_down_time", 0.0))
+
+
+## An unbroken announce table (or crate) we're standing right next to, down
+## on the floor beside it. See main._add_prop().
+func _table_beside() -> StageBlock:
+	for block in _props():
+		if not block.breakable or block.broken or block.kind == "roof":
+			continue
+		if global_position.y < block.global_position.y + 20.0:
+			continue  # Up on top already (that's handled when we land), or above it.
+		if absf(global_position.x - block.global_position.x) <= block.width / 2.0 + TABLE_REACH \
+				and absf(depth - block.depth_center) <= block.depth / 2.0 + TABLE_REACH:
+			return block
+	return null
+
+
+## A standing table (the item) we've just run into, whipped.
+func _table_item_ahead() -> Item:
+	for node in get_tree().get_nodes_in_group("items"):
+		var t := node as Item
+		if t.kind == Item.Kind.TABLE and t.is_standing() \
+				and absf(global_position.x - t.global_position.x) < t.size().x / 2.0 \
+				and absf(depth - t.depth) < 50.0 and absf(global_position.y - t.global_position.y) < 40.0:
+			return t
+	return null
+
+
+## Whipped into a table (an announce table, or a table item): up onto it
+## and laid out on top, face up, for someone to leg drop through it.
+func _lay_on_table(table: Node2D) -> void:
+	var into := facing
+	_whipped = false
+	if table is StageBlock:
+		_onto_table(table)
+	else:
+		global_position = Vector2(table.global_position.x, (table as Item).top_y())
+		depth = (table as Item).depth
+		velocity = Vector2.ZERO
+	percent += WHIP_WALL_DAMAGE
+	percent_changed.emit(percent)
+	got_hit.emit(WHIP_WALL_DAMAGE)
+	wall_crash.emit(false)
+	facing = -into
+	_no_table_break = true
+	_knock_down(true, Vector2.ZERO)
+	_no_table_break = false
+	_down_left += TABLE_LAID_TIME
+	_laid_on = table
+	laid_on_table.emit()
+
+
+## Laid out on a table and dropped on: through it, into the wreckage.
+func _through_laid_table() -> void:
+	var table := _laid_on
+	_laid_on = null
+	var extra := PROP_DAMAGE
+	if table is StageBlock:
+		(table as StageBlock).break_apart()
+	else:
+		(table as Item).smash()
+		extra = Item.TABLE_DAMAGE
+	percent += extra
+	percent_changed.emit(percent)
+	got_hit.emit(extra)
+	_flash_left = 0.12
+	_hitlag_left = HITLAG * 2.0
+	_knock_down(true, Vector2.ZERO)
+	_down_left += PROP_DOWN_TIME
+	velocity.y = 0.0  # Down through it to the floor.
+	if table is StageBlock:
+		prop_broken.emit(table)
+	else:
+		table_broken.emit()
+
+
+## Up onto the top of `block`, so landing on it puts us through it.
+func _onto_table(block: StageBlock) -> void:
+	var inset := 20.0
+	global_position.x = clampf(global_position.x, block.global_position.x - block.width / 2.0 + inset,
+			block.global_position.x + block.width / 2.0 - inset)
+	depth = clampf(depth, block.depth_center - block.depth / 2.0 + inset, block.depth_center + block.depth / 2.0 - inset)
+	global_position.y = block.global_position.y
+	velocity = Vector2.ZERO
+	depth_velocity = 0.0
 
 
 ## Landed after a big launch without recovering: smack into the mat.
@@ -2874,7 +3026,7 @@ func _knock_down(face_up: bool, bounce: Vector2) -> void:
 	cage_wall = Vector2.ZERO
 	shed_wall = Vector2.ZERO
 	# Landed on a table? Straight through it.
-	for node in get_tree().get_nodes_in_group("items"):
+	for node in get_tree().get_nodes_in_group("items") if not _no_table_break else []:
 		var table := node as Item
 		if table.is_under(self):
 			table.smash()
@@ -2887,7 +3039,7 @@ func _knock_down(face_up: bool, bounce: Vector2) -> void:
 			break
 	# Or an announce table (a crate, backstage): it gives way and we drop
 	# through the wreckage to the floor.
-	for block in _props():
+	for block in _props() if not _no_table_break else []:
 		if block.breakable and block.covers(global_position.x, depth) \
 				and absf(global_position.y - block.global_position.y) < 30.0:
 			if block.kind == "roof" and (toll() < ROOF_BREAK_PERCENT or not _slammed_down):
@@ -2908,6 +3060,17 @@ func _knock_down(face_up: bool, bounce: Vector2) -> void:
 
 
 func _state_knockdown(delta: float) -> void:
+	var table := _laid_on as Item
+	if table:
+		if is_instance_valid(table) and table.is_standing():
+			# Lying across a table: it holds us up (it isn't solid like the ring).
+			global_position = Vector2(table.global_position.x, table.top_y())
+			depth = table.depth
+			velocity = Vector2.ZERO
+			depth_velocity = 0.0
+			_down_on_mat = true
+		else:
+			_laid_on = null
 	var drag := ground_accel if is_on_floor() else 200.0
 	velocity.x = move_toward(velocity.x, 0.0, drag * delta)
 	_bounce_time += delta
@@ -2974,7 +3137,7 @@ func is_bouncing() -> bool:
 ## that corner's turnbuckle instead of the ropes.
 ## `along_depth` (-1 or +1): straight into the back or front ropes instead.
 func get_whipped(throw: Dictionary, dir: int, corner: float = 0.0, along_depth: float = 0.0) -> void:
-	percent += float(throw["damage"])
+	percent += float(throw["damage"]) * DAMAGE_SCALE
 	percent_changed.emit(percent)
 	_holder = null
 	carry_rotation = 0.0
@@ -3051,10 +3214,6 @@ func _break_shield() -> void:
 func _update_timers(delta: float) -> void:
 	_tap_left = maxf(_tap_left - delta, 0.0)
 	_fire_left = maxf(_fire_left - delta, 0.0)
-	if _finisher_ready_left > 0.0:
-		_finisher_ready_left -= delta
-		if _finisher_ready_left <= 0.0:
-			finisher_ready_changed.emit(false)
 	_invincible_left = maxf(_invincible_left - delta, 0.0)
 	_flash_left = maxf(_flash_left - delta, 0.0)
 	_fired_up_left = maxf(_fired_up_left - delta, 0.0)
@@ -3209,6 +3368,11 @@ func _move_in_depth(delta: float) -> void:
 
 ## The barricades (or walls) left and right. Called right after moving.
 func _check_side_walls(before_slide: Vector2) -> void:
+	if state == State.RUNNING and _whipped:
+		var t := _table_item_ahead()
+		if t:
+			_lay_on_table(t)  # Whipped into a table: laid out on it.
+			return
 	if state == State.RUNNING and _whipped and is_on_wall():
 		_whipped_into_wall()  # Into a crate or a road case.
 		return
@@ -3232,6 +3396,10 @@ func _check_side_walls(before_slide: Vector2) -> void:
 func _whipped_into_wall() -> void:
 	var into := facing
 	_whipped = false
+	var table := _table_beside()
+	if table:
+		_lay_on_table(table)  # Whipped into the announce table: laid out on top of it.
+		return
 	percent += WHIP_WALL_DAMAGE
 	percent_changed.emit(percent)
 	got_hit.emit(WHIP_WALL_DAMAGE)
@@ -3302,8 +3470,8 @@ func _check_blast_zone() -> void:
 
 
 func _lose_stock() -> void:
-	if _finisher_ready_left > 0.0:
-		_finisher_ready_left = 0.0
+	if has_finisher:
+		has_finisher = false  # Lose a stock, lose the finisher you were saving.
 		finisher_ready_changed.emit(false)
 	if not infinite_stocks:
 		stocks -= 1

@@ -73,7 +73,7 @@ func finisher(me: String, foe: String) -> void:
 	await start(me, foe)
 	caption.text = Roster.WRESTLERS[me]["name"]
 	await reset(70.0, 520.0)
-	p1._finisher_ready_left = 5.0
+	p1.has_finisher = true
 	await wait(20)
 	caption.text = ""
 	await tap("p1_finisher")

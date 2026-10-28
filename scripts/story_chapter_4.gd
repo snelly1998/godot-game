@@ -133,7 +133,7 @@ func _outro() -> void:
 	boss.pose("present")
 	var binder := StorySets.box(_main.arena, Vector3(0.5, 0.08, 0.36), room["desk"] + Vector3(0.4, 0.94, -0.6), Color(0.1, 0.1, 0.12))
 	StorySets.label(binder, "THE GAUNTLET", Vector3(0, 0.05, 0), Color(0.95, 0.8, 0.35), 40).rotation.x = -PI / 2.0
-	await _say("MCMANN", "Every week. Somebody worse. Until he QUITS.")
+	await _say("MCMANN", "Every week. Somebody worse.")
 	_hide_box()
 	await _wait(0.6)
 
