@@ -52,6 +52,10 @@ Pick a chapter from **Story** on the title screen. The story is called
 roster, and a finale against all of them at once. Over-the-top promos, and the
 language isn't family-friendly. Every cut-scene runs under a minute.
 
+Chapters unlock one at a time: you start with chapter 1, and beating a
+chapter opens the next. Progress is saved in `user://story.cfg` (delete it to
+start over).
+
 **Chapter 1: Ambushed.** Cole Carter, a babyface on the rise, leaves the arena
 after a big main-event win, and the Wrecking Crew (Hurricane Hank and five more
 heels from the locker room) jump him in a back street. Hank cuts a promo and
@@ -742,6 +746,7 @@ godot --headless --fixed-fps 60 -s tests/arena_test.gd
 godot --headless --fixed-fps 60 -s tests/story_test.gd
 godot --headless --fixed-fps 60 -s tests/story_chapters_test.gd
 godot --headless --fixed-fps 60 -s tests/story_timing.gd
+godot --headless --fixed-fps 60 -s tests/story_unlock_test.gd
 godot --headless --fixed-fps 60 -s tests/story_road_test.gd
 godot --headless -s tests/creator_test.gd
 godot --headless --fixed-fps 60 -s tests/entrance_test.gd
