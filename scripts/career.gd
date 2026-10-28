@@ -346,13 +346,17 @@ func champion_line(belt: String) -> String:
 # --- Booking the next match ---
 
 ## Everyone who can be booked against you, in a random order (not you, the
-## boss, your manager or your partner, or anyone in `taken`).
+## boss, your manager, partner, stable mates or rival, or anyone in `taken`).
+## Your rival is only booked on purpose (the grudge match and the blowoff).
 func _free(taken: Array) -> Array:
+	var out := []
 	var mates: Array = stable.get("members", [])
-	var pool: Array = Roster.ids().filter(func(id): return id != wrestler and id != BOSS
-			and id != manager and id != partner and not id in taken and not id in mates)
-	pool.shuffle()
-	return pool
+	for id in Roster.ids():
+		if id in [wrestler, BOSS, manager, partner, rival] or id in taken or id in mates:
+			continue
+		out.append(id)
+	out.shuffle()
+	return out
 
 
 ## `on_brand`: "" for anyone, or only wrestlers on that brand (if there

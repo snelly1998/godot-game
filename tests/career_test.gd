@@ -90,6 +90,9 @@ func _init() -> void:
 	skip_to(c, 2)
 	check(c.match_type() == "rumble" and c.foes().size() == 7, "February: an 8-man Over the Top")
 	check(c.lineup().all(func(e): return e["team"] == 0 or e["level"] == "normal"), "Everyone else in it is a CPU")
+	for belt in Career.BELTS:  # (A year of wins: he's likely a champion by now.)
+		if c.holds(belt):
+			c._crown(belt)
 	c.shots.clear()
 	c.report(true, "OVER THE TOP")
 	check("world" in c.shots, "Winning Over the Top earns a World title shot")
@@ -115,7 +118,7 @@ func _init() -> void:
 	c.report(true, "PINFALL")
 	check(c.heat == 4, "They run in again")
 	var guard := 0
-	while not c.foes().has("rex") and guard < 8:  # (June's show is the Gauntlet: it waits for a one-on-one show.)
+	while c.foes() != ["rex"] and guard < 8:  # (June's show is the Gauntlet: it waits for a one-on-one show.)
 		c.event = {}
 		c.report(true, "PINFALL")
 		guard += 1
