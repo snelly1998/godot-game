@@ -78,6 +78,8 @@ var title_match: String = ""
 var entrance_pending: bool = false
 ## Who each player picked on the character select screen (Roster ids).
 var characters: Array[String] = ["hank", "duke", "rayo", "boulder"]
+## And which outfit each one wears (Roster.outfit_sheet).
+var outfits: Array[int] = [0, 0, 0, 0]
 ## Which controller each human uses: pads[0] is the first human player's
 ## (usually Player 1), pads[1] the second human's, and so on. 0 means the
 ## first controller Godot sees, 1 the second, in the order they connected.

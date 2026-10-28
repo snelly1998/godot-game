@@ -287,6 +287,8 @@ static func stat_bars(id: String) -> Dictionary:
 # ones above, plus:
 #  look, alt_look - what they look like (see SpriteMaker): the sheets are
 #                   drawn from these instead of loaded from "sheets"
+#  outfits        - optional: their extra outfits, whole looks with a "name"
+#                   (see Outfits); built-ins get theirs from Outfits.EXTRA
 #  theme          - entrance music (a Roster id: "theme_<id>.ogg")
 #  entrance       - entrance style (see Entrance.STYLES) and "pyro" color
 #  build          - the editor's own settings (size, stat points), so it can
@@ -366,6 +368,64 @@ static func look_of(id: String, alt: bool = false) -> Dictionary:
 	if d.has(key):
 		return (d[key] as Dictionary).duplicate(true)
 	return SpriteMaker.builtin_look((d["sheets"][1 if alt else 0] as String).get_file().get_basename())
+
+
+## How many outfits they have: main gear, alternate, then Outfits.extras.
+static func outfit_count(id: String) -> int:
+	return 2 + _extras(id).size()
+
+
+static func outfit_name(id: String, n: int) -> String:
+	n = posmod(n, outfit_count(id))
+	return Outfits.BASE_NAMES[n] if n < 2 else _extras(id)[n - 2][0]
+
+
+## Outfit `n`'s look (0 and 1 are look_of's main and alternate).
+static func outfit_look(id: String, n: int) -> Dictionary:
+	n = posmod(n, outfit_count(id))
+	if n < 2:
+		return look_of(id, n == 1)
+	return (_extras(id)[n - 2][1] as Dictionary).duplicate(true)
+
+
+## Outfit `n`'s sprite sheet. The extras are drawn the first time (then kept).
+static func outfit_sheet(id: String, n: int) -> Texture2D:
+	n = posmod(n, outfit_count(id))
+	if n < 2:
+		return sheet(id, n == 1)
+	return look_texture(_extras(id)[n - 2][1])
+
+
+## Outfit `n` with `belt` worn round the waist (champions on the way to the ring).
+static func outfit_belt_sheet(id: String, n: int, belt: String) -> Texture2D:
+	if posmod(n, outfit_count(id)) < 2:
+		return sheet(id, posmod(n, outfit_count(id)) == 1, belt)
+	var look := outfit_look(id, n)
+	if look.get("look") == null:
+		look["look"] = {}
+	look["look"]["belt"] = belt
+	return look_texture(look)
+
+
+## Just outfit `n`'s standing frame (quick, for the select screen).
+static func outfit_portrait(id: String, n: int) -> Texture2D:
+	n = posmod(n, outfit_count(id))
+	if n < 2:
+		return sheet(id, n == 1)
+	var hash := JSON.stringify(_extras(id)[n - 2][1], "", true).md5_text()
+	if _sheets.has(hash):
+		return _sheets[hash]
+	if not _portraits.has(hash):
+		_portraits[hash] = ImageTexture.create_from_image(SpriteMaker.frame(_extras(id)[n - 2][1], 0))
+	return _portraits[hash]
+
+
+static var _portraits: Dictionary = {}   ## Look hash -> one standing frame.
+
+
+static func _extras(id: String) -> Array:
+	var d := info(id)
+	return Outfits.extras(id, look_of(id), d.get("outfits"))
 
 
 ## Entrance music track (Audio.play_music).

@@ -408,7 +408,11 @@ someone at random when the match starts. Once the first human player has
 picked, they pick for each CPU in turn: the CPU's cursor starts on Random, so
 press jump to leave it random, or move it to choose the CPU's wrestler
 (**grab** goes back a step). When everyone's picked, the match starts.
-If two players pick the same wrestler, the second one wears the other colors.
+**Heavy** changes your wrestler's outfit (or click their picture in your
+panel): everyone has their main gear, the alternate colors and at least two
+more outfits (`scripts/outfits.gd`), and your panel names the one you've got
+on. If two players pick the same wrestler in the same outfit, the second one
+gets the next outfit nobody's wearing. Random puts on any outfit.
 With three or four players in the match, everyone gets a smaller panel along
 the bottom, and all the human players pick at once.
 
@@ -458,6 +462,10 @@ you've made, then the 20 built-ins), then go through the tabs:
 - **Moves:** their three best moves (extra damage, like the built-ins), the
   signature move and its name, the finisher (any of the 20), and who they
   fight like (anyone's stance, walk and strikes, see Fighting styles).
+- **Outfits** (top of the Gear tab): **Add an outfit** copies what they've got
+  on, so you can change it; **Outfit** switches between them (up to five).
+  Skin, hair and build are the same in all of them. You pick one on character
+  select.
 - **Entrance:** their music (any wrestler's theme), the entrance style, the
   pyro color and the pose they hit in the ring.
 
@@ -1016,6 +1024,7 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `scripts/sprite_maker.gd` | Draws a full sprite sheet from a look, in the game (the same drawing as `tools/gen_sprites.py`). |
 | `scripts/entrance.gd` | Ring entrances: the walk-out, music, lights, pyro and the name card. |
 | `scripts/titles.gd` / `scripts/belt_prop.gd` | The title belts: what they look like, who holds them (Career, or the saved Vs champions), and a belt held up over someone's head. `tests/titles_test.gd` tests them, `tests/titles_showcase.gd` records a clip. |
+| `tests/outfits_test.gd` | Test the outfits: everyone has some, picking them on character select, the match wearing them (and mirror matches), and saving them in Create a Wrestler. |
 | `tests/creator_test.gd` / `tests/creator_pad_test.gd` / `tests/entrance_test.gd` / `tests/creator_showcase.gd` | Test Create a Wrestler (drawing, saving, character select, editing and resetting a built-in, using it with a controller) and the entrances (skipping, tag team, rematches), and record a clip of both. |
 | `art/` | Placeholder sprite sheets and crowd. See `art/README.txt` to swap in your own pixel art. |
 | `tools/gen_sprites.py` | The Python script that drew the placeholder art (optional). |
