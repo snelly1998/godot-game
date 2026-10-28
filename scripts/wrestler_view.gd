@@ -129,6 +129,55 @@ func _ready() -> void:
 	hitbox_debug.material_override = hitbox_debug.material_override.duplicate()
 	wrestler.slammed.connect(_on_slammed)
 	wrestler.struck.connect(_on_struck)
+	_build_escape_bar()
+
+
+# --- Escape bar: over the head of anyone grabbed, held down, pinned or in a
+# hold. It fills as they mash (or as the hold runs out): full = free.
+
+const BAR_SIZE := Vector2(0.7, 0.07)
+var _bar_back: MeshInstance3D
+var _bar_fill: MeshInstance3D
+
+
+func _build_escape_bar() -> void:
+	_bar_back = _bar_quad(BAR_SIZE + Vector2(0.04, 0.04), Color(0.05, 0.05, 0.08, 0.85), 10)
+	_bar_fill = _bar_quad(BAR_SIZE, Color(1.0, 0.85, 0.25), 11)
+
+
+func _bar_quad(size: Vector2, color: Color, priority: int) -> MeshInstance3D:
+	var quad := QuadMesh.new()
+	quad.size = size
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.no_depth_test = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = color
+	mat.render_priority = priority
+	quad.material = mat
+	var m := MeshInstance3D.new()
+	m.mesh = quad
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.visible = false
+	add_child(m)
+	return m
+
+
+func _update_escape_bar() -> void:
+	var r := wrestler.escape_meter()
+	var show := r >= 0.0 and not wrestler.is_being_thrown()
+	_bar_back.visible = show
+	_bar_fill.visible = show and r > 0.01
+	if not show:
+		return
+	var y := tag.position.y + 0.22 if not wrestler.is_lying() else 0.6
+	_bar_back.position = Vector3(0, y, 0)
+	_bar_fill.position = Vector3(0, y, 0)
+	var quad := _bar_fill.mesh as QuadMesh
+	quad.size = Vector2(BAR_SIZE.x * r, BAR_SIZE.y)
+	quad.center_offset = Vector3(-BAR_SIZE.x * (1.0 - r) / 2.0, 0, 0)
+	(quad.material as StandardMaterial3D).albedo_color = Color(1.0, 0.85, 0.25).lerp(Color(0.35, 1.0, 0.45), r)
 
 
 func _fx() -> ImpactFx:
@@ -200,6 +249,7 @@ func _process(delta: float) -> void:
 	shield.scale = Vector3.ONE * (0.5 + 0.5 * wrestler.shield_ratio())
 	stars.visible = wrestler.state == Wrestler.State.DIZZY
 	stars.rotation.y += delta * 6.0
+	_update_escape_bar()
 
 	_update_shadow()
 	_update_hitbox_debug()

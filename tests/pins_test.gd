@@ -65,7 +65,9 @@ func _run() -> void:
 	p1.pin_won.connect(func(): won[0] = true)
 	Input.action_press("p1_down"); await tap("p1_grab"); Input.action_release("p1_down")
 	check(p1.state == Wrestler.State.PINNING and p2.state == Wrestler.State.PINNED, "down + grab on a downed opponent = pin")
-	await wait(170)
+	var waited := 0
+	while not won[0] and waited < 300: await wait(1); waited += 1
+	check(p1.referee != null, "there's a ref")
 	check(counts.size() == 3 and counts[2] == 3 and won[0], "1, 2, 3 (%s)" % [counts])
 	check(main.message.text.contains("PINFALL"), "3! PINFALL! (%s)" % main.message.text.replace("\n", " "))
 	await wait(80)
@@ -177,8 +179,11 @@ func _run() -> void:
 	p1.global_position.x = p2.global_position.x - 50.0
 	await wait(2)
 	Input.action_press("p1_down"); await tap("p1_grab"); Input.action_release("p1_down")
-	await wait(10)
-	check(broke[0] and p1.state != Wrestler.State.PINNING and p2.state != Wrestler.State.PINNED, "a foot on the ropes breaks the pin")
+	await wait(20)
+	check(not broke[0] and p1.referee.breaking(p1) and p1._hold_count == 0, "foot on the ropes: no count, the ref comes over")
+	var rn := 0
+	while not broke[0] and rn < 120: await wait(1); rn += 1
+	check(broke[0] and p1.state != Wrestler.State.PINNING and p2.state != Wrestler.State.PINNED, "and he breaks up the pin (%d frames)" % rn)
 	await wait(150)
 
 	# In a submission, crawl to the ropes to break it.
@@ -197,10 +202,11 @@ func _run() -> void:
 	check(broke[0] and p1.state != Wrestler.State.SUBMITTING, "crawl to the ropes: rope break (%d frames)" % n)
 	await wait(150)
 
-	# Whip them into the corner (hold down on the whip), then superplex them.
+	# Whip them into the corner (a diagonal on the whip), then superplex them.
 	await place(Vector2(640, 470), Vector2(690, 470))
 	await tap("p1_grab"); await wait(8)
-	Input.action_press("p1_down"); await tap("p1_grab"); Input.action_release("p1_down")
+	Input.action_press("p1_down"); Input.action_press("p1_right"); await tap("p1_grab")
+	Input.action_release("p1_down"); Input.action_release("p1_right")
 	n = 0
 	while not p2.in_corner() and n < 150: await wait(1); n += 1
 	check(p2.in_corner() and p2.depth > p1.ring.rope_front() - Wrestler.CORNER_REACH, "whipped into the front corner (depth %.0f)" % p2.depth)
@@ -220,7 +226,8 @@ func _run() -> void:
 	# Corner splash: run into someone slumped in the corner.
 	await place(Vector2(640, 470), Vector2(690, 470))
 	await tap("p1_grab"); await wait(8)
-	Input.action_press("p1_up"); await tap("p1_grab"); Input.action_release("p1_up")
+	Input.action_press("p1_up"); Input.action_press("p1_right"); await tap("p1_grab")
+	Input.action_release("p1_up"); Input.action_release("p1_right")
 	n = 0
 	while not p2.in_corner() and n < 150: await wait(1); n += 1
 	check(p2.in_corner() and p2.depth < p1.ring.rope_back() + Wrestler.CORNER_REACH, "hold up on the whip: the back corner")
@@ -247,6 +254,104 @@ func _run() -> void:
 		await wait(1); n += 1
 	await tap("p1_grab"); await wait(6)
 	check(p1.current_throw == "back_body_drop" and p1.state == Wrestler.State.THROWING, "grab them coming back: back body drop (%s)" % p1.current_throw)
+	await wait(150)
+
+	# Drag them: walk while holding someone and they come along.
+	await place(Vector2(500, 470), Vector2(550, 470))
+	await tap("p1_grab"); await wait(8)
+	var x0 := p1.global_position.x
+	var fresh := p1._hold_total
+	Input.action_press("p1_right"); await wait(30); Input.action_release("p1_right")
+	check(p1.state == Wrestler.State.HOLDING and p1.global_position.x > x0 + 30.0
+			and absf(p2.global_position.x - p1.global_position.x - Wrestler.HOLD_DISTANCE) < 8.0,
+			"walk while holding: drag them along (%.0f px)" % (p1.global_position.x - x0))
+	Input.action_press("p1_down"); await wait(20); Input.action_release("p1_down")
+	check(p1.depth > 20.0 and absf(p2.depth - p1.depth) < 8.0, "and toward the camera (depth %.0f)" % p1.depth)
+	await wait(120)
+	# Hurt or dizzy: you can hang on longer.
+	await place(Vector2(500, 470), Vector2(550, 470))
+	p2.percent = 120.0
+	await tap("p1_grab"); await wait(8)
+	var hurt := p1._hold_total
+	await wait(200)
+	await place(Vector2(500, 470), Vector2(550, 470))
+	p2.state = Wrestler.State.DIZZY; p2._stun_left = 2.0
+	await tap("p1_grab"); await wait(8)
+	var dizzy := p1._hold_total
+	check(hurt > fresh + 0.8 and dizzy > fresh + 1.0, "longer holds on hurt (%.1fs) and dizzy (%.1fs) foes than fresh (%.1fs)" % [hurt, dizzy, fresh])
+	await wait(200)
+	# Can't drag them through the ropes.
+	await place(Vector2(p1.ring.rope_right() - 120.0, 470), Vector2(p1.ring.rope_right() - 70.0, 470))
+	await tap("p1_grab"); await wait(4)
+	Input.action_press("p1_right"); await wait(40); Input.action_release("p1_right")
+	check(p2.global_position.x < p1.ring.rope_right() - 15.0, "they stop at the ropes (%.0f, rope %.0f)" % [p2.global_position.x, p1.ring.rope_right()])
+	await wait(200)
+
+	# Whip straight up the ring: into the back ropes and back again.
+	await place(Vector2(640, 470), Vector2(690, 470))
+	await tap("p1_grab"); await wait(8)
+	Input.action_press("p1_up"); await tap("p1_grab"); Input.action_release("p1_up")
+	var deepest := 0.0
+	var came_back := false
+	for i in 150:
+		await wait(1)
+		deepest = minf(deepest, p2.depth)
+		if deepest < p1.ring.rope_back() + 40.0 and p2.depth > -60.0:
+			came_back = true
+			break
+	check(deepest < p1.ring.rope_back() + 40.0 and came_back, "whip up: off the back ropes and back (deepest %.0f)" % deepest)
+	check(absf(p2.global_position.x - 690.0) < 60.0, "straight up and down the ring (x %.0f)" % p2.global_position.x)
+	await wait(120)
+	# Whip backwards: the stick away from them.
+	await place(Vector2(640, 470), Vector2(690, 470))
+	await tap("p1_grab"); await wait(8)
+	Input.action_press("p1_left"); await wait(1); await tap("p1_grab"); Input.action_release("p1_left")
+	await wait(14)
+	check(p2.state == Wrestler.State.RUNNING and p2.facing == -1, "whip back the other way (state %s, facing %d, p1 %s)" % [p2.state, p2.facing, p1.state])
+	await wait(150)
+
+	# Ground hold by the head or the legs, depending on which end you're at.
+	await floor_p2(0.0)
+	var head_side := p2.global_position.x + p2.facing * 50.0
+	p1.global_position.x = head_side
+	p1.facing = -p2.facing
+	await wait(1)
+	await tap("p1_grab"); await wait(2)
+	check(p1.state == Wrestler.State.GROUND_HOLD and p1.ground_grip == "head", "at their head: grab the head (%s)" % p1.ground_grip)
+	await wait(140)
+	await floor_p2(0.0)
+	p1.global_position.x = p2.global_position.x - p2.facing * 50.0
+	p1.facing = p2.facing
+	await wait(1)
+	await tap("p1_grab"); await wait(2)
+	check(p1.state == Wrestler.State.GROUND_HOLD and p1.ground_grip == "legs", "at their feet: grab the legs (%s)" % p1.ground_grip)
+	var bx := p2.global_position.x
+	var away := "p1_left" if p1.facing == 1 else "p1_right"
+	Input.action_press(away); await wait(25); Input.action_release(away)
+	check(absf(p2.global_position.x - bx) > 20.0 and p1.state == Wrestler.State.GROUND_HOLD, "walk back: drag them by the legs (%.0f px)" % absf(p2.global_position.x - bx))
+	await wait(140)
+
+	# Grab again to let go of a pin or a submission.
+	await floor_p2(0.0)
+	Input.action_press("p1_down"); await tap("p1_grab"); Input.action_release("p1_down")
+	await wait(20)
+	await tap("p1_grab"); await wait(2)
+	check(p1.state == Wrestler.State.NORMAL and p2.state == Wrestler.State.KNOCKDOWN, "grab during a pin lets them go")
+	await wait(100)
+	await floor_p2(0.0)
+	await tap("p1_grab"); await wait(12)
+	await tap("p1_heavy"); await wait(10)
+	check(p2.escape_meter() >= 0.0, "a submission shows the escape bar")
+	await tap("p1_grab"); await wait(2)
+	check(p1.state == Wrestler.State.NORMAL and p2.state == Wrestler.State.KNOCKDOWN and p2.escape_meter() < 0.0,
+			"grab during a submission lets go, and the bar goes")
+	await wait(100)
+	# Grabbed standing: the bar fills as the hold runs out.
+	await place(Vector2(500, 470), Vector2(550, 470))
+	await tap("p1_grab"); await wait(10)
+	var m0 := p2.escape_meter()
+	for i in 3: await tap("p2_attack")
+	check(m0 >= 0.0 and p2.escape_meter() > m0, "grabbed: an escape bar that mashing fills (%.2f -> %.2f)" % [m0, p2.escape_meter()])
 	await wait(150)
 
 	# Wear and comebacks: hurt wrestlers slow down; a late kick-out fires you up.
