@@ -249,6 +249,37 @@ func _run() -> void:
 	check(p1.current_throw == "back_body_drop" and p1.state == Wrestler.State.THROWING, "grab them coming back: back body drop (%s)" % p1.current_throw)
 	await wait(150)
 
+	# Drag them: walk while holding someone and they come along.
+	await place(Vector2(500, 470), Vector2(550, 470))
+	await tap("p1_grab"); await wait(8)
+	var x0 := p1.global_position.x
+	var fresh := p1._hold_total
+	Input.action_press("p1_right"); await wait(30); Input.action_release("p1_right")
+	check(p1.state == Wrestler.State.HOLDING and p1.global_position.x > x0 + 30.0
+			and absf(p2.global_position.x - p1.global_position.x - Wrestler.HOLD_DISTANCE) < 8.0,
+			"walk while holding: drag them along (%.0f px)" % (p1.global_position.x - x0))
+	Input.action_press("p1_down"); await wait(20); Input.action_release("p1_down")
+	check(p1.depth > 20.0 and absf(p2.depth - p1.depth) < 8.0, "and toward the camera (depth %.0f)" % p1.depth)
+	await wait(120)
+	# Hurt or dizzy: you can hang on longer.
+	await place(Vector2(500, 470), Vector2(550, 470))
+	p2.percent = 120.0
+	await tap("p1_grab"); await wait(8)
+	var hurt := p1._hold_total
+	await wait(200)
+	await place(Vector2(500, 470), Vector2(550, 470))
+	p2.state = Wrestler.State.DIZZY; p2._stun_left = 2.0
+	await tap("p1_grab"); await wait(8)
+	var dizzy := p1._hold_total
+	check(hurt > fresh + 0.8 and dizzy > fresh + 1.0, "longer holds on hurt (%.1fs) and dizzy (%.1fs) foes than fresh (%.1fs)" % [hurt, dizzy, fresh])
+	await wait(200)
+	# Can't drag them through the ropes.
+	await place(Vector2(p1.ring.rope_right() - 120.0, 470), Vector2(p1.ring.rope_right() - 70.0, 470))
+	await tap("p1_grab"); await wait(4)
+	Input.action_press("p1_right"); await wait(40); Input.action_release("p1_right")
+	check(p2.global_position.x < p1.ring.rope_right() - 15.0, "they stop at the ropes (%.0f, rope %.0f)" % [p2.global_position.x, p1.ring.rope_right()])
+	await wait(200)
+
 	# Wear and comebacks: hurt wrestlers slow down; a late kick-out fires you up.
 	await floor_p2(130.0)
 	check(p2.wear_speed() < 0.9, "at 130%% they're slower (%.2f)" % p2.wear_speed())

@@ -45,6 +45,7 @@ const MOVE_LIST := [
 	]],
 	["GRABS AND THROWS", [
 		["Grab", "{grab}", "strike", "grab", "Goes straight through a shield. Then pick a throw."],
+		["Drag", "Grab, then walk", "", "", "Drag them around. The more hurt (or dizzy) they are, the longer you can hang on."],
 		["German Suplex", "Grab, then {attack}", "throw", "german_suplex", "Over your head: they land on their back behind you."],
 		["DDT", "Grab, then {heavy}", "throw", "ddt", "Spike them head first. They stay down longest."],
 		["Irish Whip", "Grab, then {grab}", "throw", "irish_whip", "Fling them into the ropes, then meet them coming back."],

@@ -326,7 +326,12 @@ const HITLAG_PER_DAMAGE := 0.006      ## ...plus this much per 1% it does: a lar
 const SHIELD_DRAIN := 12.0            ## Shield points lost per second held.
 const SHIELD_REGEN := 8.0             ## Shield points regained per second.
 const HOLD_DISTANCE := 46.0           ## How far in front a held opponent is.
-const MASH_POWER := 0.08              ## Seconds each button press shaves off a hold.
+const MASH_POWER := 0.12              ## Seconds each button press shaves off a hold.
+const HOLD_TIME := 1.3                ## Seconds we can hold someone at 0% before they break free...
+const HOLD_TIME_PER_PERCENT := 0.015  ## ...plus this many per % (by toll())...
+const HOLD_DIZZY_BONUS := 1.2         ## ...plus this if they were dizzy (or slumped in the corner)...
+const HOLD_PULLED_UP_BONUS := 0.8     ## ...or this if we pulled them up off the mat.
+const DRAG_SPEED := 0.45              ## Dragging someone: this fraction of our walk speed.
 const THROW_RECOVERY := 0.15
 const INPUT_BUFFER := 0.1             ## A button pressed this early (say, while landing) still counts.
 const BUFFERED := ["jump", "attack", "heavy", "grab", "finisher"]
@@ -537,6 +542,8 @@ var _whip_corner: float = 0.0          ## Whipping toward a corner: -1 back, +1 
 var _corner_depth: float = 0.0         ## Being whipped: the depth of the corner we're headed for.
 var _corner_bound: bool = false
 var _fired_up_left: float = 0.0        ## Comeback: faster and harder-hitting while this runs.
+var _hold_total: float = 1.0           ## How long this hold could last when we took it.
+var dragging: bool = false             ## Walking with someone held (for the view).
 var _hold_count: int = 0
 var _escape: float = 0.0               ## Presses so far, escaping a pin or a hold.
 var _escape_needed: float = 1.0
@@ -2127,7 +2134,7 @@ func _pull_up(target: Wrestler) -> void:
 	target._set_lying(false)
 	target._down_on_mat = false
 	target.global_position = global_position + Vector2(HOLD_DISTANCE * facing, 0)
-	_start_holding(target)
+	_start_holding(target, HOLD_PULLED_UP_BONUS)  # Still groggy from the mat.
 	pulled_up.emit()
 
 
@@ -2347,6 +2354,9 @@ func _state_holding(delta: float) -> void:
 	if _hold_jumped and not airborne:
 		_start_throw("falling_powerbomb")
 		return
+	dragging = false
+	if not airborne and not _hold_jumped and can_act:
+		_drag(delta)
 	_held.global_position = global_position + Vector2(HOLD_DISTANCE * facing, -8.0 if airborne else 0.0)
 	_held.depth = depth
 
@@ -2390,16 +2400,43 @@ func _state_holding(delta: float) -> void:
 		_start_throw("hip_toss")
 
 
-func _start_holding(target: Wrestler) -> void:
+func _start_holding(target: Wrestler, extra := 0.0) -> void:
 	_held = target
 	state = State.HOLDING
 	_hold_jumped = false
 	velocity = Vector2.ZERO
 	depth_velocity = 0.0
 	_corner_hold = target.in_corner()
-	# Higher percent = harder to escape, like in Smash.
-	_hold_left = 0.9 + target.toll() * 0.01
+	# The more hurt they are, the longer we can hang on (and drag them about).
+	# Dazed or dizzy, even longer.
+	_hold_left = HOLD_TIME + target.toll() * HOLD_TIME_PER_PERCENT + extra
+	if target.state == State.DIZZY:
+		_hold_left += HOLD_DIZZY_BONUS
+	_hold_total = _hold_left
 	target.become_grabbed(self)
+
+
+## Walk while holding someone: drag them along, slowly (slower still if
+## they're heavy). Inside the ring they can't be dragged through the ropes.
+func _drag(delta: float) -> void:
+	var speed := run_speed * DRAG_SPEED * wear_speed() / maxf(_held.weight, 0.5)
+	var dir := _input_dir()
+	velocity.x = dir * speed
+	var dz := _depth_dir() * speed * DEPTH_SPEED * delta
+	if ring and ring.inside_ropes(global_position.x, depth):
+		var held_x := global_position.x + HOLD_DISTANCE * facing + velocity.x * delta
+		if held_x > ring.rope_right() - 22.0 or held_x < ring.rope_left() + 22.0:
+			velocity.x = 0.0
+		depth = clampf(depth + dz, ring.rope_back() + 22.0, ring.rope_front() - 22.0) if absf(dz) > 0.0 else depth
+	else:
+		depth += dz
+	depth_velocity = 0.0
+	dragging = dir != 0.0 or dz != 0.0
+
+
+## 0 to 1: how much longer we can keep hold of them.
+func hold_left_ratio() -> float:
+	return clampf(_hold_left / maxf(_hold_total, 0.01), 0.0, 1.0) if state == State.HOLDING else 0.0
 
 
 func _break_hold() -> void:

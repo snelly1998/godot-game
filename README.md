@@ -554,6 +554,15 @@ Both work on an opponent who is down on the mat after a knockdown.
 - The CPU walks over to pin or submit anyone who's down, and mashes out of them.
 - Tune it with the `PIN_...`, `SUB_...` and `GROUND_...` constants in `wrestler.gd`.
 
+## Dragging
+Walk while you're holding someone to **drag** them around the ring (slowly,
+and slower still if they're heavy). They can't be dragged through the ropes.
+How long you can hang on depends on them: about 1.3 s fresh, longer the more
+damage they've taken, and longer again if you grabbed them while they were
+dizzy (or slumped in a corner) or pulled them up off the mat. Mashing still
+gets them out sooner. Tune it with `HOLD_TIME...`, `HOLD_..._BONUS` and
+`DRAG_SPEED` in `wrestler.gd`.
+
 ## Irish whips and the corners
 - Grab, then **grab** whips them into the ropes. Hold **up or down** as you
   whip and they run diagonally into that corner's **turnbuckle** instead, and
