@@ -352,6 +352,7 @@ const WALL_HARD_SPEED := 900.0        ## ...and faster than this hurts twice as 
 const WALL_BOUNCE := 0.35             ## How much speed you keep, bouncing off it.
 const WHIP_WALL_DAMAGE := 10.0        ## Irish whipped into a wall (backstage) or the barricade.
 const DEPTH_BLAST := 950.0            ## Somehow further than this in depth (past the walls)? Back you come.
+const TABLE_REACH := 70.0             ## Slammed (or whipped) this close to an announce table: through it.
 const PROP_DAMAGE := 12.0             ## Extra damage for going through an announce table or crate...
 const PROP_DOWN_TIME := 0.8           ## ...and extra time lying in the wreckage.
 # Steel Cage
@@ -421,6 +422,9 @@ var percent: float = 0.0
 ## with damage (knockback, time down, getting dizzy, kicking out) goes by
 ## toll(), which is percent / TOUGHNESS. So 150% now hits like 100% used to.
 const TOUGHNESS := 1.5
+## Hits, slams, whips and finishers do this much of their listed damage
+## (lower = longer matches).
+const DAMAGE_SCALE := 0.7
 var facing: int = 1
 var can_act: bool = false             ## main.gd turns this on after "GO!".
 ## Who we're fighting right now: the nearest wrestler on another team.
@@ -1798,9 +1802,9 @@ const FINISHER_STRIKE := {
 const PIN_RANGE := 90.0               ## How close to a downed opponent to pin or submit them.
 const PIN_COUNT_TIME := 0.85          ## Seconds per count of the 3-count.
 const PIN_ESCAPE := 4.0               ## Presses to kick out at 0%...
-const PIN_ESCAPE_PER_PERCENT := 0.09  ## ...plus this many per % of damage.
+const PIN_ESCAPE_PER_PERCENT := 0.06  ## ...plus this many per % of damage (by toll()).
 const SUB_ESCAPE := 7.0               ## Presses to escape a submission at 0%...
-const SUB_ESCAPE_PER_PERCENT := 0.1   ## ...plus this many per %.
+const SUB_ESCAPE_PER_PERCENT := 0.075 ## ...plus this many per % (by toll()).
 const GROUND_HOLD_TIME := 2.0         ## Seconds we can keep someone held on the mat at 0%...
 const GROUND_HOLD_PER_PERCENT := 0.01 ## ...plus this many per %.
 const GROUND_ESCAPE := 5.0            ## Presses to wriggle out of a ground hold at 0%...
@@ -1950,7 +1954,7 @@ func _state_finisher(delta: float) -> void:
 			finisher_call.emit(call[1])
 	if not _cinematic_hit and _cinematic_time >= float(_cinematic["impact"]):
 		_cinematic_hit = true
-		var damage := float(_cinematic["damage"]) * power
+		var damage := float(_cinematic["damage"]) * power * DAMAGE_SCALE
 		target.percent += damage
 		target.percent_changed.emit(target.percent)
 		target.got_hit.emit(damage)
@@ -2608,7 +2612,7 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 			State.GROUND_HOLD, State.GROUND_HELD]:
 		return false  # Nothing interrupts a finisher (or a pin, or a hold).
 
-	var damage: float = move["damage"]
+	var damage: float = float(move["damage"]) * DAMAGE_SCALE
 	last_hit_was_combo = state == State.HITSTUN or state == State.KNOCKDOWN or state == State.DIZZY
 	if state == State.SHIELD and not is_throw:
 		# Blocked: no percent, the shield takes the damage instead.
@@ -2697,7 +2701,7 @@ func _contact_point(attacker: Wrestler) -> Vector2:
 
 ## A slam (suplex, DDT, press): bounce off the canvas and stay down.
 func get_slammed(throw: Dictionary, attacker: Wrestler) -> void:
-	var damage: float = throw["damage"]
+	var damage: float = float(throw["damage"]) * DAMAGE_SCALE
 	last_hit_was_combo = false
 	percent += damage
 	percent_changed.emit(percent)
@@ -2712,10 +2716,40 @@ func get_slammed(throw: Dictionary, attacker: Wrestler) -> void:
 		away = -attacker.facing
 	facing = -int(away)
 	var pop := SLAM_BOUNCE + toll() * SLAM_BOUNCE_PER_PERCENT
+	# Slammed on the floor right next to an announce table (or a crate):
+	# onto it, and through it.
+	var table := _table_beside()
+	if table:
+		_onto_table(table)
 	_slammed_down = true
 	_knock_down(throw["knockdown"] == "face_up", Vector2(away * 60.0, -pop))
 	_slammed_down = false
 	_down_left += float(throw.get("extra_down_time", 0.0))
+
+
+## An unbroken announce table (or crate) we're standing right next to, down
+## on the floor beside it. See main._add_prop().
+func _table_beside() -> StageBlock:
+	for block in _props():
+		if not block.breakable or block.broken or block.kind == "roof":
+			continue
+		if global_position.y < block.global_position.y + 20.0:
+			continue  # Up on top already (that's handled when we land), or above it.
+		if absf(global_position.x - block.global_position.x) <= block.width / 2.0 + TABLE_REACH \
+				and absf(depth - block.depth_center) <= block.depth / 2.0 + TABLE_REACH:
+			return block
+	return null
+
+
+## Up onto the top of `block`, so landing on it puts us through it.
+func _onto_table(block: StageBlock) -> void:
+	var inset := 20.0
+	global_position.x = clampf(global_position.x, block.global_position.x - block.width / 2.0 + inset,
+			block.global_position.x + block.width / 2.0 - inset)
+	depth = clampf(depth, block.depth_center - block.depth / 2.0 + inset, block.depth_center + block.depth / 2.0 - inset)
+	global_position.y = block.global_position.y
+	velocity = Vector2.ZERO
+	depth_velocity = 0.0
 
 
 ## Landed after a big launch without recovering: smack into the mat.
@@ -2842,7 +2876,7 @@ func is_bouncing() -> bool:
 ## `corner`: held up (-1) or down (+1) on the whip sends us diagonally into
 ## that corner's turnbuckle instead of the ropes.
 func get_whipped(throw: Dictionary, dir: int, corner: float = 0.0) -> void:
-	percent += float(throw["damage"])
+	percent += float(throw["damage"]) * DAMAGE_SCALE
 	percent_changed.emit(percent)
 	_holder = null
 	carry_rotation = 0.0
@@ -3095,6 +3129,9 @@ func _check_side_walls(before_slide: Vector2) -> void:
 func _whipped_into_wall() -> void:
 	var into := facing
 	_whipped = false
+	var table := _table_beside()
+	if table:
+		_onto_table(table)  # Whipped into the announce table: up and over, and through it.
 	percent += WHIP_WALL_DAMAGE
 	percent_changed.emit(percent)
 	got_hit.emit(WHIP_WALL_DAMAGE)

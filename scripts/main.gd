@@ -259,22 +259,18 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 		if not blocked and power >= 9.0:
 			arena.camera.punch(power / 50.0))
 	w.high_flying.connect(func(_bonus: float):
-		arena.cheer()
-		_show_message("HIGH FLYER!", 0.7))
+		arena.cheer())
 	w.table_broken.connect(func():
 		arena.camera.add_shake(0.6)
-		arena.cheer()
-		_show_message("THROUGH THE TABLE!", 0.9))
+		arena.cheer())
 	w.prop_broken.connect(func(block: StageBlock):
 		arena.camera.add_shake(0.9)
-		arena.cheer()
-		_show_message(PROP_NAMES.get(block.kind, "THROUGH IT!"), 1.0))
+		arena.cheer())
 	w.sprayed.connect(func(): arena.spray_cloud(w))
 	w.wall_crash.connect(func(hard: bool):
 		arena.camera.add_shake(0.8 if hard else 0.4)
 		if hard:
-			arena.cheer()
-		_show_message("INTO THE %s!" % w.wall_name, 0.7))
+			arena.cheer())
 	w.eliminated.connect(_check_winner)
 	w.stock_lost.connect(_on_stock_lost.bind(w))
 	w.went_over_top.connect(_on_over_top.bind(w))
@@ -305,7 +301,6 @@ func _apply_look(w: Wrestler, id: String) -> void:
 
 # --- The arena around the ring ---
 
-const PROP_NAMES := {"announce_table": "THROUGH THE ANNOUNCE TABLE!", "crate": "THROUGH THE CRATE!"}
 const FIRST_PROP_LAYER := 6  ## Physics layers 1-5 are taken (see Wrestler); each prop gets the next one.
 
 
@@ -522,11 +517,9 @@ func _setup_cage() -> void:
 		_panels[wrestlers.find(w)]["stocks"].hide()  # No KOs in here: just get out.
 		w.wall_name = "STEEL"
 		w.escaped_cage.connect(_on_escaped.bind(w))
-		w.cage_climb_started.connect(func(): _show_message("%s IS CLIMBING!" % _display_name(w), 0.6))
 		w.dragged_off_cage.connect(func():
 			arena.camera.add_shake(0.5)
-			arena.cheer()
-			_show_message("DRAGGED DOWN!", 0.8))
+			arena.cheer())
 
 
 func _on_escaped(w: Wrestler) -> void:
@@ -562,23 +555,12 @@ func _build_shed_roof() -> void:
 
 func _setup_shed() -> void:
 	for w in wrestlers:
-		w.shed_climb_started.connect(func():
-			_show_message("%s IS CLIMBING THE CELL!" % _display_name(w), 0.8))
-		w.reached_shed_roof.connect(func():
-			arena.cheer()
-			_show_message("ON TOP OF THE CELL!", 0.9))
-		w.fell_from_shed.connect(func(thrown: bool, through_roof: bool):
+		w.reached_shed_roof.connect(arena.cheer)
+		w.fell_from_shed.connect(func(thrown: bool, _through_roof: bool):
 			arena.camera.add_shake(1.0 if thrown else 0.5)
 			if thrown:
-				arena.cheer()
-				if not through_roof:
-					_show_message("OFF THE TOP OF THE CELL!", 1.2))
-		w.prop_broken.connect(func(block: StageBlock):
-			if block.kind == "roof":
-				_show_message("THROUGH THE ROOF!", 1.2))
-		w.dragged_off_cage.connect(func():
-			arena.cheer()
-			_show_message("DRAGGED DOWN!", 0.8))
+				arena.cheer())
+		w.dragged_off_cage.connect(arena.cheer)
 	# Something to hit people with: in the ring, by the ring, and up on the roof.
 	var floor_y: float = $Gameplay/Floor.global_position.y
 	spawn_item(Item.Kind.CHAIR, Vector2(ring.rope_left() + 90.0, 465.0), -60.0)
@@ -803,8 +785,7 @@ func _connect_finisher(w: Wrestler, i: int) -> void:
 	w.finisher_ready_changed.connect(refresh)
 	refresh.call()
 	w.signature_landed.connect(func(move_name: String):
-		arena.cheer()
-		_show_message(move_name + "!", 0.8))
+		arena.cheer())
 	w.finisher_started.connect(func(move_name: String):
 		_finishing = w
 		# Freeze-frame on the setup, a flash, and the name slams in.
@@ -1088,8 +1069,7 @@ func spawn_item(kind: Item.Kind, where: Vector2, depth: float = 0.0) -> Item:
 	arena.add_item_view(it)
 	it.toppled.connect(func():
 		arena.camera.add_shake(0.5)
-		arena.cheer()
-		_show_message("TIMBER!", 0.7))
+		arena.cheer())
 	return it
 
 
@@ -1190,24 +1170,20 @@ func _connect_pins(w: Wrestler) -> void:
 	w.kicked_out.connect(func():
 		arena.cheer()
 		_show_message("KICK OUT!", 0.8))
-	w.ground_hold_started.connect(func(): _show_message("HELD DOWN!", 0.5))
 	w.submission_started.connect(func(): _show_message(w.hold_name().to_upper() + "!", 0.8))
 	w.ground_strike.connect(func(): arena.camera.add_shake(0.08))
 	w.rope_break.connect(func(): _show_message("ROPE BREAK!", 0.8))
 	w.corner_crash.connect(func():
-		arena.camera.add_shake(0.25)
-		_show_message("INTO THE CORNER!", 0.6))
+		arena.camera.add_shake(0.25))
 	w.corner_splash.connect(func():
 		arena.cheer()
 		arena.camera.add_shake(0.35))
 	w.comeback.connect(func():
 		arena.cheer()
-		arena.camera.add_shake(0.4)
-		_show_message("%s IS FIRED UP!" % _display_name(w), 1.0))
+		arena.camera.add_shake(0.4))
 	w.reversal.connect(func():
 		arena.cheer()
-		arena.camera.add_shake(0.4)
-		_show_message("REVERSAL!", 0.9))
+		arena.camera.add_shake(0.4))
 	w.pin_won.connect(_on_hold_won.bind(w, "PINFALL"))
 	w.submission_won.connect(_on_hold_won.bind(w, "SUBMISSION"))
 

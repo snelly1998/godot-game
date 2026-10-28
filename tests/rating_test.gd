@@ -81,7 +81,7 @@ func _run() -> void:
 		var frames := 0
 		var went_down := false
 		var last := 0.0
-		while not main._game_over and frames < 180 * 60:
+		while not main._game_over and frames < 360 * 60:
 			await wait(1)
 			frames += 1
 			if main.rating.stars() < last: went_down = true

@@ -306,7 +306,11 @@ in `Entrance.BUILTIN`.
 ## How you win
 - Hits raise your **damage %**. The higher it is, the further you fly, the
   longer you stay down and the harder it is to kick out. Wrestlers are tough:
-  150% hits like 100% does in Smash (`Wrestler.TOUGHNESS`).
+  150% hits like 100% does in Smash (`Wrestler.TOUGHNESS`), and hits, slams,
+  whips and finishers only do 70% of their listed damage
+  (`Wrestler.DAMAGE_SCALE`). Kick-outs get harder slowly
+  (`PIN_ESCAPE_PER_PERCENT`), so matches go long: two Hard CPUs take about
+  2.5 minutes, two Normal CPUs about 75 seconds.
 - Nobody gets thrown out of the arena: there are **barricades** all the way
   round the ringside floor, and the roof stops you going up. A big launch
   slams you into the barricade (or the wall backstage) and hurts, then you
@@ -373,7 +377,8 @@ and right.
 - The ring sits on a **ringside floor**, so you can fight outside the ring too.
 - Two **announce tables** sit at ringside: a long one in front of the ring and
   one on the left. Jump up and stand on them. Slam someone onto one (or knock
-  them flat on it) and they go **through the announce table**: big damage and
+  them flat on it), slam them on the floor right beside one, or Irish whip
+  them into one, and they go **through the announce table**: big damage and
   a long time in the wreckage, and the table's gone for the rest of the match.
   Jump back up onto the apron to get back in.
 - **Double-tap left or right to run.** Run into the ropes and you bounce off at

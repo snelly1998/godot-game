@@ -108,7 +108,7 @@ func _run() -> void:
 	while p1.state == Wrestler.State.FINISHER and frames < 1200: await wait(1); frames += 1
 	print("   finisher took %d frames (%.2fs)" % [frames, frames / 60.0])
 	await wait(2)
-	check(impact[0] and p2.percent >= before + 26.0, "it lands for big damage (%.0f%%)" % p2.percent)
+	check(impact[0] and p2.percent >= before + 26.0 * Wrestler.DAMAGE_SCALE, "it lands for big damage (%.0f%%)" % p2.percent)
 	check(p1.state == Wrestler.State.NORMAL and p2.state == Wrestler.State.KNOCKDOWN and p1.pose_override == "",
 			"afterwards: Hank's free, P2 is flat on the mat (%s, %s)" % [p1.state, p2.state])
 	check(not p1.finisher_ready(), "the finisher is used up")

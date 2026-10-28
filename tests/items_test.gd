@@ -70,7 +70,7 @@ func _run() -> void:
 	p2.global_position = Vector2(p1.global_position.x + 55, 470)
 	await wait(2)
 	await tap("p1_attack"); await wait(30)
-	check(p2.percent >= 13.0 and chair.hits_left == Item.CHAIR_HITS - 1, "chair shot hits hard (%s%%, %d hits left)" % [p2.percent, chair.hits_left])
+	check(p2.percent >= 13.0 * Wrestler.DAMAGE_SCALE and chair.hits_left == Item.CHAIR_HITS - 1, "chair shot hits hard (%s%%, %d hits left)" % [p2.percent, chair.hits_left])
 	await place(Vector2(400, 470), Vector2(800, 470))
 	chair = main.spawn_item(Item.Kind.CHAIR, Vector2(420, 400))
 	await wait(30)
@@ -78,7 +78,7 @@ func _run() -> void:
 	await tap("p1_heavy")
 	var n := 0
 	while p2.percent == 0.0 and n < 60: await wait(1); n += 1
-	check(p1.item == null and p2.percent >= 10.0, "thrown chair flies across the ring and hits (%s%%)" % p2.percent)
+	check(p1.item == null and p2.percent >= 10.0 * Wrestler.DAMAGE_SCALE - 0.01, "thrown chair flies across the ring and hits (%s%%)" % p2.percent)
 	await place(Vector2(560, 470), Vector2(620, 470))
 	await clear_items()
 	chair = main.spawn_item(Item.Kind.CHAIR, Vector2(580, 400))
@@ -99,7 +99,7 @@ func _run() -> void:
 	n = 0
 	while p2.state != Wrestler.State.KNOCKDOWN and n < 90: await wait(1); n += 1
 	await wait(2)
-	check(table.mode == Item.Mode.BROKEN and p2.percent >= 10.0 + Item.TABLE_DAMAGE,
+	check(table.mode == Item.Mode.BROKEN and p2.percent >= 10.0 * Wrestler.DAMAGE_SCALE + Item.TABLE_DAMAGE,
 			"slammed through the table: it breaks and hurts more (%s%%)" % p2.percent)
 	await wait(120)
 	await clear_items()
@@ -182,7 +182,7 @@ func _run() -> void:
 	while ladder.mode == Item.Mode.RESTING and n < 40: await wait(1); n += 1
 	await wait(3)
 	check(ladder.mode == Item.Mode.TOPPLING, "one dropkick knocks it over")
-	check(p2.state == Wrestler.State.HITSTUN and p2.percent >= 12.0 and p2.velocity.x > 100.0,
+	check(p2.state == Wrestler.State.HITSTUN and p2.percent >= 12.0 * Wrestler.DAMAGE_SCALE and p2.velocity.x > 100.0,
 			"P2 gets thrown off and hurt (%s%%, vx %.0f)" % [p2.percent, p2.velocity.x])
 	await wait(90)
 
