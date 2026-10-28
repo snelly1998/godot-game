@@ -18,7 +18,7 @@ const MAX_DROPPED := 6   ## Training: dropping more than this clears the oldest.
 ## {attack} and friends become "Strike [J]" (with that player's real buttons).
 ## The preview is what plays on the right (see MovePreview): "strike",
 ## "air" (a strike that starts in the air), "chair", "throw", "air_throw",
-## "signature", "finisher", "pin", "submission", or "" for none.
+## "signature", "finisher", "pin", "submission", "ground_hold", "pull_up", or "" for none.
 const MOVE_LIST := [
 	["STRIKES", [
 		["Jab", "{attack}", "strike", "jab", "Quick forearm. Weak, but the fastest thing you have."],
@@ -57,7 +57,10 @@ const MOVE_LIST := [
 	]],
 	["ON A DOWNED OPPONENT", [
 		["Pin", "Next to them: Down + {grab}", "pin", "", "Cover them for the 3-count. They mash to kick out."],
-		["Submission", "Next to them: {grab}", "submission", "", "Crank a hold until they tap. Escaping it reverses it."],
+		["Ground Hold", "Next to them: {grab}", "ground_hold", "", "Hold them on the mat, then pick what's next. They mash to wriggle free."],
+		["Pull Up", "In a ground hold: {grab}", "pull_up", "", "Drag them to their feet in a normal hold, ready for a throw."],
+		["Submission", "In a ground hold: {heavy}", "submission", "", "Crank a hold until they tap. Escaping it reverses it."],
+		["Cover", "In a ground hold: Down + {grab}", "pin", "", "Go for the pin from the hold."],
 	]],
 	["WEAPONS", [
 		["Pick Up a Chair", "{grab} next to it", "", "", "Steel chairs drop in during the match (or from this menu in Training)."],
@@ -476,6 +479,9 @@ func _stats(e: Array, w: Wrestler) -> String:
 			return "Range %d     They need %d+ presses to kick out (more at high %%)" % [Wrestler.PIN_RANGE, Wrestler.PIN_ESCAPE]
 		"submission":
 			return "Range %d     Taps after %ds     %d%% a second" % [Wrestler.PIN_RANGE, Wrestler.SUB_TIME, Wrestler.SUB_DAMAGE_PER_SECOND]
+		"ground_hold", "pull_up":
+			return "Range %d     Lasts %.0fs (longer at high %%)     They need %d+ presses to escape" % [Wrestler.PIN_RANGE,
+					Wrestler.GROUND_HOLD_TIME, Wrestler.GROUND_ESCAPE]
 	return ""
 
 
@@ -563,7 +569,7 @@ class MovePreview extends Control:
 				return _grab_time() + 0.25 + float(t["duration"]) + float(t.get("recovery", 0.15)) + 0.4
 			"finisher":
 				return float(Finishers.TIMELINES[_w.finisher]["duration"])
-			"pin", "submission":
+			"pin", "submission", "ground_hold", "pull_up":
 				return 1.6
 		return 0.0
 
@@ -587,7 +593,7 @@ class MovePreview extends Control:
 				_draw_throw()
 			"finisher":
 				_draw_finisher()
-			"pin", "submission":
+			"pin", "submission", "ground_hold", "pull_up":
 				_draw_hold()
 			_:
 				_draw_sprite(_w, Vector2.ZERO, WrestlerView.Frame.IDLE, 1)
@@ -763,6 +769,16 @@ class MovePreview extends Control:
 		if _t < 0.6:
 			_draw_sprite(_other, target, WrestlerView.Frame.LIE_UP, -1)
 			_draw_sprite(_w, Vector2.ZERO, WrestlerView.Frame.IDLE, 1)
+		elif _kind == "ground_hold":
+			_draw_sprite(_other, target, WrestlerView.Frame.LIE_UP, -1)
+			_draw_sprite(_w, target + Vector2(-34, 0), WrestlerView.Frame.KNEEL_OVER, 1)
+		elif _kind == "pull_up":
+			if _t < 1.0:
+				_draw_sprite(_other, target, WrestlerView.Frame.LIE_UP, -1)
+				_draw_sprite(_w, target + Vector2(-34, 0), WrestlerView.Frame.KNEEL_OVER, 1)
+			else:
+				_draw_sprite(_other, Vector2(Wrestler.HOLD_DISTANCE, 0), WrestlerView.Frame.HURT, -1)
+				_draw_sprite(_w, Vector2.ZERO, WrestlerView.Frame.CLINCH, 1)
 		elif _kind == "pin":
 			_draw_sprite(_other, target, WrestlerView.Frame.LIE_UP, -1)
 			_draw_sprite(_w, target + Vector2(0, -10), WrestlerView.Frame.LIE_DOWN, 1)
