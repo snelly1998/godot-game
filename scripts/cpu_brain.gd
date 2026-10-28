@@ -84,6 +84,8 @@ func think(me: Wrestler, _delta: float) -> void:
 		return
 	var foe := me.opponent
 	_cooldown -= 1
+	if me._escaping:
+		return  # Over the cage and dropping outside: hands off, or we'd steer back in.
 	if _parry_foe and _try_parry(me):
 		return
 	# Just got hold of someone: is there a table nearby to put them through?
