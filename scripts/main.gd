@@ -125,7 +125,11 @@ func _ready() -> void:
 	for i in lineup.size():
 		var w: Wrestler = p1 if i == 0 else (p2 if i == 1 else _new_wrestler(i))
 		_setup_wrestler(w, lineup[i], i, settings)
+	if career:
+		career.apply_to(wrestlers[0])  # Training, learned moves, wrestling hurt.
 	_layout_hud(count)
+	if career and wrestlers[0].percent > 0.0:
+		wrestlers[0].percent_changed.emit(wrestlers[0].percent)
 	for i in range(wrestlers.size(), count):
 		_placeholder_panel(i, _rumble_queue[i - wrestlers.size()])
 	if story:

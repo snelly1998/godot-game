@@ -40,8 +40,9 @@ Make your own wrestler in **Create a Wrestler**, then pick them on the Career
 screen (it has a **Create a Wrestler** button too, which comes straight
 back). Pick how good your opponents are (**Easy**, **Normal** or **Hard**).
 
-Every month there's one match on the weekly TV show, **Monday Night Brawl**,
-then that month's big show. Play a match (**FIGHT!**) or **Sim it**: a simmed
+The roster is split between two brands, **RARE** and **Smackking**. Every
+month there's one match on your brand's weekly show, then that month's big
+show (both brands). Play a match (**FIGHT!**) or **Sim it**: a simmed
 result comes from your popularity, the difficulty and who's in it. Win or
 lose, the career moves on, and after December a new year starts. A career
 starts in **May**, so Rasslemadness comes at the end of your first year.
@@ -58,7 +59,7 @@ starts in **May**, so Rasslemadness comes at the end of your first year.
 | August | SummerSmash | Standard |
 | September | No Forgiveness | Ten Count |
 | October | Cash Grab | Cash Grab |
-| November | Survivor Showdown | Tag Team |
+| November | Survivor Showdown | Tag Team, RARE vs Smackking |
 | December | End of Days | Hell in a Cell |
 
 - **Popularity** (0-100): wins (more at a big show, more again for a title
@@ -83,18 +84,38 @@ starts in **May**, so Rasslemadness comes at the end of your first year.
   handicap matches on TV and can find him running in on a title match. A heel
   he backs gets his help instead. He'll ask you to lose on purpose sometimes.
 - **Turn heel / face** on the career screen, or through the choices. A
-  manager from the other side walks out.
+  manager (or a stable) from the other side walks out.
+- **Injuries:** a rough match (Cage, Backstage, Hell in a Cell, TLC, Ten
+  Count, Over the Top) or a loss can hurt you. **Rest** sits out the month;
+  **Wrestle hurt** starts the match at 40% (simmed: worse odds), and it can
+  make the injury worse.
+- **Training:** wins earn points (more at the big shows, for titles and for
+  awards). Spend them on **Strength** (damage), **Speed** (running) and
+  **Stamina** (harder to throw around, fewer injuries), or to learn any
+  finisher or signature move in the game.
+- **Contracts:** a year at a time. When it's up, re-sign or jump to the other
+  brand; once you're popular the other brand makes offers too.
+- **Stables:** an invitation to join a group comes up. Your stable mates
+  run in to help you, team with you when you have no partner, and are never
+  booked against you.
+- **Year-end awards:** after December, Match of the Year (your best match, if
+  it's 4 stars or more) and Wrestler of the Year (a big year, or the World
+  title).
+- **Retire** (press it twice) shows your career: title reigns, best matches,
+  awards and record. A main-eventer, a World champion, three title reigns or
+  two awards gets you into the **Hall of Fame**, which is kept (in
+  `user://hall_of_fame.cfg`) and shown on the Career screen.
 
 Choices (an offer, McMann's orders, someone jumping you) come up between
 matches and need an answer before the next one. Every match is one fall. In
 Over the Top (and the tag match), once you're out the match is over for you.
-**Retire** (press it twice) deletes the career. **Quit** in the pause menu
+**Quit** in the pause menu
 goes back to the career screen without a result, and **Restart Match**
 replays the same card.
 
 The career is saved to `user://career.cfg` (scripts/career.gd), one section
 per part (career, record, popularity, titles, rivalry, manager, partner,
-mcmann, card, events, history), so new parts can get sections of their own.
+mcmann, brand, stable, injury, training, awards, card, events, history), so new parts can get sections of their own.
 
 ## Tournament
 A one-on-one, single-elimination bracket. On the Tournament screen pick:

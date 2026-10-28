@@ -23,6 +23,7 @@ var _level: String = "normal"
 var _level_button: Button
 var _retire_button: Button
 var _confirm_retire := false
+var _overlay_open := false
 var _audio: Node
 
 
@@ -50,7 +51,10 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
-		_quit()
+		if _overlay_open and career:
+			get_tree().reload_current_scene()  # Back to the calendar.
+		else:
+			_quit()
 
 
 # --- A new career ---
@@ -98,6 +102,8 @@ func _show_new() -> void:
 	var create := _button("Create a Wrestler", _create)
 	_level_button = _button("", _cycle_level)
 	_refresh_level()
+	if not Career.hall_of_fame().is_empty():
+		_button("Hall of Fame", _show_hall)
 	_button("Back", _quit)
 	# The newest wrestler is the one you most likely just made.
 	if not mine.is_empty():
@@ -186,7 +192,7 @@ func _show_calendar() -> void:
 	add_child(news)
 	_status.position = Vector2(0, 556)
 	_status.size = Vector2(1280, 70)
-	_buttons.add_theme_constant_override("separation", 14)
+	_buttons.add_theme_constant_override("separation", 10)
 	if not career.event.is_empty():
 		_show_event()
 		return
@@ -195,8 +201,13 @@ func _show_calendar() -> void:
 	var note: String = career.card.get("note", "")
 	if note != "":
 		_status.text += "\n" + note
-	var fight := _button("FIGHT!", _fight)
+	if career.injury > 0:
+		_status.text += "\nYou're hurt: rest, or wrestle hurt (you start the match at %d%%)." % int(Career.HURT_PERCENT)
+	var fight := _button("Wrestle hurt" if career.injury > 0 else "FIGHT!", _fight)
 	_button("Sim it", _sim)
+	if career.injury > 0:
+		_button("Rest", _rest)
+	_button("Training (%d)" % career.points, _show_training)
 	_button("Turn " + ("heel" if career.alignment == "face" else "face"), _turn)
 	_retire_button = _button("Retire", _retire)
 	_button("Main menu", _quit)
@@ -208,15 +219,19 @@ func _when() -> String:
 	return Career.month_name(career.month) + ("" if career.is_ppv() else ", TV")
 
 
-## Your rival, manager, partner, the boss, and any title shots.
+## Your brand, rival, manager, partner, stable, the boss, and any title shots.
 func _people_line() -> String:
-	var bits: Array[String] = []
+	var bits: Array[String] = ["%s (%d months left)" % [career.brand, maxi(career.contract, 0)]]
+	if career.injury > 0:
+		bits.append("INJURED: %d month%s" % [career.injury, "" if career.injury == 1 else "s"])
 	if career.rival != "":
 		bits.append("Rival: %s" % Career.tag_of(career.rival))
 	if career.manager != "":
 		bits.append("Manager: %s" % Career.tag_of(career.manager))
 	if career.partner != "":
 		bits.append("Partner: %s" % Career.tag_of(career.partner))
+	if not career.stable.is_empty():
+		bits.append(career.stable["name"])
 	bits.append("Mr. McMann %s" % career.boss_mood())
 	var line := "   ·   ".join(bits)
 	if not career.shots.is_empty():
@@ -310,6 +325,13 @@ func _sim() -> void:
 	get_tree().reload_current_scene()
 
 
+func _rest() -> void:
+	career.rest()
+	if _audio:
+		_audio.play("ui_lock")
+	get_tree().reload_current_scene()
+
+
 func _turn() -> void:
 	career.turn()
 	if _audio:
@@ -335,9 +357,9 @@ func _retire() -> void:
 		_confirm_retire = true
 		_retire_button.text = "Sure? Press again"
 		return
-	Career.delete_saved()
+	var summary := career.retire()
 	GameSettings.career = null
-	get_tree().reload_current_scene()
+	_show_retirement(summary)
 
 
 func _quit() -> void:
@@ -346,6 +368,158 @@ func _quit() -> void:
 	if _audio:
 		_audio.play("ui_back")
 	get_tree().change_scene_to_file(menu_scene)
+
+
+# --- Training ---
+
+var _training: Control
+var _finisher_pick := 0
+var _signature_pick := 0
+
+
+## A page over the calendar: spend points on stats, or learn a move.
+func _show_training() -> void:
+	if _training:
+		_training.queue_free()
+	_training = _overlay("TRAINING")
+	var col := VBoxContainer.new()
+	col.position = Vector2(290, 150)
+	col.size = Vector2(700, 0)
+	col.add_theme_constant_override("separation", 10)
+	_training.add_child(col)
+	var pts := _label("Points: %d   (wins earn them: more at the big shows and for titles)" % career.points, 20)
+	pts.custom_minimum_size = Vector2(700, 30)
+	col.add_child(pts)
+	var first: Button = null
+	for stat in Career.STATS:
+		var cost := career.stat_cost(stat)
+		var text := "%s  %d / %d" % [stat.capitalize(), int(career.stats[stat]), Career.MAX_STAT]
+		text += "   ·   maxed" if cost == 0 else "   ·   +1 for %d points" % cost
+		var b := _row_button(col, text, _train.bind(stat))
+		b.disabled = cost == 0 or career.points < cost
+		if first == null:
+			first = b
+	var finishers := Career.finisher_list()
+	var signatures := Career.signature_list()
+	var fin: Array = finishers[_finisher_pick % finishers.size()]
+	var sig: Array = signatures[_signature_pick % signatures.size()]
+	var now_fin: String = Finishers.TIMELINES.get(career.moves.get("finisher", ""), {}).get("name", "your own")
+	var now_sig: String = career.moves.get("signature_name", "your own")
+	col.add_child(_label("Finisher: %s   ·   Signature: %s" % [now_fin, now_sig], 18))
+	_row_button(col, "Finisher to learn:  %s   (change)" % fin[1], func():
+		_finisher_pick += 1
+		_show_training())
+	var learn_fin := _row_button(col, "Learn it for %d points" % Career.FINISHER_COST, func():
+		career.learn_finisher(fin[0])
+		_show_training())
+	learn_fin.disabled = career.points < Career.FINISHER_COST
+	_row_button(col, "Signature to learn:  %s   (change)" % sig[1], func():
+		_signature_pick += 1
+		_show_training())
+	var learn_sig := _row_button(col, "Learn it for %d points" % Career.SIGNATURE_COST, func():
+		career.learn_signature(sig[0], sig[1])
+		_show_training())
+	learn_sig.disabled = career.points < Career.SIGNATURE_COST
+	var back := _row_button(col, "Done", func(): get_tree().reload_current_scene())
+	(first if first and not first.disabled else back).grab_focus()
+
+
+func _train(stat: String) -> void:
+	career.train(stat)
+	if _audio:
+		_audio.play("ui_lock")
+	_show_training()
+
+
+# --- Retirement and the Hall of Fame ---
+
+func _show_retirement(summary: Dictionary) -> void:
+	var page := _overlay("HALL OF FAME" if summary["hall"] else "RETIRED")
+	var lines: Array[String] = [summary["name"],
+			"%d year%s   ·   Record %s   ·   Best popularity %d" % [int(summary["years"]), "" if int(summary["years"]) == 1 else "s",
+			summary["record"], int(summary["peak"])], ""]
+	lines.append_array(_section("Title reigns", summary["reigns"]))
+	lines.append_array(_section("Best matches", summary["best"]))
+	lines.append_array(_section("Awards", summary["awards"]))
+	if summary["hall"]:
+		lines.append("Inducted into the Hall of Fame.")
+	var text := _label("\n".join(lines), 19)
+	text.position = Vector2(0, 110)
+	text.size = Vector2(1280, 480)
+	page.add_child(text)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.position = Vector2(0, 640)
+	row.size = Vector2(1280, 52)
+	page.add_child(row)
+	var done := Button.new()
+	done.text = "Main menu"
+	done.custom_minimum_size = Vector2(240, 50)
+	done.add_theme_font_size_override("font_size", 24)
+	done.pressed.connect(_quit)
+	row.add_child(done)
+	done.grab_focus()
+	if _audio:
+		_audio.crowd("cheer")
+
+
+func _section(heading: String, items: Array) -> Array[String]:
+	var out: Array[String] = [heading.to_upper() + ":"]
+	if items.is_empty():
+		out.append("None")
+	for item in items:
+		out.append(str(item))
+	out.append("")
+	return out
+
+
+## Everyone who's retired, newest first.
+func _show_hall() -> void:
+	var page := _overlay("HALL OF FAME")
+	var lines: Array[String] = []
+	var careers := Career.hall_of_fame()
+	careers.reverse()
+	for h in careers.slice(0, 12):
+		lines.append("%s   ·   %s   ·   %d years   ·   %d title reigns   ·   %s" % [h["name"], h["record"],
+				int(h["years"]), h["reigns"].size(), "Inducted" if h["hall"] else "Retired"])
+	var text := _label("\n".join(lines), 19)
+	text.position = Vector2(0, 110)
+	text.size = Vector2(1280, 480)
+	page.add_child(text)
+	var back := Button.new()
+	back.text = "Back"
+	back.custom_minimum_size = Vector2(240, 50)
+	back.add_theme_font_size_override("font_size", 24)
+	back.position = Vector2(520, 640)
+	back.pressed.connect(func(): get_tree().reload_current_scene())
+	page.add_child(back)
+	back.grab_focus()
+
+
+## A full-screen page over everything else, with a heading.
+func _overlay(heading: String) -> Control:
+	_overlay_open = true
+	_buttons.hide()  # So keyboard and pad focus stay on this page.
+	var page := ColorRect.new()
+	page.color = Color(0.07, 0.05, 0.12, 0.97)
+	page.size = Vector2(1280, 720)
+	add_child(page)
+	var title := _label(heading, 44)
+	title.add_theme_color_override("font_color", GOLD)
+	title.position = Vector2(0, 30)
+	title.size = Vector2(1280, 60)
+	page.add_child(title)
+	return page
+
+
+func _row_button(parent: Control, text: String, action: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(700, 44)
+	b.add_theme_font_size_override("font_size", 20)
+	b.pressed.connect(action)
+	parent.add_child(b)
+	return b
 
 
 # --- Building the UI in code (like the bracket) ---
@@ -361,8 +535,8 @@ func _portrait(id: String) -> Texture2D:
 func _button(text: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(210, 50)
-	b.add_theme_font_size_override("font_size", 24)
+	b.custom_minimum_size = Vector2(160, 50)
+	b.add_theme_font_size_override("font_size", 20)
 	b.pressed.connect(action)
 	_buttons.add_child(b)
 	return b

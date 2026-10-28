@@ -38,7 +38,7 @@ func _init() -> void:
 
 	var c := Career.create("hank", "easy")
 	check(c.month == 5 and c.year == 1 and not c.is_ppv(), "A career starts with May's TV show, year 1")
-	check(c.show_name() == Career.TV_NAME, "...on %s" % Career.TV_NAME)
+	check(c.show_name() == c.brand and c.brand in Career.BRANDS, "...on your brand's show, %s" % c.brand)
 	check(c.foes().size() >= 1 and not c.foes().has("hank") and not c.foes().has(Career.BOSS), "Opponents aren't you or the boss (%s)" % [c.foes()])
 	check(Career.BELTS.all(func(b): return not c.champion_of(b).is_empty() and not c.holds(b)), "Every belt has a champion, and it isn't you")
 	check(c.champion_of("tag").size() == 2, "The tag belts have two champions")
@@ -179,6 +179,78 @@ func _init() -> void:
 			wins += 1
 	check(c.history.size() == 40 and wins > 0 and wins < 40, "Simmed matches can go either way (%d of 40)" % wins)
 	check(c.history.all(func(h): return h["how"] == "SIM"), "...and say so")
+
+	# Brands: the roster is split, TV is your brand, Survivor Showdown is brand vs brand.
+	c = Career.create("hank", "normal")
+	check(Roster.ids().all(func(id): return id == "hank" or c.brands.has(id)), "Everyone else is on a brand")
+	var on_brand: Array = Roster.ids().filter(func(id): return c.brand_of(id) == c.brand and id != "hank")
+	check(on_brand.size() >= 5 and on_brand.size() <= 14, "The roster is split about in half (%d on %s)" % [on_brand.size(), c.brand])
+	check(c.foes().all(func(id): return c.brand_of(id) == c.brand), "Your TV opponents are on your brand")
+	skip_to(c, 11)
+	c.partner = ""
+	c.shots.erase("tag")
+	if c.holds("tag"):
+		c.belts["tag"] = ["duke", "rayo"]
+	c.pick_card()
+	check(c.foes().all(func(id): return c.brand_of(id) != c.brand), "Survivor Showdown: against the other brand (%s)" % c.card["note"])
+	c.contract = 0
+	c.event = {}
+	c.week = 0
+	c.pick_card()
+	c.report(true, "PINFALL")
+	check(c.event.get("id", "") == "contract_up", "When the contract's up, there's a choice")
+	var was_brand := c.brand
+	c.answer(1)
+	check(c.brand != was_brand and c.contract == Career.CONTRACT_MONTHS, "Jump to the other brand, on a new contract")
+
+	# Injuries: rest heals; wrestling hurt starts you beaten up.
+	c = Career.create("hank", "normal")
+	c.injury = 1
+	var w0: Wrestler = load("res://scenes/wrestler.tscn").instantiate()
+	c.apply_to(w0)
+	check(is_equal_approx(w0.percent, Career.HURT_PERCENT), "Wrestling hurt: you start at %d%%" % int(Career.HURT_PERCENT))
+	w0.free()
+	var m := c.month
+	c.rest()
+	check(c.injury == 0 and c.month == m + 1 and not c.is_ppv(), "Rest a month and you're fit again")
+	check(c.win_odds() > 0.0, "Odds are a number")
+
+	# Training.
+	c = Career.create("hank", "normal")
+	c.points = 10
+	check(c.train("strength") and c.stats["strength"] == 1 and c.points == 8, "Train Strength: 2 points for level 1")
+	check(c.learn_finisher("tombstone_drop") and c.points == 3, "Learn a finisher for %d points" % Career.FINISHER_COST)
+	check(not c.learn_finisher("diamond_elbow"), "Not enough points for another")
+	var w1: Wrestler = load("res://scenes/wrestler.tscn").instantiate()
+	var power := w1.power
+	c.apply_to(w1)
+	check(w1.power > power and w1.finisher == "tombstone_drop", "Your training and finisher are in the match")
+	w1.free()
+	check(Career.finisher_list().size() >= 10 and Career.signature_list().size() >= 10, "There are moves to learn")
+
+	# Stables.
+	c = Career.create("hank", "normal")
+	c.event = {"id": "stable_invite", "who": ["duke", "rayo"], "name": "The Order", "text": "", "choices": ["Join", "No thanks"]}
+	c.answer(0)
+	check(c.stable.get("name", "") == "The Order" and not c.foes().has("duke") and not c.foes().has("rayo"),
+			"Join a stable: your stable mates aren't booked against you")
+	c.save()
+	check(Career.load_saved().stable.get("members", []) == ["duke", "rayo"], "The stable is saved")
+
+	# Awards and retirement.
+	Career.hall_path = "user://career_test_hall.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Career.hall_path))
+	c = Career.create("hank", "normal")
+	c.history.append({"year": 1, "month": 8, "week": 1, "show": "SummerSmash", "match": "standard", "foes": ["rex"],
+			"partner": "", "title": "", "won": true, "how": "PINFALL", "stars": 4.5})
+	c._year_end_awards()
+	check(c.awards.any(func(a): return a["award"] == "Match of the Year"), "A 4 1/2 star match is Match of the Year")
+	c.popularity = 80
+	c._add_popularity(0)
+	var summary := c.retire()
+	check(summary["hall"] and summary["best"].size() == 1 and summary["awards"].size() >= 1, "Retire a main-eventer: into the Hall of Fame")
+	check(Career.hall_of_fame().size() == 1 and Career.load_saved() == null, "The Hall of Fame keeps them, and the career save is gone")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Career.hall_path))
 
 	# A match: the card, and the result goes back to the career.
 	c = Career.create("hank", "easy")
