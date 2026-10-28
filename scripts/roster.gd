@@ -305,6 +305,10 @@ static var _edited: Dictionary = {}      ## Built-in id -> the edited entry.
 static var _loaded := false
 static var _sheets: Dictionary = {}      ## Look hash -> ImageTexture, drawn this session.
 static var save_path := SAVE_FILE        ## Tests point this somewhere else (use_save_file()).
+## Create a Wrestler's "Watch entrance": the wrestler as they are in the
+## editor (not saved), under PREVIEW_ID. Not on the select screen.
+const PREVIEW_ID := "cw_preview"
+static var _preview: Dictionary = {}
 
 
 ## Everyone on the select screen: the built-ins, then the ones you made.
@@ -315,7 +319,7 @@ static func ids() -> Array:
 
 static func has(id: String) -> bool:
 	_load()
-	return WRESTLERS.has(id) or _created.has(id)
+	return WRESTLERS.has(id) or _created.has(id) or (id == PREVIEW_ID and not _preview.is_empty())
 
 
 static func is_custom(id: String) -> bool:
@@ -331,6 +335,8 @@ static func is_edited(id: String) -> bool:
 ## Everything about wrestler `id` (with any edits).
 static func info(id: String) -> Dictionary:
 	_load()
+	if id == PREVIEW_ID and not _preview.is_empty():
+		return _preview
 	if _created.has(id):
 		return _created[id]
 	if _edited.has(id):
@@ -435,6 +441,8 @@ static func theme(id: String) -> String:
 
 ## The announcer saying their name (only the built-ins have one).
 static func voice(id: String) -> String:
+	if id == PREVIEW_ID:
+		id = str(_preview.get("of", ""))
 	return "name_" + id if WRESTLERS.has(id) else ""
 
 
@@ -455,6 +463,12 @@ static func look_texture(look: Dictionary) -> Texture2D:
 	var tex := ImageTexture.create_from_image(img)
 	_sheets[hash] = tex
 	return tex
+
+
+## Set (or, with {}, clear) the wrestler being previewed as PREVIEW_ID: a
+## whole entry, like a made-up wrestler's. "of" is who they are in the editor.
+static func set_preview(entry: Dictionary) -> void:
+	_preview = entry
 
 
 ## Save a made-up wrestler (id "" = a new one). Returns its id.

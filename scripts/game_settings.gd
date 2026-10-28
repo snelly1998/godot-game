@@ -104,6 +104,11 @@ var career: Career = null
 ## Where Create a Wrestler's Back goes ("" = the title menu). Career sets it
 ## so you come straight back after making your wrestler.
 var creator_return: String = ""
+## Create a Wrestler's "Watch entrance": the match plays just the entrance of
+## Roster.PREVIEW_ID, then goes back to the editor, which picks up where it was
+## from creator_draft (and puts back the Vs settings it borrowed).
+var entrance_preview: bool = false
+var creator_draft: Dictionary = {}
 
 
 ## Everything a player can rebind on the Controls screen, with the names shown.

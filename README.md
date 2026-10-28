@@ -467,7 +467,13 @@ you've made, then the 20 built-ins), then go through the tabs:
   Skin, hair and build are the same in all of them. You pick one on character
   select.
 - **Entrance:** their music (any wrestler's theme), the entrance style, the
-  pyro color and the pose they hit in the ring.
+  pyro (none, fire on the posts, sparks from the rafters, fireworks over the
+  ring, flames down the runway, or all of it) and its color, the lights
+  (up, dimmed, lights out or strobe) and their color, the way into the ring
+  (up the steps, slide under the ropes, flip or step over the top rope), and
+  the pose they hit in the ring. Each one can be left as the style's own.
+  **Watch the entrance** plays it in the arena as it is (saved or not) and
+  comes back to the editor.
 
 The wrestler on the left is drawn live from your choices. Every row is a
 button: press it, or **left/right** on it. **Shield/Grab** flip tabs (on a
@@ -498,7 +504,9 @@ screen. A rematch goes straight to the bell, and the Backstage Brawl (no
 ring) and Training have none.
 
 Styles are in `Entrance.STYLES` (`scripts/entrance.gd`), and who does what
-in `Entrance.BUILTIN`.
+in `Entrance.BUILTIN`. The picks from Create a Wrestler (`PYRO_KINDS`,
+`LIGHTS`, `LIGHT_COLORS`, `WAYS_IN`) are laid over the style by
+`Entrance.style_of()`. `tests/custom_entrance_showcase.gd` records a clip.
 
 ## Title belts
 Five belts: the **World Heavyweight** title (a big gold plate with a red
@@ -1137,6 +1145,7 @@ godot --headless -s tests/creator_test.gd
 godot --headless -s tests/creator_pad_test.gd
 godot --headless --fixed-fps 60 -s tests/entrance_test.gd
 godot --headless --fixed-fps 60 -s tests/titles_test.gd
+godot --headless -s tests/entrance_custom_test.gd
 godot --headless --fixed-fps 60 -s tests/taunt_test.gd
 ```
 
