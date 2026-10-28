@@ -75,6 +75,7 @@ var pause_menu: PauseMenu  ## Esc / Start: move list, hitboxes, training weapons
 var replay: Replay  ## The pause menu's instant replay of the last few seconds.
 var referee: Referee = null  ## The ref in the ring (only when pins count).
 var story: StoryMode = null  ## Story mode: the chapter being played (scripts/story.gd).
+var rules: MatchRules = null  ## Ten Count, Iron Clock, Tap Out, TLC and Gauntlet (scripts/match_rules.gd).
 var entrance: Entrance = null  ## The ring entrances, while they're on (scripts/entrance.gd).
 var rating: MatchRating = null  ## The match's star rating (none in Training).
 const GOAL_SECONDS := 8.0  ## How long a match's "how to win" line stays up after the bell.
@@ -103,7 +104,7 @@ func _ready() -> void:
 	# Who's in the match: one entry per wrestler (Over the Top: per entrant).
 	var lineup := _lineup(settings)
 	var count := lineup.size()
-	if match_type == "rumble":
+	if match_type == "rumble" or match_type == "gauntlet":
 		_rumble_queue = lineup.slice(2)
 		lineup = lineup.slice(0, 2)
 	for i in lineup.size():
@@ -141,9 +142,13 @@ func _ready() -> void:
 	match match_type:
 		"tag": _setup_tag()
 		"rumble": _setup_rumble()
-		"cash": _setup_cash()
+		"cash", "tlc": _setup_cash()
 		"cage": _setup_cage()
 		"shed": _setup_shed()
+	if MatchRules.TYPES.has(match_type) and not _training:
+		rules = MatchRules.new()
+		rules.setup(self)
+		add_child(rules)
 
 	# Sound: hits, the crowd and the announcer (see scripts/match_audio.gd).
 	var match_audio := MatchAudio.new()
@@ -183,12 +188,15 @@ func _lineup(settings: Node) -> Array[Dictionary]:
 		return list
 	for slot in settings.active_slots():
 		var team: int = settings.team_of(slot) if match_type == "tag" else slot
+		if match_type == "gauntlet":
+			team = 0 if list.is_empty() else 1  # Player 1 against everyone else.
 		list.append({"slot": slot, "level": settings.cpu_difficulty(slot),
 				"character": settings.characters[slot], "team": team})
-	if match_type == "rumble":
+	if match_type == "rumble" or match_type == "gauntlet":
 		var level: String = settings.rumble_cpu.trim_prefix("CPU ").to_lower()
 		while list.size() < settings.rumble_entrants:
-			list.append({"slot": list.size(), "level": level, "character": Roster.ids().pick_random(), "team": list.size()})
+			list.append({"slot": list.size(), "level": level, "character": Roster.ids().pick_random(),
+					"team": 1 if match_type == "gauntlet" else list.size()})
 	return list
 
 
@@ -217,8 +225,8 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 	w.team = info["team"]
 	w.set_meta("entry", i + 1)
 	w.body_color = TEAM_COLORS[w.team] if match_type == "tag" else PLAYER_COLORS[i % PLAYER_COLORS.size()]
-	w.pins_allowed = match_type in ["standard", "tag", "backstage", "shed"]
-	w.rope_breaks = match_type in ["standard", "tag"]  # No DQ anywhere else: the ropes don't save you.
+	w.pins_allowed = match_type in ["standard", "tag", "backstage", "shed", "iron", "gauntlet"]
+	w.rope_breaks = match_type in ["standard", "tag", "iron", "tapout", "gauntlet"]  # No DQ anywhere else: the ropes don't save you.
 	if match_type == "shed":
 		w.shed = shed
 		w.shed_top = SHED_TOP
@@ -231,13 +239,13 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 	var level: String = info["level"]
 	if level != "":
 		w.brain = CpuBrain.new(level)
-		w.brain.match_type = match_type
+		w.brain.match_type = "cash" if match_type == "tlc" else match_type
 		w.tag = "CPU%d" % (i + 1)
 	elif i >= 2:
 		w.tag = "P%d" % (i + 1)
 	if settings and not _training:
-		w.stocks = 1 if match_type == "rumble" else settings.stocks
-	w.infinite_stocks = match_type == "cash" or match_type == "cage"
+		w.stocks = 1 if match_type == "rumble" or match_type == "gauntlet" else settings.stocks
+	w.infinite_stocks = match_type in ["cash", "cage", "tlc", "iron"]
 	_apply_look(w, info["character"])
 	if _training and i == 1:
 		# Player 2 becomes a punching bag: never moves, never runs out of stocks.
@@ -490,7 +498,8 @@ func _setup_cash() -> void:
 func _update_ladders(delta: float) -> void:
 	for node in get_tree().get_nodes_in_group("items"):
 		var it := node as Item
-		if it.kind == Item.Kind.LADDER and (it.mode == Item.Mode.RESTING or it.mode == Item.Mode.FALLING):
+		if it.kind == Item.Kind.LADDER and (it.mode == Item.Mode.RESTING or it.mode == Item.Mode.FALLING) \
+				and absf(it.global_position.x - briefcase.global_position.x) < Wrestler.BRIEFCASE_REACH:  # (TLC has spares.)
 			_ladder_timer = 3.0
 			return
 	_ladder_timer -= delta
@@ -707,6 +716,8 @@ func _update_controls_label() -> void:
 	elif match_type == "backstage":
 		goal = "BACKSTAGE: Grab picks up a weapon, Strike swings it, Heavy throws it (the extinguisher sprays). " + \
 				"Slam them through the crates!"
+	elif MatchRules.GOALS.has(match_type):
+		goal = MatchRules.GOALS[match_type]
 	label.text = goal
 	label.visible = goal != ""
 	if goal != "":
@@ -1003,7 +1014,7 @@ func _process(delta: float) -> void:
 	if _started and not _game_over:
 		if match_type == "rumble":
 			_update_rumble(delta)
-		elif match_type == "cash":
+		elif match_type == "cash" or match_type == "tlc":
 			_update_ladders(delta)
 	if briefcase:
 		_update_briefcase()
@@ -1037,6 +1048,8 @@ func _update_item_spawns(delta: float) -> void:
 		kinds = [Item.Kind.CHAIR, Item.Kind.PIPE, Item.Kind.KENDO, Item.Kind.TRASH_CAN, Item.Kind.EXTINGUISHER, Item.Kind.TABLE]
 	if match_type == "shed":
 		kinds = [Item.Kind.CHAIR, Item.Kind.CHAIR, Item.Kind.PIPE, Item.Kind.KENDO, Item.Kind.TRASH_CAN, Item.Kind.TABLE]
+	if match_type == "tlc":
+		kinds = [Item.Kind.CHAIR, Item.Kind.CHAIR, Item.Kind.TABLE, Item.Kind.TABLE, Item.Kind.LADDER]
 	if match_type == "cash":
 		kinds.erase(Item.Kind.LADDER)  # The Cash Grab looks after its own ladder.
 	for it in items:
@@ -1114,8 +1127,10 @@ func _on_stock_lost(w: Wrestler) -> void:
 ## Someone's out of stocks (pinned or made to tap one time too many, or
 ## thrown out of Over the Top). If only one team is left, they win.
 func _check_winner() -> void:
-	if _game_over or not _rumble_queue.is_empty() or story:
+	if _game_over or story:
 		return  # (The story decides for itself when the fight's over.)
+	if not _rumble_queue.is_empty() and not (match_type == "gauntlet" and wrestlers[0].state == Wrestler.State.OUT):
+		return  # More to come (unless the Gauntlet's runner is beaten).
 	var teams := {}
 	var last: Wrestler = null
 	for w in wrestlers:
