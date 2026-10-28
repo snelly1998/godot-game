@@ -40,6 +40,7 @@ signal struck(contact: Vector2, power: float, dir: int, blocked: bool)
 signal move_landed(move_name: String, damage: float)  ## We hit someone with this (the match rating counts them).
 signal high_flying(bonus: float)  ## Landed a dive from way up high (main.gd cheers).
 signal table_broken  ## Went through a table.
+signal laid_on_table  ## Whipped into a table: lying on top of it, waiting for the leg drop.
 signal prop_broken(block: StageBlock)  ## Went through an announce table (or a crate backstage).
 signal wall_crash(hard: bool)  ## Knocked into the barricade (or a wall, or the cage). `hard`: a really big one.
 signal escaped_cage          ## Steel Cage: over the top (or out the door) and down on the floor. Match over.
@@ -354,6 +355,7 @@ const WHIP_WALL_DAMAGE := 10.0        ## Irish whipped into a wall (backstage) o
 const DEPTH_BLAST := 950.0            ## Somehow further than this in depth (past the walls)? Back you come.
 const TABLE_REACH := 70.0             ## Slammed (or whipped) this close to an announce table: through it.
 const PROP_DAMAGE := 12.0             ## Extra damage for going through an announce table or crate...
+const TABLE_LAID_TIME := 1.5          ## Extra time lying on a table after being whipped onto it.
 const PROP_DOWN_TIME := 0.8           ## ...and extra time lying in the wreckage.
 # Steel Cage
 const CAGE_CLIMB_SPEED := 110.0       ## Slower than a ladder.
@@ -463,6 +465,8 @@ var shed_over: float = 0.0              ## Seconds spent hauling ourselves onto 
 var _shed_inside: bool = true           ## In the shed (or on its roof), not outside it.
 var _through_roof: bool = false         ## Falling through a hole we just made in the roof.
 var _slammed_down: bool = false         ## In the middle of being slammed (only slams break the roof).
+var _laid_on: Node2D = null             ## Whipped onto a table (an announce table, or a table item): lying on it, waiting for the leg drop.
+var _no_table_break: bool = false       ## Going down on a table without breaking it (see _lay_on_table()).
 var _escaping: bool = false             ## Over the cage (or out the door), dropping to the floor.
 var _rope_push_time: float = 0.0        ## How long we've been walking into the ropes (long enough = roll under).
 var _rope_pushed: bool = false          ## Pushed into the ropes this frame.
@@ -630,6 +634,9 @@ func _physics_process(delta: float) -> void:
 		State.THROWING: _state_throwing(delta)
 		State.GRABBED: _state_grabbed()
 		State.CLIMBING: _state_climbing()
+
+	if _laid_on and state != State.KNOCKDOWN:
+		_laid_on = null  # Got up (or got grabbed) off the table.
 
 	# The holder moves us around while we're grabbed, so skip physics then.
 	if state != State.GRABBED:
@@ -2644,6 +2651,12 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 	briefcase_pull = 0.0  # Knocked off: start pulling again from scratch.
 	_clear_buttons()  # Don't fire something you pressed before you got hit.
 
+	# Laid out on a table: a leg drop, an elbow drop or a dive puts us through it.
+	if _laid_on and is_lying() and attacker != self \
+			and (attacker.current_move in ["elbow_drop", "leg_drop"] or not attacker.is_on_floor()):
+		_through_laid_table()
+		return true
+
 	# The core Smash formula: more percent = more knockback.
 	var knockback: float = (float(move["base_knockback"])
 			+ toll() * float(move["knockback_growth"])) / weight
@@ -2741,6 +2754,65 @@ func _table_beside() -> StageBlock:
 	return null
 
 
+## A standing table (the item) we've just run into, whipped.
+func _table_item_ahead() -> Item:
+	for node in get_tree().get_nodes_in_group("items"):
+		var t := node as Item
+		if t.kind == Item.Kind.TABLE and t.is_standing() \
+				and absf(global_position.x - t.global_position.x) < t.size().x / 2.0 \
+				and absf(depth - t.depth) < 50.0 and absf(global_position.y - t.global_position.y) < 40.0:
+			return t
+	return null
+
+
+## Whipped into a table (an announce table, or a table item): up onto it
+## and laid out on top, face up, for someone to leg drop through it.
+func _lay_on_table(table: Node2D) -> void:
+	var into := facing
+	_whipped = false
+	if table is StageBlock:
+		_onto_table(table)
+	else:
+		global_position = Vector2(table.global_position.x, (table as Item).top_y())
+		depth = (table as Item).depth
+		velocity = Vector2.ZERO
+	percent += WHIP_WALL_DAMAGE
+	percent_changed.emit(percent)
+	got_hit.emit(WHIP_WALL_DAMAGE)
+	wall_crash.emit(false)
+	facing = -into
+	_no_table_break = true
+	_knock_down(true, Vector2.ZERO)
+	_no_table_break = false
+	_down_left += TABLE_LAID_TIME
+	_laid_on = table
+	laid_on_table.emit()
+
+
+## Laid out on a table and dropped on: through it, into the wreckage.
+func _through_laid_table() -> void:
+	var table := _laid_on
+	_laid_on = null
+	var extra := PROP_DAMAGE
+	if table is StageBlock:
+		(table as StageBlock).break_apart()
+	else:
+		(table as Item).smash()
+		extra = Item.TABLE_DAMAGE
+	percent += extra
+	percent_changed.emit(percent)
+	got_hit.emit(extra)
+	_flash_left = 0.12
+	_hitlag_left = HITLAG * 2.0
+	_knock_down(true, Vector2.ZERO)
+	_down_left += PROP_DOWN_TIME
+	velocity.y = 0.0  # Down through it to the floor.
+	if table is StageBlock:
+		prop_broken.emit(table)
+	else:
+		table_broken.emit()
+
+
 ## Up onto the top of `block`, so landing on it puts us through it.
 func _onto_table(block: StageBlock) -> void:
 	var inset := 20.0
@@ -2777,7 +2849,7 @@ func _knock_down(face_up: bool, bounce: Vector2) -> void:
 	cage_wall = Vector2.ZERO
 	shed_wall = Vector2.ZERO
 	# Landed on a table? Straight through it.
-	for node in get_tree().get_nodes_in_group("items"):
+	for node in get_tree().get_nodes_in_group("items") if not _no_table_break else []:
 		var table := node as Item
 		if table.is_under(self):
 			table.smash()
@@ -2790,7 +2862,7 @@ func _knock_down(face_up: bool, bounce: Vector2) -> void:
 			break
 	# Or an announce table (a crate, backstage): it gives way and we drop
 	# through the wreckage to the floor.
-	for block in _props():
+	for block in _props() if not _no_table_break else []:
 		if block.breakable and block.covers(global_position.x, depth) \
 				and absf(global_position.y - block.global_position.y) < 30.0:
 			if block.kind == "roof" and (toll() < ROOF_BREAK_PERCENT or not _slammed_down):
@@ -2811,6 +2883,17 @@ func _knock_down(face_up: bool, bounce: Vector2) -> void:
 
 
 func _state_knockdown(delta: float) -> void:
+	var table := _laid_on as Item
+	if table:
+		if is_instance_valid(table) and table.is_standing():
+			# Lying across a table: it holds us up (it isn't solid like the ring).
+			global_position = Vector2(table.global_position.x, table.top_y())
+			depth = table.depth
+			velocity = Vector2.ZERO
+			depth_velocity = 0.0
+			_down_on_mat = true
+		else:
+			_laid_on = null
 	var drag := ground_accel if is_on_floor() else 200.0
 	velocity.x = move_toward(velocity.x, 0.0, drag * delta)
 	_bounce_time += delta
@@ -3106,6 +3189,11 @@ func _move_in_depth(delta: float) -> void:
 
 ## The barricades (or walls) left and right. Called right after moving.
 func _check_side_walls(before_slide: Vector2) -> void:
+	if state == State.RUNNING and _whipped:
+		var t := _table_item_ahead()
+		if t:
+			_lay_on_table(t)  # Whipped into a table: laid out on it.
+			return
 	if state == State.RUNNING and _whipped and is_on_wall():
 		_whipped_into_wall()  # Into a crate or a road case.
 		return
@@ -3131,7 +3219,8 @@ func _whipped_into_wall() -> void:
 	_whipped = false
 	var table := _table_beside()
 	if table:
-		_onto_table(table)  # Whipped into the announce table: up and over, and through it.
+		_lay_on_table(table)  # Whipped into the announce table: laid out on top of it.
+		return
 	percent += WHIP_WALL_DAMAGE
 	percent_changed.emit(percent)
 	got_hit.emit(WHIP_WALL_DAMAGE)
