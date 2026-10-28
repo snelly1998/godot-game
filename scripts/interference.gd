@@ -226,4 +226,4 @@ class Leaving extends CpuBrain:
 				_walk_to(me, Vector2(exit_x, me.depth))
 			_:
 				if randf() < float(_cfg["mash"]):
-					_tap(["attack", "jump", "grab"].pick_random())
+					_tap(["attack", "jump", "grab"].pick_random(), 2)

@@ -443,6 +443,10 @@ const HIGH_DROP_START := 150.0
 const HIGH_DROP_FULL := 150.0         ## Fall this much more for the full height bonus.
 const LADDER_DIVE_BONUS := 0.5        ## Extra for diving off a ladder at all.
 const HIGH_DROP_MAX_BONUS := 1.5
+## Tap jump for a short hop, hold it for the full jump (like Smash). Let go
+## of jump this soon after leaving the ground and the jump is cut short...
+const SHORT_HOP_WINDOW := 0.12
+const SHORT_HOP_SCALE := 0.65         ## ...to this much of the jump speed (about 40% as high).
 const TAG_RANGE := 70.0               ## How close to your corner's ropes to tag your partner.
 const APRON_RECOVERY := 2.0           ## % healed per second, resting on the apron.
 const BRIEFCASE_REACH := 60.0         ## Ladder top this close (sideways) to the briefcase to reach it.
@@ -534,6 +538,7 @@ var _hit_ladder: bool = false         ## This move already hit a ladder.
 var _ladder_dive: bool = false        ## Jumped off a ladder and haven't landed yet.
 
 var _jumps_left: int = 2
+var _hop_check: float = 0.0           ## Ground jump: time left to let go of jump for a short hop.
 var _fast_falling: bool = false
 var _rising_knee_used: bool = false
 var _taunt_time: float = 0.0           ## How long we've been taunting.
@@ -679,6 +684,7 @@ func _physics_process(delta: float) -> void:
 
 	if state != State.GRABBED and state != State.CLIMBING:
 		_apply_gravity(delta)
+	_check_short_hop(delta)
 
 	var previous_x := global_position.x
 	var previous_depth := depth
@@ -823,7 +829,10 @@ func _state_normal(delta: float) -> void:
 			ring.shake_ropes()
 	elif _just_pressed("jump") and _jumps_left > 0:
 		_tumbling = false
-		velocity.y = jump_velocity if is_on_floor() else double_jump_velocity
+		if is_on_floor():
+			_start_ground_jump()
+		else:
+			velocity.y = double_jump_velocity
 		_jumps_left -= 1
 		_fast_falling = false
 
@@ -1532,7 +1541,7 @@ func _state_running(delta: float) -> void:
 	if _just_pressed(back):
 		state = State.NORMAL  # Hit the brakes.
 	elif _just_pressed("jump"):
-		velocity.y = jump_velocity  # Keeps the running speed: a flying leap.
+		_start_ground_jump()  # Keeps the running speed: a flying leap (or a hop).
 		_jumps_left -= 1
 		state = State.NORMAL
 	elif _just_pressed("heavy"):
@@ -3468,6 +3477,26 @@ func get_knocked_loose(holder_facing: int) -> void:
 
 
 # ------------------------------------------------------------ helpers
+
+## A jump off the ground: full height, unless jump is let go of straight
+## away (see _check_short_hop()).
+func _start_ground_jump() -> void:
+	velocity.y = jump_velocity
+	_hop_check = SHORT_HOP_WINDOW
+
+
+## Just jumped and already let go of jump: a short hop. Air attacks out of
+## it still count (it's the jump that's cut, whatever we do next).
+func _check_short_hop(delta: float) -> void:
+	if _hop_check <= 0.0:
+		return
+	_hop_check -= delta
+	if state != State.NORMAL and not (state == State.ATTACK and current_move != "rising_knee"):
+		_hop_check = 0.0  # Got hit, grabbed, kneed upward... it isn't the jump moving us now.
+	elif not _pressed("jump"):
+		_hop_check = 0.0
+		velocity.y = maxf(velocity.y, jump_velocity * SHORT_HOP_SCALE)
+
 
 func _apply_gravity(delta: float) -> void:
 	if is_on_floor():

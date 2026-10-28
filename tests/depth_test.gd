@@ -86,7 +86,8 @@ func _run() -> void:
 	check(p1.depth < -ring.depth / 2.0 and absf(p1.global_position.y - 620.0) < 3.0,
 			"the ring apron blocks you on the floor (depth %.0f)" % p1.depth)
 	# ...so jump up onto it, and over the ropes.
-	Input.action_press("p1_down"); await tap("p1_jump"); await wait(12); await tap("p1_jump"); await wait(45)
+	Input.action_press("p1_down"); Input.action_press("p1_jump"); await wait(13); Input.action_release("p1_jump"); await wait(1)
+	await tap("p1_jump"); await wait(45)
 	Input.action_release("p1_down"); await wait(30)
 	check(absf(p1.global_position.y - 470.0) < 3.0 and ring.inside_ropes(p1.global_position.x, p1.depth),
 			"jump back in over the back ropes (depth %.0f, y %.0f)" % [p1.depth, p1.global_position.y])

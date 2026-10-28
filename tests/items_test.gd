@@ -176,7 +176,7 @@ func _run() -> void:
 	check(p2.state == Wrestler.State.CLIMBING and p2.global_position.y < 300, "P2 is up the ladder (y %.0f)" % p2.global_position.y)
 	p1.global_position.x = 530
 	await wait(2)
-	await tap("p1_jump"); await wait(8)
+	Input.action_press("p1_jump"); await wait(10); Input.action_release("p1_jump")  # (Held: a full jump.)
 	await tap("p1_heavy")
 	n = 0
 	while ladder.mode == Item.Mode.RESTING and n < 40: await wait(1); n += 1

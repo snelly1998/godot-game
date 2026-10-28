@@ -24,6 +24,8 @@ const TABLE_SEEK := 320.0  ## Grab someone this close to a table and we take the
 const WEAPON_SEEK := 420.0 ## Go and fetch a weapon lying this close.
 const TAUNT_CHANCE := 0.012 ## Each frame a CPU could taunt over a downed foe.
 const PARRY_LEAD := 0.04    ## Tap shield this long before their strike comes out.
+const FULL_JUMP_FRAMES := 10 ## Hold jump this long for a full jump (past Wrestler.SHORT_HOP_WINDOW).
+const SHORT_HOP_CHANCE := 0.1 ## Now and then, short hop and swing in the air instead of a ground move.
 
 var difficulty: String
 var match_type: String = "standard"  ## Set by main.gd: "tag", "rumble" and "cash" change the plan (Tables, Ladders & Chairs plays like "cash").
@@ -103,11 +105,11 @@ func think(me: Wrestler, _delta: float) -> void:
 		Wrestler.State.SUBMITTED when me.rope_breaks and me.ring:
 			_crawl_to_ropes(me)
 			if randf() < float(_cfg["mash"]):
-				_tap(["attack", "jump", "grab"].pick_random())
+				_tap(["attack", "jump", "grab"].pick_random(), 2)
 		Wrestler.State.GRABBED, Wrestler.State.KNOCKDOWN, Wrestler.State.PINNED, Wrestler.State.SUBMITTED, \
 				Wrestler.State.GROUND_HELD:
 			if randf() < float(_cfg["mash"]):  # Mash to escape / get up.
-				_tap(["attack", "jump", "grab"].pick_random())
+				_tap(["attack", "jump", "grab"].pick_random(), 2)
 		Wrestler.State.HOLDING:
 			if me.finisher_ready():
 				_tap("finisher")
@@ -356,6 +358,9 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	elif foe.global_position.y < me.global_position.y - 60.0:
 		_hold("up", 3)
 		_tap(["heavy", "attack"].pick_random())  # Uppercut or headbutt someone above us.
+	elif randf() < SHORT_HOP_CHANCE and me.is_on_floor() and foe.is_on_floor() and absf(dx) < ATTACK_RANGE:
+		_tap("jump", 2)  # Short hop...
+		_plan(4, ["attack", "heavy"].pick_random(), 2)  # ...flying elbow or dropkick.
 	else:
 		var r := randf()
 		# Out on the floor near a table: grab them, to put them through it.
@@ -1057,10 +1062,14 @@ func _hold(action: String, frames: int) -> void:
 	_held[action] = maxi(int(_held.get(action, 0)), frames)
 
 
-## A tap must be released first, or it won't count as a new press.
-func _tap(action: String) -> void:
+## A tap must be released first, or it won't count as a new press. Jump is
+## held a little longer by default, so it's a full jump: tap it for a short
+## hop with _tap("jump", 2).
+func _tap(action: String, frames: int = -1) -> void:
+	if frames < 0:
+		frames = FULL_JUMP_FRAMES if action == "jump" else 2
 	if not _was_held.has(action):
-		_hold(action, 2)
+		_hold(action, frames)
 
 
 func _plan(delay: int, action: String, frames: int) -> void:

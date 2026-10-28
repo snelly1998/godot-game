@@ -42,6 +42,7 @@ const MOVE_LIST := [
 		["Climb", "Walk into a corner, or {jump} next to a ladder", "", "", "Climb the ladder or the turnbuckle, then jump off. Higher dives hit harder."],
 	]],
 	["IN THE AIR", [
+		["Short Hop", "Tap {jump} (hold it for a full jump)", "", "", "A quick little hop. Air attacks come out low and fast."],
 		["Flying Elbow", "In the air: {attack}", "air", "flying_elbow", "Elbow first, straight ahead."],
 		["Elbow Drop", "In the air: Down + {attack}", "air", "elbow_drop", "Dive down. Spikes people below and hits them while they're down."],
 		["Dropkick", "In the air: {heavy}", "air", "dropkick", "Both feet forward."],
