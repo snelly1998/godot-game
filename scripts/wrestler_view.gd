@@ -286,6 +286,7 @@ func _bar_quad(size: Vector2, color: Color, priority: int) -> MeshInstance3D:
 # --- Reversal prompt (the "Reversal Prompts" option): the button to press,
 # over the head of a player who can reverse a grab or a throw right now.
 
+const KEYPAD_SHORT := {"Subtract": "-", "Add": "+", "Multiply": "*", "Divide": "/", "Period": "."}
 var _reversal_label: Label3D
 
 
@@ -313,7 +314,10 @@ func _update_reversal_prompt() -> void:
 	var slot := clampi(wrestler.player_prefix.substr(1, 1).to_int() - 1, 0, 3)
 	var pad := not Input.get_connected_joypads().is_empty()
 	var names: String = gs.pad_names(slot, button) if pad else gs.key_names(slot, button)
-	_reversal_label.text = "%s!" % names.get_slice(" / ", 0)
+	var key := names.get_slice(" / ", 0)
+	for word in KEYPAD_SHORT:
+		key = key.replace(word, KEYPAD_SHORT[word])  # "NumSubtract" is a mouthful: "Num-".
+	_reversal_label.text = "%s!" % key
 	_reversal_label.position = Vector3(0, tag.position.y + 0.45, 0)
 
 
