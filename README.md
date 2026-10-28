@@ -388,6 +388,7 @@ or Hell in a Cell (`scripts/interference.gd`).
 | Grab | H | Numpad 3 or / | RB / R1 |
 | Shield (hold) | Shift | Numpad - | LB / L1, LT / L2 or RT / R2 |
 | Finisher (when it's ready; see below) | R | Numpad 5 or L | Y / Triangle |
+| Taunt (your own poses; see below) | T | Numpad 7 | R3 (click the right stick) |
 | Play again (or reset the bag in Training) | R / Enter | R / Enter | Pause, then Restart Match (or Reset Bag) |
 | Pause (move list, hitboxes, quit) | Esc or P | Esc or P | Start / Options or Back / Share |
 
@@ -548,6 +549,16 @@ everyone; only the animation changes (`STYLES` in `wrestler_view.gd`):
 
 Create a Wrestler's **Moves** tab has a **Fights like** row to borrow any
 wrestler's style (or Standard).
+
+### Taunts
+The **taunt** button plays to the crowd with your own poses (the ones you
+hit at the end of your entrance, sped up): Hank powers up and points, Rex struts,
+Hustle waves a hand in front of his face, Johnny plays his guitar, the
+Gravedigger sits up and draws a thumb across his throat. It takes 1.4
+seconds and you're wide open the whole time (they can hit or grab you). Finish
+it and the crowd gives you a little meter, but only once every 6 seconds.
+CPUs taunt now and then while you're down. A made-up wrestler taunts with
+the ring pose picked on the Entrance tab.
 
 ## Meter, signatures and finishers
 Each player has a **meter** under their stocks. It fills as you deal damage
@@ -902,6 +913,7 @@ godot --headless --fixed-fps 60 -s tests/story_road_test.gd
 godot --headless -s tests/creator_test.gd
 godot --headless -s tests/creator_pad_test.gd
 godot --headless --fixed-fps 60 -s tests/entrance_test.gd
+godot --headless --fixed-fps 60 -s tests/taunt_test.gd
 ```
 
 It plays through walking, double jumps, a jab, a blocked lariat, a grab

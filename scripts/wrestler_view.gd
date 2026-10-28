@@ -401,6 +401,8 @@ func _pick_frame(delta: float) -> int:
 			return MOVE_FRAMES.get(move, Frame.JAB)
 		Wrestler.State.SHIELD:
 			return Frame.BLOCK
+		Wrestler.State.TAUNT:
+			return Frame.get(wrestler.taunt_pose().to_upper(), Frame.TAUNT)
 		Wrestler.State.GRABBED:
 			return Frame.CARRIED if wrestler.is_being_thrown() else Frame.HURT
 		Wrestler.State.HITSTUN:
