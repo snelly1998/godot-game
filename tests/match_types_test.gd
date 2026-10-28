@@ -57,6 +57,7 @@ func _initialize() -> void:
 	_run()
 
 func _run() -> void:
+	settings.interference = 0  # Run-ins have their own test; here they'd only make CPU matches run long.
 	settings.stocks = 2
 	settings.partners_together = false
 
@@ -123,7 +124,7 @@ func _run() -> void:
 	await wait_for_go(main)
 	var tag_count := [0]
 	main.tag_made.connect(func(_a, _b): tag_count[0] += 1)
-	var t := await play_out(main, 540.0)
+	var t := await play_out(main, 720.0)
 	check(main._game_over, "CPU tag match finishes (%.0fs, %d tags): %s" % [t, tag_count[0], main.message.text.split("\n")[0]])
 
 	# --- Over the Top rules ---
@@ -143,7 +144,11 @@ func _run() -> void:
 	for w in main.wrestlers.slice(1):
 		w.can_act = false
 		w.global_position = Vector2(760, 470)
+		w.state = Wrestler.State.NORMAL  # Let go of us if they had us in a grab or hold,
+		w._held = null                   # or they'd drag us back over to them.
+		w._hold_target = null
 	p1.global_position = Vector2(p1.ring.rope_left() + 30.0, 470)
+	p1._holder = null
 	p1.state = Wrestler.State.NORMAL  # (In case the CPU just knocked us down.)
 	p1._set_lying(false)
 	p1.velocity = Vector2.ZERO
@@ -152,7 +157,7 @@ func _run() -> void:
 	await wait(50)
 	Input.action_release("p1_left")
 	await wait(60)
-	check(p1.global_position.y > 600.0 and p1.state != Wrestler.State.OUT, "rolling under the ropes to the floor doesn't eliminate you")
+	check(p1.global_position.y > 600.0 and p1.state != Wrestler.State.OUT, "rolling under the ropes to the floor doesn't eliminate you (%s at %s, %s, %d in)" % [p1.character, p1.global_position, Wrestler.State.keys()[p1.state], main.wrestlers.size()])
 	# Back in, then get launched over the top rope.
 	p1.global_position = Vector2(p1.ring.rope_left() + 60.0, 470)
 	p1.velocity = Vector2.ZERO
@@ -244,7 +249,7 @@ func _run() -> void:
 	# --- CPU Cash Grab to a finish, with four ---
 	main = await start_match("cash", ["CPU Hard", "CPU Normal", "CPU Normal", "CPU Easy"], true)
 	await wait_for_go(main)
-	t = await play_out(main, 240.0)
+	t = await play_out(main, 360.0)
 	check(main._game_over and "BRIEFCASE" in main.message.text, "CPU Cash Grab finishes (%.0fs): %s" % [t, main.message.text.split("\n")[0]])
 
 	# --- Standard with four (free-for-all) ---

@@ -347,6 +347,25 @@ func _build_venue() -> void:
 		_build_shed_roof()
 	_add_prop("announce_table", Vector2(640.0, floor_y - 80.0), Vector2(300.0, 80.0), 445.0, 80.0, true)
 	_add_prop("announce_table", Vector2(140.0, floor_y - 80.0), Vector2(90.0, 80.0), -150.0, 220.0, true)
+	_add_ring_steps(floor_y)
+
+
+## Steel steps up to the apron in two opposite corners (front right, back
+## left), like a real ring. Three treads, each a block of its own you can
+## stand on, so you hop up them (the entrances walk up the back ones).
+const STEP_WIDTH := 80.0
+const STEP_TREAD := 30.0
+
+func _add_ring_steps(floor_y: float) -> void:
+	if _no_ring() or ring.width <= 0.0:
+		return
+	var rise := ring.thickness / 4.0
+	for corner: Vector2 in [Vector2(1, 1), Vector2(-1, -1)]:  # x side, depth side.
+		var x := ring.global_position.x + corner.x * (ring.width / 2.0 - STEP_WIDTH / 2.0 - 20.0)
+		for i in 3:
+			var h := rise * (3 - i)  # Tallest against the ring.
+			var d := ring.depth / 2.0 + STEP_TREAD * (i + 0.5)
+			_add_prop("steps", Vector2(x, floor_y - h), Vector2(STEP_WIDTH, h), corner.y * d, STEP_TREAD, false)
 
 
 ## Where wrestlers start: on the mat (backstage, on the floor).
@@ -1241,6 +1260,9 @@ func _connect_pins(w: Wrestler) -> void:
 	w.comeback.connect(func():
 		arena.cheer()
 		arena.camera.add_shake(0.4))
+	w.no_sold.connect(func():
+		arena.cheer()
+		arena.camera.add_shake(0.25))
 	w.reversal.connect(func():
 		arena.cheer()
 		arena.camera.add_shake(0.4))

@@ -52,19 +52,25 @@ func _run() -> void:
 	check(main.entrance != null, "the entrances play")
 	check(not main.get_node("HUD").visible, "the HUD is out of the way")
 	check(p2.state == Wrestler.State.OUT, "P2 waits in the back (hidden)")
-	check(p1.global_position.x < 100.0 and p1.global_position.y > 600.0, "P1 starts out by the curtain (%s)" % p1.global_position)
+	check(p1.depth < -900.0 and absf(p1.global_position.y - (620.0 - Arena.RUNWAY_HEIGHT)) < 1.0,
+			"P1 starts out in the tunnel, up on the runway (%s, %.0f)" % [p1.global_position, p1.depth])
+	check(main.arena.entrance_gate != null and main.arena.tunnel_screen != null, "there's a tunnel, and a gate in the barricade")
 	check(not main._started, "no bell yet")
 	await wait_time(4.0)
-	check(p1.global_position.x > 150.0, "P1 walks to the ring (%s)" % p1.global_position)
+	check(p1.depth > -600.0, "P1 walks down the runway and through the gate (%.0f)" % p1.depth)
 	var seen_inside := false
+	var seen_steps := false
 	var t := 0.0
 	while t < 10.0:
 		await process_frame
 		t += root.get_process_delta_time()
 		if p1.global_position.y < 480.0 and p1.global_position.x > 280.0:
 			seen_inside = true
+		if p1.global_position.y > 500.0 and p1.global_position.y < 590.0 and p1.depth < -300.0 and p1.depth > -400.0:
+			seen_steps = true
 		if p2.state != Wrestler.State.OUT:
 			break
+	check(seen_steps, "P1 walks up the ring steps")
 	check(seen_inside, "P1 climbs in")
 	check(p2.state == Wrestler.State.FINISHED, "then P2 comes out")
 	check(absf(p1.global_position.x - start1.x) < 2.0 and p1.state == Wrestler.State.NORMAL, "P1 back on their starting spot")
@@ -119,6 +125,38 @@ func _run() -> void:
 		if w.state == Wrestler.State.APRON:
 			on_apron += 1
 	check(on_apron == 2, "after them, two partners are on the apron (%d)" % on_apron)
+	main.queue_free()
+	await wait(3)
+
+	# A steel cage waits up in the rafters until they're both in.
+	settings.slots = ["Human", "CPU Normal", "Off", "Off"] as Array[String]
+	main = await _match("cage")
+	var cage: Node3D = main.arena.get_node("Cage")
+	check(main.entrance != null and cage.position.y > 5.0, "the cage is up out of the way for the entrances")
+	main.entrance.skip(true)
+	await wait_time(2.5)
+	check(main.entrance == null and absf(cage.position.y) < 0.01, "and comes down for the bell (%.2f)" % cage.position.y)
+	main.queue_free()
+	await wait(3)
+
+	# The ring steps are solid: walk into them from the floor and you stop.
+	main = await _match("standard")
+	main.entrance.skip(true)
+	await wait(10)
+	var steps: Array = main.props.filter(func(b): return b.kind == "steps")
+	check(steps.size() == 6, "two sets of ring steps, three treads each (%d)" % steps.size())
+	var walker: Wrestler = main.p1
+	var low: StageBlock = steps[2]  # Front right, the bottom tread.
+	walker.global_position = Vector2(low.global_position.x, 619.0)
+	walker.depth = low.depth_center + 80.0
+	walker.velocity = Vector2.ZERO
+	walker.depth_velocity = -200.0
+	t = 0.0
+	while t < 1.0:
+		await physics_frame
+		walker.depth_velocity = -200.0
+		t += root.get_physics_process_delta_time()
+	check(walker.depth > low.depth_center + low.depth / 2.0 - 1.0, "can't walk through the steps (%.0f)" % walker.depth)
 	main.queue_free()
 	await wait(3)
 

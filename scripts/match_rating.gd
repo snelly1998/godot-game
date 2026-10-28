@@ -109,6 +109,7 @@ func _track(w: Wrestler) -> void:
 	w.reversal.connect(func(): add(6.0, "Reversal by " + _name(w)))
 	w.rope_break.connect(func(): add(2.5))
 	w.comeback.connect(func(): add(5.0, _name(w) + " fired up"))
+	w.no_sold.connect(func(): add(4.0, _name(w) + " no-sold it"))
 	w.signature_landed.connect(func(move_name: String): add(4.0, move_name.capitalize()))
 	w.finisher_impact.connect(func(move_name: String):
 		var victim := w.finisher_target()
