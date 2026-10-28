@@ -7,7 +7,7 @@ extends RefCounted
 ## the champion. scripts/bracket.gd shows it, main.gd plays the bouts.
 
 ## Match types that need more than two wrestlers can't be a bout.
-const NOT_ONE_ON_ONE := ["tag", "rumble", "gauntlet"]
+const NOT_ONE_ON_ONE := ["tag", "rumble", "gauntlet", "triple", "fatal4", "tornado"]
 
 ## Everyone in the bracket: {character, slot (0-3 for Players 1-4, -1 for
 ## the computer's own entrants), level ("" for a human, else "easy"...)}.

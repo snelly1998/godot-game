@@ -2,7 +2,7 @@ class_name MatchRules
 extends Node
 ## The rules for the newer match types. main.gd adds one of these for any
 ## match type in TYPES, and it looks after everything that type does
-## differently (the referee's ten count, the Iron Clock's timer and score,
+## differently (the referee's ten count, the Iron Man's timer and score,
 ## the Gauntlet's next opponent...). Like MatchRating, it reads and drives
 ## main.gd from the outside, so main.gd only needs a few lines for each.
 ##
@@ -18,14 +18,23 @@ extends Node
 ##             more of them dropping in.
 ##  gauntlet - Player 1 against a line of opponents, one at a time. Their
 ##             damage carries over (they get a little back between fights).
+##  triple   - Triple Threat: three wrestlers, every one for themselves.
+##  fatal4   - Fatal 4-Way: the same with four. In both, nobody is put out:
+##             the first pin or submission, on anyone, wins the match.
+##  tornado  - Tornado Tag: two teams of two, all four in the ring at once
+##             (no tags). The first pin or submission wins it for that team.
 
-const TYPES := ["tencount", "iron", "tapout", "tlc", "gauntlet"]
+const TYPES := ["tencount", "iron", "tapout", "tlc", "gauntlet", "triple", "fatal4", "tornado"]
+const FIRST_FALL := ["triple", "fatal4", "tornado"]  ## First pin or submission wins.
 const GOALS := {
 	"tencount": "TEN COUNT: no pins, no submissions. Beat them down and keep them down for the referee's 10.",
-	"iron": "IRON CLOCK: every pin and submission is a fall. Most falls when the time runs out wins.",
+	"iron": "IRON MAN: every pin and submission is a fall. Most falls when the time runs out wins.",
 	"tapout": "TAP OUT: pins don't count. Grab them while they're down, then Heavy for a submission.",
 	"tlc": "TABLES, LADDERS & CHAIRS: climb the ladder and pull down the briefcase. Use everything in the ring.",
 	"gauntlet": "GAUNTLET: beat every opponent, one after another. Your damage carries over.",
+	"triple": "TRIPLE THREAT: everyone for themselves. Pin or submit anyone to win.",
+	"fatal4": "FATAL 4-WAY: everyone for themselves. Pin or submit anyone to win.",
+	"tornado": "TORNADO TAG: all four in at once, no tags. Pin or submit either of them to win.",
 }
 
 const COUNT_TIME := 0.8            ## Ten Count: seconds per number of the referee's count.
@@ -37,7 +46,7 @@ var main: Node
 var match_type: String = ""
 var _label: Label                  ## The line under the HUD: the clock and score, or who's next.
 var _counts := {}                  ## Ten Count: Wrestler -> seconds the referee's been counting.
-var _falls := {}                   ## Iron Clock: team -> falls.
+var _falls := {}                   ## Iron Man: team -> falls.
 var _time_left: float = 0.0
 var _sudden_death: bool = false
 var _next_in: float = -1.0         ## Gauntlet: seconds until the next opponent (-1: nobody's waiting).
@@ -75,6 +84,12 @@ func setup(match_main: Node) -> void:
 				w.submissions_only = true
 		"tlc":
 			_set_up_tlc()
+		"triple", "fatal4", "tornado":
+			for w in main.wrestlers:
+				(main._panels[main.wrestlers.find(w)]["stocks"] as Label).hide()
+				w.pin_won.connect(_on_first_fall.bind(w, "PINFALL"))
+				w.submission_won.connect(_on_first_fall.bind(w, "SUBMISSION"))
+				w.hold_broken_up.connect(_on_broken_up.bind(w))
 	_update_label()
 
 
@@ -143,7 +158,7 @@ func count_of(w: Wrestler) -> int:
 	return int(_counts.get(w, 0.0) / COUNT_TIME)
 
 
-# --- Iron Clock ---
+# --- Iron Man ---
 
 func _update_clock(delta: float) -> void:
 	if _sudden_death:
@@ -197,6 +212,26 @@ func _end_iron(team: int) -> void:
 			for other: Wrestler in main.wrestlers:
 				other.can_act = false
 			return
+
+
+# --- Triple Threat, Fatal 4-Way and Tornado Tag ---
+
+## Someone got the fall: that's the match, whoever it was on.
+func _on_first_fall(w: Wrestler, how: String) -> void:
+	if main._game_over:
+		return
+	main._last_fall = how
+	main._end_match(w, how)
+	for other: Wrestler in main.wrestlers:
+		other.can_act = false
+
+
+## Someone stopped `w`'s pin (or hold) on a third wrestler.
+func _on_broken_up(by: Wrestler, _w: Wrestler) -> void:
+	if main._game_over or not main.wrestlers.has(by):
+		return
+	main.arena.cheer()
+	main._show_message("%s BREAKS IT UP!" % main._display_name(by), 1.0)
 
 
 # --- Tables, Ladders & Chairs ---

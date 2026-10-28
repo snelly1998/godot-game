@@ -27,7 +27,8 @@ controller (stick/d-pad to move, **A** to pick, **B** to go back).
   current combo (hits in a row before the bag recovers), the damage it did and
   your best combo. Press **R** / **Start** to reset the bag to 0%.
 - **Vs:** set each player slot to **Human**, **CPU Easy**, **CPU Normal** or
-  **CPU Hard**, pick the number of stocks (1 to 5) and press **FIGHT!**. Two
+  **CPU Hard** and press **FIGHT!**. Every match is one fall: get pinned or
+  tap out and you're done (for more than one fall, play an **Iron Man**). Two
   CPUs can fight each other too.
   - Easy CPUs think slowly, make lots of mistakes, barely shield or mash, and
     often back off between attacks instead of swinging again.
@@ -164,7 +165,7 @@ A one-on-one, single-elimination bracket. On the Tournament screen pick:
   different one each round.
 - **Player 1 to 4:** **Human**, a CPU, or **Off** (Player 1 is always in).
 - **Other entrants:** how good the computer's wrestlers that fill up the bracket are.
-- **Stocks** and **Pads** work like the Vs screen.
+- **Pads** works like the Vs screen.
 
 Press **START!**, pick your wrestlers, and the bracket comes up. The players
 are spread out over it, so two of them can't meet before the final (with
@@ -300,8 +301,8 @@ On the Vs screen, **Match** picks the kind of match. Players 3 and 4 can be
 Top they're **Off** or **Human**: a human Player 3 or 4 comes out as entrant
 #3 or #4, and the rest are the "Other entrants" CPUs.
 
-- **Standard:** 2 to 4 wrestlers, every one for themselves. Last one with
-  stocks left wins. A pin or a submission takes a stock.
+- **Standard:** 2 to 4 wrestlers, every one for themselves. A pin or a
+  submission puts you out, and the last one left wins.
 - **Tag Team:** 2 on 2 (**Teams** picks P1 & P3 vs P2 & P4, or P1 & P2 vs
   P3 & P4). One wrestler from each team fights in the ring while their partner
   waits on the apron in the team's corner (red on the left, blue on the right),
@@ -364,7 +365,7 @@ Top they're **Off** or **Human**: a human Player 3 or 4 comes out as entrant
   referee counts; if they're still down at **10** they lose a stock. Getting
   up stops the count. Fresh wrestlers bounce right back, but past about 75%
   they stay down a lot longer, and mashing helps less.
-- **Iron Clock:** a time limit (3, 5 or 10 minutes on the Vs screen). Nobody
+- **Iron Man:** a time limit (3, 5, 10, 15 or 20 minutes on the Vs screen). Nobody
   runs out of stocks: every pin or submission is a **fall**, and the clock
   and score sit under the HUD. Most falls when time runs out wins; if it's
   level, it's sudden death and the next fall wins.
@@ -376,6 +377,15 @@ Top they're **Off** or **Human**: a human Player 3 or 4 comes out as entrant
 - **Gauntlet:** Player 1 against a line of opponents (3, 5 or 7, the rest
   are CPUs), one at a time, with one stock. Your damage carries over, though
   you shake off 30% between fights. Beat them all to win.
+- **Triple Threat:** three wrestlers, every one for themselves (Player 3 is
+  a Normal CPU if you leave them Off). The **first** pin or submission, on
+  anyone, wins the match, so if two of them are pinning each other, run over
+  and hit the one on top to **break it up**. CPUs do it too.
+- **Fatal 4-Way:** the same with four.
+- **Tornado Tag:** two teams of two like a Tag Team match (**Teams** picks
+  who's with who), but all four are in the ring at once and there are no
+  tags. The first pin or submission wins it for that team, and your partner
+  can run in and break up a pin on you.
 
 ## Character select
 After Training or **FIGHT!** comes the character select screen. Each human
@@ -524,9 +534,9 @@ or Hell in a Cell (`scripts/interference.gd`).
   slams you into the barricade (or the wall backstage) and hurts, then you
   bounce off. Nothing knocks you out.
 - The only way to lose a **stock** is a **pinfall** (a 3-count) or a
-  **submission** (they tap). Matches are one stock by default (one fall, like a
-  real match); the Vs screen can set up to 5.
-- Last wrestler with stocks left wins. Press **R** (or Enter / Start) to play again.
+  **submission** (they tap). Every match is one fall, like a real match (the
+  Iron Man is the one with more).
+- Last wrestler left wins. Press **R** (or Enter / Start) to play again.
 
 ## Controls
 | Action | Player 1 | Player 2 | Controller (Xbox / PlayStation) |
@@ -989,7 +999,7 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `tools/gen_weapons.py` | Draws the backstage weapon sprites (pipe, kendo stick, trash can, extinguisher). |
 | `scripts/audio.gd` | All the sound: effects, crowd, announcer, music and volume buses. It's an autoload called `Audio`. Menu buttons click on their own. |
 | `scripts/match_rating.gd` | The star rating: listens to the wrestlers' signals, draws the stars in the corner and the final card. `main.gd` adds one. |
-| `scripts/match_rules.gd` | The rules for Ten Count (the referee's count), Iron Clock (the clock and the falls), Tap Out, Tables Ladders & Chairs (setting up the ring) and the Gauntlet (bringing out the next opponent). `main.gd` adds one for those match types. |
+| `scripts/match_rules.gd` | The rules for Ten Count (the referee's count), Iron Man (the clock and the falls), Tap Out, Tables Ladders & Chairs (setting up the ring), the Gauntlet (bringing out the next opponent) and the Triple Threat / Fatal 4-Way / Tornado Tag (first fall wins, break-ups). `main.gd` adds one for those match types. |
 | `scripts/match_audio.gd` | Listens to a match (wrestler signals, plus watching their states) and decides what to play and how excited the crowd is. `main.gd` adds one. |
 | `audio/` + `tools/audio/` | The sound files, and the Python scripts that generated them. |
 | `tests/sim_test.gd` | An automated test that plays a few moves and checks the results (see below). |
@@ -1010,7 +1020,8 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `tests/shed_showcase.gd` | Records a clip of Hell in a Cell. |
 | `tests/match_types_test.gd` | Tests Tag Team, Over the Top, Cash Grab and 4-way matches, and has CPUs play each to a finish. Run it with `--fixed-fps 60` so the CPU matches go fast. |
 | `tests/interference_test.gd` / `tests/interference_showcase.gd` | Tests faces and heels and run-ins (the menu setting, who runs in and who they help, no pinning them, leaving, a CPU match with one), and records a clip of one. Run it with `--fixed-fps 60`. |
-| `tests/new_match_types_test.gd` | Tests Ten Count, Iron Clock, Tap Out, Tables Ladders & Chairs and the Gauntlet, plus a CPU match of each to a finish. Run it with `--fixed-fps 60`. |
+| `tests/multi_man_test.gd` | Tests the Triple Threat, Fatal 4-Way and Tornado Tag: the menu filling their slots, first pin wins, breaking up a pin (by hand and by a CPU), and CPU matches of both to a finish. Run it with `--fixed-fps 60`. |
+| `tests/new_match_types_test.gd` | Tests Ten Count, Iron Man, Tap Out, Tables Ladders & Chairs and the Gauntlet, plus a CPU match of each to a finish. Run it with `--fixed-fps 60`. |
 | `tests/match_types_showcase.gd` | Records a clip of the three match types. |
 | `tests/demo_match.gd` | A scripted demo match. Record a video of it with `godot --write-movie demo.avi --fixed-fps 60 -s tests/demo_match.gd`. |
 
@@ -1077,6 +1088,7 @@ godot --headless -s tests/depth_test.gd
 godot --headless -s tests/finisher_test.gd
 godot --headless --fixed-fps 60 -s tests/match_types_test.gd
 godot --headless --fixed-fps 60 -s tests/new_match_types_test.gd
+godot --headless --fixed-fps 60 -s tests/multi_man_test.gd
 godot --headless --fixed-fps 60 -s tests/arena_test.gd
 godot --headless --fixed-fps 60 -s tests/story_test.gd
 godot --headless --fixed-fps 60 -s tests/rating_test.gd

@@ -44,6 +44,8 @@ var _table: Node2D = null         ## Holding someone: the table we're taking the
 var _was_holding: bool = false
 var _fetch: Item = null           ## The weapon we're walking over to pick up.
 var _fetch_think: int = 0         ## Frames until we next think about fetching one.
+var _break_up: Wrestler = null    ## Triple Threat / Fatal 4-Way: the one covering someone else, who we're stopping...
+var _break_up_seen: Wrestler = null  ## ...and the last cover we decided about (once each).
 
 
 func _init(level: String = "normal") -> void:
@@ -174,6 +176,8 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 		return
 
 	if match_type == "shed" and _shed_plan(me, foe):
+		return
+	if me.break_ups and _break_up_plan(me):
 		return
 
 	# 2. Down on the ringside floor while they're in the ring: climb back in.
@@ -512,6 +516,44 @@ func _weapon_near(me: Wrestler) -> Item:
 
 
 ## Walk toward their depth (up is away from the camera, down toward it).
+## Triple Threat / Fatal 4-Way / Tornado Tag: someone else is pinning (or
+## holding) a third wrestler (our partner, in a Tornado Tag), and that pin
+## wins them the match. Run over and stomp them
+## off it. (Easy CPUs don't always notice.)
+const BREAK_UP_CHANCE := {"easy": 0.4, "normal": 0.8, "hard": 1.0}
+
+func _break_up_plan(me: Wrestler) -> bool:
+	var pinner: Wrestler = null
+	for w in me.foes():
+		if w.state in [Wrestler.State.PINNING, Wrestler.State.SUBMITTING, Wrestler.State.GROUND_HOLD] \
+				and w._hold_target != me:
+			pinner = w
+			break
+	if pinner == null:
+		_break_up = null
+		_break_up_seen = null
+		return false
+	if pinner != _break_up_seen:
+		_break_up_seen = pinner
+		_break_up = pinner if randf() < float(BREAK_UP_CHANCE.get(difficulty, 0.8)) else null
+	if _break_up == null:
+		return false
+	var dx := pinner.global_position.x - me.global_position.x
+	var dz := pinner.depth - me.depth
+	if not me.is_on_floor():
+		return true
+	_line_up(dz)
+	if absf(dx) > 45.0 or absf(dz) > LINE_UP:
+		_hold("right" if dx > 0.0 else "left", 2)
+		return true
+	if signf(dx) != me.facing and absf(dx) > 8.0:
+		_hold("right" if dx > 0.0 else "left", 2)
+		return true
+	_hold("down", 3)
+	_tap("heavy")  # Stomp them off it.
+	return true
+
+
 func _line_up(dz: float) -> void:
 	if absf(dz) > 6.0:
 		_hold("down" if dz > 0.0 else "up", 2)

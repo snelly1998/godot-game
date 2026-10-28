@@ -53,12 +53,13 @@ static var _vs_loaded := false
 static var _held: Dictionary = {}   ## Belt -> ImageTexture, drawn once.
 
 
-## Which match types can be for a belt in Vs: the tag belts in a tag match,
-## the singles belts in the rest (but not the ones with no single winner).
+## Which match types can be for a belt in Vs: the tag belts in a tag match
+## (or a Tornado Tag), the singles belts in the rest (but not the ones with no
+## single winner).
 static func allowed(belt: String, match_type: String) -> bool:
 	if match_type in ["rumble", "gauntlet"]:
 		return false
-	return (belt == "tag") == (match_type == "tag")
+	return (belt == "tag") == (match_type in ["tag", "tornado"])
 
 
 ## The belts on offer for a Vs `match_type`, "" (no title) first.

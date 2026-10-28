@@ -51,8 +51,7 @@ func _run() -> void:
 	check(settings.slots[1] == "CPU Easy", "menu cycles Player 2 to CPU Easy")
 	menu._cycle_slot(1); menu._cycle_slot(1)
 	check(settings.slots[1] == "CPU Hard", "...then CPU Hard (%s)" % settings.slots[1])
-	menu._cycle_stocks()
-	check(settings.stocks == 2, "stocks button cycles (%d)" % settings.stocks)
+	check(not menu.has_method("_cycle_stocks"), "no Stocks setting on the menu (one fall, or Iron Man)")
 
 	# CPU vs CPU on Hard
 	settings.mode = settings.Mode.VS
