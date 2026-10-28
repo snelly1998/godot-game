@@ -597,11 +597,9 @@ breaks, that wrestler is dizzy for 2 seconds. So the rock-paper-scissors is:
 strikes beat grabs (they're faster), shields beat strikes, grabs beat shields.
 
 ## Sound
-The ring sounds and the crowd are real recordings. The bumps and the ring
-bell were recorded in a real wrestling ring (freesound.org); chops, punches,
-ropes, steel and wood crashes and a cheering arena crowd come from other free
-recordings. `audio/CREDITS.txt` credits every source. The music, the menu blips and the announcer are made by the
-scripts in `tools/audio/`.
+The bumps and the ring bell are real recordings made in a wrestling ring
+(credited in `audio/CREDITS.txt`). Everything else was made for this game by
+the scripts in `tools/audio/`.
 
 - **Hits and moves:** every strike whooshes when you swing and lands with a
   light, medium or heavy smack (picked by its damage). Slams boom off the
@@ -627,9 +625,9 @@ To change a sound, edit its function in `tools/audio/` and run the script
 (needs Python with numpy, scipy and soundfile, plus ffmpeg):
 
 ```
-python3 tools/audio/sfx.py         # synthesized effects -> audio/sfx/*.wav
-python3 tools/audio/ring_audio.py  # real recordings over the top: ring sounds and the crowd
-                                   # (downloads them the first time; needs: pip install py7zr)
+python3 tools/audio/sfx.py     # effects   -> audio/sfx/*.wav
+python3 tools/audio/ring_recordings.py  # then the real bumps and bell over them (see the top of the file)
+python3 tools/audio/crowd.py   # the crowd -> audio/crowd/*.ogg
 python3 tools/audio/music.py   # themes    -> audio/music/*.ogg
 python3 tools/audio/voice.py   # announcer -> audio/voice/*.ogg (see the top of the file)
 ```

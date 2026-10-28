@@ -1,56 +1,22 @@
 Sound credits
 =============
 
-audio/sfx/ and audio/crowd/ are built from real recordings by
-tools/audio/ring_audio.py (it shows which recordings make up each sound;
-most are re-pitched, layered and given some arena reverb). The list of
-sources and their numbers is in tools/audio/recordings.py.
+Recorded in a real wrestling ring (freesound.org), cut straight from the
+recordings by tools/audio/ring_recordings.py:
 
-Recorded in a real wrestling ring (freesound.org):
-
-  Bumps, slams, landings and the bodies in the KO, table and ladder sounds:
+  slam, slam_small and land (the bumps):
     "thud impact wrestling ring heavy wrestler fall on mat +breath exhale"
-    by kyles, CC0
+    by kyles, CC0 (public domain)
     https://freesound.org/people/kyles/sounds/454221/
 
-  The ring bell (match start and end):
+  bell_start and bell_end (the ring bell):
     "Ring the Bell! Wrestling.wav" by Demon1696, CC-BY 3.0
     https://freesound.org/s/531061/
     (https://creativecommons.org/licenses/by/3.0/)
 
-Public domain (CC0, no credit needed, but thank you):
+Everything else is made by this game's own scripts:
 
-  BigSoundBank, by Joseph Sardin          https://bigsoundbank.com
-    gong, punches, slaps (the chops), a stretched
-    steel spring (the ring frame and turnbuckles), ropes, falling steel bars
-    and a slamming metal gate (ladders, chairs), whooshes, footsteps on wood,
-    a trampoline (bouncing off the ring), a door slam (the boom of the boards)
-
-  OpenGameArt.org
-    Wet towel hitting the floor / the body, by qubodup
-      https://opengameart.org/content/12-wet-towel-hittingfallingpunching-floor-sounds
-      https://opengameart.org/content/40-wet-towel-clubpoundhitattack-sounds
-    37 hits/punches and 35 wooden cracks/hits/destructions, by Independent.nu
-      (posted by qubodup)
-      https://opengameart.org/content/37-hitspunches
-      https://opengameart.org/content/35-wooden-crackshitsdestructions
-    75 CC0 breaking / falling / hit sfx, by rubberduck
-      https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx
-    27 Metal Audio Samples, by Black Lodge Games
-      https://opengameart.org/content/27-metal-audio-samples-sfx
-    OoOoOoOoOoOoOo, by AuraVoice (the crowd's "ooh" and gasp)
-      https://opengameart.org/content/oooooooooooooo
-
-Credit required (CC-BY 4.0, https://creativecommons.org/licenses/by/4.0/):
-
-  Crowd cheering, ambience and rhythmic cheering:
-    "Free Crowd Cheering Sounds" by Gregor Quendel (www.gregorquendel.com)
-    https://opengameart.org/content/free-crowd-cheering-sounds
-    Cut, looped and mixed for the arena crowd.
-
-Still made by this game's own scripts:
-
-  audio/sfx/ menu blips, tick, respawn, shield break (tools/audio/sfx.py),
-             gunshot (tools/audio/story_sfx.py)
-  audio/music/  synthesized (tools/audio/music.py), original.
-  audio/voice/  Kokoro text-to-speech (Apache 2.0), voice am_michael (tools/audio/voice.py).
+  audio/sfx/    the other effects, synthesized (tools/audio/sfx.py, story_sfx.py)
+  audio/crowd/  synthesized (tools/audio/crowd.py)
+  audio/music/  synthesized (tools/audio/music.py)
+  audio/voice/  Kokoro text-to-speech (Apache 2.0), voice am_michael (tools/audio/voice.py)
