@@ -6,13 +6,24 @@ tools/audio/ring_audio.py (it shows which recordings make up each sound;
 most are re-pitched, layered and given some arena reverb). The list of
 sources and their numbers is in tools/audio/recordings.py.
 
+Recorded in a real wrestling ring (freesound.org):
+
+  Bumps, slams, landings and the bodies in the KO, table and ladder sounds:
+    "thud impact wrestling ring heavy wrestler fall on mat +breath exhale"
+    by kyles, CC0
+    https://freesound.org/people/kyles/sounds/454221/
+
+  The ring bell (match start and end):
+    "Ring the Bell! Wrestling" by Demon1696
+    https://freesound.org/people/Demon1696/sounds/531061/
+
 Public domain (CC0, no credit needed, but thank you):
 
   BigSoundBank, by Joseph Sardin          https://bigsoundbank.com
-    boxing bell, gong, body falls, punches, slaps (the chops), a stretched
+    gong, punches, slaps (the chops), a stretched
     steel spring (the ring frame and turnbuckles), ropes, falling steel bars
     and a slamming metal gate (ladders, chairs), whooshes, footsteps on wood,
-    a trampoline (bouncing off the ring), door slams (the boom of the boards)
+    a trampoline (bouncing off the ring), a door slam (the boom of the boards)
 
   OpenGameArt.org
     Wet towel hitting the floor / the body, by qubodup

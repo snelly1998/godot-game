@@ -597,11 +597,10 @@ breaks, that wrestler is dizzy for 2 seconds. So the rock-paper-scissors is:
 strikes beat grabs (they're faster), shields beat strikes, grabs beat shields.
 
 ## Sound
-The ring sounds and the crowd are real recordings: a boxing bell, body falls
-on wooden boards, chops and punches, a stretched steel spring for the ring
-frame, steel and wood crashes, and a cheering arena crowd. They're all public
-domain (CC0) except the crowd, which needs a credit. `audio/CREDITS.txt` lists
-every source. The music, the menu blips and the announcer are made by the
+The ring sounds and the crowd are real recordings. The bumps and the ring
+bell were recorded in a real wrestling ring (freesound.org); chops, punches,
+ropes, steel and wood crashes and a cheering arena crowd come from other free
+recordings. `audio/CREDITS.txt` credits every source. The music, the menu blips and the announcer are made by the
 scripts in `tools/audio/`.
 
 - **Hits and moves:** every strike whooshes when you swing and lands with a

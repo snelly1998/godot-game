@@ -2,8 +2,7 @@
 that fetches them the first time they're used, and helpers to cut a take out
 of a longer recording.
 
-Every source here is CC0 (public domain) except Gregor Quendel's crowd
-recordings, which are CC-BY 4.0 and credited in audio/CREDITS.txt.
+The sources and their licences are credited in audio/CREDITS.txt.
 The downloads go in tools/audio/models/recordings/ (not committed).
 """
 
@@ -63,6 +62,15 @@ OPENGAMEART = {
 }
 
 
+# Freesound recordings made in a real wrestling ring. Freesound doesn't let
+# scripts download, so get these by hand (free account) and save them under
+# tools/audio/models/recordings/uploads/ with these names.
+FREESOUND = {
+    "ring_thud": ("kyles_454221.flac", "https://freesound.org/people/kyles/sounds/454221/"),
+    "ring_bell": ("demon1696_531061.wav", "https://freesound.org/people/Demon1696/sounds/531061/"),
+}
+
+
 def _download(url, path):
     if not os.path.exists(path):
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -93,7 +101,14 @@ def rec(key, n=None):
     tag = (key, n)
     if tag in _loaded:
         return _loaded[tag]
-    if key in BIGSOUNDBANK:
+    if key in FREESOUND:
+        file, page = FREESOUND[key]
+        path = os.path.join(CACHE, "uploads", file)
+        if not os.path.exists(path):
+            raise FileNotFoundError("download %s from %s and save it as %s" % (key, page, path))
+        with open(path, "rb") as f:
+            data = f.read()
+    elif key in BIGSOUNDBANK:
         path = _download(BSB % key, os.path.join(CACHE, "bigsoundbank", key + ".wav"))
         with open(path, "rb") as f:
             data = f.read()
@@ -145,6 +160,13 @@ def onset(x, floor_db=-14.0):
     """The recording from just before it gets loud, so a hit lands on the
     first frame (drops lead-in silence and handling noise)."""
     return takes(x, floor_db, gap=1e9)[0] if np.abs(x).max() > 0 else x
+
+
+def at_peak(x, pre=0.012):
+    """The recording from just before its loudest moment (for a take with
+    breathing or shuffling before the hit)."""
+    i = max(0, int(np.argmax(np.abs(x))) - secs(pre))
+    return fade(x[i:].copy(), 0.002, 0.0)
 
 
 def k(x, semis=0.0, gain=1.0, length=None):

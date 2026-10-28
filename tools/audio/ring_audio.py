@@ -6,14 +6,13 @@ stay as sfx.py / story_sfx.py make them.
 
 The recordings and their licences are listed in recordings.py and
 audio/CREDITS.txt. They're downloaded into tools/audio/models/recordings/
-the first time this runs (needs py7zr: pip install py7zr).
+the first time this runs (needs py7zr: pip install py7zr), except the two
+freesound ones (the ring thuds and the bell), which you download by hand:
+see FREESOUND in recordings.py.
 
-How a ring sounds: a wrestling ring is wooden boards on a steel frame with
-springs or a thin foam pad, under canvas. A bump is a body slapping the
-canvas, the boards booming underneath, and the frame rattling. So a bump here
-is a real body fall, a wet-towel slap on a floor (the old foley trick for
-skin), the low boom of a slammed door under it, and a stretched spring for
-the frame, all in a big room.
+The bumps and the bell are recorded in a real wrestling ring. Strikes,
+ropes and weapons are built from other real recordings: a stretched spring
+for the ring frame, a slammed door pitched down for the boom of the boards.
 
 Run from the project folder:  python3 tools/audio/ring_audio.py
 """
@@ -25,7 +24,7 @@ from recordings import *  # noqa: F401,F403
 # Loudness of each sound (RMS of its first 0.3 s, dB), from the old set so
 # hits, steps and menus keep the same balance.
 LOUD = {
-    "bell_end": -13.7, "bell_start": -13.9, "block": -20.0, "chair_drop": -18.0, "chair_hit": -9.0,
+    "bell_end": -12.0, "bell_start": -12.0, "block": -20.0, "chair_drop": -18.0, "chair_hit": -9.0,
     "chair_pickup": -22.9, "double_jump": -24.0, "gong": -8.0, "grab": -16.0, "hit_heavy": -5.0,
     "hit_light": -14.0, "hit_medium": -14.0, "jump": -26.3, "ko": -4.0, "ladder_crash": -9.8,
     "land": -17.0, "lift": -18.0, "mat_slap": -14.0, "rope": -16.6, "slam": -4.0, "slam_small": -6.5,
@@ -97,21 +96,21 @@ def build_sfx():
         save("hit_heavy", arena(layer((k(body_hits[i], -2), 0), (k(punches[i + 3], -3, 0.7), 0),
                                       (k(towel_body[i + 1], -4, 0.5), 0.004), (boards(-12, 0.25, 0.4), 0)), 0.22), i + 1)
     save("block", lowpass(layer((k(punches[4], -2, 0.8), 0), (k(towel_body[3], -3, 0.6), 0)), 1800))
-    save("ko", arena(layer((k(body_hits[0], -3), 0), (k(punches[5], -4, 0.6), 0.005),
-                           (k(falls[0], -3, 0.7), 0.01), (boards(-12, 0.9, 0.9), 0.01)), 0.35))
 
-    # --- The ring: bodies on canvas over boards, the frame rattling.
+    # --- The ring: kyles' recording of a heavy wrestler falling on a real
+    # ring's mat (freesound 454221), ten falls, used as they are.
+    thuds = [norm(at_peak(t)) for t in takes(rec("ring_thud"), -30, gap=0.3)]
+    for i, n in enumerate((5, 0)):
+        save("slam", arena(k(thuds[n], 0, 1.0, 2.5), 0.12), i + 1)
+    for i, n in enumerate((6, 8)):
+        save("slam_small", arena(k(thuds[n], 1, 1.0, 1.8), 0.1), i + 1)
     for i in range(2):
-        save("slam", arena(layer((k(falls[i], -3), 0), (k(towel_floor[i], -4, 0.8), 0),
-                                 (boards(-12, 1.0, 0.9), 0.005), (frame(i, 0.25), 0.02)), 0.3), i + 1)
-        save("slam_small", arena(layer((k(falls[i + 2], -1), 0), (k(towel_floor[i + 2], -2, 0.7), 0),
-                                       (boards(-10, 0.5, 0.5), 0.005), (frame(i + 2, 0.15), 0.02)), 0.2), i + 1)
-        save("mat_slap", arena(layer((k(towel_floor[i + 1], 0), 0), (norm(slaps[i + 2]) * 0.6, 0),
-                                     (boards(-8, 0.35, 0.35), 0)), 0.18), i + 1)
+        save("mat_slap", arena(layer((k(thuds[i + 1], 2, 0.8, 1.0), 0), (norm(slaps[i + 2]) * 0.5, 0)), 0.1), i + 1)
+    save("ko", arena(layer((k(body_hits[0], -3, 0.7), 0), (k(punches[5], -4, 0.5), 0.005),
+                           (k(thuds[9], -1, 1.0, 2.5), 0.01)), 0.3))
     steps = [onset(t) for t in loudest(takes(rec("0165")), 6)]
     for i in range(3):
-        save("land", arena(layer((k(falls[i + 2], 3, 0.6, 0.5), 0), (norm(steps[i]), 0),
-                                 (boards(-6, 0.3, 0.3), 0)), 0.1), i + 1)
+        save("land", arena(layer((k(thuds[(4, 9, 3)[i]], 3, 0.7, 0.8), 0), (norm(steps[i]), 0)), 0.08), i + 1)
         save("step", norm(steps[i + 3]), i + 1)
 
     # --- Ropes: the cable taking a body's weight, the turnbuckle spring
@@ -147,15 +146,17 @@ def build_sfx():
     save("chair_pickup", layer((k(norm(onset(takes(rec("0360"))[0])), 0, 0.7, 0.6), 0),
                                (k(norm(onset(rec("metal", "wobble_08"))), 0, 0.3), 0)))
     save("ladder_crash", arena(layer((k(norm(onset(rec("1776"))), -2), 0), (k(norm(onset(rec("2360"))), -2, 0.7, 1.5), 0),
-                                     (k(falls[1], -3, 0.6), 0), (boards(-12, 0.6, 0.6), 0)), 0.3))
+                                     (k(thuds[1], -1, 0.8, 2.0), 0)), 0.3))
     save("table_break", arena(layer((k(norm(onset(takes(rec("wood", 5))[0])), -2, 1.0, 1.4), 0), (k(norm(onset(rec("crack", 1))), 0, 0.8), 0.01),
                                     (k(norm(onset(rec("break", "wood_breaking_01"))), -2, 0.7), 0.03),
                                     (k(norm(onset(rec("break", "wood_breaking_03"))), 0, 0.5), 0.12),
-                                    (k(falls[0], -3, 0.7), 0), (boards(-12, 0.7, 0.7), 0)), 0.3))
+                                    (k(thuds[7], -1, 0.8, 2.0), 0)), 0.3))
 
-    # --- The ring bell (a real boxing bell) and the gong.
-    save("bell_start", k(norm(onset(takes(rec("1927"))[0], -30)), 0, 1.0, 2.5))
-    save("bell_end", k(norm(onset(rec("1926"), -30)), 0, 1.0, 4.5))
+    # --- The ring bell: Demon1696's wrestling bell (freesound 531061). The
+    # start is its first rings, the end the whole run. And a gong.
+    bell = norm(onset(rec("ring_bell"), -22))
+    save("bell_start", k(bell, 0, 1.0, 2.4))
+    save("bell_end", k(bell, 0, 1.0, 5.6))
     save("gong", arena(k(norm(onset(rec("1485"))), -5, 1.0, 7.0), 0.3))
 
 
