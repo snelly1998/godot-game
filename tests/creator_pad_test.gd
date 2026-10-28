@@ -88,7 +88,7 @@ func _run() -> void:
 	# Gear: no mask, so no mask color row; put a mask on and it's reachable.
 	c._set_head("")
 	c._refresh()
-	var head: Control = c._row_controls()[0]
+	var head: Control = c._row_controls()[3]  # "On the head", under the three outfit rows.
 	head.grab_focus()
 	await wait(1)
 	var before: String = c._head()
