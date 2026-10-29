@@ -17,7 +17,7 @@ const LEG_IN := 0.16      ## Legs this far in from each end.
 const WOOD := Color(0.74, 0.53, 0.31)
 const EDGE := Color(0.08, 0.08, 0.09)
 const STEEL := Color(0.62, 0.63, 0.68)
-const KEEP := 6           ## Wrecks left lying about. Older ones get cleared away.
+const KEEP := 4           ## Wrecks left lying about. Older ones get cleared away.
 
 static var _wood_tex: Texture2D
 static var _wrecks: Array[TableView] = []
