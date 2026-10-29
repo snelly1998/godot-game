@@ -109,7 +109,21 @@ const SINGLES := ["standard", "cage", "backstage", "tencount", "shed", "tapout",
 ## The blowoff of a rivalry is one of these.
 const GIMMICKS := ["cage", "backstage", "tencount", "shed", "tapout", "nhb", "casket", "staple", "barbed", "fca", "hardcore"]
 const SPOTS := [[0, "Opener"], [25, "Midcard"], [50, "Upper midcard"], [75, "Main event"]]
-const RUN_IN_TYPES := ["standard", "tag", "cash", "backstage", "tencount", "iron", "tapout", "tlc", "nhb", "casket", "staple", "barbed", "fca", "hardcore"]  ## = Interference.ALLOWED
+const RUN_IN_TYPES := ["standard", "tag", "cash", "backstage", "tencount", "iron", "tapout", "tlc", "triple", "fatal4", "nhb", "casket", "staple", "barbed", "fca", "hardcore"]  ## = Interference.ALLOWED
+## Everyone for themselves: first fall wins (see MatchRules.FIRST_FALL).
+const MULTI := ["triple", "fatal4"]
+## How often a match the office books (not a storyline's) is a Triple Threat
+## or a Four Corners, [weekly TV, big show].
+const TRIPLE_ODDS := [0.25, 0.3]
+const FATAL4_ODDS := [0.08, 0.12]
+const TRIPLE_TITLE := 0.25  ## A title match that's a Triple Threat.
+## ...and how often a one-on-one is something other than a standard match.
+const VARIETY_ODDS := [0.15, 0.3]
+const VARIETY := ["tapout", "tencount", "nhb", "cage", "backstage", "tlc", "iron"]
+## What hangs over the ring in a ladder match that isn't for a belt: the
+## contract makes the winner number one in their division. (A storyline can
+## hang something else: El Rayo's mask.)
+const PRIZE_NAMES := {"contract": "contract", "mask": "mask"}
 const MANAGER_RUN_IN := 0.35  ## The chance your manager comes out to help.
 const STABLE_RUN_IN := 0.3
 const BRANDS := ["Monday Mayhem", "Friday Fury"]
@@ -508,6 +522,12 @@ func _book_title(c: Dictionary, title: String) -> void:
 		c["note"] = "%s title match" % BELT_SHORT[title]
 	if c["match"] in LADDER_TYPES:
 		c["note"] += ": the belt hangs over the ring, pull it down to win"
+	elif c["match"] == "standard" and title != "hardcore" and randf() < TRIPLE_TITLE:
+		var third := _pick_foes(1, c["foes"] + _all_champions())
+		if not third.is_empty():
+			c["match"] = "triple"
+			c["foes"] = c["foes"] + third
+			c["note"] = "Triple Threat for the %s title: whoever gets the fall is champion" % BELT_SHORT[title]
 
 
 ## Pick the next match (a cash-in waiting to happen stays next).
@@ -569,7 +589,7 @@ func _book_ppv(c: Dictionary) -> void:
 	if partner != "" and (holds("tag") or "tag" in shots):
 		_book_tag(c, true)
 		return
-	c["foes"] = _contender_or(_pick_foes(1))
+	_book_singles(c, true, "")
 
 
 ## A tag match, with your partner (or someone the office pairs you with).
@@ -609,7 +629,32 @@ func _book_tv(c: Dictionary) -> void:
 	if (partner != "" or not stable.is_empty()) and (holds("tag") or randf() < 0.3):
 		_book_tag(c, false)
 		return
-	c["foes"] = _contender_or(_pick_foes(1, [], brand))
+	_book_singles(c, false, brand)
+
+
+## The office's usual booking: one on one (now and then a gimmick match),
+## or a Triple Threat or a Four Corners. A big show with its own gimmick
+## keeps it.
+func _book_singles(c: Dictionary, big_show: bool, on_brand: String) -> void:
+	var i := int(big_show)
+	c["foes"] = _contender_or(_pick_foes(1, [], on_brand))
+	if c["match"] != "standard":
+		return
+	var roll := randf()
+	if roll < FATAL4_ODDS[i] + TRIPLE_ODDS[i]:
+		var more := 2 if roll < FATAL4_ODDS[i] else 1
+		var extra := _pick_foes(more, c["foes"], on_brand)
+		if extra.size() == more:
+			c["match"] = "fatal4" if more == 2 else "triple"
+			c["foes"] = c["foes"] + extra
+			c["note"] = "%s: pin or submit anyone to win" % GameSettings.MATCH_NAMES[c["match"]]
+		return
+	if randf() < VARIETY_ODDS[i]:
+		c["match"] = VARIETY.pick_random()
+		c["note"] = GameSettings.MATCH_NAMES[c["match"]]
+		if c["match"] == "tlc":
+			c["prize"] = "contract"
+			c["note"] += ": pull down the contract and you're next in line for a title"
 
 
 ## Who might run in: Bigsby at a title match, or your manager.
@@ -669,7 +714,7 @@ func lineup() -> Array[Dictionary]:
 	var theirs: String = card.get("foe_manager", "")
 	for i in f.size():
 		# A storyline can put a manager in their corner; otherwise their own.
-		list.append({"slot": i + 1, "level": level, "character": f[i], "team": i + 1 if type in ["rumble", "chamber"] else 1,
+		list.append({"slot": i + 1, "level": level, "character": f[i], "team": i + 1 if type in ["rumble", "chamber"] + MULTI else 1,
 				"manager": theirs if theirs != "" and i == 0 else Managers.AUTO})
 	if type == "tag":
 		list.insert(2, {"slot": 4, "level": level, "character": card["partner"], "team": 0})
@@ -699,8 +744,12 @@ func win_odds() -> float:
 	var type := match_type()
 	var o := 0.5 + (popularity - 30) / 250.0
 	o += {"easy": 0.15, "normal": 0.0, "hard": -0.12}.get(level, 0.0)
-	if foes().size() >= 2 and not type in ["tag", "gauntlet", "rumble", "chamber"]:
+	if foes().size() >= 2 and not type in ["tag", "gauntlet", "rumble", "chamber"] + MULTI:
 		o -= 0.2  # Handicap.
+	if type == "triple":
+		o -= 0.12
+	if type == "fatal4":
+		o -= 0.2
 	if type == "gauntlet":
 		o -= 0.1
 	if type == "rumble":
@@ -721,6 +770,8 @@ func win_odds() -> float:
 ## Don't play it: the result comes from popularity and difficulty.
 func sim() -> bool:
 	var won := randf() < win_odds()
+	if not won and match_type() in MULTI and not foes().is_empty():
+		card["winner"] = foes().pick_random()  # (Somebody got the fall.)
 	report(won, "SIM")
 	return won
 
@@ -766,6 +817,11 @@ func report(won: bool, how: String, stars: float = 0.0) -> void:
 	_rivalry_result(won, c)
 	_manager_result(c)
 	_partner_result(won, c)
+	if won and c.get("prize", "") == "contract":
+		var d := division()
+		if d != "" and _rankable(d) and rank_of(d) != 1:
+			_set_rank(d, 1)
+			news.append("You pulled down the contract: you're next in line for the %s title." % BELT_SHORT[d])
 	_rankings_result(won, c)
 	if won and alignment == "heel":
 		boss_favor = mini(boss_favor + 2, 100)
@@ -881,11 +937,17 @@ func _title_result(title: String, won: bool, c: Dictionary) -> void:
 			r["defenses"] = int(r["defenses"]) + 1
 	elif holds(title):
 		_end_reign(title)
-		belts[title] = foes().slice(0, 2 if title == "tag" else 1)
+		var by: String = c.get("winner", "")
+		belts[title] = [by] if by in foes() and title != "tag" else foes().slice(0, 2 if title == "tag" else 1)
 		news.append("You lost the %s to %s." % [belt, champion_line(title)])
 	else:
 		shots.erase(title)
 		news.append("No %s for you this time." % belt)
+		var by: String = c.get("winner", "")
+		if match_type() in MULTI and by in foes() and not champion_of(title).has(by):
+			var old := champion_line(title)
+			belts[title] = [by]  # The challenger who got the fall is the new champion.
+			news.append("%s pinned %s and won the %s." % [name_of(by), old, belt])
 
 
 ## "May, Year 1".

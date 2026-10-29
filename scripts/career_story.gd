@@ -35,7 +35,10 @@ const STORY_POP := 1           ## Popularity for every storyline match, win or l
 ## betray: the role stops being your partner, drop_manager: your manager
 ## leaves you, leave: the role jumps to the other brand), end_on_loss,
 ## crowd ("chairs": the crowd throws chairs in after you win), screwjob (the
-## boss calls for the bell as soon as you get them in a hold).
+## boss calls for the bell as soon as you get them in a hold), prize (what
+## hangs over the ring in a ladder match: "mask", "contract"), and news in
+## win / loss (a line for the news). Matches "triple" and "fatal4" are
+## everyone for themselves, with two or three foes.
 ##
 ## title: a belt, "held" (a defense of the one you hold), "chase" (the
 ## storyline's belt) or "world_story" (a World title defense if you hold it,
@@ -109,8 +112,8 @@ const ARCS := {
 	"invasion": {
 		"name": "Invasion",
 		"beats": [
-			{"kind": "tv", "match": "standard", "foes": ["goon"], "run_in": {"role": "invader", "side": "them"},
-				"note": "{other} is in the building",
+			{"kind": "tv", "match": "triple", "foes": ["invader", "goon"],
+				"note": "Triple Threat: {other} is in the building",
 				"scene": [["invader", "{brand} thinks it's the top show. We're here to take it."]]},
 			{"kind": "ppv", "match": "show", "foes": ["invader"], "note": "{brand} vs {other}: {you} vs {invader}",
 				"scene": [["you", "You want {brand}? You go through me."]]},
@@ -132,7 +135,7 @@ const ARCS := {
 				"scene": [["mentor", "Kid, you've got something."], ["mentor", "Let me show you how this business works."]]},
 			{"kind": "ppv", "match": "show", "foes": ["villain"], "run_in": {"role": "mentor", "side": "you"},
 				"note": "{mentor} is in your corner"},
-			{"kind": "tv", "match": "standard", "foes": ["goon"],
+			{"kind": "tv", "match": "triple", "foes": ["goon", "villain"], "note": "Triple Threat: {you} vs {villain} vs {goon}",
 				"scene": [["mentor", "You don't need me in your corner any more."],
 						["mentor", "Prove it. Face me at {next}."]]},
 			{"kind": "ppv", "match": "show", "foes": ["mentor"], "note": "{you} vs {mentor}",
@@ -144,7 +147,7 @@ const ARCS := {
 	"gold": {
 		"name": "Road to the Gold",
 		"beats": [
-			{"kind": "tv", "match": "standard", "foes": ["goon"], "note": "Number one contender's match",
+			{"kind": "tv", "match": "fatal4", "foes": ["goon", "goon2", "goon3"], "note": "Four Corners for the number one spot",
 				"scene": [["champ", "{you} wants my title? Win something first."]],
 				"end_on_loss": true},
 			{"kind": "ppv", "match": "show", "foes": ["goon2"], "run_in": {"role": "champ", "side": "them"},
@@ -573,6 +576,8 @@ static func book(c: Career, card: Dictionary) -> void:
 	card["scene_seen"] = false
 	if beat.has("crowd"):
 		card["crowd"] = beat["crowd"]
+	if beat.has("prize"):
+		card["prize"] = beat["prize"]  # What hangs over the ring in a ladder match.
 	if beat.get("screwjob", false):
 		card["screwjob"] = true
 
@@ -619,6 +624,8 @@ static func result(c: Career, won: bool) -> void:
 		if Roster.has(gone) and c.brand_of(gone) != other:
 			c.brands[gone] = other
 			c.news.append("%s has left for %s." % [Career.name_of(gone), other])
+	if effect.has("news"):
+		c.news.append(fill(c, effect["news"]))
 	if won and c.card.get("crowd", "") == "chairs":
 		c.news.append("The crowd threw their chairs into the ring.")
 	c.scene.append_array(lines(c, beat.get("after_win" if won else "after_loss", [])))
