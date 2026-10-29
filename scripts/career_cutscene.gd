@@ -316,7 +316,7 @@ func _back() -> void:
 	if career:
 		career.save()
 	if career_scene != "" and is_inside_tree():
-		get_tree().change_scene_to_file(career_scene)
+		LoadingScreen.go(self, career_scene)
 
 
 # --- The letterbox and the dialogue box ---

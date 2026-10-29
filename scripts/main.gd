@@ -1394,7 +1394,7 @@ func _countdown() -> void:
 		entrance = null
 		if preview:
 			get_node("/root/GameSettings").entrance_preview = false
-			get_tree().change_scene_to_file("res://scenes/creator.tscn")
+			LoadingScreen.go(self, "res://scenes/creator.tscn")
 			return
 	for text in ["3", "2", "1"]:
 		_show_message(text)
@@ -1443,7 +1443,7 @@ func _process(delta: float) -> void:
 	if _training and Input.is_action_just_pressed("restart"):
 		_reset_bag()
 	elif _game_over and not tournament and not career and Input.is_action_just_pressed("restart"):
-		get_tree().reload_current_scene()
+		LoadingScreen.reload(self)
 	# F1 swaps to the flat 2D view, handy for checking hitboxes.
 	if Input.is_action_just_pressed("toggle_view"):
 		gameplay.visible = not gameplay.visible
@@ -1618,7 +1618,7 @@ func _end_bout(winner: Wrestler, how: String) -> void:
 		return  # Left for the menu (or restarted the bout) from the pause menu.
 	tournament.report(int(winner.get_meta("entrant", -1)))
 	if tournament_scene != "":  # Empty in tests.
-		get_tree().change_scene_to_file(tournament_scene)
+		LoadingScreen.go(self, tournament_scene)
 
 
 ## Career: once you (and your tag partner) are out, the show's over for
@@ -1658,7 +1658,7 @@ func _end_career_match(winner: Wrestler, how: String) -> void:
 	career.card["winner"] = "" if won else winner.character  # (Who got the fall, in a Triple Threat.)
 	career.report(won, how, rating.final_stars() if rating else 0.0)
 	if career_scene != "":  # Empty in tests.
-		get_tree().change_scene_to_file(career_scene)
+		LoadingScreen.go(self, career_scene)
 
 
 ## Career, Bram Steele's storyline: you've got him in a hold, and the

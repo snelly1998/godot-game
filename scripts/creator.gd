@@ -1110,7 +1110,7 @@ func _watch_entrance() -> void:
 	GameSettings.entrance_preview = true
 	if _audio:
 		_audio.play("ui_lock")
-	get_tree().change_scene_to_file("res://scenes/main.tscn")
+	LoadingScreen.go(self, "res://scenes/main.tscn")
 
 
 ## Back from watching the entrance: everything as it was.

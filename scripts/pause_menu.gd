@@ -255,10 +255,10 @@ func _build_main_page() -> void:
 	if not training:
 		_button(col, "Restart Match", func():
 			get_tree().paused = false
-			get_tree().reload_current_scene())
+			LoadingScreen.reload(self))
 	_button(col, "Quit to Menu", func():
 		get_tree().paused = false
-		get_tree().change_scene_to_file(main.menu_scene))
+		LoadingScreen.go(self, main.menu_scene))
 
 	if training:
 		var col2 := VBoxContainer.new()
