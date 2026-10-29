@@ -2,7 +2,7 @@ extends SceneTree
 # Checks Story mode chapters 2 and 3. Chapter 2: the hospital / TV / boss /
 # promo cut-scenes, the Hardcore Gun Match (picking up, loading, missing,
 # hitting, getting shot, the CPU going for the gun) and the coffin ending.
-# Chapter 3: the vacant title match and the Gravedigger's entrance. Run with:
+# Chapter 3: the vacant title match and the Night Warden's entrance. Run with:
 #   godot --headless --fixed-fps 60 -s tests/story_chapters_test.gd
 
 var fails := 0
@@ -131,7 +131,7 @@ func _init() -> void:
 	took = await until(func(): return story.phase == StoryMode.Phase.LOST, 10.0)
 	check(story.phase == StoryMode.Phase.LOST, "Hank shoots you with it (%.1fs)" % took)
 	await wait(90)
-	check(story._title.text == "YOU'RE FIRED!", "...and you're FIRED")
+	check(story._title.text == "YOU'RE DONE HERE!", "...and you're FIRED")
 	await start_story(2, true)
 	check(story.phase == StoryMode.Phase.FIGHT and not story._in_cutscene, "Trying again goes straight to the match")
 
@@ -158,9 +158,9 @@ func _init() -> void:
 	# --- Chapter 3: the vacant title.
 	await start_story(3)
 	check(story is StoryChapter3 and story.coffin != null, "Chapter 3: the coffin's still ringside")
-	check(story.hustle.tag == "HUSTLE" and story.hustle.stocks == 1 and story.hero.stocks == 1, "Cole vs. Big Jon Hustle, one fall")
+	check(story.hustle.tag == "VALOR" and story.hustle.stocks == 1 and story.hero.stocks == 1, "Cole vs. Cap Valor, one fall")
 	await until(func(): return story._line.text.begins_with("YOU CAN'T SEE ME"), 60.0)
-	check(story.hustle.is_in_play(), "Hustle comes out")
+	check(story.hustle.is_in_play(), "Valor comes out")
 	took = await until(func(): return story.phase == StoryMode.Phase.FIGHT, 120.0)
 	check(story.phase == StoryMode.Phase.FIGHT and story.hustle.pins_allowed, "Plays through to a title match with pins (%.1fs)" % took)
 	story.hustle._lose_stock()
@@ -172,7 +172,7 @@ func _init() -> void:
 	check(story._flames.size() == 4 and story._flames.all(func(f): return f.emitting), "Lights out, fire off all four turnbuckles (%.1fs)" % took)
 	check(main.arena.get_node("RingSpotlight").light_energy < 1.0, "The lights are down")
 	await until(func(): return story._line.text.begins_with("Carter... you put a man"), 60.0)
-	check(absf((story.coffin.get_node("Lid") as Node3D).rotation.x) > 1.5, "The Gravedigger bursts out of the coffin")
+	check(absf((story.coffin.get_node("Lid") as Node3D).rotation.x) > 1.5, "The Night Warden bursts out of the coffin")
 	took = await until(func(): return story.phase == StoryMode.Phase.DONE, 60.0)
 	check(story.phase == StoryMode.Phase.DONE and story._title.text == "TO BE CONTINUED...", "Ends on TO BE CONTINUED")
 	check(story._subtitle.text.contains("menu"), "Last chapter: back to the menu")
@@ -186,7 +186,7 @@ func _init() -> void:
 	await wait(150)
 	story.hero._lose_stock()
 	await wait(90)
-	check(story.phase == StoryMode.Phase.LOST and story._title.text == "YOU'RE FIRED!", "Lose the title match: fired")
+	check(story.phase == StoryMode.Phase.LOST and story._title.text == "YOU'RE DONE HERE!", "Lose the title match: fired")
 
 	print("\n%d failures" % fails)
 	quit(1 if fails > 0 else 0)

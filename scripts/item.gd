@@ -43,9 +43,15 @@ extends Node2D
 ##                  frozen in pain for a moment (STAPLE_STUN). A few staples in it.
 ##  Barbed wire bat - a baseball bat wrapped in wire. Hits hard.
 ##  Barbed wire board - a plank wrapped in wire: heavy, and breaks up quicker.
+##
+## And the managers slide theirs in from ringside (scripts/manager.gd):
+##  Urn           - Mortimer Gloom's: solid gold, one big clonk.
+##  Megaphone     - Lenny Loud's: light, and caves in after a few shots.
+##  Cane          - Mr. Asama's: quick, and snaps eventually.
+##  Sledgehammer  - Bunny Bigsby brings Royce's: hits like the pipe.
 
 enum Kind { CHAIR, TABLE, LADDER, TURNBUCKLE, PIPE, KENDO, TRASH_CAN, EXTINGUISHER, GUN, GUITAR,
-		STAPLE_GUN, BARBED_BAT, BARBED_BOARD }  ## Turnbuckles are the ring's corners: always there, never drawn.
+		STAPLE_GUN, BARBED_BAT, BARBED_BOARD, URN, MEGAPHONE, CANE, SLEDGEHAMMER }  ## Turnbuckles are the ring's corners: always there, never drawn.
 enum Mode { FALLING, RESTING, CARRIED, THROWN, BROKEN, TOPPLING, HAULED }  ## HAULED: a ladder being fetched for a finisher (LadderRun moves it).
 
 signal toppled                         ## A ladder hit the mat.
@@ -57,7 +63,8 @@ const SIZES := {Kind.CHAIR: Vector2(55, 55), Kind.TABLE: Vector2(150, 58), Kind.
 		Kind.TURNBUCKLE: Vector2(20, 110), Kind.PIPE: Vector2(80, 10), Kind.KENDO: Vector2(100, 10),
 		Kind.TRASH_CAN: Vector2(40, 50), Kind.EXTINGUISHER: Vector2(24, 55), Kind.GUN: Vector2(24, 12),
 		Kind.GUITAR: Vector2(90, 28), Kind.STAPLE_GUN: Vector2(24, 16), Kind.BARBED_BAT: Vector2(85, 12),
-		Kind.BARBED_BOARD: Vector2(95, 20)}
+		Kind.BARBED_BOARD: Vector2(95, 20), Kind.URN: Vector2(22, 36), Kind.MEGAPHONE: Vector2(30, 40),
+		Kind.CANE: Vector2(80, 8), Kind.SLEDGEHAMMER: Vector2(95, 20)}
 ## Everything you can pick up and swing. "swing" changes the chair shot's
 ## damage and knockback (Wrestler.MOVES["chair_shot"], same swing and timing);
 ## "hits" is how many shots it takes to wreck it.
@@ -81,6 +88,14 @@ const WEAPONS := {
 		"swing": {"damage": 15.0, "base_knockback": 340.0, "knockback_growth": 7.0}},
 	Kind.BARBED_BOARD: {"name": "BARBED WIRE BOARD", "hits": 3,
 		"swing": {"damage": 17.0, "base_knockback": 360.0, "knockback_growth": 7.5}},
+	Kind.URN: {"name": "THE URN", "hits": 99,
+		"swing": {"damage": 15.0, "base_knockback": 330.0, "knockback_growth": 7.0}},
+	Kind.MEGAPHONE: {"name": "MEGAPHONE", "hits": 4,
+		"swing": {"damage": 11.0, "base_knockback": 290.0, "knockback_growth": 6.0}},
+	Kind.CANE: {"name": "CANE", "hits": 5,
+		"swing": {"damage": 10.0, "base_knockback": 260.0, "knockback_growth": 5.5}},
+	Kind.SLEDGEHAMMER: {"name": "SLEDGEHAMMER", "hits": 99,
+		"swing": {"damage": 16.0, "base_knockback": 360.0, "knockback_growth": 7.5}},
 }
 const STAPLE_STUN := 0.9               ## Stapled: frozen in pain this long (a free shot).
 const SPRAY_RANGE := 170.0             ## The extinguisher's cloud reaches this far in front...
@@ -309,6 +324,8 @@ func _check_thrown_hit() -> void:
 		if r.has_point(global_position + Vector2(0, -size().y / 2.0)):
 			var fake_attacker := thrower if thrower else w
 			if w.receive_hit(THROWN_CHAIR, fake_attacker):
+				if thrower and is_weapon() and w.state != Wrestler.State.SHIELD:
+					thrower.weapon_hit.emit(w)
 				_use_up_hit()
 				velocity = Vector2(-velocity.x * 0.2, -250.0)
 				mode = Mode.FALLING

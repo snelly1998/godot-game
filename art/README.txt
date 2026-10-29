@@ -1,8 +1,9 @@
 Placeholder pixel art (made by tools/gen_sprites.py). Swap in your own!
 
 wrestler_p1.png / wrestler_p2.png
-  One row of 164 frames, each 48x48 pixels, facing RIGHT, feet on the bottom row.
-  Frame order (left to right):
+  185 frames, each 48x48 pixels, in a grid 16 across (left to right, then down),
+  facing RIGHT, feet on the bottom row.
+  Frame order:
     0 idle       1 walk A      2 walk B     3 run        4 in the air
     5 jab        6 lariat      7 uppercut   8 dropkick   9 elbow drop
    10 grab/hold 11 hurt       12 shield    13 dizzy     14 rising knee
@@ -42,6 +43,13 @@ wrestler_p1.png / wrestler_p2.png
              157 kip-up, legs over the head  158 kip-up, springing up
    More legends: 159 eating worms (if the look has them)  160 spitting water  161 sledgehammer wound up
              162 sledgehammer swung (if the look has one)  163 salute
+   Archetypes' own moves: 164 spinning heel kick windup  165 spinning heel kick
+             166 flying knee  167 crossbody  168 headfirst dive  169 flying forearm
+             170 European uppercut  171 drop toe hold  172 full nelson  173 discus lariat windup
+             174 headbutt, hands on their head  175 headbutt  176 forearm cocked  177 forearm smash
+             178 shoulder tackle  179 overhand chop raised  180 overhand chop
+   Pins: 181 pinned, near leg hooked up  182 the cover: kneeling across them, hooking the leg
+             (drawn facing their legs)  183 rolled up in a cradle  184 kneeling on them for the cradle
    (1 and 2, the old walk frames, and 3/4, the old run and air frames, are
    no longer used but stay so the numbering doesn't shift.)
   Keep the same size and order and the game picks them up automatically.

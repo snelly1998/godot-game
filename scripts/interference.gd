@@ -5,7 +5,9 @@ extends Node
 ## then heads back up the ramp. GameSettings.interference is the chance (in %)
 ## that it happens in a match. main.gd adds this node when it's on.
 ##
-## They side with their own kind (Roster.alignment()): a face runs in to help
+## A stablemate or tag partner of someone in the match (scripts/tag_teams.gd)
+## usually comes to back them up. Otherwise they side with their own kind
+## (Roster.alignment()): a face runs in to help
 ## a face, a heel to help a heel, and they fight for that wrestler's team.
 ## If everyone in the match is a face, a heel runs in and attacks them all
 ## (and the other way round).
@@ -16,11 +18,12 @@ extends Node
 
 ## The match types it can happen in. (Not the Rumble or the Gauntlet, where
 ## people keep coming anyway, or inside a locked cage or cell.)
-const ALLOWED := ["standard", "tag", "cash", "backstage", "tencount", "iron", "tapout", "tlc", "triple", "fatal4", "tornado", "nhb", "casket", "staple", "barbed"]
+const ALLOWED := ["standard", "tag", "cash", "backstage", "tencount", "iron", "tapout", "tlc", "triple", "fatal4", "tornado", "nhb", "casket", "staple", "barbed", "fca", "hardcore"]
 const DELAY := Vector2(30.0, 75.0)  ## Seconds into the fight they come out.
 const STAY := Vector2(15.0, 22.0)   ## How long they brawl before leaving.
 const LEAVE_TIME := 10.0            ## If they can't get to the exit by then, they're gone anyway.
 const AGAINST_EVERYONE := 99        ## Their team when there's nobody to help.
+const STABLEMATE_CHANCE := 0.6      ## A run-in is someone's stablemate or tag partner this often (when there's one free).
 
 var main: Node
 var chance: int = 20       ## In %.
@@ -151,6 +154,15 @@ func _pick() -> Dictionary:
 	var spare: Array = Roster.ids().filter(func(id): return not in_match.has(id))
 	if spare.is_empty():
 		return {}
+	# A stablemate (or tag partner) of someone in there comes to back them up
+	# more often than not (scripts/tag_teams.gd).
+	var mates: Array = []
+	for w: Wrestler in faces + heels:
+		for id in spare:
+			if TagTeams.stablemates(w.character, id) or TagTeams.team_of(w.character, id) != "":
+				mates.append({"id": id, "helping": w})
+	if not mates.is_empty() and randf() < STABLEMATE_CHANCE:
+		return mates.pick_random()
 	var side := ["face", "heel"].pick_random() as String
 	var ally: Wrestler = null
 	if not faces.is_empty() and not heels.is_empty():

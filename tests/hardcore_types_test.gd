@@ -75,6 +75,7 @@ func floor_y(main) -> float:
 func _run() -> void:
 	settings.stocks = 1
 	settings.interference = 0
+	settings.managers_on = false  # (Managers distracting the ref would hold up the pins.)
 
 	# --- No Holds Barred ---
 	var main = await start_match("nhb", ["Human", "Human", "Off", "Off"], true)

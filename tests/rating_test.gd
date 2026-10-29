@@ -42,6 +42,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	settings.stocks = 1
+	settings.managers_on = false  # (Managers distracting the ref would hold up the pins.)
 	settings.entrances = false
 
 	# --- Scoring, with nobody moving ---

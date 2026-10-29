@@ -30,10 +30,18 @@ func run(level: String, stories: bool) -> Dictionary:
 	while c.year - start_year < YEARS and guard < 200:
 		guard += 1
 		if not stories:
-			c.arc = {}
+			# No storyline matches, but now and then an offer (a partner, a
+			# manager, a stable...), the way the old choices came up.
+			if not c.arc.get("id", "") in ["title_shot", "title_spurned"]:
+				c.arc = {}  # (A title shot from the rankings still goes ahead.)
 			c.arc_break = 99
+			if c.event.is_empty() and randf() < 0.25:
+				CareerOffers.offer(c)
 		if not c.event.is_empty():
 			c.answer(randi() % 2)
+			if not stories and not c.arc.get("id", "") in ["title_shot", "title_spurned"]:
+				c.arc = {}
+				c.pick_card()
 			continue
 		if c.can_cash_in() and randf() < 0.25:
 			c.cash_in(Career.CASH_INS.keys().pick_random())
@@ -45,7 +53,7 @@ func run(level: String, stories: bool) -> Dictionary:
 		out["matches"] += 1
 		var months := (c.year - start_year) * 12 + c.month - Career.START_MONTH
 		for belt in ["tv", "world"]:
-			if out[belt] < 0 and (belt in c.shots or c.holds(belt) or (belt == "world" and c.has_briefcase())):
+			if out[belt] < 0 and (belt in c.shots or c.holds(belt) or c.rank_of(belt) == 1 or (belt == "world" and c.has_briefcase())):
 				out[belt] = months
 		if c.year != before_year:
 			out["pop"].append(c.popularity)

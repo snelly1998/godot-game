@@ -33,6 +33,7 @@ signal stocks_changed(stocks: int)
 signal stock_lost
 signal eliminated  ## Emitted when the last stock is gone.
 signal got_hit(damage: float)  ## The 3D camera shakes on this.
+signal lift_failed  ## Tried to lift a Giant (Archetypes "too_big"): they didn't budge.
 signal slammed(strength: float)  ## Hit the canvas: dust, rope rattle, camera shake.
 ## A strike connected with us at `contact` (2D, global): the hit flash goes
 ## there. `power` is about the damage; `dir` is which way it was going.
@@ -49,11 +50,12 @@ signal escaped_cage          ## Steel Cage: over the top (or out the door) and d
 signal cage_climb_started    ## Steel Cage: started climbing the wall.
 signal dragged_off_cage      ## Steel Cage: someone grabbed our leg and pulled us down.
 signal sprayed               ## Let off a fire extinguisher (the 3D view puffs a cloud).
-signal shed_climb_started    ## Hell in a Cell: started climbing the outside wall.
-signal reached_shed_roof     ## Hell in a Cell: up and over, standing on the roof.
-signal through_shed_door     ## Hell in a Cell: in or out of the door.
-signal fell_from_shed(thrown: bool, through_roof: bool)  ## Hell in a Cell: came down from the roof, the hard way (or not).
+signal shed_climb_started    ## Satan's Shed: started climbing the outside wall.
+signal reached_shed_roof     ## Satan's Shed: up and over, standing on the roof.
+signal through_shed_door     ## Satan's Shed: in or out of the door.
+signal fell_from_shed(thrown: bool, through_roof: bool)  ## Satan's Shed: came down from the roof, the hard way (or not).
 signal stapled               ## Got a staple gun to the head: frozen in pain for a moment.
+signal weapon_hit(target: Wrestler)  ## We hit them with a weapon (swung, thrown or sprayed): a DQ under standard rules (CountOut).
 signal barbed_wire           ## Barbed Wire match: thrown (or whipped, or ran) into the wired ropes.
 # For the HUD, the crowd and sound effects:
 signal meter_changed(meter: float)          ## 0 to METER_MAX.
@@ -73,6 +75,7 @@ signal ladder_needed(spot: Vector3)
 signal pin_started
 signal pin_count(count: int)                ## The referee's 1, 2 (and 3).
 signal pin_won                              ## Three! They lose a stock (see last_victim).
+signal pin_refused                          ## Went for a cover out on the floor, where pins don't count (pins_in_ring).
 signal submission_started
 signal ground_hold_started                 ## Grabbed someone who's down: holding them on the mat.
 signal pulled_up                            ## Dragged a downed opponent up into a standing hold.
@@ -97,6 +100,11 @@ signal being_counted(count: int)            ## Pinned: the referee's 1, 2 (and 3
 signal held_in_submission                   ## Someone's put us in a submission.
 # Match types (main.gd turns these on). For the HUD, the crowd and sound:
 signal tagged_out(partner: Wrestler)        ## Tag team: we tagged our partner in.
+signal tag_called                            ## Tag team: on the apron, calling for the tag.
+signal corner_grip_started(foe: Wrestler)    ## Tag team: holding a foe in our corner.
+signal corner_grip_ended
+signal brawl_joined                          ## Tag team: came off the apron to brawl outside.
+signal stormed_in                            ## Tag team: climbed into the ring when we're not the legal man.
 signal went_over_top                        ## Thrown over the top rope and hit the floor (Rumble elimination).
 signal reaching_for_briefcase               ## Cash Grab: started pulling the briefcase down.
 signal grabbed_briefcase                    ## ...and got it. Match over.
@@ -337,6 +345,105 @@ const MOVES := {
 		"hitbox_offset": Vector2(28, -40), "hitbox_size": Vector2(84, 70),
 		"until_landing": true, "flatten": true,
 	},
+	# --- Archetypes' own moves (Archetypes.ARCHETYPES "moves"): each one
+	# replaces the move named in its "like" on the same button. ---
+	# Cruiserweight
+	"spin_kick": {  # Side + Strike: a spinning heel kick, the back heel whipped round.
+		"like": "big_boot", "type": "strike", "startup": 0.10, "active": 0.08, "recovery": 0.24,
+		"damage": 7.5, "base_knockback": 270.0, "knockback_growth": 4.8, "angle": 28.0,
+		"hitbox_offset": Vector2(48, -70), "hitbox_size": Vector2(54, 30), "lunge": 60.0,
+	},
+	"flip_kick": {  # Up + Heavy: a backflip kick that catches them under the chin.
+		"like": "uppercut", "type": "strike", "startup": 0.08, "active": 1.0, "recovery": 0.3,
+		"damage": 9.5, "base_knockback": 320.0, "knockback_growth": 6.8, "angle": 85.0,
+		"hitbox_offset": Vector2(22, -96), "hitbox_size": Vector2(48, 70),
+		"vertical_boost": -460.0, "until_landing": true, "spin": -1.0, "flight": 0.6,
+	},
+	"running_knee": {  # Strike while running: a flying knee to the jaw.
+		"like": "running_spear", "type": "strike", "startup": 0.05, "active": 0.14, "recovery": 0.30,
+		"damage": 10.0, "base_knockback": 330.0, "knockback_growth": 5.5, "angle": 35.0,
+		"hitbox_offset": Vector2(40, -62), "hitbox_size": Vector2(46, 36), "lunge": 200.0,
+	},
+	# High Flyer
+	"flying_crossbody": {  # Strike in the air: fly in flat and land across them.
+		"like": "flying_elbow", "type": "strike", "startup": 0.10, "active": 1.2, "recovery": 0.25,
+		"damage": 8.0, "base_knockback": 220.0, "knockback_growth": 3.2, "angle": 20.0,
+		"hitbox_offset": Vector2(30, -50), "hitbox_size": Vector2(70, 52), "lunge": 140.0,
+		"until_landing": true, "flatten": true,
+	},
+	"shooting_star": {  # Down + Heavy in the air: a backflip, landing chest first on them.
+		"like": "leg_drop", "type": "strike", "startup": 0.12, "active": 1.4, "recovery": 0.4,
+		"damage": 13.0, "base_knockback": 280.0, "knockback_growth": 5.5, "angle": -70.0,
+		"hitbox_offset": Vector2(16, -14), "hitbox_size": Vector2(80, 40),
+		"vertical_boost": -250.0, "until_landing": true, "flatten": true, "spin": -1.0, "flight": 0.55,
+	},
+	"running_dive": {  # Heavy while running: a headfirst dive, flat out, into them.
+		"like": "running_lariat", "type": "strike", "startup": 0.10, "active": 1.2, "recovery": 0.4,
+		"damage": 13.0, "base_knockback": 300.0, "knockback_growth": 6.0, "angle": 25.0,
+		"hitbox_offset": Vector2(40, -44), "hitbox_size": Vector2(70, 44), "lunge": 120.0,
+		"vertical_boost": -380.0, "until_landing": true, "flatten": true,
+	},
+	"flying_forearm": {  # Side + Heavy: leap across the ring forearm first.
+		"like": "spear", "type": "strike", "startup": 0.14, "active": 1.0, "recovery": 0.35,
+		"damage": 10.0, "base_knockback": 320.0, "knockback_growth": 6.0, "angle": 30.0,
+		"hitbox_offset": Vector2(40, -70), "hitbox_size": Vector2(50, 36), "lunge": 420.0,
+		"vertical_boost": -300.0, "until_landing": true,
+	},
+	# Technician
+	"euro_uppercut": {  # Side + Strike: a forearm driven up under the chin. Starts combos.
+		"like": "big_boot", "type": "strike", "startup": 0.08, "active": 0.07, "recovery": 0.2,
+		"damage": 6.5, "base_knockback": 230.0, "knockback_growth": 4.0, "angle": 70.0,
+		"hitbox_offset": Vector2(34, -84), "hitbox_size": Vector2(40, 40),
+	},
+	"drop_toe_hold": {  # Down + Strike: drop and hook their ankles, so they fall flat.
+		"like": "leg_sweep", "type": "strike", "startup": 0.07, "active": 0.12, "recovery": 0.3,
+		"damage": 4.5, "base_knockback": 100.0, "knockback_growth": 1.0, "angle": 10.0,
+		"hitbox_offset": Vector2(44, -14), "hitbox_size": Vector2(64, 26), "lunge": 120.0,
+		"trip": true,
+	},
+	# Bruiser
+	"big_right": {  # Side + Strike: a big right hand, thrown from the hip.
+		"like": "big_boot", "type": "strike", "startup": 0.16, "active": 0.08, "recovery": 0.26,
+		"damage": 9.0, "base_knockback": 280.0, "knockback_growth": 5.0, "angle": 25.0,
+		"hitbox_offset": Vector2(46, -68), "hitbox_size": Vector2(50, 26), "lunge": 80.0,
+	},
+	"discus_lariat": {  # Heavy: spin all the way round and hit the lariat with all of it.
+		"like": "lariat", "type": "strike", "startup": 0.28, "active": 0.14, "recovery": 0.38,
+		"damage": 14.0, "base_knockback": 380.0, "knockback_growth": 8.5, "angle": 35.0,
+		"hitbox_offset": Vector2(46, -66), "hitbox_size": Vector2(66, 28), "lunge": 300.0,
+	},
+	"head_smash": {  # Up + Strike: grab them by the ears and headbutt them square.
+		"like": "headbutt", "type": "strike", "startup": 0.12, "active": 0.08, "recovery": 0.22,
+		"damage": 7.0, "base_knockback": 220.0, "knockback_growth": 3.0, "angle": 60.0,
+		"hitbox_offset": Vector2(30, -86), "hitbox_size": Vector2(40, 34),
+	},
+	# Powerhouse
+	"forearm_smash": {  # Side + Strike: a clubbing forearm across the jaw.
+		"like": "big_boot", "type": "strike", "startup": 0.12, "active": 0.08, "recovery": 0.24,
+		"damage": 8.0, "base_knockback": 270.0, "knockback_growth": 4.8, "angle": 30.0,
+		"hitbox_offset": Vector2(44, -70), "hitbox_size": Vector2(48, 30), "lunge": 60.0,
+	},
+	"shoulder_tackle": {  # Side + Heavy: shoulder down, straight through them.
+		"like": "spear", "type": "strike", "startup": 0.16, "active": 0.20, "recovery": 0.40,
+		"damage": 12.0, "base_knockback": 360.0, "knockback_growth": 7.0, "angle": 30.0,
+		"hitbox_offset": Vector2(40, -56), "hitbox_size": Vector2(54, 48), "lunge": 520.0,
+	},
+	# Giant
+	"giant_chop": {  # Side + Strike: an overhand chop down onto the chest.
+		"like": "big_boot", "type": "strike", "startup": 0.16, "active": 0.09, "recovery": 0.28,
+		"damage": 9.0, "base_knockback": 240.0, "knockback_growth": 4.0, "angle": 10.0,
+		"hitbox_offset": Vector2(46, -90), "hitbox_size": Vector2(56, 50),
+	},
+	"giant_boot": {  # Side + Heavy: a few long strides and a boot the size of their head.
+		"like": "spear", "type": "strike", "startup": 0.18, "active": 0.16, "recovery": 0.42,
+		"damage": 12.0, "base_knockback": 360.0, "knockback_growth": 7.0, "angle": 30.0,
+		"hitbox_offset": Vector2(50, -66), "hitbox_size": Vector2(64, 34), "lunge": 360.0,
+	},
+	"skull_crush": {  # Up + Heavy: both fists clubbed down on top of the head. Spikes them.
+		"like": "uppercut", "type": "strike", "startup": 0.22, "active": 0.10, "recovery": 0.40,
+		"damage": 12.0, "base_knockback": 200.0, "knockback_growth": 3.0, "angle": -40.0,
+		"hitbox_offset": Vector2(40, -86), "hitbox_size": Vector2(52, 50),
+	},
 }
 
 ## Throws work like strikes (damage, knockback, angle), plus:
@@ -401,6 +508,36 @@ const THROWS := {
 		"duration": 0.35, "arc": "over", "recovery": 0.25,
 		"damage": 9.0, "base_knockback": 560.0, "knockback_growth": 4.0, "angle": -135.0,
 	},
+	# --- Archetypes' own throws (Archetypes.ARCHETYPES "moves"): each one
+	# replaces the throw named in its "like" on the same button. ---
+	"tornado_ddt": {  # Cruiserweight's DDT: swing round them first, then spike them.
+		"like": "ddt", "duration": 1.6, "arc": "tornado", "knockdown": "face_down", "recovery": 0.4,
+		"damage": 13.5, "extra_down_time": 0.4,
+	},
+	"dragon_suplex": {  # Technician's German: full nelson, bridged all the way over.
+		"like": "german_suplex", "duration": 0.85, "arc": "nelson", "knockdown": "face_up", "recovery": 0.4,
+		"damage": 12.5, "extra_down_time": 0.2,
+	},
+	"brainbuster": {  # Technician's DDT: up upside down, dropped on the head.
+		"like": "ddt", "duration": 1.1, "arc": "brainbuster", "knockdown": "face_up", "recovery": 0.45,
+		"damage": 14.0, "extra_down_time": 0.4,
+	},
+	"piledriver": {  # Bruiser's DDT: upside down between the knees, sit out on it.
+		"like": "ddt", "duration": 1.0, "arc": "piledriver", "knockdown": "face_up", "recovery": 0.5,
+		"damage": 15.0, "extra_down_time": 0.5,
+	},
+	"military_press": {  # Powerhouse's press: held up there arms locked, then dropped.
+		"like": "gorilla_press", "duration": 1.3, "arc": "military", "knockdown": "face_down", "recovery": 0.25,
+		"damage": 12.0,
+	},
+	"powerbomb": {  # Powerhouse's DDT: up onto the shoulders and down on the back.
+		"like": "ddt", "duration": 1.0, "arc": "bomb", "knockdown": "face_up", "recovery": 0.45,
+		"damage": 14.5, "extra_down_time": 0.4,
+	},
+	"chokeslam": {  # Giant's press: by the throat, up high, and down.
+		"like": "gorilla_press", "duration": 1.0, "arc": "choke", "knockdown": "face_up", "recovery": 0.35,
+		"damage": 13.0, "extra_down_time": 0.3,
+	},
 }
 
 const BODY_SIZE := Vector2(44, 100)   ## Feet are at the origin (0, 0).
@@ -440,13 +577,16 @@ const HOLD_DIZZY_BONUS := 1.2         ## ...plus this if they were dizzy (or slu
 const HOLD_PULLED_UP_BONUS := 0.8     ## ...or this if we pulled them up off the mat.
 const DRAG_SPEED := 0.45              ## Dragging someone: this fraction of our walk speed.
 const COVER_TIME := 0.22              ## The dive onto a pin.
+const COVER_BACK := 7.5               ## The cover kneels this far back from them (toward their legs)...
+const CRADLE_BACK := 5.0              ## ...the cradle this far.
+const CRADLE_CHANCE := 0.4            ## Coming in from their feet: this often it's a cradle, not a cover.
 const KICK_OUT_POSE_TIME := 0.35      ## Shoulder up off the mat after kicking out.
 const THROW_RECOVERY := 0.15
 const THROW_TURN_TIME := 0.24         ## Aiming a throw the other way: a full turn around takes this long.
 const THROW_TURN_MIN := 0.1           ## ...and a small pivot (a quarter turn) at least this long.
 ## Throws that land behind us (they go over our head). Aim one and we turn
 ## our back that way first, so it still lands where the stick points.
-const BEHIND_ARCS := ["over", "superplex"]
+const BEHIND_ARCS := ["over", "superplex", "nelson", "brainbuster"]
 ## Throws the stick doesn't aim: the whip has its own 8 ways, the superplex
 ## comes off the corner, and the catches off the ropes use the stick to pick.
 const UNAIMED_THROWS := ["irish_whip", "superplex", "back_body_drop", "spinebuster"]
@@ -500,7 +640,7 @@ const CAGE_PULL_RANGE := 55.0         ## Grab a climber this close (sideways and
 const CAGE_PULL_HEIGHT := 140.0       ## ...while their feet are still this low (any higher: climb after them, or jump).
 const DOOR_TIME := 2.6                ## Seconds of holding grab at the door to crawl out.
 const DOOR_WIDTH := 70.0              ## The door, in the middle of the right-hand wall.
-# Hell in a Cell: a roofed steel shed over the ring and ringside (see main.gd).
+# Satan's Shed: a roofed steel shed over the ring and ringside (see main.gd).
 const SHED_CLIMB_SPEED := 210.0       ## Up the outside of the shed.
 const SHED_OVER_TIME := 0.6           ## Seconds at the top, hauling yourself onto the roof.
 const SHED_DOOR_TIME := 0.25          ## Seconds of walking into the door to go through it.
@@ -573,6 +713,15 @@ const SHORT_HOP_WINDOW := 0.12
 const SHORT_HOP_SCALE := 0.65         ## ...to this much of the jump speed (about 40% as high).
 const TAG_RANGE := 70.0               ## How close to your corner's ropes to tag your partner.
 const APRON_RECOVERY := 2.0           ## % healed per second, resting on the apron.
+const TAG_CALL_TIME := 3.0            ## Calling for the tag: arm out over the ropes this long.
+const CORNER_GRIP_REACH := 55.0       ## A foe this close to our corner post (in the ring) can be held there...
+const CORNER_GRIP_PARTNER := 450.0    ## ...while our partner's at most this far away (a whip from mid-ring) to come and hit them.
+const CORNER_GRIP_MAX := 5.5          ## Let go after this long if the ref never got there.
+const CORNER_GRIP_COOLDOWN := 6.0     ## Seconds before we can hold someone again.
+const CORNER_GRIP_MASH := 0.25        ## Each mash by the one held takes this off the hold.
+const STORM_SAVE_CHANCE := 0.45     ## CPU on the apron: our partner's being pinned (or tapping), come in and save them.
+const STORM_HELP_CHANCE := 0.0015   ## ...or, each frame our partner's getting beaten up, just come in anyway.
+const BRAWL_BACK_TIME := 6.0          ## Heading back to the apron after a brawl: climb up after this long anyway.
 const BRIEFCASE_REACH := 60.0         ## Ladder top this close (sideways) to the briefcase to reach it.
 const BRIEFCASE_PULL_TIME := 2.4      ## Seconds of holding grab to pull it down.
 ## Punching someone who's on the same ladder knocks them off it.
@@ -597,7 +746,21 @@ var opponent: Wrestler
 var team: int = 0                       ## Teammates can't hit each other. Set by main.gd.
 var partner: Wrestler = null            ## Tag team: the one on the apron (or in the ring).
 var corner: int = -1                    ## Tag team: our corner, -1 left, 1 right.
+var brawling: bool = false              ## Tag team: came down off the apron to brawl outside (see TagBrawl).
+var corner_held_by: Wrestler = null     ## Held in a foe's corner by their partner on the apron.
+var _corner_grip: Wrestler = null       ## On the apron: the foe we're holding in our corner.
+var _grip_left: float = 0.0
+var _grip_cooldown: float = 0.0
+var _calling_left: float = 0.0          ## On the apron: calling for the tag.
+var storm_ins: bool = false             ## Tag team: CPUs on the apron sometimes climb in when they shouldn't (main.gd).
+var stormed: bool = false               ## Tag team: climbed into the ring off the apron (storm_in()), not legal.
+var _storm_seen: Wrestler = null        ## CPU on the apron: the pin (or hold) on our partner we've rolled for.
+var _back_to_apron: bool = false        ## Brawl's over: walking back to our corner.
+var _back_left: float = 0.0
+var _pins_before_brawl: bool = true
 var pins_allowed: bool = true           ## Off in the Rumble and Cash Grab (no pins or submissions there, unless submissions_only).
+var pins_in_ring: bool = false          ## A pin only counts on someone lying in the ring (all but the hardcore matches, see CountOut.PINS_ANYWHERE).
+var count_out: int = 0                  ## How far the referee's counted us while we're outside the ring (scripts/count_out.gd), 0 when he isn't.
 var run_in: bool = false                ## Ran in from the back (scripts/interference.gd): not in the match, so pinning them doesn't count.
 var submissions_only: bool = false      ## A submission match: grab on someone who's down always goes for the hold.
 var long_count: bool = false            ## Ten Count: big damage keeps you down for a long time (see LONG_COUNT_*).
@@ -618,7 +781,7 @@ var cage_wall := Vector2.ZERO           ## Climbing the cage: which wall, as the
 var cage_over: float = 0.0              ## Seconds spent swinging over the top.
 var door_time: float = 0.0              ## Seconds spent crawling out the door.
 var _climb_push: float = 0.0           ## Seconds spent walking into a turnbuckle or the cell wall.
-## Hell in a Cell: its walls (x left to right, y depth back to front; empty when
+## Satan's Shed: its walls (x left to right, y depth back to front; empty when
 ## there's no shed), the roof's y and where the door is in the front wall.
 ## Set by main.gd.
 var shed := Rect2()
@@ -662,6 +825,7 @@ var loading_gun: bool = false           ## Holding grab to load the pistol right
 var _fire_left: float = 0.0             ## Arm out after a gunshot (the 3D view shows it).
 var character: String = ""              ## Roster id ("hank", ...), empty for the default look.
 var move_style: String = ""             ## Whose stance, walk and strikes we use (WrestlerView.STYLES). Set by Roster.apply().
+var archetype: String = ""              ## Cruiserweight, Giant... (Archetypes.ARCHETYPES): their own moves. Set by Roster.apply().
 var ladder: Item = null                 ## The ladder we're on (CLIMBING).
 var _ladder_side: int = -1              ## Which of its legs: -1 left, 1 right.
 var _air_peak_y: float = 0.0          ## Highest point of this trip into the air (smallest y).
@@ -741,6 +905,15 @@ var _cinematic_from: Array = [Vector2.ZERO, Vector2.ZERO]  ## Where we both were
 var _cinematic_from_depth: Array = [0.0, 0.0]
 var _cinematic_depth: float = 0.0     ## The line the finisher plays out on.
 var _cinematic_floor_y: float = 0.0   ## The floor (or mat) it's played from.
+## Real tag teams (scripts/tag_teams.gd): main.gd sets these when both
+## partners are on our side of a Tag Team or Tornado Tag match.
+var team_partner: Wrestler = null      ## Our tag team partner.
+var team_finisher: String = ""         ## Our double-team finisher (Finishers.TIMELINES, with a "partner" track), or "".
+var team_swap: bool = false            ## We play the "partner" part of it (we're the team's second member).
+var _cinematic_helper: Wrestler = null ## Our partner, in on the team finisher we're doing.
+var _helper_from_apron: bool = false   ## ...who came in off the apron, so goes back out there after.
+var _helper_from := Vector2.ZERO       ## ...from here.
+var _assisting: Wrestler = null        ## We're helping with their team finisher (moved by them).
 ## Setting up a finisher hit outside the ring (see _state_prelude): "drag"
 ## them over, "throw_in" to the ring, "wait" for the ref's ladder, "fetch"
 ## it ourselves, then "return" to them. "" once the show's on.
@@ -766,7 +939,7 @@ var _whip_depth_dir: float = 0.0       ## Whipped straight up or down the ring (
 var current_hold: String = ""          ## Which submission we're cranking (see SUBMISSIONS).
 var signature_hold: String = "camel_clutch"  ## Our own hold: neutral + heavy, and it's stronger. Set by Roster.apply().
 var rope_breaks: bool = false          ## Ropes break pins and submissions (standard and tag matches).
-var break_ups: bool = false            ## Triple Threat / Fatal 4-Way / Tornado Tag: anyone else can hit us off a pin or hold.
+var break_ups: bool = false            ## Triple Threat / Four Corners / Tornado Tag: anyone else can hit us off a pin or hold.
 var _in_corner: bool = false           ## Slumped in the turnbuckle after a whip there.
 var _corner_hold: bool = false         ## Grabbed them out of the corner: strike does a superplex.
 var _whip_corner: float = 0.0          ## Whipping toward a corner: -1 back, +1 front, 0 straight.
@@ -780,7 +953,7 @@ var _corner_depth: float = 0.0         ## Being whipped: the depth of the corner
 var _corner_bound: bool = false
 var _fired_up_left: float = 0.0        ## Comeback: faster and harder-hitting while this runs.
 var no_sell_chance: float = 0.0        ## Giants: the chance to shrug off a strike while still fresh. Set by Roster.apply().
-var sits_up: bool = false              ## The Gravedigger: now and then sits straight up after a knockdown. Set by Roster.apply().
+var sits_up: bool = false              ## The Night Warden: now and then sits straight up after a knockdown. Set by Roster.apply().
 var _no_sell_cooldown: float = 0.0     ## No no-selling again until this runs out.
 var _no_selling: bool = false          ## In GETUP because we no-sold, not because we were down.
 var _hold_total: float = 1.0           ## How long this hold could last when we took it.
@@ -788,6 +961,7 @@ var held_by: Wrestler = null           ## Who last pinned us or held us down (se
 var referee: Referee = null            ## The ref (main.gd adds one when pins count).
 var _cover_left: float = 0.0           ## Diving onto a cover: time left.
 var _cover_from := Vector2.ZERO
+var _cradle := false                  ## This pin's a cradle (rolled up), not a cover across the chest.
 var dragging: bool = false             ## Walking with someone held (for the view).
 var _hold_count: int = 0
 var _escape: float = 0.0               ## Presses so far, escaping a pin or a hold.
@@ -843,13 +1017,15 @@ func _physics_process(delta: float) -> void:
 		queue_redraw()
 		return
 
-	if brain:
+	if brain and not _back_to_apron:
 		brain.think(self, delta)  # The CPU decides which "buttons" to hold this frame.
 	_read_buttons(delta)
 
 	if state == State.FINISHER or state == State.FINISHED:
-		if state == State.FINISHER:
-			_state_finisher(delta)  # Moves both of us.
+		if state == State.FINISHER and _assisting:
+			_check_assist()  # Our partner moves us.
+		elif state == State.FINISHER:
+			_state_finisher(delta)  # Moves both of us (and our partner, in a team finisher).
 		queue_redraw()
 		return
 	if state in [State.PINNING, State.PINNED, State.SUBMITTING, State.SUBMITTED, State.GROUND_HOLD, State.GROUND_HELD]:
@@ -875,7 +1051,11 @@ func _physics_process(delta: float) -> void:
 			carry_rotation = 0.0  # Hit out of a flip.
 		springboard_move = ""
 	match state:
-		State.NORMAL: _state_normal(delta)
+		State.NORMAL:
+			if _back_to_apron:
+				_state_back_to_apron(delta)
+			else:
+				_state_normal(delta)
 		State.ATTACK: _state_attack(delta)
 		State.SHIELD: _state_shield(delta)
 		State.TAUNT: _state_taunt(delta)
@@ -936,6 +1116,8 @@ func _physics_process(delta: float) -> void:
 		_rope_push_time = 0.0
 	_track_ring_exit()
 	_check_blast_zone()
+	if corner_held_by:
+		_stay_held_in_corner()
 	queue_redraw()
 
 
@@ -1006,7 +1188,7 @@ func _state_normal(delta: float) -> void:
 		_start_climbing(climbable)
 		return
 	elif shed_wall_ahead != Vector2.ZERO and _just_pressed("jump"):
-		_start_shed_climb(shed_wall_ahead)  # Hell in a Cell: jump at the outside wall to climb it.
+		_start_shed_climb(shed_wall_ahead)  # Satan's Shed: jump at the outside wall to climb it.
 		return
 	elif cage and is_on_floor() and rope != Vector2.ZERO and _just_pressed("jump"):
 		_start_cage_climb(rope)  # Steel Cage: jump at the wall to climb it.
@@ -1033,7 +1215,7 @@ func _state_normal(delta: float) -> void:
 		_start_shield()
 		return
 
-	# Hell in a Cell: keep walking into the door to go through it.
+	# Satan's Shed: keep walking into the door to go through it.
 	var at_shed_door := in_shed() and _at_shed_door()
 	if at_shed_door:
 		door_time += delta
@@ -1111,7 +1293,7 @@ func _state_normal(delta: float) -> void:
 		else:
 			_start_move("dropkick")
 	elif _just_pressed("grab") and is_on_floor():
-		var chair := nearest_weapon(PICKUP_RANGE)
+		var chair := nearest_weapon(PICKUP_RANGE) if brain == null or not brain.no_weapons else null
 		# (CPUs only pick up a table or a ladder when they mean to: see CpuBrain._set_up_table().)
 		var table := carryable_near() if brain == null or brain.carrying else null
 		var downed := _pin_target()
@@ -1121,7 +1303,7 @@ func _state_normal(delta: float) -> void:
 		elif downed:
 			# Grab someone who's down: hold them on the mat (then pick what
 			# to do with them). Hold down too to go straight for the pin.
-			if _pressed("down") and not submissions_only:
+			if _pressed("down") and _may_pin(downed):
 				_start_pin(downed)
 			else:
 				_start_ground_hold(downed)
@@ -1215,12 +1397,9 @@ func _spray() -> void:
 	for w in foes():
 		var dx := (w.global_position.x - global_position.x) * facing
 		if dx > -10.0 and dx < Item.SPRAY_RANGE and absf(w.depth - depth) < HIT_DEPTH * 1.5 \
-				and absf(w.global_position.y - global_position.y) < 90.0 and w.can_be_dazed():
-			w.state = State.DIZZY
-			w._stun_left = Item.SPRAY_DAZE
-			w.velocity.x = facing * 60.0
-			w.lose_item()
-			w.got_hit.emit(0.0)
+				and absf(w.global_position.y - global_position.y) < 90.0:
+			if w.blind(Item.SPRAY_DAZE, facing * 60.0):
+				weapon_hit.emit(w)
 	item.sprays_left -= 1
 	if item.sprays_left <= 0:
 		var empty := item
@@ -1726,7 +1905,7 @@ func is_escaping_cage() -> bool:
 	return (cage_wall != Vector2.ZERO and cage_over > 0.0) or door_time > 0.0
 
 
-# ------------------------------------------------------------ Hell in a Cell
+# ------------------------------------------------------------ Satan's Shed
 # A steel shed with a roof over the ring and ringside. Inside, its walls are
 # the walls. Go out the door (front wall, hold grab), climb the outside
 # (jump at it, push into it), and fight on the roof: get thrown off it, or
@@ -2010,7 +2189,10 @@ func _start_running(dir: int, whipped: bool) -> void:
 
 
 func _start_move(move_name: String) -> void:
+	move_name = Archetypes.version(archetype, move_name)  # A Cruiserweight's big boot is a spinning heel kick...
 	_move = move_data(move_name)
+	if _move.has("flight"):
+		_spring_flight = float(_move["flight"])  # (Its flip is timed to this.)
 	if move_name == "chair_shot" and item and Item.WEAPONS.has(item.kind):
 		_move = _move.merged(Item.WEAPONS[item.kind]["swing"], true)  # A pipe hits harder than a chair...
 	elif move_name == "chair_shot" and item and item.kind == Item.Kind.TABLE:
@@ -2193,6 +2375,8 @@ func _check_hitbox() -> void:
 			continue  # No hitting your own tag partner.
 		if absf(target.depth - depth) > HIT_DEPTH:
 			continue  # Lined up sideways, but they're in front of or behind us.
+		if target.state in [State.PINNED, State.SUBMITTED, State.GROUND_HELD]:
+			continue  # Held down (nothing hurts them): the swing's for whoever's holding them.
 		if current_move == "finisher_strike":
 			# The finisher only happens if this connects. A shield stops it cold.
 			if target.state == State.SHIELD:
@@ -2221,9 +2405,10 @@ func _check_hitbox() -> void:
 					_start_throw("spinebuster" if _pressed("down") else "back_body_drop")
 		else:
 			var bonus := _high_drop_bonus()
-			var splash := target.in_corner() and current_move in ["running_lariat", "running_spear"]
-			var rebound := _rebound_move and current_move in ["running_lariat", "running_spear"]
-			var move := _scaled(_move, float(favorites.get(current_move, 1.0)) * (1.0 + bonus)
+			var running := base_move(current_move) in ["running_lariat", "running_spear"]
+			var splash := target.in_corner() and running
+			var rebound := _rebound_move and running
+			var move := _scaled(_move, favorite(current_move) * (1.0 + bonus)
 					* (CORNER_SPLASH_BONUS if splash else 1.0) * (REBOUND_BONUS if rebound else 1.0))
 			if bonus > 0.0:
 				# Dove from way up high: hit much harder.
@@ -2244,6 +2429,8 @@ func _check_hitbox() -> void:
 					signature_landed.emit(signature_name)
 					finisher_ready_changed.emit(true)
 				if current_move == "chair_shot" and item:
+					if item.is_weapon() and target.state != State.SHIELD:
+						weapon_hit.emit(target)
 					if item.kind == Item.Kind.STAPLE_GUN and target.state == State.HITSTUN:
 						# Frozen in pain: hardly moved, and a sitting duck.
 						target._stun(Item.STAPLE_STUN, Vector2(facing * 30.0, 0.0))
@@ -2331,7 +2518,7 @@ const SIGNATURES := {
 		"hitbox_offset": Vector2(40, -30), "hitbox_size": Vector2(60, 64), "lunge": 300.0,
 		"vertical_boost": -300.0,  # (It used to jump clean over them.)
 	},
-	"signature_chop": {  # A knife-edge chop you hear in the back row. WOOO!
+	"signature_chop": {  # A knife-edge chop you hear in the back row.
 		"type": "strike", "startup": 0.14, "active": 0.12, "recovery": 0.32,
 		"damage": 14.0, "base_knockback": 380.0, "knockback_growth": 6.0, "angle": 35.0,
 		"hitbox_offset": Vector2(44, -62), "hitbox_size": Vector2(56, 36), "lunge": 240.0,
@@ -2428,6 +2615,71 @@ const SIGNATURES := {
 		"damage": 13.0, "base_knockback": 360.0, "knockback_growth": 6.0, "angle": 70.0,
 		"hitbox_offset": Vector2(36, -50), "hitbox_size": Vector2(58, 44), "lunge": 380.0,
 	},
+	"signature_flying_clothesline": {  # An uppercut, then up top and a flying clothesline off it.
+		"type": "strike", "startup": 0.18, "active": 0.14, "recovery": 0.4,
+		"damage": 14.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 80.0,
+		"hitbox_offset": Vector2(30, -50), "hitbox_size": Vector2(50, 50), "lunge": 200.0,
+	},
+	"signature_rolling_germans": {  # Round the waist from behind: German, German, German.
+		"type": "strike", "startup": 0.16, "active": 0.14, "recovery": 0.4,
+		"damage": 14.0, "base_knockback": 420.0, "knockback_growth": 6.0, "angle": 75.0,
+		"hitbox_offset": Vector2(30, -40), "hitbox_size": Vector2(52, 56), "lunge": 260.0,
+	},
+	"signature_whisper": {  # Up the corner, and a spinning crossbody off the middle rope.
+		"type": "strike", "startup": 0.14, "active": 0.16, "recovery": 0.4,
+		"damage": 13.0, "base_knockback": 380.0, "knockback_growth": 6.0, "angle": 45.0,
+		"hitbox_offset": Vector2(34, -36), "hitbox_size": Vector2(56, 50), "lunge": 300.0,
+	},
+	"signature_side_effect": {  # An arm over the shoulder, a spin, and a side slam.
+		"type": "strike", "startup": 0.16, "active": 0.14, "recovery": 0.4,
+		"damage": 14.0, "base_knockback": 390.0, "knockback_growth": 6.0, "angle": 70.0,
+		"hitbox_offset": Vector2(32, -44), "hitbox_size": Vector2(54, 52), "lunge": 260.0,
+	},
+	"signature_brick_spear": {  # Crouched in the corner, then folded in half.
+		"type": "strike", "startup": 0.14, "active": 0.2, "recovery": 0.42,
+		"damage": 15.0, "base_knockback": 440.0, "knockback_growth": 6.0, "angle": 30.0,
+		"hitbox_offset": Vector2(36, -30), "hitbox_size": Vector2(60, 48), "lunge": 480.0,
+	},
+	"signature_stinger_splash": {  # Into the corner, and a running splash right into them.
+		"type": "strike", "startup": 0.14, "active": 0.18, "recovery": 0.4,
+		"damage": 13.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 40.0,
+		"hitbox_offset": Vector2(36, -46), "hitbox_size": Vector2(58, 50), "lunge": 420.0,
+	},
+	"signature_good_vibrations": {  # Sat down in the corner, and a boot to the face, shaking.
+		"type": "strike", "startup": 0.16, "active": 0.14, "recovery": 0.4,
+		"damage": 13.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 35.0,
+		"hitbox_offset": Vector2(34, -36), "hitbox_size": Vector2(56, 48), "lunge": 280.0,
+	},
+	"signature_bionic_elbow": {  # A shimmy, then the elbow, right on top of the head.
+		"type": "strike", "startup": 0.18, "active": 0.12, "recovery": 0.4,
+		"damage": 13.0, "base_knockback": 360.0, "knockback_growth": 6.0, "angle": 20.0,
+		"hitbox_offset": Vector2(32, -52), "hitbox_size": Vector2(54, 44), "lunge": 160.0,
+	},
+	"signature_dragon_chops": {  # Chop, chop, chop, then an arm drag.
+		"type": "strike", "startup": 0.12, "active": 0.12, "recovery": 0.36,
+		"damage": 12.0, "base_knockback": 360.0, "knockback_growth": 6.0, "angle": 35.0,
+		"hitbox_offset": Vector2(32, -48), "hitbox_size": Vector2(52, 44), "lunge": 200.0,
+	},
+	"signature_fist_drop": {  # A right hand puts them down, then a fist drop.
+		"type": "strike", "startup": 0.14, "active": 0.12, "recovery": 0.38,
+		"damage": 12.0, "base_knockback": 360.0, "knockback_growth": 6.0, "angle": 40.0,
+		"hitbox_offset": Vector2(32, -48), "hitbox_size": Vector2(52, 44), "lunge": 200.0,
+	},
+	"signature_neck_snap": {  # The head over his shoulder, and he drops to the mat with it.
+		"type": "strike", "startup": 0.14, "active": 0.14, "recovery": 0.38,
+		"damage": 13.0, "base_knockback": 380.0, "knockback_growth": 6.0, "angle": 70.0,
+		"hitbox_offset": Vector2(32, -46), "hitbox_size": Vector2(52, 48), "lunge": 240.0,
+	},
+	"signature_samoan_drop": {  # Up across the shoulders, and he falls back with all that weight.
+		"type": "strike", "startup": 0.2, "active": 0.14, "recovery": 0.42,
+		"damage": 15.0, "base_knockback": 420.0, "knockback_growth": 6.0, "angle": 75.0,
+		"hitbox_offset": Vector2(30, -40), "hitbox_size": Vector2(56, 56), "lunge": 200.0,
+	},
+	"signature_gutwrench": {  # Bent over, round the waist, and up and over: a gutwrench suplex.
+		"type": "strike", "startup": 0.16, "active": 0.14, "recovery": 0.4,
+		"damage": 14.0, "base_knockback": 420.0, "knockback_growth": 6.0, "angle": 75.0,
+		"hitbox_offset": Vector2(30, -40), "hitbox_size": Vector2(52, 56), "lunge": 240.0,
+	},
 }
 const METER_MAX := 100.0
 const METER_PER_DAMAGE_DEALT := 1.0
@@ -2487,7 +2739,7 @@ const NO_SELL_COOLDOWN := 15.0        ## Seconds before anyone can no-sell again
 const NO_SELL_DAMAGE := 0.3           ## A no-sold strike still does this much of its damage.
 const NO_SELL_TIME := 0.55            ## Standing tall, chest out.
 const NO_SELL_STAGGER := 1.15         ## The striker reels this long (so there's time for a free hit).
-const SIT_UP_CHANCE := 0.2            ## The Gravedigger sits up after this many knockdowns (face up)...
+const SIT_UP_CHANCE := 0.2            ## The Night Warden sits up after this many knockdowns (face up)...
 const SIT_UP_NO_SELL_TIME := 0.7      ## ...staying sat up this long, then he gets up.
 
 ## Submissions: heavy in a ground hold, picked by the direction held.
@@ -2503,9 +2755,15 @@ const SUBMISSIONS := {
 		"time": 3.5, "damage": 1.6, "escape": 0.9},
 	"sharpshooter": {"name": "Sharpshooter", "pose": "sharpshoot", "victim": "lie_down", "at": Vector2(-26, 0),
 		"time": 4.0, "damage": 2.2, "escape": 1.1},
-	"anaconda_vise": {"name": "Anaconda Vise", "pose": "kneel_over", "victim": "lie_down", "at": Vector2(-16, -4),
+	"anaconda_vise": {"name": "Arm-Trap Choke", "pose": "kneel_over", "victim": "lie_down", "at": Vector2(-16, -4),
 		"time": 3.8, "damage": 2.0, "escape": 1.05},
-	"cobra_clutch": {"name": "Cobra Clutch", "pose": "headlock", "victim": "kneel_both", "at": Vector2(-18, 0),
+	"cobra_clutch": {"name": "Drill Clutch", "pose": "headlock", "victim": "kneel_both", "at": Vector2(-18, 0),
+		"time": 4.0, "damage": 2.1, "escape": 1.1},
+	"ankle_lock": {"name": "Ankle Lock", "pose": "sharpshoot", "victim": "lie_down", "at": Vector2(-28, 0),
+		"time": 3.8, "damage": 2.2, "escape": 1.1},
+	"scorpion_deathlock": {"name": "Nightlock", "pose": "sharpshoot", "victim": "lie_down", "at": Vector2(-24, 0),
+		"time": 4.0, "damage": 2.2, "escape": 1.1},
+	"billion_dream": {"name": "Big Spender Sleeper", "pose": "headlock", "victim": "kneel_both", "at": Vector2(-16, 0),
 		"time": 4.0, "damage": 2.1, "escape": 1.1},
 }
 const SIGNATURE_HOLD_BONUS := 1.3     ## Your own hold: more damage and they tap sooner.
@@ -2514,6 +2772,32 @@ const SIGNATURE_HOLD_BONUS := 1.3     ## Your own hold: more damage and they tap
 # ------------------------------------------------------ meter and finisher
 
 ## A move's numbers, from MOVES or SIGNATURES.
+## The standard move (or throw) an archetype's own version replaces, or the move itself.
+static func base_move(move_name: String) -> String:
+	if MOVES.has(move_name):
+		return str(MOVES[move_name].get("like", move_name))
+	if THROWS.has(move_name):
+		return str(THROWS[move_name].get("like", move_name))
+	return move_name
+
+
+## Our extra damage for `move`: its own favorite, or the move it's our version of.
+func favorite(move: String) -> float:
+	return float(favorites.get(move, favorites.get(base_move(move), 1.0)))
+
+
+## One of our archetype's perks (Archetypes.ARCHETYPES "traits").
+func has_trait(perk: String) -> bool:
+	return bool(Archetypes.info(archetype).get("traits", {}).get(perk, false))
+
+
+## Mid heavy strike on the ground with armor (Giants): light hits don't stop it.
+const ARMORED_MOVES := ["lariat", "spear", "uppercut", "stomp", "running_lariat"]
+func _armored() -> bool:
+	return state == State.ATTACK and has_trait("armor") and is_on_floor() \
+			and base_move(current_move) in ARMORED_MOVES and _move_time < float(_move.get("startup", 0.0)) + float(_move.get("active", 0.0))
+
+
 static func move_data(move_name: String) -> Dictionary:
 	if move_name == "finisher_strike":
 		return FINISHER_STRIKE
@@ -2552,12 +2836,15 @@ func _start_finisher(target: Wrestler) -> void:
 		has_finisher = false
 		finisher_ready_changed.emit(false)
 	_cinematic_signature = false
-	_start_cinematic(target, Finishers.TIMELINES[finisher], global_position.y)
+	_cinematic_helper = _team_helper(target)
+	var show: Dictionary = Finishers.team_show(team_finisher, team_swap) if _cinematic_helper else Finishers.TIMELINES[finisher]
+	_start_cinematic(target, show, global_position.y)
 
 
 ## Our signature connected: play it out (signatures.gd). The meter's already spent.
 func _start_signature(target: Wrestler) -> void:
 	_cinematic_signature = true
+	_cinematic_helper = null
 	_start_cinematic(target, Signatures.TIMELINES[current_move], _move_floor_y)
 
 
@@ -2582,6 +2869,8 @@ func _start_cinematic(target: Wrestler, timeline: Dictionary, floor_y: float) ->
 	target.state = State.FINISHED
 	target._holder = null
 	state = State.FINISHER
+	if _cinematic_helper:
+		_bring_in_helper(_cinematic_helper)
 	# A finisher out on the floor: one that works the ropes throws them in
 	# first, and a dive off the top gets a ladder brought over.
 	if not _cinematic_signature and not (_in_ring(self) and _in_ring(target)):
@@ -2630,7 +2919,7 @@ func _begin_show() -> void:
 	elif ring and absf(floor_y - ring.global_position.y) < 5.0:
 		var front := 0.0
 		var back := 0.0
-		for track in [_cinematic["attacker"], _cinematic["victim"]]:
+		for track in [_cinematic["attacker"], _cinematic["victim"], _cinematic.get("partner", [])]:
 			for key in track:
 				front = maxf(front, key[1].x + 35.0)
 				back = maxf(back, -key[1].x + 35.0)
@@ -2644,6 +2933,9 @@ func _begin_show() -> void:
 	_cinematic_from_depth = [depth, target.depth]
 	_cinematic_depth = depth
 	target.depth = depth  # The whole show happens on our line.
+	if _cinematic_helper:
+		_cinematic_from.append(_cinematic_helper.global_position)
+		_cinematic_from_depth.append(_cinematic_helper.depth)
 	_place_cinematic()
 	if _cinematic_signature:
 		signature_started.emit(signature_name)
@@ -2948,9 +3240,11 @@ func _signature_impact(target: Wrestler) -> void:
 ## Something happens along the way (finishers.gd "beats"): all show, no damage.
 func _finisher_beat(target: Wrestler, power: float, kind: String) -> void:
 	match kind:
-		"victim", "attacker":
+		"victim", "attacker", "partner":
 			# A strike: a flash on whoever got hit, at head height on the hitter's side.
 			var hit := target if kind == "victim" else self
+			if kind == "partner":
+				hit = _cinematic_helper if _cinematic_helper else self
 			var dir := _cinematic_facing if kind == "victim" else -_cinematic_facing
 			hit._flash_left = 0.1
 			hit.struck.emit(hit._contact_point(hit) + Vector2(-dir * 14.0, -18.0), power, dir, false)
@@ -2989,17 +3283,30 @@ func finisher_target() -> Wrestler:
 func _place_cinematic() -> void:
 	var t := _cinematic_time
 	var blend := smoothstep(0.0, float(_cinematic.get("blend", 0.3)), t)
-	for i in 2:
-		var pair: Array = [[self, "attacker"], [_cinematic_partner, "victim"]][i]
+	var pairs: Array = [[self, "attacker"], [_cinematic_partner, "victim"]]
+	if _cinematic_helper and _cinematic_from.size() > 2:
+		pairs.append([_cinematic_helper, "partner"])
+	for i in pairs.size():
+		var pair: Array = pairs[i]
 		var w: Wrestler = pair[0]
 		var k := Finishers.sample(_cinematic[pair[1]], t)
 		var offset: Vector2 = k[0] + Finishers.tremble(_cinematic, pair[1], t)
 		var spot := _cinematic_anchor + Vector2(offset.x * _cinematic_facing, offset.y)
-		w.global_position = _cinematic_from[i].lerp(spot, blend)
-		w.depth = lerpf(_cinematic_from_depth[i], _cinematic_depth + float(k[4]), blend)
+		if i == 2:
+			# Our partner takes longer to get here: in off the apron (a hop
+			# over the top rope), or from across the ring.
+			var come := smoothstep(0.0, float(_cinematic.get("partner_blend", 0.6)), t)
+			w.global_position = _cinematic_from[i].lerp(spot, come)
+			if _helper_from_apron and come < 1.0:
+				w.global_position.y -= sin(come * PI) * 70.0
+			w.depth = lerpf(_cinematic_from_depth[i], _cinematic_depth + float(k[4]), come)
+		else:
+			w.global_position = _cinematic_from[i].lerp(spot, blend)
+		if i < 2:
+			w.depth = lerpf(_cinematic_from_depth[i], _cinematic_depth + float(k[4]), blend)
 		w.pose_override = k[1]
 		w.carry_rotation = float(k[2]) * TAU * _cinematic_facing
-		var faces := _cinematic_facing if pair[1] == "attacker" else -_cinematic_facing
+		var faces := -_cinematic_facing if pair[1] == "victim" else _cinematic_facing
 		w.facing = -faces if k[3] else faces
 
 
@@ -3007,6 +3314,9 @@ func _end_finisher() -> void:
 	var target := _cinematic_partner
 	_cinematic_partner = null
 	_prelude = ""
+	if _cinematic_helper:
+		_send_back_helper(_cinematic_helper)
+		_cinematic_helper = null
 	for w in [self, target]:
 		if w == null or not is_instance_valid(w):
 			continue
@@ -3030,6 +3340,81 @@ func _end_finisher() -> void:
 		target._finished_left = FINISHER_PIN_WINDOW
 
 
+# ------------------------------------------------------ team finishers
+
+## Our tag team partner, if they can come and help with the team finisher on
+## `target` right now: both of us in the ring, and them waiting on the apron
+## (a Tag Team match) or free and in the ring too (Tornado Tag). Else null.
+func _team_helper(target: Wrestler) -> Wrestler:
+	var p := team_partner
+	if team_finisher == "" or not Finishers.TIMELINES.has(team_finisher) or p == null or not is_instance_valid(p):
+		return null
+	if not (_in_ring(self) and _in_ring(target)):
+		return null
+	if p.state == State.APRON and p.partner == self:
+		return p
+	if p.state in [State.NORMAL, State.RUNNING, State.SHIELD] and p.is_on_floor() and _in_ring(p) and not p.run_in:
+		return p
+	return null
+
+
+## Lock our partner into the show with us (we move them, like the victim).
+func _bring_in_helper(p: Wrestler) -> void:
+	_helper_from_apron = p.state == State.APRON
+	p.velocity = Vector2.ZERO
+	p.depth_velocity = 0.0
+	p.lose_item()
+	p.ladder = null
+	p._set_lying(false)
+	p._clear_buttons()
+	p._held = null
+	p._cinematic = {}
+	p._cinematic_partner = null
+	p._cinematic_helper = null
+	p._assisting = self
+	p.state = State.FINISHER
+
+
+## The show's over: our partner's their own again. Back out to the apron if
+## that's where they came from (it's still our match), else on their feet.
+func _send_back_helper(p: Wrestler) -> void:
+	if not is_instance_valid(p) or p._assisting != self:
+		return
+	p._assisting = null
+	p.pose_override = ""
+	p.carry_rotation = 0.0
+	if _helper_from_apron and p.partner == self:
+		p.go_to_apron()
+	else:
+		p.state = State.NORMAL
+		p.velocity = Vector2.ZERO
+		p.facing = _cinematic_facing
+
+
+## Helping with a team finisher: if whoever's doing it has stopped (or
+## gone), we're free again.
+func _check_assist() -> void:
+	var leader := _assisting
+	if leader == null or not is_instance_valid(leader) or leader.state != State.FINISHER or leader._cinematic_helper != self:
+		_assisting = null
+		pose_override = ""
+		carry_rotation = 0.0
+		if partner and is_instance_valid(partner) and partner.state != State.APRON and ring:
+			go_to_apron()  # A Tag Team match: we're not the legal man.
+		else:
+			state = State.NORMAL
+
+
+## Helping with someone's team finisher right now?
+func is_assisting() -> bool:
+	return state == State.FINISHER and _assisting != null
+
+
+## Doing our team's double-team finisher right now?
+func in_team_finisher() -> bool:
+	return state == State.FINISHER and _cinematic_helper != null
+
+
 # ------------------------------------------------------ pins and submissions
 
 ## Standing next to an opponent who's flat on the mat?
@@ -3038,7 +3423,7 @@ func _pin_target() -> Wrestler:
 	if not pins_allowed and not submissions_only:
 		return null
 	for o in foes():
-		if o.state == State.KNOCKDOWN and o._down_on_mat and not o.run_in \
+		if o.state == State.KNOCKDOWN and o._down_on_mat and not o.run_in and not o.brawling \
 				and absf(o.global_position.x - global_position.x) < PIN_RANGE \
 				and absf(o.depth - depth) < HIT_DEPTH * 1.5 \
 				and absf(o.global_position.y - global_position.y) < 20.0:
@@ -3046,9 +3431,32 @@ func _pin_target() -> Wrestler:
 	return null
 
 
+## Can we cover `target`? Not in a submission match, and not out on the
+## floor when pins only count in the ring (we tell the player so).
+func _may_pin(target: Wrestler) -> bool:
+	if submissions_only:
+		return false
+	if pins_in_ring and _has_ring() and not _in_ring(target):
+		if brain == null:
+			pin_refused.emit()  # (Tell the player why nothing happened.)
+		return false
+	return true
+
+
+## Where we kneel for the pin: the cover's chest across theirs, the
+## cradle on their folded legs (the poses are drawn to fit from here).
+func cover_spot(target: Wrestler) -> Vector2:
+	return target.global_position - Vector2(target.facing * (CRADLE_BACK if _cradle else COVER_BACK), 0.0)
+
+
 func _start_pin(target: Wrestler) -> void:
 	_cover_from = global_position
+	var lying := target.facing  # Their head points this way; the pin doesn't turn them round.
 	_begin_hold(target, State.PINNING, State.PINNED, pin_escape_needed(target))
+	target.facing = lying
+	# The cover kneels by their head, facing their legs and hooking one. Coming
+	# in from their feet, it's sometimes a cradle: rolled up, legs and all.
+	_cradle = facing == lying and randf() < CRADLE_CHANCE
 	# Dive across them for the cover (see _state_pinning).
 	_cover_left = COVER_TIME
 	pose_override = "splash"
@@ -3200,7 +3608,7 @@ func _state_ground_hold(delta: float) -> void:
 		_release_hold()
 		if table:
 			t._lay_on_table(table, 0.0)  # Up onto the table: now leg drop them through it.
-		elif _pressed("down") and not submissions_only:
+		elif _pressed("down") and _may_pin(t):
 			_start_pin(t)
 		else:
 			_pull_up(t)
@@ -3318,9 +3726,12 @@ func _state_pinning(delta: float) -> void:
 		# Diving onto the cover: across their chest, hooking the leg.
 		_cover_left -= delta
 		var k := _ease(1.0 - clampf(_cover_left / COVER_TIME, 0.0, 1.0))
-		var spot := t.global_position + Vector2(0, -10)
-		global_position = _cover_from.lerp(spot, k) + Vector2(0, -sin(k * PI) * 18.0)
-		pose_override = "splash" if k < 0.75 else "lie_down"
+		global_position = _cover_from.lerp(cover_spot(t), k) + Vector2(0, -sin(k * PI) * 18.0)
+		if k >= 0.75:
+			# Down on them: hook the leg (or roll them up).
+			facing = t.facing if _cradle else -t.facing
+			pose_override = "pin_cradle" if _cradle else "pin_cover"
+			t.pose_override = "cradled" if _cradle else "pinned"
 		return
 	if t._escape >= t._escape_needed:
 		# Kick out! Shoulder up, and they throw us off.
@@ -3411,7 +3822,7 @@ func _state_submitting(delta: float) -> void:
 		got_hit.emit(6.0)
 		_knock_down(true, Vector2(-facing * 180.0, -260.0))
 		return
-	if _hold_timer >= sub_time():
+	if _hold_timer >= sub_time() and not (referee and referee.distracted()):  # (Tapping, but the ref's not looking.)
 		_release_hold()
 		t.state = State.KNOCKDOWN
 		t._down_left = 3.0
@@ -3431,6 +3842,49 @@ func _check_comeback(_from: Wrestler) -> void:
 
 func is_fired_up() -> bool:
 	return _fired_up_left > 0.0
+
+
+## Someone at ringside (a manager, scripts/manager.gd) gets the crowd behind
+## us: fired up now, however hurt we are. False if we already are.
+func fire_up() -> bool:
+	if is_fired_up() or not is_in_play():
+		return false
+	_fired_up_left = COMEBACK_TIME
+	set_meter(meter + COMEBACK_METER)
+	comeback.emit()
+	return true
+
+
+## Hit by someone who isn't in the match (a manager's cheap shot from the
+## apron or the floor): the damage, and a stagger away from `from_x`, or
+## knocked flat with `down`. False if it can't land right now.
+func cheap_shot(damage: float, from_x: float, down := false) -> bool:
+	if not (can_be_dazed() or state == State.DIZZY):
+		return false
+	var dir := 1.0 if global_position.x >= from_x else -1.0
+	percent += damage * DAMAGE_SCALE
+	percent_changed.emit(percent)
+	got_hit.emit(damage)
+	struck.emit(global_position + Vector2(-dir * 12.0, -60.0), damage, int(dir), false)
+	lose_item()
+	if down:
+		_knock_down(true, Vector2(dir * 60.0, -120.0))
+	else:
+		_stun(0.55, Vector2(dir * 160.0, 0.0))
+	return true
+
+
+## Something in the eyes (an extinguisher's spray, a manager's salt): dazed,
+## a free shot for whoever's there.
+func blind(seconds: float, push := 0.0) -> bool:
+	if not can_be_dazed():
+		return false
+	state = State.DIZZY
+	_stun_left = seconds
+	velocity.x = push
+	lose_item()
+	got_hit.emit(0.0)
+	return true
 
 
 ## Shrug off `attacker`'s strike? Rare: fired up (once per comeback), or a
@@ -3507,7 +3961,7 @@ func _scaled(move: Dictionary, extra: float) -> Dictionary:
 ## 0 for an ordinary hit, more the further we've fallen since the top of our
 ## jump (off a ladder, say) before an air attack lands.
 func _high_drop_bonus() -> float:
-	if is_on_floor() and current_move != "elbow_drop" and current_move != "leg_drop":
+	if is_on_floor() and not base_move(current_move) in ["elbow_drop", "leg_drop"]:
 		return 0.0
 	var drop := global_position.y - _air_peak_y
 	var bonus := clampf((drop - HIGH_DROP_START) / HIGH_DROP_FULL, 0.0, 1.0) * HIGH_DROP_MAX_BONUS
@@ -3671,7 +4125,10 @@ func _state_holding(delta: float) -> void:
 		elif _just_pressed("finisher"):
 			_start_throw("sky_toss")
 		return
-	if _just_pressed("jump") and not airborne:
+	if not airborne and _just_pressed("jump"):
+		if not can_lift(_held):
+			_lift_failed()  # Try to leap up with a Giant? They don't leave the ground.
+			return
 		# Leap into the air with them. Pick an air throw on the way up.
 		_hold_jumped = true
 		velocity = Vector2(facing * 120.0, jump_velocity * 0.9)
@@ -3705,6 +4162,8 @@ func _start_holding(target: Wrestler, extra := 0.0) -> void:
 	# The more hurt they are, the longer we can hang on (and drag them about).
 	# Dazed or dizzy, even longer.
 	_hold_left = HOLD_TIME + target.toll() * HOLD_TIME_PER_PERCENT + extra
+	if has_trait("strong_grip"):
+		_hold_left *= Archetypes.GRIP
 	if target.state == State.DIZZY:
 		_hold_left += HOLD_DIZZY_BONUS
 	_hold_total = _hold_left
@@ -3734,6 +4193,18 @@ func hold_left_ratio() -> float:
 	return clampf(_hold_left / maxf(_hold_total, 0.01), 0.0, 1.0) if state == State.HOLDING else 0.0
 
 
+## Can we pick `who` up off the mat? Not a Giant, unless we're one (or a Powerhouse).
+func can_lift(who: Wrestler) -> bool:
+	return who == null or not who.has_trait("too_big") or has_trait("lifts_anyone")
+
+
+## Tried to lift a Giant: they don't budge, and shove us off.
+func _lift_failed() -> void:
+	_break_hold()
+	_stun_left = Archetypes.LIFT_FAIL_STAGGER
+	lift_failed.emit()
+
+
 func _break_hold() -> void:
 	# Both wrestlers stumble apart.
 	if _held:
@@ -3745,6 +4216,10 @@ func _break_hold() -> void:
 
 
 func _start_throw(throw_name: String) -> void:
+	throw_name = Archetypes.version(archetype, throw_name)  # A Bruiser's DDT is a piledriver...
+	if not can_lift(_held) and throw_name in Archetypes.LIFTS:
+		_lift_failed()
+		return
 	_throw = THROWS[throw_name]
 	current_throw = throw_name
 	_throw_time = 0.0
@@ -3761,7 +4236,7 @@ func _start_throw(throw_name: String) -> void:
 		velocity.y = jump_velocity * 0.7  # Up onto the turnbuckle with them...
 	if _throw.has("until_landing"):
 		velocity.y = maxf(velocity.y, 150.0)  # Drive them down.
-	if _held and REVERSALS.has(throw_name):
+	if _held and REVERSALS.has(base_move(throw_name)):
 		_held.reversal_chance.emit()
 
 
@@ -3849,7 +4324,7 @@ func _state_throwing(delta: float) -> void:
 			var t := clampf(_throw_time / duration, 0.0, 1.0)
 			var spot := _aimed_spot(_carry_offset(t))
 			_held.global_position = spot[0]
-			_held.depth = spot[1]
+			_held.depth = spot[1] + carry_depth(_throw["arc"], t)
 		var done := _throw_time >= duration
 		if until_landing:
 			# Air slams land when we do (or after a while, if we never land).
@@ -3866,7 +4341,8 @@ func _state_throwing(delta: float) -> void:
 			if _held:
 				var target := _held
 				_held = null
-				var thrown := _scaled(_throw, float(favorites.get(current_throw, favorites.get("throws", 1.0))))
+				var thrown := _scaled(_throw, float(favorites.get(current_throw,
+						favorites.get(base_move(current_throw), favorites.get("throws", 1.0)))))
 				if _throw.has("whip"):
 					# 8 ways: the stick picks it. Diagonals go into that corner, straight
 					# up or down into the back or front ropes, and nothing is straight ahead.
@@ -3901,7 +4377,23 @@ func _aim_launch(target: Wrestler, angle_deg: float) -> void:
 func _carry_offset(t: float) -> Vector2:
 	var pose := carry_pose(_throw["arc"], t, facing)
 	_held.carry_rotation = pose[1]
+	if _throw["arc"] == "tornado":
+		# Swung round and round us: they turn as they go.
+		var spin := TORNADO_TURNS * TAU * _ease(clampf((t - 0.12) / 0.6, 0.0, 1.0))
+		_held.facing = -facing if cos(spin) >= 0.0 else facing
 	return pose[0]
+
+
+## How far in front of (+) or behind (-) us in depth the held opponent is,
+## for the throws that swing them round (the tornado DDT).
+static func carry_depth(arc: String, t: float) -> float:
+	if arc != "tornado":
+		return 0.0
+	var spin := TORNADO_TURNS * TAU * _ease(clampf((t - 0.12) / 0.6, 0.0, 1.0))
+	return sin(spin) * HOLD_DISTANCE * 0.8 if t < 0.72 else 0.0
+
+
+const TORNADO_TURNS := 2.0  ## Times the tornado DDT swings them round before the spike.
 
 
 ## The held opponent's [offset, rotation] at `t` through a throw with this
@@ -3942,6 +4434,65 @@ static func carry_pose(arc: String, t: float, facing: int) -> Array:
 			rot = -a * facing
 			var lift := _ease(clampf(t / 0.35, 0.0, 1.0)) * 40.0
 			return [Vector2(cos(a) * HOLD_DISTANCE * facing, -lift - sin(a) * 110.0), rot]
+		# The archetypes' own throws (Archetypes.ARCHETYPES).
+		"tornado":  # Tornado DDT: headlock, swing them round us twice, then spike them.
+			if t < 0.12:
+				return [Vector2(40.0 * facing, 0), _ease(t / 0.12) * PI * 0.15 * facing]
+			if t < 0.72:
+				var spin := TORNADO_TURNS * TAU * _ease((t - 0.12) / 0.6)
+				var lift := sin((t - 0.12) / 0.6 * PI) * 35.0  # Off their feet as they fly round.
+				# Feet swinging out as they go round, leaning into the turn.
+				return [Vector2(cos(spin) * 44.0 * facing, -lift), (0.15 + 0.25 * absf(sin(spin))) * PI * signf(cos(spin)) * facing]
+			var w := _ease((t - 0.72) / 0.28)
+			return [Vector2(lerpf(40.0, HOLD_DISTANCE, w) * facing, -sin(w * PI) * 50.0), lerpf(0.15, 1.0, w) * PI * facing]
+		"nelson":  # Dragon suplex: full nelson, straight up off the mat, then a tight bridge over.
+			if t < 0.35:
+				var r := _ease(t / 0.35)
+				return [Vector2(lerpf(HOLD_DISTANCE, 26.0, r) * facing, -40.0 * r), -0.15 * PI * r * facing]
+			var a := lerpf(0.15, 1.15, _ease((t - 0.35) / 0.65)) * PI
+			return [Vector2(cos(a) * 34.0 * facing, -40.0 - sin(a) * 60.0 + maxf(0.0, a - PI) * 90.0), -a * facing]
+		"brainbuster":  # Up upside down, held straight up a moment, then dropped back on the head.
+			if t < 0.35:
+				var r := _ease(t / 0.35)
+				return [Vector2(lerpf(HOLD_DISTANCE, 6.0, r) * facing, -105.0 * r), -PI * r * facing]
+			if t < 0.65:
+				var hang := sin((t - 0.35) / 0.3 * TAU) * 4.0  # Hold it... they wobble.
+				return [Vector2(6.0 * facing, -105.0 + hang), -PI * facing]
+			var d := _ease((t - 0.65) / 0.35)
+			return [Vector2(lerpf(6.0, -38.0, d) * facing, lerpf(-105.0, -20.0, d)), -lerpf(1.0, 1.05, d) * PI * facing]
+		"piledriver":  # Flipped upside down in front, head between our knees, then we sit out.
+			if t < 0.45:
+				var r := _ease(t / 0.45)
+				return [Vector2(lerpf(HOLD_DISTANCE, 24.0, r) * facing, -sin(r * PI) * 40.0 - 30.0 * r), PI * r * facing]
+			if t < 0.7:
+				return [Vector2(24.0 * facing, -30.0), PI * facing]
+			var d := _ease((t - 0.7) / 0.3)
+			return [Vector2(24.0 * facing, lerpf(-30.0, 0.0, d)), PI * facing]  # Head first into the mat.
+		"military":  # Military press: up at arm's length, pressed up and down twice, dropped.
+			if t < 0.25:
+				var r := _ease(t / 0.25)
+				return [Vector2(lerpf(HOLD_DISTANCE, 0.0, r) * facing, -100.0 * r), r * PI * 0.5 * facing]
+			if t < 0.8:
+				var pump := (1.0 - cos((t - 0.25) / 0.55 * TAU * 2.0)) * 0.5  # Two reps.
+				return [Vector2(0, -100.0 + pump * 30.0), PI * 0.5 * facing]
+			var v := (t - 0.8) / 0.2
+			return [Vector2(lerpf(0.0, HOLD_DISTANCE * 1.4, v) * facing, lerpf(-100.0, 0.0, v * v)), PI * 0.5 * facing]
+		"bomb":  # Powerbomb: up onto our shoulders, sat there a beat, then down flat on their back.
+			if t < 0.45:
+				var r := _ease(t / 0.45)
+				return [Vector2(lerpf(HOLD_DISTANCE, 10.0, r) * facing, -85.0 * r), lerpf(0.0, 0.85, r) * PI * facing]
+			if t < 0.65:
+				return [Vector2(10.0 * facing, -85.0), 0.85 * PI * facing]
+			var d := _ease((t - 0.65) / 0.35)
+			return [Vector2(lerpf(10.0, 52.0, d) * facing, lerpf(-85.0, 0.0, d * d)), lerpf(0.85, 0.5, d) * PI * facing]
+		"choke":  # Chokeslam: by the throat, lifted way up in front, legs dangling, then down.
+			if t < 0.4:
+				var r := _ease(t / 0.4)
+				return [Vector2(HOLD_DISTANCE * facing, -100.0 * r), 0.0]
+			if t < 0.6:
+				return [Vector2(HOLD_DISTANCE * facing, -100.0 + sin((t - 0.4) / 0.2 * PI) * -8.0), 0.0]
+			var d := (t - 0.6) / 0.4
+			return [Vector2(lerpf(HOLD_DISTANCE, 56.0, d) * facing, lerpf(-100.0, 0.0, d * d)), d * PI * 0.5 * -facing]
 		"whip":  # Irish whip: a quick spin to line them up with the ropes.
 			rot = 0.0
 			return [Vector2(HOLD_DISTANCE * facing * (1.0 + t * 0.4), 0), rot]
@@ -3999,11 +4550,13 @@ func reversal_button() -> String:
 	if state != State.GRABBED or _holder == null or _rev_spent:
 		return ""
 	var h := _holder
-	if h.state == State.HOLDING and h._fresh_grab and h._held_for <= GRAB_REVERSAL_WINDOW:
+	var wide := Archetypes.COUNTER_WINDOW if has_trait("counters") else 1.0  # Technicians see it coming.
+	if h.state == State.HOLDING and h._fresh_grab and h._held_for <= GRAB_REVERSAL_WINDOW * wide:
 		return "grab"
-	if h.state == State.THROWING and h.throw_reversible and not h._throw_released and REVERSALS.has(h.current_throw):
-		if h._throw_time <= minf(REVERSAL_WINDOW, float(h._throw["duration"]) * REVERSAL_WINDOW_SHARE):
-			return REVERSALS[h.current_throw][0]
+	var base := base_move(h.current_throw)
+	if h.state == State.THROWING and h.throw_reversible and not h._throw_released and REVERSALS.has(base):
+		if h._throw_time <= minf(REVERSAL_WINDOW * wide, float(h._throw["duration"]) * REVERSAL_WINDOW_SHARE):
+			return REVERSALS[base][0]
 	return ""
 
 
@@ -4012,7 +4565,7 @@ func reversal_button() -> String:
 func _reverse(h: Wrestler) -> void:
 	var counter := ""
 	if h.state == State.THROWING:
-		counter = REVERSALS[h.current_throw][1]
+		counter = REVERSALS[base_move(h.current_throw)][1]
 	h._held = null
 	h._fresh_grab = false
 	h.current_throw = ""
@@ -4044,7 +4597,7 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 		return false
 	if state == State.GRABBED and not is_throw:
 		return false
-	if break_ups and state in [State.PINNING, State.SUBMITTING, State.GROUND_HOLD] and _hold_target \
+	if (break_ups or attacker.brawling) and state in [State.PINNING, State.SUBMITTING, State.GROUND_HOLD] and _hold_target \
 			and attacker != _hold_target:
 		# A third wrestler breaks it up: we're off them, and we take the hit.
 		var t := _hold_target
@@ -4070,6 +4623,17 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 		struck.emit(_contact_point(attacker), damage, attacker.facing, true)
 		if _shield_hp <= 0.0:
 			_break_shield()
+		return true
+
+	if not is_throw and attacker != self and _armored() and damage <= Archetypes.ARMOR_DAMAGE:
+		# A Giant mid-lariat: the jab bounces off and the lariat keeps coming.
+		damage *= Archetypes.ARMOR_TAKEN
+		percent += damage
+		percent_changed.emit(percent)
+		got_hit.emit(damage)
+		struck.emit(_contact_point(attacker), damage, attacker.facing, false)
+		attacker.move_landed.emit(attacker.current_move, damage)
+		_flash_left = 0.12
 		return true
 
 	if not is_throw and _try_no_sell(attacker):
@@ -4103,7 +4667,7 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 
 	# Laid out on a table: a leg drop, an elbow drop or a dive puts us through it.
 	if _laid_on and is_lying() and attacker != self and not (_laid_on is StageBlock and (_laid_on as StageBlock).kind == "casket") \
-			and (attacker.current_move in ["elbow_drop", "leg_drop"] or not attacker.is_on_floor()):
+			and (base_move(attacker.current_move) in ["elbow_drop", "leg_drop"] or not attacker.is_on_floor()):
 		_through_laid_table()
 		return true
 
@@ -4136,6 +4700,8 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 	_set_lying(false)
 	_tumbling = knockback >= TUMBLE_KNOCKBACK
 	_stun_left = 0.1 + knockback * 0.0005  # Bigger hits stun longer.
+	if has_trait("shake_off"):
+		_stun_left *= Archetypes.SHAKE_OFF  # Bruisers shake it off.
 	_hitlag_left = HITLAG + damage * HITLAG_PER_DAMAGE
 	_flash_left = 0.12
 	_fast_falling = false
@@ -4497,7 +5063,7 @@ func _state_knockdown(delta: float) -> void:
 		if _bounce_time > 0.1 and is_on_floor():
 			_down_on_mat = true
 			slammed.emit(80.0)  # Smaller second thud.
-			# The Gravedigger: just when you think he's done, he sits straight up.
+			# The Night Warden: just when you think he's done, he sits straight up.
 			if sits_up and down_face_up and _laid_on == null and _no_sell_cooldown <= 0.0 \
 					and randf() < SIT_UP_CHANCE:
 				_no_sell_cooldown = NO_SELL_COOLDOWN
@@ -4997,6 +5563,8 @@ func _lose_stock() -> void:
 	_reaching = false
 	if partner and partner.state == State.APRON:
 		partner.enter_from_apron()  # Our partner comes in to take over.
+	elif partner and partner.brawling:
+		partner.become_legal()  # (Brawling outside: they're the legal man now.)
 	if stocks <= 0:
 		state = State.OUT
 		eliminated.emit()
@@ -5062,16 +5630,35 @@ func foes() -> Array[Wrestler]:
 
 
 ## Point `opponent` at the closest foe. With nobody in play, keep the old one.
+## A CPU goes after its stablemates (scripts/tag_teams.gd) only once there's
+## nobody else left.
 func _update_target() -> void:
 	var best: Wrestler = null
 	var best_d := INF
-	for w in foes():
+	var list := foes()
+	if brain and list.size() > 1:
+		var others := list.filter(func(w: Wrestler): return not _is_stablemate(w))
+		if not others.is_empty():
+			list.assign(others)
+	for w in list:
 		var d := global_position.distance_squared_to(w.global_position) + pow(w.depth - depth, 2.0)
+		if partner and w.brawling != brawling and not (brawling and ring and not ring.covers(w.global_position.x, w.depth)):
+			d += 1.0e8  # Tag team: the legal men go after each other, the brawlers after whoever's outside.
 		if d < best_d:
 			best = w
 			best_d = d
 	if best:
 		opponent = best
+
+
+var _mates := {}  ## Character -> whether they're in a stable (or tag team) with us.
+
+func _is_stablemate(w: Wrestler) -> bool:
+	if character == "" or w.character == "":
+		return false
+	if not _mates.has(w.character):
+		_mates[w.character] = TagTeams.stablemates(character, w.character) or TagTeams.team_of(character, w.character) != ""
+	return _mates[w.character]
 
 
 func _foe_within(reach: float) -> bool:
@@ -5106,6 +5693,14 @@ func tag_partner() -> void:
 
 
 func go_to_apron() -> void:
+	_release_corner_grip()
+	_calling_left = 0.0
+	_back_to_apron = false
+	if brawling:
+		brawling = false
+		pins_allowed = _pins_before_brawl
+	stormed = false
+	corner_held_by = null
 	lose_item()
 	ladder = null
 	_reaching = false
@@ -5125,6 +5720,9 @@ func go_to_apron() -> void:
 
 ## Hop over the top rope into the ring, briefly untouchable.
 func enter_from_apron() -> void:
+	_release_corner_grip()
+	_calling_left = 0.0
+	pose_override = ""
 	depth = APRON_DEPTH
 	global_position = apron_spot() + Vector2(0, -100)
 	velocity = Vector2(-corner * 260.0, -420.0)
@@ -5137,7 +5735,10 @@ func enter_from_apron() -> void:
 	state = State.NORMAL
 
 
-## On the apron: rest (heal a little) and wait for a tag.
+## On the apron: rest (heal a little) and wait for a tag. A player presses
+## grab (or taunt) to call for it; a foe brought into our corner gets held
+## there for our partner to beat on (a CPU grabs them right away, a player
+## with grab), until the ref counts five.
 func _state_apron(delta: float) -> void:
 	global_position = apron_spot()
 	velocity = Vector2.ZERO
@@ -5147,6 +5748,274 @@ func _state_apron(delta: float) -> void:
 		percent = maxf(percent - APRON_RECOVERY * delta, 0.0)
 		if int(percent) != before:
 			percent_changed.emit(percent)
+	_grip_cooldown -= delta
+	_calling_left -= delta
+	if _corner_grip:
+		_hold_in_corner(delta)
+		return
+	var grab := false
+	var call := false
+	if brain == null and can_act:
+		grab = _raw_just_pressed("grab")
+		call = grab or _raw_just_pressed("taunt")
+		if _raw_just_pressed("jump") and partner and partner.is_in_play():
+			storm_in()  # Over the ropes, legal man or not. The ref won't like it.
+			return
+	elif brain and can_act and storm_ins and _wants_to_storm_in():
+		storm_in()
+		return
+	var foe := _foe_in_our_corner()
+	if foe and (brain != null or grab):
+		_grip_in_corner(foe)
+		return
+	if brain and can_act and partner and partner.is_in_play() and _calling_left <= -2.0:
+		# Our partner's hurting and we're fresh: reach out for the tag now and then.
+		call = partner.toll() > 60.0 and partner.toll() > toll() + 30.0 and randf() < 0.01
+	if call:
+		_calling_left = TAG_CALL_TIME
+		tag_called.emit()
+	pose_override = "jab" if _calling_left > 0.0 else ""  # Arm out over the top rope.
+
+
+## CPU on the apron: our partner's being pinned (or is in a hold) and we
+## roll to come in and save them, or they're just getting a beating.
+func _wants_to_storm_in() -> bool:
+	if partner == null or not partner.is_in_play():
+		return false
+	var on_top: Wrestler = null
+	if partner.state in [State.PINNED, State.SUBMITTED]:
+		for w in partner.foes():
+			if w._hold_target == partner:
+				on_top = w
+	if on_top == null:
+		_storm_seen = null
+		return partner.toll() > 70.0 and partner.state in [State.HITSTUN, State.DIZZY, State.KNOCKDOWN] \
+				and randf() < STORM_HELP_CHANCE
+	if on_top == _storm_seen:
+		return false
+	_storm_seen = on_top
+	return randf() < STORM_SAVE_CHANCE
+
+
+## On the apron with an arm out: "Tag me in!"
+func calling_for_tag() -> bool:
+	return state == State.APRON and _calling_left > 0.0
+
+
+## A foe (in the ring, on their feet) right up against our corner post,
+## with our partner in there close enough to come and hit them.
+func _foe_in_our_corner() -> Wrestler:
+	if _grip_cooldown > 0.0 or partner == null or not partner.is_in_play() or ring == null or brawling:
+		return null
+	var post := Vector2(apron_spot().x - corner * 20.0, APRON_DEPTH + 10.0)
+	if Vector2(partner.global_position.x - post.x, partner.depth - post.y).length() > CORNER_GRIP_PARTNER:
+		return null
+	for w in partner.foes():
+		if w.corner_held_by or w.run_in or not w.is_on_floor() or absf(w.global_position.y - ring.global_position.y) > 5.0:
+			continue
+		if not w.state in [State.NORMAL, State.DIZZY, State.HITSTUN, State.TAUNT, State.PARRY_WHIFF]:
+			continue
+		if Vector2(w.global_position.x - post.x, w.depth - post.y).length() < CORNER_GRIP_REACH:
+			return w
+	return null
+
+
+## Reach through the ropes and hook their arms from behind.
+func _grip_in_corner(foe: Wrestler) -> void:
+	_corner_grip = foe
+	_grip_left = CORNER_GRIP_MAX
+	_calling_left = 0.0
+	foe.corner_held_by = self
+	foe._whipped = false
+	foe._corner_bound = false
+	foe.lose_item()
+	foe.state = State.DIZZY
+	foe._stun_left = 0.3
+	foe._in_corner = true
+	foe.velocity = Vector2.ZERO
+	foe.depth_velocity = 0.0
+	pose_override = "grab"
+	corner_grip_started.emit(foe)
+	if referee:
+		referee.call_corner_count(self)
+
+
+func _hold_in_corner(delta: float) -> void:
+	var foe := _corner_grip
+	_grip_left -= delta
+	if not is_instance_valid(foe) or foe.corner_held_by != self or not foe.state in [State.DIZZY, State.HITSTUN] \
+			or partner == null or not partner.is_in_play() or _grip_left <= 0.0:
+		_release_corner_grip()
+		return
+	if referee:
+		referee.call_corner_count(self)  # (Does nothing once he's on his way.)
+	pose_override = "grab"
+
+
+## Where the one we're holding stands: back against our corner post.
+func corner_grip_spot() -> Vector2:
+	return Vector2(apron_spot().x - corner * 30.0, APRON_DEPTH + 16.0)
+
+
+## The ref's count got to five (or they got loose): let go.
+func _release_corner_grip() -> void:
+	var foe := _corner_grip
+	_corner_grip = null
+	if pose_override == "grab":
+		pose_override = ""
+	if foe == null:
+		return
+	_grip_cooldown = CORNER_GRIP_COOLDOWN
+	if is_instance_valid(foe) and foe.corner_held_by == self:
+		foe.corner_held_by = null
+		foe._in_corner = false
+		if foe.state == State.DIZZY or foe.state == State.HITSTUN:
+			foe._stun_left = minf(foe._stun_left, 0.35)
+	corner_grip_ended.emit()
+
+
+func is_gripping_in_corner() -> bool:
+	return _corner_grip != null
+
+
+## Held in their corner: we stay put (hits don't knock us out of it) and mash
+## to wriggle loose sooner. Anything bigger than a strike breaks the hold.
+func _stay_held_in_corner() -> void:
+	var holder := corner_held_by
+	if not is_instance_valid(holder) or holder._corner_grip != self or not state in [State.DIZZY, State.HITSTUN]:
+		corner_held_by = null
+		_in_corner = false
+		if is_instance_valid(holder) and holder._corner_grip == self:
+			holder._release_corner_grip()
+		return
+	if can_act:
+		for action in MASH_ACTIONS:
+			if _raw_just_pressed(action):
+				holder._grip_left -= CORNER_GRIP_MASH
+				break
+	var spot := holder.corner_grip_spot()
+	global_position = spot if ring == null else Vector2(spot.x, ring.global_position.y)
+	depth = spot.y
+	velocity = Vector2.ZERO
+	depth_velocity = 0.0
+	_tumbling = false
+	facing = -holder.corner
+	state = State.DIZZY
+	_in_corner = true
+	_stun_left = maxf(_stun_left, 0.25)
+
+
+## The fight's spilled outside: hop down off the apron and brawl (no pins
+## for us: we're not the legal man).
+func join_brawl() -> void:
+	if state != State.APRON:
+		return
+	_release_corner_grip()
+	_calling_left = 0.0
+	pose_override = ""
+	brawling = true
+	_pins_before_brawl = pins_allowed
+	pins_allowed = false
+	_back_to_apron = false
+	_invincible_left = 0.4
+	velocity = Vector2(corner * 230.0, -360.0)  # Off the apron, away from the ring.
+	facing = corner
+	_jumps_left = 0
+	_was_on_floor = false
+	_last_x = global_position.x
+	_over_top = false
+	state = State.NORMAL
+	brawl_joined.emit()
+
+
+## Tag team: over the top rope into the ring when we're not the legal man.
+## We can fight in there (and break up pins), but we still can't pin
+## anyone, and the ref comes over to scold us (Referee.scold()) and sends
+## us back to our corner, which keeps him busy: no counts meanwhile.
+func storm_in() -> void:
+	if state != State.APRON:
+		return
+	brawling = true
+	stormed = true
+	_pins_before_brawl = pins_allowed
+	pins_allowed = false
+	_back_to_apron = false
+	enter_from_apron()
+	stormed_in.emit()
+
+
+## Someone in the fight who isn't in the match right now: a tag partner off
+## the apron, or a run-in from the back. The ref can't have them in there.
+func is_outsider() -> bool:
+	return (brawling or run_in) and is_in_play()
+
+
+## An outsider, in the ring (on the mat, between the ropes).
+func in_ring_illegally() -> bool:
+	return is_outsider() and not _back_to_apron and ring != null and ring.inside_ropes(global_position.x, depth) \
+			and global_position.y <= ring.global_position.y + 20.0
+
+
+## The legal men are back in the ring: walk back to our corner and get up
+## on the apron.
+func end_brawl() -> void:
+	if brawling:
+		_back_to_apron = true
+		_back_left = BRAWL_BACK_TIME
+
+
+## Our partner's gone (lost a stock) while we were brawling: we're the one
+## fighting now, so no going back to the apron.
+func become_legal() -> void:
+	brawling = false
+	stormed = false
+	_back_to_apron = false
+	pins_allowed = _pins_before_brawl
+
+
+## Walking back round the ring to our corner (no buttons), then up on the apron.
+func _state_back_to_apron(delta: float) -> void:
+	_back_left -= delta
+	if ring == null:
+		go_to_apron()
+		return
+	var spot := Vector2(apron_spot().x + corner * 55.0, APRON_DEPTH)
+	var on_ring := ring.covers(global_position.x, depth) and global_position.y <= ring.global_position.y + 20.0
+	if on_ring and _back_left > 0.0:
+		# Sent out of the ring by the ref: over to our corner first, then out.
+		spot = Vector2(apron_spot().x - corner * 30.0, APRON_DEPTH)
+		if Vector2(spot.x - global_position.x, spot.y - depth).length() > 25.0:
+			on_ring = false
+	var gap := Vector2(spot.x - global_position.x, spot.y - depth)
+	if _back_left <= 0.0 or gap.length() < 20.0 or on_ring or not is_on_floor() and _back_left < BRAWL_BACK_TIME - 3.0:
+		go_to_apron()
+		return
+	if ring.inside_ropes(global_position.x, depth):
+		# Still in the ring: straight across to our corner.
+		var way := Vector2(spot.x - global_position.x, spot.y - depth).normalized()
+		velocity.x = way.x * run_speed * 0.6
+		depth_velocity = way.y * run_speed * 0.6
+		if absf(way.x) > 0.2:
+			facing = 1 if way.x > 0.0 else -1
+		return
+	# Round the ring, not through it: out past our side first, along the
+	# front or back if we're on the far side.
+	var half_w := ring.width / 2.0
+	var half_d := ring.depth / 2.0
+	var our_side := (global_position.x - ring.global_position.x) * corner > half_w + 10.0
+	var to := spot
+	if not our_side:
+		if absf(depth) > half_d + 15.0:
+			to = Vector2(spot.x, depth)  # In front of (or behind) the ring: along it to our side.
+		else:
+			to = Vector2(global_position.x, half_d + 50.0)  # Far side: out to the front first.
+	var dir := Vector2(to.x - global_position.x, to.y - depth)
+	if dir.length() > 1.0:
+		dir = dir.normalized()
+	velocity.x = dir.x * run_speed * 0.6
+	depth_velocity = dir.y * run_speed * 0.6
+	if absf(dir.x) > 0.2:
+		facing = 1 if dir.x > 0.0 else -1
 
 
 ## Rumble rule: over the top rope and both feet on the floor = eliminated.

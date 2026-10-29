@@ -2,7 +2,7 @@ class_name SpriteMaker
 extends RefCounted
 ## Draws a wrestler's sprite sheet in the game, from a look (colors, hair,
 ## mask, outfit...). Create a Wrestler uses it, so a made-up wrestler gets a
-## full 164-frame sheet like the built-in ones.
+## full sheet like the built-in ones.
 ##
 ## This is the same drawing code as tools/gen_sprites.py, line for line, and
 ## the poses come from the file it writes (art/poses.json). The built-in
@@ -19,7 +19,8 @@ extends RefCounted
 ##                   mask_trim, cuffs, jacket, tie, pants (true), eyebrow (true),
 ##                   tattoos (sleeves of ink), chest_tattoo,
 ##                   and props shown in some finishers: cans, snake, snake_mark,
-##                   sock, guitar, worms, sledge. paint (face paint), eye_paint.
+##                   sock, guitar, worms, sledge. paint (face paint), eye_paint,
+##                   mask_hair (true: long hair out the back of a mask).
 ##                   And belt: a Titles belt worn round the waist.
 
 const POSES_FILE := "res://art/poses.json"
@@ -52,13 +53,27 @@ static func pose_index(pose_name: String) -> int:
 	return 0
 
 
-## The whole sheet: one row of frames, each 48x48.
+## How big a sheet from sheet() is.
+static func sheet_size() -> Vector2i:
+	var cols := WrestlerView.SHEET_COLS
+	return Vector2i(cols, ceili(poses().size() / float(cols))) * int(_data["size"])
+
+
+## How wide a sheet from sheet() is.
+static func sheet_width() -> int:
+	return sheet_size().x
+
+
+## The whole sheet: 48x48 frames in a grid SHEET_COLS across, in order
+## (WrestlerView.use_sheet() reads it).
 static func sheet(look: Dictionary) -> Image:
 	var list := poses()
 	var s: int = _data["size"]
-	var out := Image.create(s * list.size(), s, false, Image.FORMAT_RGBA8)
+	var cols := WrestlerView.SHEET_COLS
+	var size := sheet_size()
+	var out := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
 	for i in list.size():
-		out.blit_rect(frame(look, i), Rect2i(0, 0, s, s), Vector2i(i * s, 0))
+		out.blit_rect(frame(look, i), Rect2i(0, 0, s, s), Vector2i((i % cols) * s, (i / cols) * s))
 	return out
 
 
@@ -250,6 +265,10 @@ static func _draw(p: Dictionary, sheet_look: Dictionary) -> Image:
 				for dy in range(-4, 4):
 					px.call(-1, dy, trim, true)  # Stripe over the top.
 			px.call(ex, ey, white); px.call(ex + 1, ey, white)
+		if look.get("mask_hair") and pose_hair == "top":  # Long hair out the back of the mask.
+			for dx in [-5, -4]:
+				for dy in range(0, 6):
+					px.call(dx, dy, hair_col)
 	else:  # No mask: hair, eyes and the rest of the face.
 		var style: String = look.get("hair", "top")
 		if style != "none":

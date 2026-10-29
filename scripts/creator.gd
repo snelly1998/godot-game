@@ -59,9 +59,9 @@ const SIZES := [
 	{"name": "Big", "scale": 1.12, "body": 1.06, "weight": 1.22, "speed": 0.92, "jump": 0.96},
 	{"name": "Giant", "scale": 1.32, "body": 1.18, "weight": 1.5, "speed": 0.8, "jump": 0.88},
 ]
-const FIRST_NAMES := ["Big", "Mad Dog", "Iron", "Rowdy", "Macho", "Stone", "Captain", "Sweet", "Wild", "Diamond",
-		"The Mighty", "Hacksaw", "Rocket", "Bulldog", "Ravishing", "Million Dollar", "Nature Boy", "Hot Rod", "Kid", "Dr."]
-const LAST_NAMES := ["Vinnie", "Thunder", "Kowalski", "Brutus", "McGraw", "Savage", "Danger", "Steele", "Malone",
+const FIRST_NAMES := ["Big", "Mad Dog", "Iron", "Rowdy", "Turbo", "Stone", "Captain", "Sweet", "Wild", "Diamond",
+		"The Mighty", "Buzzsaw", "Rocket", "Bulldog", "Radiant", "Big Money", "Golden Boy", "Hot Shot", "Kid", "Dr."]
+const LAST_NAMES := ["Vinnie", "Thunder", "Kowalski", "Brutus", "McGraw", "Sterling", "Danger", "Steele", "Malone",
 		"Moose", "Cobra", "Rodriguez", "Tank", "O'Brien", "Jackhammer", "Volkov", "Dynamite", "Gunn", "Blaze", "Riley"]
 
 var editing: String = ""          ## Roster id being edited ("" = a new wrestler).
@@ -386,11 +386,14 @@ func _row_defs() -> Array:
 				["text", "Signature name", "signature_name"],
 				["cycle", "Finisher", func(): return _finisher_label(entry["finisher"]), func(s): _step_finisher(s)],
 				["cycle", "Fights like", func(): return _style_label(), func(s): _step_style(s)],
+				["cycle", "Archetype", func(): return Archetypes.display_name(Archetypes.of(entry)), func(s): _step_archetype(s)],
+				["info", func(): return Archetypes.info(Archetypes.of(entry))["blurb"]],
 			]
 		_:
 			var e: Dictionary = entry["entrance"]
 			return [
-				["cycle", "Music", func(): return Roster.info(entry["theme"])["name"] + "'s theme", func(s): _step_theme(s)],
+				["cycle", "Music", func(): return _theme_label(), func(s): _step_theme(s)],
+				["action", "Import an MP3 for their music", _import_song],
 				["cycle", "Style", func(): return Entrance.STYLES[e["style"]]["name"], func(s): _step_entrance("style", Entrance.STYLE_ORDER, s)],
 				["info", func(): return Entrance.STYLES[e["style"]]["desc"]],
 				["cycle", "Pyro", func(): return Entrance.PYRO_KINDS[e.get("fx", "")], func(s): _step_entrance("fx", Entrance.PYRO_KINDS.keys(), s)],
@@ -1019,6 +1022,13 @@ func _step_style(step: int) -> void:
 	_stats_changed = true
 
 
+## Cruiserweight, Giant...: their own versions of some moves (Archetypes).
+func _step_archetype(step: int) -> void:
+	var list: Array = Archetypes.ORDER
+	entry["archetype"] = list[posmod(list.find(Archetypes.of(entry)) + step, list.size())]
+	_stats_changed = true
+
+
 ## Face or heel: run-ins side with their own kind (scripts/interference.gd).
 func _align() -> String:
 	return "heel" if str(entry.get("align", "face")) == "heel" else "face"
@@ -1028,11 +1038,48 @@ func _toggle_align() -> void:
 	entry["align"] = "face" if _align() == "heel" else "heel"
 
 
+## The Music row goes through everyone's theme, then the songs you imported.
 func _step_theme(step: int) -> void:
-	var list: Array = Roster.ORDER
+	var list: Array = Roster.ORDER + MyMusic.songs()
 	entry["theme"] = list[posmod(list.find(entry["theme"]) + step, list.size())]
+	_play_theme()
+
+
+func _theme_label() -> String:
+	var t: String = entry["theme"]
+	if MyMusic.is_song(t):
+		return "Your song: " + MyMusic.song_name(t) if FileAccess.file_exists(t) else "(Song not found)"
+	return Roster.info(t)["name"] + "'s theme" if Roster.has(t) else t
+
+
+func _focus_row(n: int) -> void:
+	var list := _row_controls()
+	if n < list.size():
+		list[n].grab_focus()
+
+
+func _play_theme() -> void:
 	if _audio:
-		_audio.play_music("theme_" + entry["theme"], 0.3)
+		var t: String = entry["theme"]
+		_audio.play_music(t if MyMusic.is_song(t) else "theme_" + t, 0.3)
+
+
+## "Import an MP3": pick a song on the computer or phone; it's copied into
+## the game (MyMusic) and becomes their music.
+func _import_song() -> void:
+	_say("Pick an MP3...")
+	MyMusic.pick(self, func(path: String):
+		if path == "":
+			_say("No song imported. Pick an MP3 (OGG and WAV work too).")
+			_build_rows()
+			_focus_row(1)
+			return
+		entry["theme"] = path
+		_changed()
+		_build_rows()
+		_focus_row(0)
+		_play_theme()
+		_say("Imported \"%s\". Save to keep it as their music." % MyMusic.song_name(path)))
 
 
 func _light_color_name(v: String) -> String:

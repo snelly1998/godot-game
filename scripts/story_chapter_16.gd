@@ -1,6 +1,6 @@
 class_name StoryChapter16
 extends StoryBout
-## Chapter 16, "Lightning in a Cage": McMann books Cole in a steel cage
+## Chapter 16, "Lightning in a Cage": Bigsby books Cole in a steel cage
 ## without naming his opponent. The bell rings with Cole and the referee
 ## alone inside. The ref locks the door, rips off his striped shirt and pulls
 ## on a mask: he's El Rayo. First one out of the cage wins.
@@ -43,7 +43,7 @@ func _intro() -> void:
 	await _title_card("CHAPTER 16", "LIGHTNING IN A CAGE")
 	await _fade_to(0.0, 0.5)
 	boss.pose("point")
-	await _say("MCMANN", "Carter. Steel cage, next week. Your opponent? You'll find out when the door shuts.")
+	await _say("BIGSBY", "Carter. Steel cage, next week. Your opponent? You'll find out when the door shuts.")
 	_hide_box()
 	await _fade_to(1.0, 0.4)
 	boss.hide()
@@ -104,4 +104,4 @@ func _outro() -> void:
 
 
 func _end_card() -> Array:
-	return ["CHAPTER 16 COMPLETE", "Next week: the Boulder, on the set of his new movie."]
+	return ["CHAPTER 16 COMPLETE", "Next week: Sunny Tavita, on the set of his new movie."]

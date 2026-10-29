@@ -10,6 +10,7 @@ extends Control
 @export_file("*.tscn") var match_scene: String = "res://scenes/main.tscn"
 @export_file("*.tscn") var menu_scene: String = "res://scenes/menu.tscn"
 @export_file("*.tscn") var creator_scene: String = "res://scenes/creator.tscn"
+@export_file("*.tscn") var cutscene_scene: String = "res://scenes/career_cutscene.tscn"  ## Storyline scenes play backstage ("" for the old card).
 
 const BOX := Vector2(280, 78)
 const GOLD := Color(1.0, 0.8, 0.25)
@@ -99,7 +100,7 @@ func _show_new() -> void:
 	if mine.is_empty():
 		_status.text = "You haven't made a wrestler yet. Create one, then come back here."
 	else:
-		_status.text = "Over the Top is in February, Rasslemadness in April, Cash Grab in October."
+		_status.text = "Over the Top is in February, the Massive Show in April, Cash Grab in October."
 	var create := _button("Create a Wrestler", _create)
 	_level_button = _button("", _cycle_level)
 	_refresh_level()
@@ -226,6 +227,7 @@ func _show_calendar() -> void:
 	if career.can_cash_in():
 		_button("Cash in", _show_cash_in)
 	_button("Training (%d)" % career.points, _show_training)
+	_button("Rankings", _show_rankings)
 	_button("Turn " + ("heel" if career.alignment == "face" else "face"), _turn)
 	_retire_button = _button("Retire", _retire)
 	_button("Main menu", _quit)
@@ -250,10 +252,13 @@ func _people_line() -> String:
 		bits.append("Partner: %s" % Career.tag_of(career.partner))
 	if not career.stable.is_empty():
 		bits.append(career.stable["name"])
-	bits.append("Mr. McMann %s" % career.boss_mood())
+	bits.append("Mr. Bigsby %s" % career.boss_mood())
 	var story := CareerStory.progress(career)
 	if story != "":
 		bits.append("Storyline: " + story)
+	for belt in Career.RANKED:
+		if career.rank_of(belt) > 0:
+			bits.append("%s title: #%d contender" % [Career.BELT_SHORT[belt], career.rank_of(belt)])
 	var holder: String = career.briefcase.get("holder", "")
 	if holder != "":
 		var left := int(career.briefcase["months"])
@@ -417,6 +422,12 @@ func _play_pending_scenes() -> void:
 	if lines.is_empty():
 		return
 	career.save()
+	if cutscene_scene != "":
+		# Backstage: they walk up to you and say it (an offer gets its answer there too).
+		CareerCutscene.pending = lines
+		CareerCutscene.pending_title = career.card.get("note", "") if career.card.has("arc") and career.event.is_empty() else ""
+		get_tree().change_scene_to_file.call_deferred(cutscene_scene)
+		return
 	_scene_lines = lines
 	_scene_page = _overlay(career.card.get("note", "") if career.card.has("arc") else "")
 	_scene_page.color = Color(0.0, 0.0, 0.0, 0.9)
@@ -463,8 +474,8 @@ func _play_pending_scenes() -> void:
 func _show_line() -> void:
 	var line: Array = _scene_lines[0]
 	var id: String = line[0]
-	_scene_face.texture = _portrait(id) if Roster.has(id) else null
-	_scene_name.text = Career.name_of(id).to_upper() if Roster.has(id) else ""
+	_scene_face.texture = Managers.portrait(id) if Managers.has(id) else (_portrait(id) if Roster.has(id) else null)
+	_scene_name.text = Career.name_of(id).to_upper() if Roster.has(id) or Managers.has(id) else ""
 	_scene_text.text = "\"%s\"" % line[1]
 	_scene_next.text = "Next" if _scene_lines.size() > 1 else "Done"
 
@@ -481,6 +492,45 @@ func _next_line() -> void:
 
 func _end_scene() -> void:
 	get_tree().reload_current_scene()  # Back to the calendar (the scene's been seen).
+
+
+# --- Rankings ---
+
+## Each singles belt: the champion, then the top contenders (you in gold).
+func _show_rankings() -> void:
+	var page := _overlay("RANKINGS")
+	var row := HBoxContainer.new()
+	row.position = Vector2(40, 130)
+	row.size = Vector2(1200, 0)
+	row.add_theme_constant_override("separation", 20)
+	page.add_child(row)
+	for belt in Career.RANKED:
+		var col := VBoxContainer.new()
+		col.custom_minimum_size = Vector2(285, 0)
+		col.add_theme_constant_override("separation", 8)
+		row.add_child(col)
+		var head := _label("%s TITLE" % Career.BELT_SHORT[belt].to_upper(), 24)
+		head.add_theme_color_override("font_color", GOLD)
+		col.add_child(head)
+		col.add_child(_label("Champion: %s" % career.champion_line(belt), 20))
+		var list: Array = career.rankings.get(belt, [])
+		for i in list.size():
+			var id: String = list[i]
+			var l := _label("%d.  %s" % [i + 1, "YOU" if id == career.wrestler else Career.name_of(id)], 20)
+			if id == career.wrestler:
+				l.add_theme_color_override("font_color", GOLD)
+			col.add_child(l)
+	var how := _label("Beat someone ranked above you to take their place. Beat a champion and you're next in line.\nNumber one, and the champion comes to see you.", 18)
+	how.position = Vector2(0, 560)
+	how.size = Vector2(1280, 60)
+	page.add_child(how)
+	var back := Button.new()
+	back.text = "Back"
+	back.custom_minimum_size = Vector2(200, 50)
+	back.position = Vector2(540, 640)
+	back.pressed.connect(func(): get_tree().reload_current_scene())
+	page.add_child(back)
+	back.grab_focus()
 
 
 # --- Training ---
@@ -674,14 +724,14 @@ func _portrait(id: String, belt := "") -> Texture2D:
 		return ImageTexture.create_from_image(SpriteMaker.frame(look, 0))
 	var frame := AtlasTexture.new()
 	frame.atlas = Roster.sheet(id)
-	frame.region = Rect2(0, 0, 48, 48)
+	frame.region = WrestlerView.frame_region(frame.atlas, 0)
 	return frame
 
 
 func _button(text: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(145, 50)
+	b.custom_minimum_size = Vector2(130, 50)
 	b.add_theme_font_size_override("font_size", 20)
 	b.pressed.connect(action)
 	_buttons.add_child(b)

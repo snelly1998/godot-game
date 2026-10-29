@@ -1,9 +1,9 @@
 class_name StoryChapter21
 extends StoryBout
-## Chapter 21, "You're Fired": with 51% of the company, Cole is technically
-## McMann's boss. McMann challenges him to a fight in his office: a
+## Chapter 21, "Pink Slip": with 51% of the company, Cole is technically
+## Bigsby's boss. Bigsby challenges him to a fight in his office: a
 ## Backstage Brawl through the desk and the trophy shelf. Security pile in
-## partway through. McMann loses and books the Rasslemadness Royale.
+## partway through. Bigsby loses and books the Massive Show Royale.
 
 var mcmann: Wrestler
 var guards: Array[Wrestler] = []
@@ -25,7 +25,7 @@ func hero_sheet() -> String:
 	return HERO["sheet"]
 
 
-## McMann's office: his desk, the trophy shelf, a filing cabinet, and
+## Bigsby's office: his desk, the trophy shelf, a filing cabinet, and
 ## things to hit him with.
 func build_venue(floor_y: float) -> bool:
 	_main._add_prop("desk", Vector2(700.0, floor_y - 80.0), Vector2(220.0, 80.0), -250.0, 110.0, true)
@@ -39,7 +39,7 @@ func build_venue(floor_y: float) -> bool:
 
 func _build_set() -> void:
 	var y := _mat(0, 0).y
-	StorySets.label(_main.arena, "MR. McMANN", Vector3(0.6, y + 2.6, -3.9), Color(0.95, 0.8, 0.35), 90)
+	StorySets.label(_main.arena, "MR. BIGSBY", Vector3(0.6, y + 2.6, -3.9), Color(0.95, 0.8, 0.35), 90)
 	# The trophy shelf on top of the tall case.
 	var shelf := Arena.to_3d(Vector2(1080.0, _floor_y - 150.0), -330.0)
 	for i in 3:
@@ -54,7 +54,7 @@ func setup(main: Node) -> void:
 
 
 func controls_hint(p1_keys: String) -> String:
-	return p1_keys + "     Backstage Brawl in McMann's office: pin him or make him tap."
+	return p1_keys + "     Backstage Brawl in Bigsby's office: pin him or make him tap."
 
 
 func _fight_music() -> String:
@@ -66,7 +66,7 @@ func _intro() -> void:
 	_bench(hero)
 	_music("theme_mcmann")
 	_shot(_at(mcmann) + Vector3(0, 1.1, 0), 3.8, {"cut": true, "tilt": 0.15})
-	await _title_card("CHAPTER 21", "YOU'RE FIRED")
+	await _title_card("CHAPTER 21", "PINK SLIP")
 	await _fade_to(0.0, 0.6)
 	_unbench(hero, Vector2(160, 60), 1)
 	_walk(hero, Vector2(440, 40))
@@ -74,12 +74,12 @@ func _intro() -> void:
 	await _until_arrived(hero, 3.0)
 	_face_each_other(hero, mcmann)
 	mcmann.pose_override = "point"
-	await _say("MCMANN", "Fifty-one percent. You think that makes you my BOSS? This is MY office, Carter.")
+	await _say("BIGSBY", "Fifty-one percent. You think that makes you my BOSS? This is MY office, Carter.")
 	hero.pose_override = "point"
 	await _say("COLE", "Not for long.")
 	_hide_box()
 	await _fade_to(1.0, 0.4)
-	await _title_card("BACKSTAGE BRAWL", "Through McMann's office. Pin him or make him tap.")
+	await _title_card("BACKSTAGE BRAWL", "Through Bigsby's office. Pin him or make him tap.")
 
 
 func _spots() -> Dictionary:
@@ -97,7 +97,7 @@ func _security() -> void:
 	_place(mcmann, Vector2(760, 60), -1)
 	mcmann.pose_override = "point"
 	_shot(_mat(760, 40) + Vector3(0, 1.0, 0), 5.0, {"cut": true, "side": 0.3, "tilt": 0.18})
-	await _say("MCMANN", "SECURITY!")
+	await _say("BIGSBY", "SECURITY!")
 	_hide_box()
 	_run_in(guards[0], Vector2(1180, 120), -1)
 	_run_in(guards[1], Vector2(1200, -60), -1)
@@ -106,7 +106,7 @@ func _security() -> void:
 	_walk(guards[0], Vector2(880, 100))
 	_walk(guards[1], Vector2(900, -20))
 	await _until_arrived(guards[0], 2.0)
-	await _say("ANNOUNCER", "McMann's security are piling in!")
+	await _say("ANNOUNCER", "Bigsby's security are piling in!")
 	_hide_box()
 
 
@@ -121,11 +121,11 @@ func _outro() -> void:
 	_shot(_mat(690, 40) + Vector3(0, 0.9, 0), 4.0, {"cut": true, "side": 0.3, "tilt": 0.18})
 	await _wait(0.6)
 	mcmann.pose_override = "sit_up"
-	await _say("MCMANN", "Fine. FINE! Rasslemadness. Every wrestler I've got, all at once.")
-	await _say("MCMANN", "Win, and you keep the title. Lose, and you're FIRED.")
+	await _say("BIGSBY", "Fine. FINE! The Massive Show. Every wrestler I've got, all at once.")
+	await _say("BIGSBY", "Win, and you keep the title. Lose, and you're FIRED.")
 	_hide_box()
 	await _wait(0.4)
 
 
 func _end_card() -> Array:
-	return ["CHAPTER 21 COMPLETE", "Next: the Rasslemadness Royale."]
+	return ["CHAPTER 21 COMPLETE", "Next: the Massive Show Royale."]

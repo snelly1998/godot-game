@@ -24,7 +24,7 @@ func check(cond: bool, what: String) -> void:
 func check_layout(select, what: String) -> void:
 	var ok := true
 	var seen_heel := false
-	var area := Rect2(0, 60, 1280, 316)
+	var area := Rect2(0, 50, 1280, 346)
 	for k in select._order.size():
 		var n: int = select._order[k]
 		var card: Control = select._cards[n]
@@ -74,7 +74,11 @@ func _run() -> void:
 	# Faces on top, heels underneath.
 	await tap("p2_right")  # From Random round to Hank.
 	await tap("p2_down")
-	check(Roster.alignment(select._ids[select._cursor[1]]) == "heel" and select._cursor[1] == select._rows[1][0], "down goes from Hank to the first heel (%s)" % select._ids[select._cursor[1]])
+	var heel_row := 0  # (The faces can take more than one row.)
+	while Roster.alignment(select._ids[select._rows[heel_row][0]]) != "heel":
+		heel_row += 1
+	check(select._cursor[1] == select._rows[1][0] and (heel_row > 1 or Roster.alignment(select._ids[select._cursor[1]]) == "heel"),
+			"down goes from Hank to the start of the next row (%s; the heels start on row %d)" % [select._ids[select._cursor[1]], heel_row + 1])
 	await tap("p2_up")
 	check(select._cursor[1] == 0, "and up comes back to Hank")
 	await tap("p2_left")
@@ -152,12 +156,12 @@ func _run() -> void:
 	select.queue_free()
 	await wait(2)
 
-	# A big roster: lots of made-up wrestlers with long names and no short
-	# name still fit, in more rows.
+	# A big roster: made-up wrestlers with long names and no short name
+	# still fit (on top of the 42 built-ins), in more rows.
 	Roster.use_save_file("user://test_select_wrestlers.json")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Roster.save_path))
 	Roster.reload_saves()
-	for k in 14:
+	for k in 4:
 		var entry: Dictionary = Roster.info("hank").duplicate(true)
 		entry["name"] = "The Extremely Long Named Wrestler %d" % k
 		entry["tag"] = ""
@@ -168,7 +172,7 @@ func _run() -> void:
 	select.match_scene = ""
 	root.add_child(select)
 	await wait(2)
-	check(select._rows.size() >= 2 and select._card.x >= 40.0, "the cards shrink but stay big enough to see (%d rows, %d wide)" % [select._rows.size(), select._card.x])
+	check(select._rows.size() >= 2 and select._card.x >= 30.0, "the cards shrink but stay big enough to see (%d rows, %d wide)" % [select._rows.size(), select._card.x])
 	check_layout(select, "a big roster")
 	select.queue_free()
 	await wait(2)

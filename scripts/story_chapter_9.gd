@@ -1,9 +1,9 @@
 class_name StoryChapter9
 extends StoryBout
-## Chapter 9, "The Bodyslam Challenge": Over the Top, tag team: Cole and Brent
-## Hartley against Jacques the Giant and the Colossus, all four in the ring.
+## Chapter 9, "The Bodyslam Challenge": Over the Top, tag team: Cole and Bram
+## Steele against Magnus the Mountain and the Colossus, all four in the ring.
 ## Go over the top rope and you're out; the last team with someone left
-## wins. Jacques is very heavy, so wear him down first.
+## wins. Magnus is very heavy, so wear him down first.
 
 var brent: Wrestler
 var jacques: Wrestler
@@ -66,10 +66,10 @@ func _intro() -> void:
 	_walk_puppet(big, _floor_at(1140, 60), 1.4)
 	await _walk_puppet(giant, _floor_at(1080, 200), 1.2)
 	giant.pose("point")
-	await _say("JACQUES", "Carter. You need a babysitter now?")
+	await _say("MAGNUS", "Carter. You need a babysitter now?")
 	await _say("COLOSSUS", "Over the top, champ. Both of you.")
 	_shot(_between(hero, brent) + Vector3(0, 0.6, 0), 4.0, {"side": 0.4})
-	await _say("BRENT", "We'll see who's going over, big man.")
+	await _say("BRAM", "We'll see who's going over, big man.")
 	_hide_box()
 	giant.hide()
 	big.hide()
@@ -96,13 +96,13 @@ func _outro() -> void:
 	_unbench(brent, Vector2(700, 30), -1)
 	_pop()
 	_shot(_between(hero, brent) + Vector3(0, 0.6, 0), 4.0, {"cut": true, "side": 0.4, "tilt": 0.18})
-	await _say("ANNOUNCER", "Carter and Hartley threw out the giants!")
+	await _say("ANNOUNCER", "Carter and Steele threw out the giants!")
 	hero.pose_override = "point"
 	brent.pose_override = "point"
-	await _say("BRENT", "Told you. I've got your back.")
+	await _say("BRAM", "Told you. I've got your back.")
 	_hide_box()
 	await _wait(0.6)
 
 
 func _end_card() -> Array:
-	return ["CHAPTER 9 COMPLETE", "Next week: Hell in a Cell with the Mangler."]
+	return ["CHAPTER 9 COMPLETE", "Next week: Satan's Shed with the Mangler."]

@@ -1,5 +1,5 @@
 """Story mode sounds: the gunshot at the end of chapter 1, echoing down an
-empty street, and the gong that means the Gravedigger is here. Writes
+empty street, and the gong that means the Night Warden is here. Writes
 audio/sfx/gunshot.wav and audio/sfx/gong.wav.
 
 Run from the project folder:  python3 tools/audio/story_sfx.py

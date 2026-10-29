@@ -58,6 +58,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	settings.interference = 0  # Run-ins have their own test; here they'd only make CPU matches run long.
+	settings.managers_on = false  # (Managers distracting the ref would hold up the pins.)
 	settings.stocks = 2
 	settings.partners_together = false
 
@@ -100,6 +101,8 @@ func _run() -> void:
 
 	# Pinning the legal man takes a stock off their team.
 	var foe: Wrestler = main.wrestlers[1]
+	for w: Wrestler in main.wrestlers:
+		w.storm_ins = false  # (No partner climbing in to save it.)
 	foe.can_act = true
 	foe.brain = null
 	foe.global_position = Vector2(600, 470)

@@ -37,8 +37,8 @@ func _run() -> void:
 	var signs: CrowdSigns = main.arena.crowd_signs
 	check(signs != null and signs.signs().size() >= 15, "the crowd has signs (%d)" % (signs.signs().size() if signs else 0))
 	var texts := CrowdSigns.texts_for([main.get_node("Gameplay/Player1"), main.get_node("Gameplay/Player2")])
-	check("YOU CAN'T SEE ME" in texts and "WOOOO!" in texts, "catchphrases for Hustle and Rex")
-	check("LET'S GO HUSTLE!" in texts and "REX SUCKS" in texts, "cheers for the face, boos for the heel")
+	check("YOU CAN'T SEE ME" in texts and "STRUTTIN'!" in texts, "catchphrases for Valor and Rex")
+	check("LET'S GO VALOR!" in texts and "REX SUCKS" in texts, "cheers for the face, boos for the heel")
 	var named := 0
 	for s in signs.signs():
 		if str(s.get_meta("text")) in texts: named += 1

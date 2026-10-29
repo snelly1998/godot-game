@@ -2,7 +2,7 @@ class_name StoryChapter2
 extends StoryMode
 ## Chapter 2, "Hardcore Gun Match": Cole wakes up in hospital a week after
 ## the ambush, just in time to watch Hurricane Hank win the title Cole was
-## meant to get, on TV. The boss, Mr. McMann, drops by to say he's got no
+## meant to get, on TV. The boss, Mr. Bigsby, drops by to say he's got no
 ## time for losers. Cole cuts a promo challenging Hank to a Hardcore Gun
 ## Match, and you play it:
 ##  - one pistol drops into the middle of the ring, empty,
@@ -69,7 +69,7 @@ func _begin() -> void:
 
 func _on_hero_beaten() -> void:
 	if phase == Phase.FIGHT:
-		_show_lost("YOU'RE FIRED!")
+		_show_lost("YOU'RE DONE HERE!")
 
 
 func _crowd(on: bool) -> void:
@@ -176,7 +176,7 @@ func _run_intro() -> void:
 		audio.play_music("theme_hank")
 	_shot(_at(hank) + Vector3(0, 1.6, 0), 4.8, {"side": 0.5, "tilt": 0.12})
 	await _say("ANNOUNCER", "HURRICANE HANK IS YOUR NEW CHAMPION!")
-	await _say("HANK", "Whatcha gonna do, Cole Carter, brother, when the new champ runs wild on YOU?!")
+	await _say("HANK", "The new champ is coming for YOU, Cole Carter!")
 
 	# --- Back in the hospital, the boss walks in.
 	await _fade_to(1.0, 0.3)
@@ -197,7 +197,7 @@ func _run_intro() -> void:
 	_shot(room + Vector3(0.0, 1.55, -0.7), 4.3, {"tilt": 0.15, "side": 0.4})
 	await _walk_puppet(boss, room + Vector3(0.5, 0.0, -0.4), 2.6)  # Power-walking.
 	boss.facing = -1
-	await _say("MCMANN", "Carter! I don't have time for losers. Lose ONE more time and you're FIRED.")
+	await _say("BIGSBY", "Carter! I don't have time for losers. Lose ONE more time and you're FIRED.")
 	_hide_box()
 	_walk_puppet(boss, _hospital["door"] + Vector3(1.6, 0, 0), 2.6)
 	await _wait(0.8)
@@ -224,7 +224,7 @@ func _run_intro() -> void:
 	_hold_up_belt(hank)
 	_shot(_between(hero, hank) + Vector3(0, 0.3, 0), 6.8, {"side": 0.4})
 	await _wait(0.8)
-	await _say("HANK", "You're on, brother! Whatcha gonna do when the Hurricane LOADS UP ON YOU?!")
+	await _say("HANK", "You're on! The Hurricane is LOADING UP ON YOU!")
 	_hide_box()
 	if audio:
 		audio.stop_music()
@@ -326,7 +326,7 @@ func _on_fired(w: Wrestler) -> void:
 		_run_outro()
 	else:
 		await _wait(1.6)
-		_show_lost("YOU'RE FIRED!")
+		_show_lost("YOU'RE DONE HERE!")
 
 
 # ------------------------------------------------------------ the coffin
@@ -355,7 +355,7 @@ func _run_outro() -> void:
 	_shot(COFFIN_AT + Vector3(-0.7, 1.4, 0), 5.0, {"cut": true, "side": 0.6, "tilt": 0.25})
 	await _fade_to(0.0, 0.8)
 	_pop()
-	await _say("COLE", "No three count in a coffin either, Hank. REST IN PIECES, BROTHER!")
+	await _say("COLE", "No three count in a coffin either, Hank. REST IN PIECES!")
 	_hide_box()
 	hero.pose_override = "press_throw"
 	if not _skipping:

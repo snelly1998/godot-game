@@ -55,7 +55,7 @@ var _prop_views := {}                 ## StageBlock -> [whole Node3D, broken Nod
 var backstage: bool = false           ## Backstage Brawl: a corridor, no ring or crowd. Set by main.gd.
 var entrance_gate: Node3D = null      ## The gate in the back barricade, where the runway comes in (Entrance opens it).
 var tunnel_screen: StandardMaterial3D = null  ## The big screen over the tunnel (Entrance lights it up in their color).
-var _hoisted: Array[Node3D] = []      ## The cage, or Hell in a Cell: hauled up into the rafters for the entrances.
+var _hoisted: Array[Node3D] = []      ## The cage, or Satan's Shed: hauled up into the rafters for the entrances.
 var street: bool = false              ## Story mode: a back street at night (see street_set.gd). Set by main.gd.
 var venue: String = "tv"              ## Where it's held: a Venue id (scripts/venue.gd). Set by main.gd.
 var show_title: String = ""           ## The show's name, on the apron and over the tunnel ("" for none).
@@ -124,12 +124,17 @@ func add_wrestler(w: Wrestler) -> void:
 ## Cash Grab: a silver briefcase on a cable over the ring. It follows the 2D
 ## `briefcase` node, and the cable goes once someone pulls it down. With a
 ## `belt` (a Career title ladder match), that title belt hangs there instead.
-func add_briefcase(briefcase: Node2D, belt := "") -> void:
+func add_briefcase(briefcase: Node2D, belt := "", prize := "") -> void:
 	_briefcase = briefcase
 	_briefcase_view = Node3D.new()
 	add_child(_briefcase_view)
-	if belt != "":
-		_add_hanging_belt(belt)
+	if belt != "" or prize in ["mask", "contract"]:
+		if belt != "":
+			_add_hanging_belt(belt)
+		elif prize == "mask":
+			_add_hanging_mask()
+		else:
+			_add_hanging_contract()
 		_cable = _cylinder(0.012, 4.0, Vector3(0, 2.25, 0), Color(0.15, 0.15, 0.15), _briefcase_view)
 		return
 	var case := _box(Vector3(0.5, 0.36, 0.14), Vector3.ZERO, Color(0.75, 0.77, 0.8))
@@ -141,6 +146,30 @@ func add_briefcase(briefcase: Node2D, belt := "") -> void:
 	var handle := _box(Vector3(0.16, 0.06, 0.04), Vector3(0, 0.22, 0), Color(0.1, 0.1, 0.1))
 	handle.reparent(_briefcase_view, false)
 	_cable = _cylinder(0.012, 4.0, Vector3(0, 2.25, 0), Color(0.15, 0.15, 0.15), _briefcase_view)
+
+
+## A luchador's mask (El Rayo's, in his Career storyline): red with gold
+## trim round the eyes and a white flash down the middle.
+func _add_hanging_mask() -> void:
+	var head := _box(Vector3(0.3, 0.36, 0.2), Vector3.ZERO, Color(0.8, 0.12, 0.15))
+	head.reparent(_briefcase_view, false)
+	var flash := _box(Vector3(0.06, 0.3, 0.21), Vector3(0, 0.02, 0), Color(0.95, 0.95, 0.95))
+	flash.reparent(_briefcase_view, false)
+	for x in [-0.075, 0.075]:
+		var trim := _box(Vector3(0.11, 0.07, 0.205), Vector3(x, 0.04, 0), Color(0.95, 0.78, 0.2))
+		trim.reparent(_briefcase_view, false)
+		var eye := _box(Vector3(0.07, 0.035, 0.21), Vector3(x, 0.04, 0), Color(0.05, 0.05, 0.05))
+		eye.reparent(_briefcase_view, false)
+	var laces := _box(Vector3(0.02, 0.12, 0.02), Vector3(0, -0.22, -0.08), Color(0.95, 0.95, 0.95))
+	laces.reparent(_briefcase_view, false)
+
+
+## A contract: a rolled-up scroll tied with a red ribbon.
+func _add_hanging_contract() -> void:
+	var scroll := _cylinder(0.06, 0.42, Vector3.ZERO, Color(0.95, 0.92, 0.82), _briefcase_view)
+	scroll.rotation.z = PI / 2.0
+	var ribbon := _cylinder(0.065, 0.05, Vector3.ZERO, Color(0.75, 0.1, 0.1), _briefcase_view)
+	ribbon.rotation.z = PI / 2.0
 
 
 ## The belt's own art (scripts/titles.gd, once it's there), or a plain gold
@@ -220,7 +249,7 @@ func add_cage(ring: StageBlock) -> void:
 	_box(Vector3(0.08, 0.08, door * 2.0 + 0.08), mat_top + Vector3(half_w + 0.02, door_h, 0), Color(0.6, 0.15, 0.15), cage)
 
 
-## Hell in a Cell: chain-link walls round the ring and ringside, up to the
+## Satan's Shed: chain-link walls round the ring and ringside, up to the
 ## roof (the roof itself is panels, see _build_prop()), red girders, a door
 ## in the front wall. `shed` is x and depth, `top_y` the roof (2D).
 func add_shed(shed: Rect2, top_y: float, door_x: float, floor_y: float) -> void:
@@ -844,6 +873,12 @@ func _build_street(ringside_floor: StageBlock) -> void:
 
 ## A puff of white from a fire extinguisher, in front of `w`.
 func spray_cloud(w: Wrestler) -> void:
+	puff_cloud(w.global_position + Vector2(w.facing * 30.0, -70.0), w.depth, w.facing)
+
+
+## A white cloud from `at` (2D, at that depth), blowing out toward `dir`
+## (a manager's handful of salt, an extinguisher).
+func puff_cloud(at: Vector2, at_depth: float, dir: int) -> void:
 	for i in 7:
 		var puff := MeshInstance3D.new()
 		var sphere := SphereMesh.new()
@@ -855,10 +890,10 @@ func spray_cloud(w: Wrestler) -> void:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		sphere.material = m
 		puff.mesh = sphere
-		var start := to_3d(w.global_position + Vector2(w.facing * 30.0, -70.0), w.depth)
+		var start := to_3d(at, at_depth)
 		puff.position = start
 		add_child(puff)
-		var end := start + Vector3(w.facing * (0.4 + i * 0.22), randf_range(-0.2, 0.3), randf_range(-0.3, 0.3))
+		var end := start + Vector3(dir * (0.4 + i * 0.22), randf_range(-0.2, 0.3), randf_range(-0.3, 0.3))
 		var tween := create_tween().set_parallel()
 		tween.tween_property(puff, "position", end, 0.5).set_ease(Tween.EASE_OUT)
 		tween.tween_property(puff, "scale", Vector3.ONE * (1.5 + i * 0.25), 0.9)
@@ -1050,7 +1085,7 @@ func _glow(node: MeshInstance3D, color: Color, energy: float) -> void:
 	m.emission_energy_multiplier = energy
 
 
-## Haul the cage (or Hell in a Cell) up into the rafters, or lower it back
+## Haul the cage (or Satan's Shed) up into the rafters, or lower it back
 ## down, over `seconds`: the entrances happen with it out of the way.
 func hoist(up: bool, seconds := 0.0) -> void:
 	for node in _hoisted:

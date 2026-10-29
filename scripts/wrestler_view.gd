@@ -27,7 +27,55 @@ enum Frame { IDLE, WALK_A, WALK_B, RUN, AIR, JAB, LARIAT, UPPERCUT, KICK,
 		CHARGE_0, CHARGE_1, CHARGE_2, CHARGE_3, CHARGE_4, CHARGE_5,
 		CHOP_WIND, CHOP, CHOP_FOLLOW, HAMMER_WIND, HAMMER, HAYMAKER_WIND, HAYMAKER,
 		SUPERKICK_WIND, SUPERKICK, SHUFFLE_JAB, KIP_TUCK, KIP_SPRING, WORM_EAT, SPIT, SLEDGE_UP,
-		SLEDGE_SWING, SALUTE }
+		SLEDGE_SWING, SALUTE,
+		SPIN_KICK_WIND, SPIN_KICK, RUNNING_KNEE, CROSSBODY, DIVE, FOREARM_LEAP, EURO_UPPERCUT, TOE_HOLD,
+		FULL_NELSON, DISCUS_WIND, HEAD_SMASH_WIND, HEAD_SMASH, FOREARM_WIND, FOREARM_SMASH, SHOULDER_TACKLE,
+		GIANT_CHOP_WIND, GIANT_CHOP, PINNED, PIN_COVER, CRADLED, PIN_CRADLE }
+
+## Sheets come two ways: the old one row of 48-pixel frames, or the realistic
+## art (tools/gen_sprites_hd.py), a grid of 96-pixel frames SHEET_COLS across
+## (one long row would be too wide for phone GPUs). Either works everywhere.
+const SHEET_COLS := 16
+const OLD_FRAME_PX := 48
+
+
+## Width of one frame in a sheet, in sheet pixels.
+static func frame_px(tex: Texture2D) -> int:
+	if tex == null or tex.get_height() <= OLD_FRAME_PX:
+		return OLD_FRAME_PX
+	return tex.get_width() / SHEET_COLS
+
+
+## Frames across and down a sheet.
+static func sheet_grid(tex: Texture2D) -> Vector2i:
+	if tex == null or tex.get_height() <= OLD_FRAME_PX:
+		return Vector2i(Frame.size(), 1)
+	return Vector2i(SHEET_COLS, tex.get_height() / frame_px(tex))
+
+
+## Old 48-pixel-frame pixels per sheet pixel (0.5 for the realistic art), so
+## offsets worked out in old pixels still land in the same place.
+static func px_scale(tex: Texture2D) -> float:
+	return float(OLD_FRAME_PX) / frame_px(tex)
+
+
+## Puts a sheet on a sprite. old_pixel_size is the size of a pixel of an
+## old 48-pixel frame (0.025 m for a normal-sized wrestler).
+static func use_sheet(s: Sprite3D, tex: Texture2D, old_pixel_size: float) -> void:
+	var g := sheet_grid(tex)
+	s.frame = 0
+	s.texture = tex
+	s.vframes = g.y
+	s.hframes = g.x
+	s.pixel_size = old_pixel_size * px_scale(tex)
+
+
+## Where a frame is in a sheet (for drawing it in menus).
+static func frame_region(tex: Texture2D, index: int) -> Rect2:
+	var px := frame_px(tex)
+	var g := sheet_grid(tex)
+	return Rect2((index % g.x) * px, (index / g.x) * px, px, px)
+
 
 const WALK_CYCLE := [Frame.WALK_0, Frame.WALK_1, Frame.WALK_2, Frame.WALK_3,
 		Frame.WALK_4, Frame.WALK_5, Frame.WALK_6, Frame.WALK_7]
@@ -82,6 +130,34 @@ const STYLES := {
 	"wildfire": {"stance": "brawler", "run": "charge", "walk_time": 0.85, "sell": 0.8, "strikes": {"jab": "hammer"}},
 	"hunter": {"stance": "brawler", "walk": "strut", "strikes": {"jab": "haymaker", "hook": "hammer"}},
 	"glitter": {"stance": "showman", "walk": "strut", "sell": 1.3, "strikes": {"combo_kick": "superkick"}},
+	"inferno": {"stance": "giant", "walk": "lumber", "walk_time": 1.2, "sell": 0.6, "combo": "combo_uppercut",
+			"strikes": {"jab": "hammer", "signature_flying_clothesline": "uppercut"}},
+	"bastion": {"stance": "brawler", "run": "charge", "sell": 0.8, "combo": "combo_hammer", "strikes": {"jab": "haymaker"}},
+	"kirk": {"stance": "low", "walk_time": 0.95, "sell": 1.2},
+	"jace": {"stance": "low", "kip_up": true, "walk_time": 1.05, "sell": 1.3},
+	"mack": {"stance": "boxer", "strikes": {"hook": "hammer"}},
+	"goldbrick": {"stance": "brawler", "run": "charge", "walk_time": 0.9, "sell": 0.6, "combo": "combo_hammer",
+			"strikes": {"jab": "hammer"}},
+	"stingray": {"stance": "low", "walk_time": 1.1, "strikes": {"jab": "haymaker", "hook": "hammer"}},
+	"shin": {"stance": "showman", "walk": "strut", "sell": 1.2, "combo": "combo_kick",
+			"strikes": {"combo_kick": "superkick", "signature_good_vibrations": "superkick"}},
+	"rusty": {"stance": "showman", "walk": "strut", "walk_time": 1.05, "sell": 1.2, "strikes": {"jab": "hammer", "signature_bionic_elbow": "hammer"}},
+	"ricky": {"stance": "boxer", "kip_up": true, "strikes": {"jab": "chop", "hook": "chop", "signature_dragon_chops": "chop"}},
+	"billion": {"stance": "showman", "walk": "strut", "strikes": {"jab": "haymaker"}},
+	"flawless": {"stance": "boxer", "sell": 1.8, "strikes": {"jab": "chop"}},
+	"yokohama": {"stance": "giant", "walk": "lumber", "walk_time": 1.4, "sell": 0.5, "combo": "combo_hammer",
+			"strikes": {"jab": "hammer", "hook": "chop"}},
+	"sheik": {"stance": "brawler", "walk": "lumber", "walk_time": 1.1, "strikes": {"jab": "hammer"}},
+	"marty": {"stance": "boxer", "kip_up": true, "sell": 1.4, "combo": "combo_kick",
+			"strikes": {"big_boot": "superkick", "combo_kick": "superkick"}},
+	"anvil": {"stance": "brawler", "run": "charge", "walk_time": 1.05, "sell": 0.8, "combo": "combo_hammer",
+			"strikes": {"jab": "hammer"}},
+	"owen": {"stance": "boxer", "kip_up": true, "sell": 1.3, "combo": "combo_kick", "strikes": {"combo_kick": "superkick"}},
+	"bulldog": {"stance": "brawler", "run": "charge", "sell": 0.9, "strikes": {"jab": "haymaker"}},
+	"kojo": {"stance": "low", "kip_up": true, "walk_time": 0.95, "sell": 1.3, "combo": "combo_kick",
+			"strikes": {"combo_kick": "superkick"}},
+	"bigeli": {"stance": "brawler", "run": "charge", "sell": 0.8, "combo": "combo_hammer", "strikes": {"jab": "haymaker"}},
+	"xander": {"stance": "boxer", "kip_up": true, "strikes": {"hook": "chop"}},
 }
 const NO_STYLE := {}
 const STANCES := {
@@ -115,6 +191,14 @@ const KIP_HOP := 0.18                  ## How high (m) a kip-up springs off the 
 ## Past 1.0 is the recovery after the throw lands, which keeps the last pose.
 const THROW_POSES := {
 	"german_suplex": [[Frame.CLINCH, 0.2], [Frame.SUPLEX_LIFT, 0.6], [Frame.BRIDGE, 99.0]],
+	# Archetypes' own throws (Archetypes.ARCHETYPES).
+	"tornado_ddt": [[Frame.HEADLOCK, 0.72], [Frame.DDT_FALL, 99.0]],
+	"dragon_suplex": [[Frame.FULL_NELSON, 0.35], [Frame.SUPLEX_LIFT, 0.6], [Frame.BRIDGE, 99.0]],
+	"brainbuster": [[Frame.CLINCH, 0.15], [Frame.PRESS_UP, 0.65], [Frame.SIT_DROP, 99.0]],
+	"piledriver": [[Frame.CLINCH, 0.7], [Frame.SIT_DROP, 99.0]],
+	"military_press": [[Frame.CLINCH, 0.15], [Frame.PRESS_UP, 0.8], [Frame.PRESS_THROW, 99.0]],
+	"powerbomb": [[Frame.CLINCH, 0.2], [Frame.PRESS_UP, 0.65], [Frame.SLAM_KNEEL, 99.0]],
+	"chokeslam": [[Frame.CLINCH, 0.1], [Frame.CHOKE_LIFT, 0.6], [Frame.SLAM_KNEEL, 99.0]],
 	"gorilla_press": [[Frame.CLINCH, 0.2], [Frame.PRESS_UP, 0.75], [Frame.PRESS_THROW, 99.0]],
 	"ddt": [[Frame.HEADLOCK, 0.4], [Frame.DDT_FALL, 99.0]],
 	"hip_toss": [[Frame.CLINCH, 0.35], [Frame.TOSS, 99.0]],
@@ -127,6 +211,114 @@ const THROW_POSES := {
 	"spinebuster": [[Frame.CLINCH, 0.4], [Frame.SLAM_KNEEL, 99.0]],
 	"superplex": [[Frame.CLINCH, 0.35], [Frame.SUPLEX_LIFT, 0.75], [Frame.BRIDGE, 99.0]],
 }
+
+## Where the thrown wrestler's body sits through each throw, so they're really
+## in the thrower's arms. Keys are [t, spot, grip, turn]: at t (0 to 1 through
+## the throw) the grip point on the held body (their CARRIED frame) sits on
+## the spot on the thrower (the hands, mostly, in the pose THROW_POSES shows
+## then), turned by `turn` half-turns (minus = back over the thrower's head).
+## Both points are in sprite pixels: 48x48, facing right, feet on the bottom
+## row (see the poses in tools/gen_sprites.py). Between keys it eases along.
+## Throws not listed just use Wrestler.carry_pose().
+const GRIP_STANDING := [[0.0, Vector2(37, 24), Vector2(27, 26), 0.0]]  # Clinched: hands on their chest.
+const THROW_GRIPS := {
+	"german_suplex": [
+		GRIP_STANDING[0],
+		[0.2, Vector2(37, 24), Vector2(27, 30), -0.05],  # Arms round the waist, off their feet...
+		[0.45, Vector2(23, 4), Vector2(24, 31), -0.3],   # ...up over our head by the waist...
+		[0.6, Vector2(14, 20), Vector2(24, 31), -0.6],   # ...over the top as we arch back...
+		[1.0, Vector2(0, 44), Vector2(24, 8), -0.8],     # ...and their head and shoulders hit the mat behind us.
+	],
+	"superplex": [
+		GRIP_STANDING[0],
+		[0.35, Vector2(37, 24), Vector2(27, 30), -0.05],
+		[0.6, Vector2(23, 4), Vector2(24, 31), -0.3],
+		[0.75, Vector2(14, 20), Vector2(24, 31), -0.6],
+		[1.0, Vector2(0, 44), Vector2(24, 8), -0.8],
+	],
+	"air_suplex": [
+		GRIP_STANDING[0],
+		[0.2, Vector2(37, 24), Vector2(27, 30), -0.05],
+		[1.0, Vector2(23, 4), Vector2(24, 31), -0.6],    # Overhead and on the way over when we let go.
+	],
+	"back_body_drop": [
+		[0.0, Vector2(28, 22), Vector2(24, 31), -0.4],   # Folded over our back as we duck...
+		[0.3, Vector2(24, 4), Vector2(24, 31), -0.55],   # ...stood up under them, overhead...
+		[0.7, Vector2(14, 20), Vector2(24, 31), -0.7],
+		[1.0, Vector2(0, 44), Vector2(24, 8), -0.8],     # ...and flat on their back behind us.
+	],
+	"gorilla_press": [
+		GRIP_STANDING[0],
+		[0.2, Vector2(37, 24), Vector2(27, 30), 0.0],
+		[0.45, Vector2(28, 8), Vector2(24, 27), 0.3],    # Pressed up, tipping flat...
+		[0.65, Vector2(24.5, 0), Vector2(24, 26), 0.5],  # ...flat on our palms at full stretch...
+		[0.75, Vector2(40, 18), Vector2(24, 26), 0.5],   # ...pushed out in front...
+		[1.0, Vector2(50, 42), Vector2(24, 26), 0.5],    # ...and dropped face first.
+	],
+	"ddt": [
+		GRIP_STANDING[0],
+		[0.4, Vector2(36, 28), Vector2(24, 9), -0.45],   # Head tucked under our arm, bent over...
+		[1.0, Vector2(31, 43), Vector2(24, 8), -0.75],   # ...and spiked into the mat as we fall back.
+	],
+	"spinebuster": [
+		GRIP_STANDING[0],
+		[0.3, Vector2(37, 22), Vector2(27, 34), -0.1],   # Scooped up round the waist...
+		[0.4, Vector2(38, 26), Vector2(25, 32), -0.2],
+		[1.0, Vector2(40, 41), Vector2(24, 31), -0.5],   # ...and driven flat on their back under our hands.
+	],
+	"hip_toss": [
+		GRIP_STANDING[0],
+		[0.35, Vector2(33, 28), Vector2(26, 30), -0.1],  # Loaded onto our hip...
+		[0.7, Vector2(38, 11), Vector2(24, 31), 0.25],   # ...swung up and over...
+		[1.0, Vector2(44, 8), Vector2(24, 31), 0.5],
+	],
+	"air_toss": [
+		GRIP_STANDING[0],
+		[0.35, Vector2(33, 28), Vector2(26, 30), -0.1],
+		[0.7, Vector2(38, 11), Vector2(24, 31), 0.25],
+		[1.0, Vector2(44, 8), Vector2(24, 31), 0.5],
+	],
+	"falling_powerbomb": [
+		[0.0, Vector2(37, 24), Vector2(27, 28), 0.0],
+		[0.6, Vector2(25, 2), Vector2(24, 31), 0.7],     # Up on our hands, hanging head down in front...
+		[1.0, Vector2(25, 2), Vector2(24, 31), 0.75],    # ...till we land and drive them down.
+	],
+	"sky_toss": [
+		[0.0, Vector2(37, 24), Vector2(27, 30), 0.0],
+		[0.3, Vector2(30, 18), Vector2(24, 36), 0.0],
+		[1.0, Vector2(25, 2), Vector2(24, 38), 0.0],     # Held up high by the thighs, then shoved skyward.
+	],
+}
+const SPRITE_PX := 2.5                 ## Gameplay pixels per sprite pixel (pixel_size 0.025 m, 100 px a meter).
+const COVER_NEARER := 0.04             ## A pinner sits this much nearer the camera (m), so they're on top.
+const BODY_TURN := Vector2(0, -50)     ## The point a body turns round: the Pivot, 0.5 m up.
+
+
+## Where a thrown wrestler's feet go, from their thrower's feet, and how far
+## they're turned, `t` through `throw` (see THROW_GRIPS). Written as if thrown
+## straight ahead along `facing`, like Wrestler.carry_pose(). Empty for a throw
+## with no grips. Static so the pause menu's move list can line throws up too.
+static func grip_pose(throw: String, t: float, facing: int, held_facing: int,
+		thrower_scale: float = 1.0, held_scale: float = 1.0) -> Array:
+	var keys: Array = THROW_GRIPS.get(throw, [])
+	if keys.is_empty():
+		return []
+	var a: Array = keys[-1]
+	var b: Array = keys[-1]
+	var k := 0.0
+	for i in keys.size() - 1:
+		if t < keys[i + 1][0]:
+			a = keys[i]
+			b = keys[i + 1]
+			k = Wrestler._ease(clampf((t - a[0]) / maxf(b[0] - a[0], 0.001), 0.0, 1.0))
+			break
+	var spot: Vector2 = (a[1] as Vector2).lerp(b[1], k)
+	var grip: Vector2 = (a[2] as Vector2).lerp(b[2], k)
+	var turn := lerpf(a[3], b[3], k) * PI * facing
+	var hand := Vector2((spot.x - 24.0) * facing, spot.y - 48.0) * SPRITE_PX * thrower_scale
+	var held := Vector2((grip.x - 24.0) * held_facing, grip.y - 48.0) * SPRITE_PX * held_scale
+	return [hand - BODY_TURN - (held - BODY_TURN).rotated(turn), turn]
+
 
 ## Which frame each move uses.
 const MOVE_FRAMES := {
@@ -148,6 +340,18 @@ const MOVE_FRAMES := {
 	"signature_roundhouse": Frame.BIG_BOOT, "signature_belly_to_belly": Frame.TOSS,
 	"signature_club": Frame.HAMMER, "signature_sarge_cannon": Frame.LARIAT, "signature_rope_ddt": Frame.UPPERCUT,
 	"signature_wild_clothesline": Frame.LARIAT, "signature_spinebuster": Frame.SLAM_KNEEL, "signature_bulldog": Frame.DDT_FALL,
+	# Archetypes' own moves (Archetypes.ARCHETYPES).
+	"spin_kick": Frame.SPIN_KICK, "flip_kick": Frame.KICK, "running_knee": Frame.RUNNING_KNEE,
+	"flying_crossbody": Frame.CROSSBODY, "shooting_star": Frame.SPLASH, "running_dive": Frame.DIVE,
+	"flying_forearm": Frame.FOREARM_LEAP, "euro_uppercut": Frame.EURO_UPPERCUT, "drop_toe_hold": Frame.TOE_HOLD,
+	"big_right": Frame.HAYMAKER, "discus_lariat": Frame.LARIAT, "head_smash": Frame.HEAD_SMASH,
+	"forearm_smash": Frame.FOREARM_SMASH, "shoulder_tackle": Frame.SHOULDER_TACKLE,
+	"giant_chop": Frame.GIANT_CHOP, "giant_boot": Frame.BIG_BOOT, "skull_crush": Frame.HAMMER,
+	"signature_flying_clothesline": Frame.UPPERCUT, "signature_rolling_germans": Frame.CLINCH, "signature_whisper": Frame.KICK,
+	"signature_side_effect": Frame.LARIAT, "signature_brick_spear": Frame.RUN, "signature_stinger_splash": Frame.SPLASH,
+	"signature_good_vibrations": Frame.BIG_BOOT, "signature_bionic_elbow": Frame.HAMMER, "signature_dragon_chops": Frame.CHOP,
+	"signature_fist_drop": Frame.JAB, "signature_neck_snap": Frame.STUNNER_GRAB, "signature_samoan_drop": Frame.CLINCH,
+	"signature_gutwrench": Frame.CLINCH,
 }
 ## The pose held during each move's startup, before it can hit.
 const WINDUP_FRAMES := {
@@ -169,6 +373,17 @@ const WINDUP_FRAMES := {
 	"signature_hip_attack": Frame.JIG, "signature_roundhouse": Frame.BOOT_WIND, "signature_belly_to_belly": Frame.CLINCH,
 	"signature_club": Frame.HAMMER_WIND, "signature_sarge_cannon": Frame.LARIAT_WIND, "signature_rope_ddt": Frame.UPPERCUT_WIND,
 	"signature_wild_clothesline": Frame.LARIAT_WIND, "signature_spinebuster": Frame.GRAB_WIND, "signature_bulldog": Frame.HEADLOCK,
+	"spin_kick": Frame.SPIN_KICK_WIND, "flip_kick": Frame.CROUCH, "running_knee": Frame.RUN_2,
+	"flying_crossbody": Frame.TUCK, "shooting_star": Frame.RISE, "running_dive": Frame.CROUCH,
+	"flying_forearm": Frame.CROUCH, "euro_uppercut": Frame.UPPERCUT_WIND, "drop_toe_hold": Frame.SWEEP_WIND,
+	"big_right": Frame.HAYMAKER_WIND, "discus_lariat": Frame.DISCUS_WIND, "head_smash": Frame.HEAD_SMASH_WIND,
+	"forearm_smash": Frame.FOREARM_WIND, "shoulder_tackle": Frame.SPEAR_WIND,
+	"giant_chop": Frame.GIANT_CHOP_WIND, "giant_boot": Frame.BOOT_WIND, "skull_crush": Frame.HAMMER_WIND,
+	"signature_flying_clothesline": Frame.UPPERCUT_WIND, "signature_rolling_germans": Frame.GRAB_WIND,
+	"signature_whisper": Frame.KICK_WIND, "signature_side_effect": Frame.LARIAT_WIND, "signature_brick_spear": Frame.SPEAR_WIND,
+	"signature_stinger_splash": Frame.LARIAT_WIND, "signature_good_vibrations": Frame.BOOT_WIND,
+	"signature_bionic_elbow": Frame.HAMMER_WIND, "signature_dragon_chops": Frame.CHOP_WIND, "signature_fist_drop": Frame.JAB_WIND,
+	"signature_neck_snap": Frame.GRAB_WIND, "signature_samoan_drop": Frame.GRAB_WIND, "signature_gutwrench": Frame.GRAB_WIND,
 }
 ## The limb swinging through at the end of a strike's startup, from PASS_FROM
 ## of the way through it, so the windup doesn't jump straight to the hit.
@@ -176,6 +391,7 @@ const PASS_FRAMES := {
 	"lariat": Frame.LARIAT_PASS, "running_lariat": Frame.LARIAT_PASS, "finisher_strike": Frame.LARIAT_PASS,
 	"signature_clothesline": Frame.LARIAT_PASS, "signature_chop": Frame.LARIAT_PASS,
 	"signature_fallaway": Frame.LARIAT_PASS, "uppercut": Frame.UPPERCUT_PASS, "combo_uppercut": Frame.UPPERCUT_PASS,
+	"discus_lariat": Frame.LARIAT_WIND, "spin_kick": Frame.BOOT_WIND,  # Coming round to face them.
 }
 const PASS_FROM := 0.6
 ## After the hit: the follow-through and settling back, as [pose, until this
@@ -196,6 +412,15 @@ const FOLLOW_FRAMES := {
 	"headbutt": HEADBUTT_AFTER, "signature_giant_headbutt": HEADBUTT_AFTER,
 	"leg_sweep": SWEEP_AFTER, "signature_legsweep": SWEEP_AFTER,
 	"grab": [[Frame.GRAB, 0.15], [Frame.GRAB_MISS, 1.0]],  # Only a missed grab gets this far.
+	"spin_kick": [[Frame.SPIN_KICK, 0.3], [Frame.BOOT_RECOVER, 1.0]],
+	"euro_uppercut": [[Frame.EURO_UPPERCUT, 0.35], [Frame.UPPERCUT_RECOVER, 1.0]],
+	"drop_toe_hold": [[Frame.TOE_HOLD, 0.6], [Frame.ALL_FOURS, 1.0]],  # Scramble back up.
+	"big_right": [[Frame.HAYMAKER, 0.35], [Frame.JAB_RECOVER, 1.0]],
+	"discus_lariat": LARIAT_AFTER, "giant_boot": BOOT_AFTER, "head_smash": HEADBUTT_AFTER,
+	"forearm_smash": [[Frame.FOREARM_SMASH, 0.4], [Frame.JAB_RECOVER, 1.0]],
+	"giant_chop": [[Frame.GIANT_CHOP, 0.45], [Frame.JAB_RECOVER, 1.0]],
+	"skull_crush": [[Frame.HAMMER, 0.45], [Frame.JAB_RECOVER, 1.0]],
+	"shoulder_tackle": [[Frame.SHOULDER_TACKLE, 0.5], [Frame.LARIAT_RECOVER, 1.0]],
 }
 ## A slam leaves the thrower on the mat: they get back up through these in
 ## the second half of the throw's recovery.
@@ -203,6 +428,7 @@ const THROW_GETUP := {
 	Frame.BRIDGE: [[Frame.SIT_UP, 0.75], [Frame.GETUP, 1.0]],
 	Frame.DDT_FALL: [[Frame.SIT_UP, 0.75], [Frame.GETUP, 1.0]],
 	Frame.SLAM_KNEEL: [[Frame.GETUP_RISE, 1.0]],
+	Frame.SIT_DROP: [[Frame.GETUP, 0.8], [Frame.GETUP_RISE, 1.0]],  # Sat out on a piledriver.
 }
 const HURT_SNAP_TIME := 0.14           ## Head snapped back (or doubled over) this long, then stagger.
 const SIT_UP_TIME := 0.25              ## Start sitting up (or pushing up) this long before getting up.
@@ -219,7 +445,9 @@ const GHOST_LIFE := 0.22
 const BLUR_MOVES := ["running_lariat", "spear", "running_spear", "dropkick", "flying_elbow",
 		"finisher_strike", "signature_headscissors", "signature_axe_handle", "signature_press", "signature_old_school", "signature_five_moves",
 		"signature_superman", "rising_knee", "leg_drop", "elbow_drop",
-		"springboard_crossbody", "springboard_moonsault", "springboard_450", "springboard_cutter", "springboard_plancha"]
+		"springboard_crossbody", "springboard_moonsault", "springboard_450", "springboard_cutter", "springboard_plancha",
+		"spin_kick", "flip_kick", "running_knee", "flying_crossbody", "shooting_star", "running_dive", "flying_forearm",
+		"discus_lariat", "shoulder_tackle", "giant_boot"]
 
 var wrestler: Wrestler                ## Set by arena.gd.
 var _cycle: float = 0.0               ## 0..1 through the walk or run cycle.
@@ -230,6 +458,7 @@ var _was_on_floor: bool = true
 var _last_vy: float = 0.0
 var _last_facing: int = 1
 var _sprite_y: float = 0.0            ## Sprite height that keeps the feet on the mat.
+var _old_px: float = 0.025            ## Size of an old 48-pixel frame's pixel (see use_sheet).
 var _recoil: float = 0.0              ## Head snapped back by a hit (radians), springs back.
 var _shake: float = 0.0               ## How hard to rattle during hitlag (bigger hits, bigger rattle).
 var _lunge: float = 0.0               ## Thrown forward into a strike (meters), eases back.
@@ -253,12 +482,11 @@ var _hop: float = 0.0                 ## Sprite lifted off the mat this much (a 
 
 
 func _ready() -> void:
-	sprite.texture = wrestler.sprite_sheet
-	sprite.pixel_size *= wrestler.sprite_scale
-	_sprite_y = 24.0 * sprite.pixel_size
+	_old_px = sprite.pixel_size * wrestler.sprite_scale
+	use_sheet(sprite, wrestler.sprite_sheet, _old_px)
+	_sprite_y = 24.0 * _old_px
 	sprite.position.y = _sprite_y - pivot.position.y  # Keep the feet on the mat.
 	_last_facing = wrestler.facing
-	sprite.hframes = Frame.size()
 	tag.text = wrestler.tag
 	tag.modulate = wrestler.body_color.lightened(0.3)
 	# Each view needs its own debug material so the colors don't clash.
@@ -326,6 +554,14 @@ func _build_reversal_prompt() -> void:
 func _update_reversal_prompt() -> void:
 	var gs := get_node_or_null("/root/GameSettings")
 	var button := wrestler.reversal_button() if gs and gs.reversal_prompts and wrestler.brain == null else ""
+	if button == "" and wrestler.calling_for_tag():
+		# Tag team: on the apron, arm out. "Tag me in!"
+		_reversal_label.visible = true
+		_reversal_label.text = "TAG ME IN!"
+		_reversal_label.modulate = Color(1.0, 0.85, 0.3)
+		_reversal_label.position = Vector3(0, tag.position.y + 0.45, 0)
+		return
+	_reversal_label.modulate = Color(0.45, 1.0, 1.0)
 	_reversal_label.visible = button != ""
 	if button == "":
 		return
@@ -393,16 +629,25 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	position = Arena.to_3d(wrestler.global_position, wrestler.depth)
+	var turn := wrestler.carry_rotation
+	var gripped := _gripped_pose()
+	if not gripped.is_empty():
+		position = Arena.to_3d(gripped[0], gripped[1])  # In their arms, wherever the hands are.
+		turn = gripped[2]
+	elif wrestler.state == Wrestler.State.PINNING:
+		position.z += COVER_NEARER  # Drawn over the one we're pinning, not under them.
 
 	# 2D's y axis points down and 3D's points up, so rotations flip sign.
 	_update_motion(delta)
-	pivot.rotation.z = -wrestler.carry_rotation + _body_lean(delta)
+	pivot.rotation.z = -turn + _body_lean(delta)
 	if _flip_left > 0.0:
 		pivot.rotation.z -= wrestler.facing * TAU * (1.0 - _flip_left / FLIP_TIME)
 	sprite.flip_h = wrestler.facing < 0
 	var sheet := wrestler.belt_sheet if wrestler.wearing_belt and wrestler.belt_sheet else wrestler.sprite_sheet
 	if sprite.texture != sheet:
-		sprite.texture = sheet  # A champion with the belt on, or off.
+		var at := sprite.frame
+		use_sheet(sprite, sheet, _old_px)  # A champion with the belt on, or off.
+		sprite.frame = at
 	sprite.frame = _pick_frame(delta)
 	# Squash and stretch ease back to normal, scaled from the feet.
 	sprite.scale = sprite.scale.lerp(Vector3.ONE, 1.0 - exp(-16.0 * delta))
@@ -411,7 +656,7 @@ func _process(delta: float) -> void:
 	var color := Color.WHITE
 	if wrestler.is_flashing():
 		color = Color(4, 4, 4)  # Over 1 = brighter than the texture: a hit flash.
-	elif wrestler.state == Wrestler.State.DIZZY:
+	elif wrestler.state == Wrestler.State.DIZZY and wrestler.corner_held_by == null:
 		color = Color(1.3, 1.3, 0.6)
 	elif wrestler.is_fired_up():
 		color = Color(1.35, 1.15, 0.85)  # Fired up: a warm glow.
@@ -429,13 +674,29 @@ func _process(delta: float) -> void:
 	shield.scale = Vector3.ONE * (0.5 + 0.5 * wrestler.shield_ratio())
 	if wrestler.is_parrying():
 		shield.scale *= 1.25  # The parry window: a quick flare of the shield.
-	stars.visible = wrestler.state == Wrestler.State.DIZZY
+	stars.visible = wrestler.state == Wrestler.State.DIZZY and wrestler.corner_held_by == null  # (Held in a corner: not dizzy, just stuck.)
 	stars.rotation.y += delta * 6.0
 	_update_escape_bar()
 	_update_reversal_prompt()
 
 	_update_shadow()
 	_update_hitbox_debug()
+
+
+## Being thrown: [2D spot, depth, turn] that puts us in the thrower's arms
+## for the pose they're in (see THROW_GRIPS), or empty to just follow the
+## gameplay body (turning round to aim it, or a throw with no grips).
+func _gripped_pose() -> Array:
+	if not wrestler.is_being_thrown():
+		return []
+	var h := wrestler._holder
+	if h.is_turning_throw() or h._throw_released:
+		return []
+	var pose := grip_pose(h.current_throw, h.throw_progress(), h.facing, wrestler.facing, h.sprite_scale, wrestler.sprite_scale)
+	if pose.is_empty():
+		return []
+	var spot := h._aimed_spot(pose[0])
+	return [spot[0], spot[1], pose[1]]
 
 
 ## Flying off the ropes (see Wrestler._launch_springboard()): tucked for the
@@ -457,6 +718,26 @@ func _springboard_frame(move: String, data: Dictionary, t: float, startup: float
 			var k := t / maxf(wrestler._spring_flight * 0.85, 0.2)
 			return Frame.TUCK if k < 0.8 else Frame.SPLASH
 	return Frame.SPLASH
+
+
+## The archetypes' leaps (Archetypes.ARCHETYPES): wind up, fly in this pose
+## until landing, then pick ourselves up (off the mat, after the flat ones).
+const DIVES := {"flying_crossbody": Frame.CROSSBODY, "running_dive": Frame.DIVE, "shooting_star": Frame.SPLASH,
+		"flying_forearm": Frame.FOREARM_LEAP, "flip_kick": Frame.KICK}
+func _dive_frame(move: String, data: Dictionary, t: float, startup: float) -> int:
+	var active_end := startup + float(data["active"])
+	if t >= active_end:
+		var r := (t - active_end) / maxf(float(data["recovery"]), 0.001)
+		if data.get("flatten", false):
+			return Frame.LIE_DOWN if r < 0.35 else (Frame.ALL_FOURS if r < 0.7 else Frame.GETUP_RISE)
+		return Frame.CROUCH if r < 0.5 else Frame.GETUP_RISE
+	if t < startup:
+		return WINDUP_FRAMES.get(move, Frame.CROUCH)
+	if move == "shooting_star":
+		# Tucked through the backflip, opening out flat just before landing.
+		var k := (t - startup) / maxf(float(data.get("flight", 0.5)) * 0.85, 0.2)
+		return Frame.TUCK if k < 0.75 else Frame.SPLASH
+	return DIVES[move]
 
 
 func _style() -> Dictionary:
@@ -486,6 +767,8 @@ func _pick_frame(delta: float) -> int:
 			var startup := float(data["startup"])
 			if move.begins_with("springboard_"):
 				return _springboard_frame(move, data, t, startup)
+			if DIVES.has(move):
+				return _dive_frame(move, data, t, startup)
 			var kit: Dictionary = STRIKE_KITS.get(_style().get("strikes", NO_STYLE).get(move, ""), NO_STYLE)
 			if not kit.is_empty():
 				return _kit_frame(kit, t, startup, data)
@@ -546,7 +829,7 @@ func _pick_frame(delta: float) -> int:
 		Wrestler.State.GETUP:
 			# Sat up (or pushed up) already: one knee, hands on knees, up.
 			var g := 1.0 - wrestler._getup_left / Wrestler.GETUP_TIME
-			if wrestler.down_face_up and _style().get("kip_up", false):
+			if wrestler.down_face_up and (_style().get("kip_up", false) or wrestler.has_trait("kip_up")):
 				# Rock back onto the shoulders and spring straight up to the feet.
 				if g < 0.4:
 					return Frame.KIP_TUCK
@@ -699,6 +982,7 @@ func _update_ghosts(delta: float) -> void:
 	_ghost_left = GHOST_EVERY
 	var ghost := Sprite3D.new()
 	ghost.texture = sprite.texture
+	ghost.vframes = sprite.vframes
 	ghost.hframes = sprite.hframes
 	ghost.frame = sprite.frame
 	ghost.flip_h = sprite.flip_h

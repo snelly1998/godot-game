@@ -1,5 +1,5 @@
 extends SceneTree
-# Checks the Triple Threat, Fatal 4-Way and Tornado Tag (scripts/match_rules.gd): the
+# Checks the Triple Threat, Four Corners and Tornado Tag (scripts/match_rules.gd): the
 # menu fills their slots, the first pin wins, someone else can break a pin
 # up (and CPUs run over to do it), and CPUs play both to a finish. Also that
 # the menu has no Stocks setting and the Iron Man is still there. Run from
@@ -72,6 +72,7 @@ func _run() -> void:
 	settings.stocks = 1
 	settings.entrances = false
 	settings.interference = 0
+	settings.managers_on = false  # (Managers distracting the ref would hold up the pins.)
 
 	# --- The menu ---
 	var menu = load("res://scenes/menu.tscn").instantiate()
@@ -89,7 +90,7 @@ func _run() -> void:
 	menu._cycle_slot(2); menu._cycle_slot(2); menu._cycle_slot(2); menu._cycle_slot(2)
 	check(settings.slot_type(2) != "Off", "Triple Threat: Player 3 can't be turned off (%s)" % settings.slot_type(2))
 	settings.match_type = "fatal4"
-	check(settings.active_slots().size() == 4, "Fatal 4-Way: all four slots filled (%s)" % [settings.active_slots()])
+	check(settings.active_slots().size() == 4, "Four Corners: all four slots filled (%s)" % [settings.active_slots()])
 	settings.match_type = "tornado"
 	check(settings.active_slots().size() == 4, "Tornado Tag: all four slots filled (%s)" % [settings.active_slots()])
 	menu._refresh()

@@ -75,7 +75,7 @@ func _run() -> void:
 	check(replay._save_button.text == "Saved!" and replay._save_button.disabled, "...and says so")
 	if list.size() > 0:
 		check(list[0]["title"] == "Instant Replay" and not list[0]["auto"], "titled Instant Replay, saved by you")
-		check(list[0]["match"] == "The Boulder vs El Rayo", "says who was in it (%s)" % list[0]["match"])
+		check(list[0]["match"] == "Sunny Tavita vs El Rayo", "says who was in it (%s)" % list[0]["match"])
 		check(list[0]["length"] > 5.0, "the whole replay (%.1f s)" % list[0]["length"])
 		check(FileAccess.file_exists(HighlightStore.path(list[0]["id"])), "the clip's file is there")
 	check(replay.active, "still watching the replay after saving")
@@ -90,7 +90,7 @@ func _run() -> void:
 	main.p1.finisher_impact.emit("Test Bomb")
 	await wait_ms(int(Replay.AUTO_AFTER * 1000) + 1500)
 	list = HighlightStore.list()
-	check(list.size() == 2 and list[0]["auto"] and list[0]["title"] == "The Boulder: Test Bomb",
+	check(list.size() == 2 and list[0]["auto"] and list[0]["title"] == "Sunny Tavita: Test Bomb",
 			"a finisher saves itself (%s)" % (list[0]["title"] if list.size() > 0 else "none"))
 	if list.size() == 2:
 		check(list[0]["length"] > Replay.AUTO_BEFORE and list[0]["length"] <= Replay.AUTO_BEFORE + Replay.AUTO_AFTER + 0.1,

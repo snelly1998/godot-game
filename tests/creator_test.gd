@@ -74,7 +74,7 @@ func _run() -> void:
 	var d := Roster.info(id)
 	check(d["tag"] == "TORNADO" and d["finisher"] == "tombstone_drop" and d["jumps"] is int, "name, finisher and stats saved")
 	var sheet := Roster.sheet(id)
-	check(sheet != null and sheet.get_width() == SpriteMaker.poses().size() * 48, "their sprite sheet is drawn")
+	check(sheet != null and Vector2i(sheet.get_size()) == SpriteMaker.sheet_size(), "their sprite sheet is drawn")
 	check(Roster.sheet(id, true) != sheet, "mirror matches get other colors")
 
 	# Character select shows them, and the match uses them.
@@ -99,7 +99,7 @@ func _run() -> void:
 	root.add_child(main)
 	await wait(2)
 	var p1: Wrestler = main.get_node("Gameplay/Player1")
-	check(p1.character == id and p1.finisher == "tombstone_drop" and p1.sprite_scale > 1.2, "the match uses them (a giant with the Tombstone)")
+	check(p1.character == id and p1.finisher == "tombstone_drop" and p1.sprite_scale > 1.2, "the match uses them (a giant with the Nightfall)")
 	check(main.get_node("HUD/P1Name").text == "TORNADO", "HUD shows the short name (%s)" % main.get_node("HUD/P1Name").text)
 	main.queue_free()
 	await wait(2)

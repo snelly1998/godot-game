@@ -194,7 +194,7 @@ func _build_lamp(at: Vector3, flickers: bool) -> void:
 ## asks for these kinds): a dumpster you can climb on.
 static func build_prop(kind: String, top: Vector3, size: Vector3, whole: Node3D) -> bool:
 	if kind == "desk":
-		# McMann's desk (story mode): dark wood, a green-shaded lamp, papers.
+		# Bigsby's desk (story mode): dark wood, a green-shaded lamp, papers.
 		var wood := Color(0.3, 0.18, 0.1)
 		_add_box(whole, Vector3(size.x, 0.08, size.z), top + Vector3(0, -0.04, 0), wood)
 		_add_box(whole, Vector3(size.x - 0.1, size.y - 0.08, size.z - 0.1), top + Vector3(0, -size.y / 2.0 - 0.04, 0), wood.darkened(0.2))

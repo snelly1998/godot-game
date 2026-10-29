@@ -37,7 +37,7 @@ func _run() -> void:
 	select.match_scene = ""
 	root.add_child(select)
 	await seconds(2.6)
-	for i in 3:  # Hank -> Duke -> Rayo -> Boulder, a taste of each theme.
+	for i in 3:  # Hank -> Duke -> Rayo -> Tavita, a taste of each theme.
 		select._move(0, 1)  # (Same as pressing right; direct, so it's reliable while recording.)
 		await seconds(2.6)
 	select._pick(0)

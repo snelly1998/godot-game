@@ -1,8 +1,8 @@
 class_name StoryChapter15
 extends StoryBout
-## Chapter 15, "Rulebook": Cole vs. Brent Hartley, his old partner, in a
-## submission match. Pins don't count, only taps. Brent goes after the leg
-## (his CPU goes for holds whenever Cole is down). Brent taps, and the refs
+## Chapter 15, "Rulebook": Cole vs. Bram Steele, his old partner, in a
+## submission match. Pins don't count, only taps. Bram goes after the leg
+## (his CPU goes for holds whenever Cole is down). Bram taps, and the refs
 ## carry him out still shouting that Cole owes him.
 
 var brent: Wrestler
@@ -35,8 +35,8 @@ func _intro() -> void:
 	await _title_card("CHAPTER 15", "RULEBOOK")
 	await _fade_to(0.0, 0.6)
 	brent.pose_override = "point"
-	await _say("BRENT", "I MADE you, Carter. Every win you've got, I handed you.")
-	await _say("BRENT", "I made you. And I can break you.")
+	await _say("BRAM", "I MADE you, Carter. Every win you've got, I handed you.")
+	await _say("BRAM", "I made you. And I can break you.")
 	_shot(_between(hero, brent) + Vector3(0, 0.9, 0), 4.4, {"side": -0.3, "tilt": 0.18})
 	hero.pose_override = "point"
 	await _say("COLE", "Then quit talking and do it.")
@@ -61,7 +61,7 @@ func _outro() -> void:
 	var friend := _roster_puppet("brent", _mat(680, 30), -1, "lie_up")
 	hero.pose_override = "point"
 	_shot(_mat(620, 30) + Vector3(0, 0.9, 0), 3.8, {"cut": true, "side": 0.4, "tilt": 0.18})
-	await _say("ANNOUNCER", "Hartley TAPS! Carter wins!")
+	await _say("ANNOUNCER", "Steele TAPS! Carter wins!")
 	_hide_box()
 	# The refs carry him out.
 	var ref_a := _puppet(REF_SHEET, _mat(900, 0), -1)
@@ -77,10 +77,10 @@ func _outro() -> void:
 	_walk_puppet(ref_b, out + Vector3(0.4, -0.5, 0.4), 1.4)
 	_walk_puppet(friend, out, 1.4)
 	await _wait(0.6)
-	await _say("BRENT", "You OWE me, Carter! You hear me? You OWE me!")
+	await _say("BRAM", "You OWE me, Carter! You hear me? You OWE me!")
 	_hide_box()
 	await _wait(0.4)
 
 
 func _end_card() -> Array:
-	return ["CHAPTER 15 COMPLETE", "Next week: a steel cage. McMann won't say who's in it."]
+	return ["CHAPTER 15 COMPLETE", "Next week: a steel cage. Bigsby won't say who's in it."]

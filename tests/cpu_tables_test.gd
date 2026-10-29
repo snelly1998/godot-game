@@ -19,12 +19,12 @@ func check(cond: bool, what: String) -> void:
 	print(("PASS " if cond else "FAIL ") + what)
 	if not cond: fails += 1
 
-func start_match(level: String) -> void:
+func start_match(level: String, type := "standard") -> void:
 	for c in root.get_children():
 		if c.name != "GameSettings": c.queue_free()
 	await wait(2)
 	settings.mode = settings.Mode.VS
-	settings.match_type = "standard"
+	settings.match_type = type
 	settings.slots[0] = level
 	settings.slots[1] = "Human"
 	settings.slots[2] = "Off"
@@ -104,8 +104,19 @@ func _run() -> void:
 	await until(func(): return front.broken, 600)
 	check(front.broken, "the CPU leg drops them through the table they're laid out on (%.0f%%)" % p2.percent)
 
-	# A chair lying about while they're away: go and get it.
+	# A chair lying about while they're away: in a standard match it's a DQ,
+	# so leave it...
 	await start_match("CPU Hard")
+	await place(Vector2(400, 470), 0.0, Vector2(950, 470), 200.0)
+	main.spawn_item(Item.Kind.CHAIR, Vector2(620.0, 400.0), 60.0)
+	await wait(40)
+	p1.brain._cfg = p1.brain._cfg.duplicate()
+	p1.brain._cfg["weapons"] = 1.0
+	p1.brain._fetch_think = 0
+	await wait(400)
+	check(p1.item == null, "standard rules: the CPU leaves the chair alone (a weapon shot's a DQ)")
+	# ...but with no DQs, go and get it.
+	await start_match("CPU Hard", "fca")
 	await place(Vector2(400, 470), 0.0, Vector2(950, 470), 200.0)
 	var chair: Item = main.spawn_item(Item.Kind.CHAIR, Vector2(620.0, 400.0), 60.0)
 	await wait(40)

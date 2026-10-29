@@ -25,7 +25,7 @@ const PLAYERS := 4
 ##  backstage - "Backstage Brawl": no ring. Fight around the back with pipes,
 ##             kendo sticks and fire extinguishers, and slam people through
 ##             crates and tables. Pins and submissions count anywhere.
-##  shed     - "Hell in a Cell": a roofed steel cell over the ring and ringside.
+##  shed     - "Satan's Shed": a roofed steel cell over the ring and ringside.
 ##             Out the door, up the outside, and fight on the roof: get thrown
 ##             off it or through it. Pins and submissions count anywhere.
 ## The rest are run by scripts/match_rules.gd:
@@ -34,13 +34,13 @@ const PLAYERS := 4
 ##  iron     - "Iron Man": a time limit (iron_minutes). Every pin or
 ##             submission is a fall, and the most falls when time runs out wins.
 ##  tapout   - "Tap Out": submissions only, pins don't count.
-##  tlc      - "Tables, Ladders & Chairs": a Cash Grab with the ring full of
+##  tlc      - "Wood & Steel": a Cash Grab with the ring full of
 ##             tables, ladders and chairs.
 ##  gauntlet - "Gauntlet": Player 1 fights one opponent after another, with
 ##             the damage carrying over. Beat them all to win.
 ##  triple   - "Triple Threat": three at once, everyone for themselves. The
 ##             first pin or submission wins it.
-##  fatal4   - "Fatal 4-Way": the same with four.
+##  fatal4   - "Four Corners": the same with four.
 ##  tornado  - "Tornado Tag": two teams of two (like tag), but all four are
 ##             in the ring at once and there are no tags. First fall wins.
 ##  nhb      - "No Holds Barred": no rope breaks, weapons everywhere, and
@@ -56,15 +56,27 @@ const PLAYERS := 4
 ##             freezes them in pain for a moment.
 ##  barbed   - "Barbed Wire": the ropes are barbed wire (they cut, no
 ##             bounce), with barbed wire bats and boards.
+##  fca      - "Falls Count Anywhere": pins and submissions count anywhere,
+##             ringside or backstage (out through the gate behind the ring).
+##             No count-outs, no rope breaks.
+##  hardcore - "Hardcore": the No DQ match. Weapons all over the ring and
+##             ringside at the bell (and more thrown in), no rope breaks,
+##             no count-outs, falls count anywhere.
+## In the rest (standard, tag, Iron Man, Gauntlet) the referee
+## counts you out if you stay outside the ring for his 10 (scripts/count_out.gd),
+## and pins only count in the ring. Only the hardcore matches (backstage, Hell
+## in a Cell, No Holds Barred, The Chamber, Staple Gun, Barbed Wire, Falls
+## Count Anywhere and Hardcore) let you pin someone out on the floor.
 const MATCH_TYPES := ["standard", "tag", "rumble", "cash", "cage", "backstage", "shed",
 		"tencount", "iron", "tapout", "tlc", "gauntlet", "triple", "fatal4", "tornado",
-		"nhb", "casket", "chamber", "staple", "barbed"]
+		"nhb", "casket", "chamber", "staple", "barbed", "fca", "hardcore"]
 const MATCH_NAMES := {"standard": "Standard", "tag": "Tag Team", "rumble": "Over the Top", "cash": "Cash Grab",
-		"cage": "Steel Cage", "backstage": "Backstage Brawl", "shed": "Hell in a Cell",
-		"tencount": "Ten Count", "iron": "Iron Man", "tapout": "Tap Out", "tlc": "Tables, Ladders & Chairs",
-		"gauntlet": "Gauntlet", "triple": "Triple Threat", "fatal4": "Fatal 4-Way", "tornado": "Tornado Tag",
+		"cage": "Steel Cage", "backstage": "Backstage Brawl", "shed": "Satan's Shed",
+		"tencount": "Ten Count", "iron": "Iron Man", "tapout": "Tap Out", "tlc": "Wood & Steel",
+		"gauntlet": "Gauntlet", "triple": "Triple Threat", "fatal4": "Four Corners", "tornado": "Tornado Tag",
 		"nhb": "No Holds Barred", "casket": "Casket Match", "chamber": "The Chamber",
-		"staple": "Staple Gun", "barbed": "Barbed Wire"}
+		"staple": "Staple Gun", "barbed": "Barbed Wire",
+		"fca": "Falls Count Anywhere", "hardcore": "Hardcore"}
 
 var mode: Mode = Mode.VS
 var match_type: String = "standard"
@@ -105,6 +117,11 @@ var entrance_pending: bool = false
 var characters: Array[String] = ["hank", "duke", "rayo", "boulder"]
 ## And which outfit each one wears (Roster.outfit_sheet).
 var outfits: Array[int] = [0, 0, 0, 0]
+## And who comes out with them (scripts/managers.gd): Managers.AUTO is their
+## wrestler's own manager, if they have one; "" is nobody.
+var managers: Array[String] = ["auto", "auto", "auto", "auto"]
+## Managers at ringside at all (Settings > Match Defaults).
+var managers_on: bool = true
 ## Which controller each human uses: pads[0] is the first human player's
 ## (usually Player 1), pads[1] the second human's, and so on. 0 means the
 ## first controller Godot sees, 1 the second, in the order they connected.
@@ -242,7 +259,7 @@ static func _under_test() -> bool:
 
 ## The match options the Settings screen saves as defaults. The Vs page can
 ## still change them for the session; only Settings saves them.
-const MATCH_DEFAULTS := ["items", "entrances", "venue", "interference", "iron_minutes"]
+const MATCH_DEFAULTS := ["items", "entrances", "venue", "interference", "iron_minutes", "managers_on"]
 
 
 func load_options() -> void:
@@ -320,6 +337,7 @@ func reset_options() -> void:
 	venue = "tv"
 	interference = 20
 	iron_minutes = 5
+	managers_on = true
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(OPTIONS_FILE))
 	save_options()
 	save_match_defaults()

@@ -55,6 +55,7 @@ func _run() -> void:
 
 	# CPU vs CPU on Hard
 	settings.mode = settings.Mode.VS
+	settings.managers_on = false  # (Managers distracting the ref would hold up the pins.)
 	settings.slots[0] = "CPU Hard"; settings.slots[1] = "CPU Hard"; settings.stocks = 2
 	var main = await start_match()
 	var p1: Wrestler = main.get_node("Gameplay/Player1")
@@ -65,7 +66,7 @@ func _run() -> void:
 	var shields := 0
 	var frames := 0
 	var throwing_last := false
-	while not main._game_over and frames < 60 * 300:
+	while not main._game_over and frames < 60 * 450:  # (Signatures, finishers and archetype moves make CPU matches run long.)
 		await wait(1); frames += 1
 		var t := p1.state == Wrestler.State.THROWING or p2.state == Wrestler.State.THROWING
 		if t and not throwing_last: throws += 1

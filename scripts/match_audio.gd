@@ -140,7 +140,7 @@ func _watch(w: Wrestler, delta: float) -> void:
 
 	# Starting a move (or the next jab of a string): the swing.
 	if w.state == Wrestler.State.ATTACK and (was["state"] != Wrestler.State.ATTACK or w.move_time() < float(was["move_time"])):
-		var m := w.current_move
+		var m := Wrestler.base_move(w.current_move)  # An archetype's own version swings like the move it replaces.
 		var size := "medium"
 		if m in LIGHT_MOVES:
 			size = "light"

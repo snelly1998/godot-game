@@ -72,7 +72,7 @@ func _ready() -> void:
 	for b: Button in _main_page.get_children():
 		b.custom_minimum_size.y = 46
 
-	# Story: pick a chapter (three columns of them, the Road to Rasslemadness).
+	# Story: pick a chapter (three columns of them, Story mode).
 	_story_page = GridContainer.new()
 	_story_page.columns = 3
 	_story_page.position = Vector2(40, 190)
@@ -237,7 +237,7 @@ func _cycle_tournament_cpu() -> void:
 
 ## Each slot cycles Human -> CPU Easy -> CPU Normal -> CPU Hard -> Human.
 ## Players 3 and 4 cycle Off -> Human -> CPU Easy -> ... (a tag match,
-## Triple Threat (Player 3) and Fatal 4-Way skip Off; Over the Top only has Off and Human, the rest come from "Other entrants").
+## Triple Threat (Player 3) and Four Corners skip Off; Over the Top only has Off and Human, the rest come from "Other entrants").
 ## In a tournament Player 2 can be Off too.
 func _cycle_slot(slot: int) -> void:
 	var tournament := GameSettings.mode == GameSettings.Mode.TOURNAMENT
@@ -247,7 +247,7 @@ func _cycle_slot(slot: int) -> void:
 	var current := _slot_text(slot)
 	var next := (types.find(current) + 1) % types.size()
 	if types[next] == "Off" and slot < GameSettings.players_needed() and not tournament:
-		next = 1  # A tag match, Tornado Tag, Triple Threat or Fatal 4-Way can't leave them out.
+		next = 1  # A tag match, Tornado Tag, Triple Threat or Four Corners can't leave them out.
 	GameSettings.slots[slot] = types[next]
 	_refresh()
 
@@ -425,7 +425,7 @@ func _add_portrait(sheet: Texture2D, pos: Vector2, flip: bool) -> void:
 		return
 	var frame := AtlasTexture.new()
 	frame.atlas = sheet
-	frame.region = Rect2(0, 0, 48, 48)
+	frame.region = WrestlerView.frame_region(frame.atlas, 0)
 	var rect := TextureRect.new()
 	rect.texture = frame
 	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

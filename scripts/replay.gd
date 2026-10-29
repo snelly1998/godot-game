@@ -98,6 +98,8 @@ func setup(match_node: Node) -> void:
 	if main.commentators:
 		for puppet in main.commentators.puppets():
 			_track_extra(puppet)
+	for m in main.managers:
+		_track_extra(m.puppet)
 	main.match_ended.connect(func(_w, _how): _ended_at = _clock)
 
 
@@ -237,7 +239,7 @@ func _put(n: Node3D, s: Array, next: Variant = null, f: float = 0.0) -> void:
 
 
 func _ghost_look(g: Sprite3D) -> Dictionary:
-	return {"texture": g.texture, "hframes": g.hframes, "frame": g.frame, "flip_h": g.flip_h,
+	return {"texture": g.texture, "hframes": g.hframes, "vframes": g.vframes, "frame": g.frame, "flip_h": g.flip_h,
 			"pixel_size": g.pixel_size, "modulate": g.modulate, "xform": g.global_transform}
 
 
@@ -271,7 +273,7 @@ func _big_moment(what: String) -> void:
 	_moment = [_clock + AUTO_AFTER, what]
 
 
-## Who's in it: "Boulder vs El Rayo".
+## Who's in it: "Tavita vs El Rayo".
 func _match_name() -> String:
 	if main._training:
 		return "Training"
@@ -596,6 +598,7 @@ func _fire(e: Array) -> void:
 		var look: Dictionary = e[2]
 		var ghost := Sprite3D.new()
 		ghost.texture = look["texture"]
+		ghost.vframes = look.get("vframes", 1)
 		ghost.hframes = look["hframes"]
 		ghost.frame = look["frame"]
 		ghost.flip_h = look["flip_h"]

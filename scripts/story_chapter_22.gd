@@ -1,9 +1,9 @@
 class_name StoryChapter22
 extends StoryBout
-## Chapter 22, "Rasslemadness Royale": Over the Top with the whole roster.
+## Chapter 22, "Massive Show Royale": Over the Top with the whole roster.
 ## Cole is entrant #1; the rest come out on a timer, and going over the top
 ## rope puts you out. The Wrecking Crew come in together as one entrant, and
-## the last one in is Hurricane Hank, out of the coffin at ringside. McMann
+## the last one in is Hurricane Hank, out of the coffin at ringside. Bigsby
 ## is on commentary. Win and Cole keeps the title; lose and he's fired.
 ##
 ## Twenty-one entrants, but only seven bodies: Cole and six more. When
@@ -60,7 +60,7 @@ func _build_set() -> void:
 
 
 func controls_hint(p1_keys: String) -> String:
-	return p1_keys + "     Rasslemadness Royale: throw them over the top rope. Don't go over yourself."
+	return p1_keys + "     Massive Show Royale: throw them over the top rope. Don't go over yourself."
 
 
 func _fight_music() -> String:
@@ -96,25 +96,25 @@ func _intro() -> void:
 	var boss := _puppet(BOSS_SHEET, _floor_at(830, 440), -1, "idle")
 	var cole := _puppet(RING_SHEET, _mat(640, 160), 1, "point_up")
 	_shot(_mat(640, 0) + Vector3(0, 1.4, 0), 8.6, {"cut": true, "tilt": 0.22})
-	await _title_card("CHAPTER 22", "RASSLEMADNESS ROYALE")
+	await _title_card("CHAPTER 22", "MASSIVE SHOW ROYALE")
 	await _fade_to(0.0, 0.6)
 	var flames := _turnbuckle_fire()
 	_sound("whoosh_heavy_3")
 	_pop()
 	_main.arena.camera.add_shake(0.4)
-	await _say("ANNOUNCER", "Welcome to RASSLEMADNESS! Twenty-one entrants, over the top rope, and the title on the line!")
+	await _say("ANNOUNCER", "Welcome to the MASSIVE SHOW! Twenty-one entrants, over the top rope, and the title on the line!")
 	for f in flames:
 		f.emitting = false
 	_shot(boss.position + Vector3(-0.3, 1.2, 0), 3.6, {"cut": true, "side": 0.3, "tilt": 0.18})
 	boss.pose("point")
-	await _say("MCMANN", "And the second Carter goes over that rope, he's FIRED.")
+	await _say("BIGSBY", "And the second Carter goes over that rope, he's FIRED.")
 	_hide_box()
 	for p in line:
 		p.hide()
 	cole.hide()
 	await _fade_to(1.0, 0.4)
 	boss.hide()
-	await _title_card("RASSLEMADNESS ROYALE", "Over the top rope and you're out. Last one in the ring wins.")
+	await _title_card("MASSIVE SHOW ROYALE", "Over the top rope and you're out. Last one in the ring wins.")
 
 
 func _spots() -> Dictionary:
@@ -229,9 +229,9 @@ func _refresh_view(w: Wrestler, old_scale: float) -> void:
 	var view := _view_of(w)
 	if view == null:
 		return
-	view.sprite.texture = w.sprite_sheet
-	view.sprite.pixel_size = view.sprite.pixel_size / old_scale * w.sprite_scale
-	view._sprite_y = 24.0 * view.sprite.pixel_size
+	view._old_px = view._old_px / old_scale * w.sprite_scale
+	WrestlerView.use_sheet(view.sprite, w.sprite_sheet, view._old_px)
+	view._sprite_y = 24.0 * view._old_px
 	view.sprite.position.y = view._sprite_y - view.pivot.position.y
 	view.tag.text = w.tag
 
@@ -284,7 +284,7 @@ func _hank_from_the_coffin(w: Wrestler, number: int) -> void:
 	hulk.pose("hulk")
 	_pop()
 	await _say("ANNOUNCER", "HURRICANE HANK! Out of the coffin!")
-	await _say("HANK", "Whatcha gonna do, brother, when Hurricane Hank runs wild on YOU?!")
+	await _say("HANK", "Hurricane Hank is coming for YOU!")
 	_hide_box()
 	hulk.hide()
 	_dress_as(w, "hank")
@@ -310,7 +310,7 @@ func _final_two() -> void:
 	_pop()
 	await _say("ANNOUNCER", "It's down to two! Cole Carter... and Hurricane Hank!")
 	_hank.pose_override = "point"
-	await _say("HANK", "It all ends here, brother!")
+	await _say("HANK", "It all ends here!")
 	_hide_box()
 
 
@@ -344,7 +344,7 @@ func _outro() -> void:
 	if audio:
 		audio.crowd("crowd_chant")
 	_shot(_at(hero) + Vector3(0, 1.3, 0), 4.6, {"cut": true, "side": 0.3, "tilt": 0.2})
-	await _say("ANNOUNCER", "COLE CARTER WINS THE RASSLEMADNESS ROYALE! And he's STILL your champion!")
+	await _say("ANNOUNCER", "COLE CARTER WINS THE MASSIVE SHOW ROYALE! And he's STILL your champion!")
 	_hide_box()
 	await _wait(1.5)
 	await _fade_to(1.0, 0.6)
@@ -352,7 +352,7 @@ func _outro() -> void:
 	fall.emitting = false
 	down.hide()
 	_bench(hero)
-	await _title_card("ROAD TO RASSLEMADNESS", "Starring Cole Carter.")
+	await _title_card("THE END", "Starring Cole Carter.")
 	# After the credits: the empty arena, and the coffin.
 	_crowd(false)
 	_music("")
@@ -373,4 +373,4 @@ func _outro() -> void:
 
 
 func _end_card() -> Array:
-	return ["TO BE CONTINUED", "Road to Rasslemadness: complete."]
+	return ["TO BE CONTINUED", "Story: complete."]

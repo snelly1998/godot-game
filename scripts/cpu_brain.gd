@@ -21,6 +21,9 @@ const SETTINGS := {
 	"hard":   {"think": 5,  "shield": 0.55, "parry": 0.25, "reversal": 0.2, "mash": 0.15, "mistakes": 0.05, "smart": true,  "knee": true,  "air_throw": 0.4,  "rest": 0.0, "tables": 0.95, "weapons": 0.8, "combo": 0.8, "springboard": 0.2, "dive_out": 0.5},
 	"bag":    {"think": 9999, "shield": 0.0, "parry": 0.0, "reversal": 0.0, "mash": 0.0, "mistakes": 1.0,  "smart": false, "knee": false, "air_throw": 0.0, "rest": 0.0, "tables": 0.0, "weapons": 0.0, "combo": 0.0, "springboard": 0.0, "dive_out": 0.0},
 }
+## The ref's count-out (scripts/count_out.gd): [get back in the ring by this
+## number, stay in the ring and let him count them out from this number].
+const COUNT_OUT := {"easy": [8, 99], "normal": [6, 7], "hard": [5, 4]}
 const ATTACK_RANGE := 70.0
 const COMBO_TAP := 7          ## Frames between strike presses in a jab combo (each lands mid-hit).
 const SUB_ROPE_CLEARANCE := 220.0  ## Tap Out: only crank a hold with them at least this far from the ropes.
@@ -34,10 +37,11 @@ const FULL_JUMP_FRAMES := 10 ## Hold jump this long for a full jump (past Wrestl
 const SHORT_HOP_CHANCE := 0.1 ## Now and then, short hop and swing in the air instead of a ground move.
 
 var difficulty: String
-var match_type: String = "standard"  ## Set by main.gd: "tag", "rumble" and "cash" change the plan (Tables, Ladders & Chairs plays like "cash").
+var match_type: String = "standard"  ## Set by main.gd: "tag", "rumble" and "cash" change the plan (Wood & Steel plays like "cash").
 var calm: float = 1.0      ## Over 1: waits longer between attacks and backs off more (early story chapters).
 var _cfg: Dictionary
 var _wants_tag: bool = false  ## Tag team: heading to our corner to tag out.
+const TAG_CORNER_WHIP := 0.3  ## Tag team: chance a throw is a whip into our own corner (partner on the apron holds them).
 var _held := {}            ## action -> frames left to hold it.
 var _was_held := {}        ## What was held last frame, for "just pressed".
 var _queue: Array = []     ## Planned presses: [frames_from_now, action, hold_frames].
@@ -51,7 +55,7 @@ var _was_grabbed: bool = false
 var _rev_plan: int = -1           ## This hold, we'll reverse: the grab itself (Wrestler.State.HOLDING) or their throw (THROWING).
 var _escape_wall := Vector2.ZERO  ## Steel Cage: the wall we're making for ((1, 0) right...).
 var _use_door: bool = false       ## ...or the door.
-var _go_up: bool = false          ## Hell in a Cell: taking it up to the roof...
+var _go_up: bool = false          ## Satan's Shed: taking it up to the roof...
 var _roof_wait: int = 0           ## ...and frames spent up there waiting for them to follow.
 var _table: Node2D = null         ## Holding someone: the table we're taking them to (an announce table or a table item).
 var _was_holding: bool = false
@@ -60,7 +64,8 @@ var _fetch_think: int = 0         ## Frames until we next think about fetching o
 var _set_up: Item = null          ## A folded-up table we're going to open up and stand somewhere...
 var _set_up_think: int = 0        ## ...frames until we next think about it...
 var carrying: bool = false        ## ...and this grab is for picking it up (Wrestler reads it).
-var _break_up: Wrestler = null    ## Triple Threat / Fatal 4-Way: the one covering someone else, who we're stopping...
+var no_weapons: bool = false      ## A weapon shot's a DQ in this match (CountOut): never pick one up.
+var _break_up: Wrestler = null    ## Triple Threat / Four Corners: the one covering someone else, who we're stopping...
 var _break_up_seen: Wrestler = null  ## ...and the last cover we decided about (once each).
 var _trip_in: int = randi_range(900, 1800)  ## No Holds Barred: frames until we think about taking it backstage (or back)...
 var _heading_out: int = 0         ## ...frames left on the way to the gate (or the door)...
@@ -147,7 +152,7 @@ func think(me: Wrestler, _delta: float) -> void:
 				_tap("attack")  # Superplex!
 				_cooldown = _cfg["think"]
 			elif _cooldown <= 0 and me.is_on_floor():
-				if randf() < float(_cfg["air_throw"]):
+				if randf() < float(_cfg["air_throw"]) and me.can_lift(foe):
 					_tap("jump")  # Leap with them, then throw on the way up.
 					_plan(14, _pick_air_throw(me, foe), 2)
 					_cooldown = 40
@@ -175,7 +180,7 @@ func think(me: Wrestler, _delta: float) -> void:
 					_tap("attack")  # A few punches first.
 					_cooldown = 20
 					return
-				if foe.toll() > 60.0 and roll < 0.7 and not me.submissions_only:
+				if foe.toll() > 60.0 and roll < 0.7 and not me.submissions_only and _pin_counts(me, foe):
 					_hold("down", 3)
 					_tap("grab")
 				elif roll < 0.8 or me.submissions_only:  # (Tap Out: holds are the only way to win.)
@@ -224,9 +229,9 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 
 	if match_type == "shed" and _shed_plan(me, foe):
 		return
-	if me.break_ups and _break_up_plan(me):
+	if (me.break_ups or me.brawling) and _break_up_plan(me):
 		return
-	if match_type == "nhb" and _nhb_plan(me, foe):
+	if match_type in MatchRules.BACKSTAGE_TRIPS and _nhb_plan(me, foe):
 		return
 	if match_type == "casket" and _casket_plan(me, foe):
 		return
@@ -234,7 +239,15 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	# 2. Down on the ringside floor while they're in the ring: climb back in.
 	var me_in := _on_ring(me)
 	var foe_in := _on_ring(foe)
-	if not me_in and (foe_in or _wants_tag) and me.is_on_floor():
+	if me.brawling and foe_in and not me_in:
+		return  # Tag team: came down to brawl. The ring's for the legal men.
+	var counts: Array = COUNT_OUT.get(difficulty, [6, 99])
+	var beat_the_count := me.count_out >= int(counts[0])  # (Before the ref gets to 10.)
+	# Laid them out on the floor where a pin won't count: back in, and let
+	# the count do the work (they'll have to come back in to us).
+	var leave_them := me.pins_in_ring and not me.brawling and not foe_in and foe.is_lying() and not foe._laid_on and match_type != "rumble"
+	beat_the_count = beat_the_count or leave_them
+	if not me_in and (foe_in or _wants_tag or beat_the_count) and (me.is_on_floor() or beat_the_count):
 		var out_x := absf(me.global_position.x - ring.global_position.x) - ring.width / 2.0
 		var out_z := absf(me.depth) - ring.depth / 2.0
 		if out_x > -20.0:
@@ -251,6 +264,10 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	if not foe_in and not _foe_was_out:
 		_dive_out = randf() < float(_cfg.get("dive_out", 0.0)) * _flyer(me) / calm
 	_foe_was_out = not foe_in
+	if me_in and not foe_in and (foe.count_out >= int(counts[1]) or (leave_them and not _dive_out)):
+		if me.state == Wrestler.State.NORMAL and me.is_on_floor() and randf() < TAUNT_CHANCE:
+			_tap("taunt")
+		return  # Stay in here and let the ref count them out.
 	if me_in and not foe_in and me.is_on_floor() and match_type != "rumble":
 		_hold(toward, 3)
 		if absf(dz) > 10.0:
@@ -288,7 +305,7 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	var hold_down := me.pins_allowed or me.submissions_only or match_type == "casket"  # (Casket: grab them, to haul them over to it.)
 	if hold_down and foe.state == Wrestler.State.KNOCKDOWN and foe._down_on_mat and absf(dx) < Wrestler.PIN_RANGE - 10.0 \
 			and absf(dz) < Wrestler.HIT_DEPTH and me.is_on_floor() and _cooldown <= 0 and randf() < 0.5:
-		if foe.toll() > 60.0 and randf() < 0.75:
+		if foe.toll() > 60.0 and randf() < 0.75 and _pin_counts(me, foe):
 			_hold("down", 3)  # Pin: more likely to stick at high %.
 		_tap("grab")
 		_cooldown = _cfg["think"]
@@ -658,7 +675,7 @@ func _drop_through_table(me: Wrestler, dx: float, dz: float) -> void:
 ## Walk over and pick up a weapon lying nearby, when they're not right on
 ## top of us (or they're down). Returns true while on the way.
 func _fetch_weapon(me: Wrestler, foe: Wrestler) -> bool:
-	if me.item or not me.is_on_floor():
+	if me.item or not me.is_on_floor() or no_weapons:
 		_fetch = null
 		return false
 	var foe_down := foe.is_lying() or foe.state in [Wrestler.State.GETUP, Wrestler.State.DIZZY, Wrestler.State.RESPAWNING]
@@ -749,7 +766,7 @@ func _weapon_near(me: Wrestler) -> Item:
 
 
 ## Walk toward their depth (up is away from the camera, down toward it).
-## Triple Threat / Fatal 4-Way / Tornado Tag: someone else is pinning (or
+## Triple Threat / Four Corners / Tornado Tag: someone else is pinning (or
 ## holding) a third wrestler (our partner, in a Tornado Tag), and that pin
 ## wins them the match. Run over and stomp them
 ## off it. (Easy CPUs don't always notice.)
@@ -792,6 +809,12 @@ func _line_up(dz: float) -> void:
 		_hold("down" if dz > 0.0 else "up", 2)
 
 
+## Would a cover on them count? (Not out on the floor, unless it's a
+## hardcore match: Wrestler.pins_in_ring.)
+func _pin_counts(me: Wrestler, foe: Wrestler) -> bool:
+	return not me.pins_in_ring or me.ring == null or me.ring.width <= 0.0 or me._in_ring(foe)
+
+
 ## Standing in the ring (not out on the floor)?
 func _on_ring(w: Wrestler) -> bool:
 	return w.ring.covers(w.global_position.x, w.depth) and w.global_position.y <= w.ring.global_position.y + 20.0
@@ -799,6 +822,10 @@ func _on_ring(w: Wrestler) -> bool:
 
 ## Ground throws are on buttons: strike German suplex, heavy DDT, grab Irish
 ## whip, finisher gorilla press, shield hip toss.
+## The standing throw on each button (Wrestler._state_holding()).
+const THROW_BUTTONS := {"attack": "german_suplex", "heavy": "ddt", "finisher": "gorilla_press", "shield": "hip_toss"}
+
+
 func _pick_throw(me: Wrestler, foe: Wrestler) -> String:
 	if match_type == "rumble" and foe.toll() >= 25.0 and randf() > float(_cfg["mistakes"]):
 		_aim(_nearest_ropes(me))  # Hip toss them at the nearest ropes, and over.
@@ -806,9 +833,21 @@ func _pick_throw(me: Wrestler, foe: Wrestler) -> String:
 	if _cfg["smart"] and foe.toll() >= 110.0:
 		_aim(_nearest_ropes(me))
 		return "shield"  # Hip toss: the throw that can win a ring-out.
+	if match_type == "tag" and me.partner and me.partner.state == Wrestler.State.APRON and me.partner.brain \
+			and me.ring and me.ring.inside_ropes(me.global_position.x, me.depth) and randf() < TAG_CORNER_WHIP:
+		_aim(Vector2(me.corner, -1))  # Whip them into our corner: our partner holds them there.
+		return "grab"
 	var pick: String = ["attack", "heavy", "grab", "finisher", "shield"].pick_random()
 	if me.favorites.get("german_suplex", 1.0) >= 1.4 and randf() < 0.6:
-		pick = "attack"  # A German suplex fan: one more trip to Suplex City.
+		pick = "attack"  # A German suplex fan: one more trip to German suplexes.
+	if not me.can_lift(foe) and randf() > float(_cfg["mistakes"]):
+		# A Giant: don't try picking them up (most of the time).
+		var lifts := []
+		for b in THROW_BUTTONS:
+			if Archetypes.version(me.archetype, THROW_BUTTONS[b]) in Archetypes.LIFTS:
+				lifts.append(b)
+		if pick in lifts:
+			pick = ["grab", "shield"].pick_random()
 	if pick != "grab" and randf() < THROW_AIM_CHANCE:
 		# Aim it somewhere (any of 8 ways): turn round with them first if we have to.
 		_aim(Vector2(randi_range(-1, 1), randi_range(-1, 1)))
@@ -895,7 +934,9 @@ func _tag_plan(me: Wrestler) -> bool:
 		return false
 	if not _wants_tag:
 		var tired := me.toll() > 60.0 and me.toll() > p.toll() + 35.0
-		if not tired or randf() > 0.03:
+		# Our partner's calling for the tag: go and make it (a player's call, nearly always).
+		var called := p.calling_for_tag() and randf() < (0.08 if p.brain == null else 0.03)
+		if not called and (not tired or randf() > 0.03):
 			return false
 		_wants_tag = true
 	if not me.is_on_floor() or not _on_ring(me):
@@ -1078,7 +1119,7 @@ func _climb(me: Wrestler) -> void:
 		_tap("jump")  # Up here but it's out of reach: get down.
 
 
-## Hell in a Cell: where we are. "in" (under the roof), "out" (round the
+## Satan's Shed: where we are. "in" (under the roof), "out" (round the
 ## outside), "roof", or "climbing" the outside wall.
 static func _shed_level(w: Wrestler) -> String:
 	if w.state == Wrestler.State.CLIMBING and w.shed_wall != Vector2.ZERO:
@@ -1094,7 +1135,7 @@ static func _dir_name(v: Vector2) -> String:
 	return "down" if v.y > 0.0 else "up"
 
 
-## Hell in a Cell: go wherever they are (through the door, up the outside wall,
+## Satan's Shed: go wherever they are (through the door, up the outside wall,
 ## off the roof or down a hole in it), and now and then take it up top.
 ## Returns true while on the way.
 func _shed_plan(me: Wrestler, foe: Wrestler) -> bool:

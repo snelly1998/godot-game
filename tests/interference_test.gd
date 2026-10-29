@@ -55,7 +55,7 @@ func _run() -> void:
 		sides[Roster.alignment(id)] += 1
 	check(all_set, "every built-in wrestler is a face or a heel")
 	check(sides["face"] > 0 and sides["heel"] > 0, "there are both (%d faces, %d heels)" % [sides["face"], sides["heel"]])
-	check(Roster.alignment("hank") == "face" and Roster.alignment("mcmann") == "heel", "Hank's a face, McMann's a heel")
+	check(Roster.alignment("hank") == "face" and Roster.alignment("mcmann") == "heel", "Hank's a face, Bigsby's a heel")
 
 	# --- The menu ---
 	check(settings.interference == 20, "interference is 20% by default")
@@ -76,9 +76,10 @@ func _run() -> void:
 	menu.queue_free()
 
 	# --- Off means never ---
-	var main = await start_match("standard", ["hank", "colossus"], 0)
+	# (Wrestlers in no stable or tag team: their stablemates would come instead, see tag_teams_test.)
+	var main = await start_match("standard", ["rayo", "silas"], 0)
 	check(main.interference == null, "0%: no run-ins")
-	main = await start_match("standard", ["hank", "colossus"], 100)
+	main = await start_match("standard", ["rayo", "silas"], 100)
 	check(main.interference != null and main.interference.will_happen(), "100%: someone will run in")
 
 	# --- Face vs heel: they help their own kind ---
@@ -88,7 +89,7 @@ func _run() -> void:
 	check(helping != null and Roster.alignment(w.character) == Roster.alignment(helping.character),
 			"a %s comes to help the %s (%s)" % [Roster.alignment(w.character), Roster.alignment(helping.character) if helping else "-", helping.character if helping else "-"])
 	check(w.team == helping.team and w.is_foe(main.wrestlers[1 - main.wrestlers.find(helping)]), "on their team, against the other one")
-	check(not main.wrestlers.has(w) and w.character != "hank" and w.character != "colossus", "not one of the wrestlers in the match")
+	check(not main.wrestlers.has(w) and w.character != "rayo" and w.character != "silas", "not one of the wrestlers in the match")
 	check(not w.pins_allowed, "a run-in can't pin anyone")
 	var other: Wrestler = main.wrestlers[1 - main.wrestlers.find(helping)]
 	await wait(30)
@@ -110,7 +111,7 @@ func _run() -> void:
 	check(frames < 60 * 11 or main.interference._leave_time > 0.0, "walked out or timed out")
 
 	# --- Everyone's a face: a heel comes to spoil it ---
-	main = await start_match("standard", ["hank", "duke"], 100)
+	main = await start_match("standard", ["rayo", "clover"], 100)
 	w = main.interference.run_in()
 	check(w != null and Roster.alignment(w.character) == "heel" and main.interference.helping == null, "all faces: a heel runs in (%s)" % (w.character if w else "nobody"))
 	check(w.is_foe(main.wrestlers[0]) and w.is_foe(main.wrestlers[1]), "...against both of them")

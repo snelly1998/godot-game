@@ -65,6 +65,7 @@ func _initialize() -> void:
 func _run() -> void:
 	settings.stocks = 1
 	settings.interference = 0
+	settings.managers_on = false  # (Managers distracting the ref would hold up the pins.)
 	settings.rumble_entrants = 6
 	settings.rumble_cpu = "CPU Normal"
 	var only: String = OS.get_environment("ONLY")
