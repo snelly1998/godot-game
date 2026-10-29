@@ -303,7 +303,7 @@ const WRESTLERS := {
 	},
 	"glitter": {
 		"name": "Glitterdust", "tag": "GLITTER",
-		"align": "face",
+		"align": "heel",
 		"bio": "Gold from head to toe. Bizarre, theatrical, and the Curtain Call.",
 		"sheets": ["res://art/glitter_a.png", "res://art/glitter_b.png"],
 		"weight": 0.98, "speed": 1.0, "jump": 1.0, "jumps": 2, "power": 1.0,
