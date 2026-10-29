@@ -105,6 +105,38 @@ const EXTRA := {
 		{"name": "Gold jumpsuit", "trunks": GOLD, "boots": WHITE, "look": {"jacket": GOLD, "tie": WHITE}},
 		{"name": "Red jumpsuit", "trunks": RED, "boots": WHITE, "look": {"jacket": RED, "tie": GOLD}},
 	],
+	"inferno": [
+		{"name": "Unmasked", "trunks": RED, "boots": BLACK, "mask": null, "look": {"hair": "long", "beard": [30, 26, 28, 255]}},
+		{"name": "Corporate", "trunks": BLACK, "boots": BLACK, "mask": null, "look": {"hair": "none", "beard": [40, 34, 30, 255], "jacket": BLACK, "tie": RED, "pants": true}},
+	],
+	"bastion": [
+		{"name": "Red and black", "trunks": RED, "boots": BLACK},
+		{"name": "Silver", "trunks": [190, 195, 205, 255], "boots": BLACK},
+	],
+	"kirk": [
+		{"name": "Gold", "trunks": GOLD, "boots": WHITE},
+		{"name": "Black", "trunks": BLACK, "boots": BLACK},
+	],
+	"jace": [
+		{"name": "Green and black", "trunks": [40, 150, 70, 255], "boots": BLACK, "look": {"hair_color": [40, 180, 80, 255]}},
+		{"name": "Rainbow", "trunks": [60, 90, 200, 255], "boots": RED, "look": {"hair_color": [230, 70, 150, 255], "eye_paint": [240, 200, 60, 255]}},
+	],
+	"mack": [
+		{"name": "Broken", "trunks": BLACK, "boots": BLACK, "look": {"hair_color": [235, 235, 235, 255], "jacket": BLACK, "tie": GOLD}},
+		{"name": "Green", "trunks": [40, 150, 70, 255], "boots": BLACK},
+	],
+	"goldbrick": [
+		{"name": "Red", "trunks": RED, "boots": BLACK},
+		{"name": "Silver", "trunks": [190, 195, 205, 255], "boots": BLACK},
+	],
+	"stingray": [
+		{"name": "Surfer", "trunks": [240, 120, 40, 255], "boots": WHITE, "look": {"hair": "top", "hair_color": [250, 225, 120, 255], "paint": [240, 120, 40, 255], "eye_paint": [40, 120, 220, 255], "pants": null}},
+		{"name": "Wolfpac red", "trunks": RED, "boots": BLACK, "look": {"paint": WHITE, "eye_paint": RED}},
+	],
+	"shin": [
+		{"name": "Purple and gold", "trunks": [130, 50, 170, 255], "boots": GOLD},
+		{"name": "White", "trunks": WHITE, "boots": RED},
+	],
 }
 
 ## For anyone not in EXTRA (and made-up wrestlers who haven't saved any).

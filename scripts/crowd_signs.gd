@@ -29,6 +29,14 @@ const CATCHPHRASES := {
 	"vance": ["RKO!", "OUTTA NOWHERE!"],
 	"hunter": ["TIME TO PLAY THE GAME", "KING OF KINGS"],
 	"glitter": ["THE BIZARRE ONE"],
+	"inferno": ["THE BIG RED MONSTER"],
+	"bastion": ["THUMBS DOWN!", "THE ANIMAL"],
+	"kirk": ["IT'S TRUE!", "YOU SUCK!"],
+	"jace": ["SWANTON!", "HARDING BOYZ"],
+	"mack": ["DELETE!", "HARDING BOYZ"],
+	"goldbrick": ["WHO'S NEXT?", "GOLDBRICK!"],
+	"stingray": ["IT'S SHOWTIME!", "STINGRAY!"],
+	"shin": ["COME ON!", "STRONG STYLE"],
 }
 const CHEERS := ["THIS IS AWESOME!", "LET'S GO!", "1... 2... 3!", "HI MOM!"]
 ## Board color, text color.

@@ -106,6 +106,14 @@ const BUILTIN := {
 	"wildfire": {"style": "sprint", "pyro": "Pink", "poses": [["hulk", 1.0], ["flex", 0.9], ["taunt", 0.8]]},
 	"hunter": {"style": "pyro", "pyro": "Green", "poses": [["spit", 1.4], ["flex", 1.0]]},
 	"glitter": {"style": "showman", "pyro": "Gold", "poses": [["present", 1.2], ["point", 0.9]]},
+	"inferno": {"style": "giant", "pyro": "Red", "poses": [["taunt", 1.2], ["slam_kneel", 0.9], ["hulk", 0.8]]},
+	"bastion": {"style": "pyro", "pyro": "White", "poses": [["crouch", 1.2], ["hulk", 0.9], ["point_up", 0.7]]},
+	"kirk": {"style": "pyro", "pyro": "Gold", "poses": [["point_up", 1.0], ["flex", 0.9]]},
+	"jace": {"style": "flyer", "pyro": "Purple", "poses": [["sign", 1.2], ["point_up", 0.8]]},
+	"mack": {"style": "pyro", "pyro": "Purple", "poses": [["point", 1.0], ["point_up", 0.8]]},
+	"goldbrick": {"style": "giant", "pyro": "Fire", "poses": [["hulk", 1.4], ["flex", 0.9]]},
+	"stingray": {"style": "dark", "pyro": "White", "poses": [["point_up", 1.4], ["taunt", 0.8]]},
+	"shin": {"style": "showman", "pyro": "Red", "poses": [["jig", 1.2], ["taunt", 0.9], ["point", 0.6]]},
 }
 
 const WALK_CYCLE_TIME := 0.9      ## Seconds per walk cycle (8 frames)...

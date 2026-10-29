@@ -34,6 +34,14 @@ distorted power-chord guitar, bass, drums, brass, trumpet, nylon guitar,
   theme_wildfire.ogg The Wildfire Warrior: frantic, full-speed guitar rock
   theme_hunter.ogg   Hunter Kingsley: a heavy, swaggering hard-rock riff
   theme_glitter.ogg  Glitterdust: a slow, glamorous, theatrical waltz on organ and strings
+  theme_inferno.ogg  Inferno: slow, burning doom with an organ drone and a crash of flame on every bar
+  theme_bastion.ogg  Bastion the Animal: a strutting hard-rock groove with brass stabs
+  theme_kirk.ogg     Kirk Angler: a proud Olympic fanfare on trumpets over rock drums
+  theme_jace.ogg     Jace Harding: moody alt-rock, a clean arpeggio into a heavy chorus
+  theme_mack.ogg     Mack Harding: a punchy, cocky rock riff with synth stabs
+  theme_goldbrick.ogg Goldbrick: pounding industrial metal with anvil hits
+  theme_stingray.ogg Stingray: dark, brooding grunge with tolling bells
+  theme_shin.ogg     Shin Nakamachi: sweeping strings and rock with a violin-style lead
   theme_menu.ogg     Main menu: upbeat driving rock
 """
 
@@ -1057,6 +1065,169 @@ def theme_glitter():
     return s.render(0.7)
 
 
+def theme_inferno():
+    """Slow, burning doom in drop B: an organ drone, crushing chords and a crash of flame on every bar."""
+    seed(30)
+    s = Song(66, 8)
+    riff = [(0, 2, "B1"), (2, 1, "C2"), (3, 1, "B1")]
+    for bar in range(8):
+        for b, ln, note in riff:
+            g = guitar(power(midi(note)), s.beats(ln) * 0.95, gain_drive=13.0, bright=0.6)
+            s.put("gtrL", g, bar, b, 0.85, pan=-0.6, send=0.25)
+            s.put("gtrR", g, bar, b + 0.012, 0.85, pan=0.6, send=0.25)
+            s.put("bass", bass(hz(note), s.beats(ln) * 0.95, 0.7), bar, b, 0.9)
+        s.put("timp", timpani(hz("B1")), bar, 0, 0.9, send=0.4)
+        s.put("crash", crash(3.0), bar, 0, 0.35, send=0.3)
+    for bar in (0, 4):
+        s.put("organ", organ([hz("B2"), hz("F#3"), hz("B3")], s.beats(16)), bar, 0, 0.3, send=0.5)
+    drum_beat(s, 8, [0, 2], [3], hats=1.0, hat_gain=0.15, crash_on=(0, 4))
+    return s.render(0.8)
+
+
+def theme_bastion():
+    """A big, strutting hard-rock groove in E with a hip-hop backbeat and brass stabs."""
+    seed(31)
+    s = Song(92, 8)
+    riff = [(0, 0.75, "E2"), (0.75, 0.75, "E2"), (1.5, 0.5, "G2"), (2, 1, "A2"), (3, 0.5, "G2"), (3.5, 0.5, "E2")]
+    for bar in range(8):
+        for b, ln, note in riff:
+            g = guitar(power(midi(note)), s.beats(ln) * 0.9, gain_drive=10.0, bright=0.8)
+            s.put("gtrL", g, bar, b, 0.75, pan=-0.6, send=0.12)
+            s.put("gtrR", g, bar, b + 0.012, 0.75, pan=0.6, send=0.12)
+            s.put("bass", bass(hz(note), s.beats(ln) * 0.9), bar, b, 0.85)
+        if bar % 2 == 1:
+            s.put("brass", brass([hz("E3"), hz("B3"), hz("E4")], s.beats(0.5), 1.0), bar, 3, 0.5, send=0.25)
+    drum_beat(s, 8, [0, 0.75, 2.5], [1, 3], hats=0.5, hat_gain=0.2, crash_on=(0, 4))
+    fill(s, 7)
+    return s.render(0.65)
+
+
+def theme_kirk():
+    """A proud, Olympic-style fanfare in C: trumpets over a marching snare and big rock drums."""
+    seed(32)
+    s = Song(120, 8)
+    for bar in range(8):
+        root = ["C3", "F3", "G3", "C3"][bar % 4]
+        s.put("brass", brass([hz(root), hz(midi(root) + 4), hz(midi(root) + 7)], s.beats(4), 0.9), bar, 0, 0.45, send=0.35)
+        s.put("bass", bass(hz(midi(root) - 12), s.beats(1)), bar, 0, 0.7)
+        s.put("bass", bass(hz(midi(root) - 12), s.beats(1)), bar, 2, 0.6)
+    fanfare = [(0, 0, 0.5, "G4"), (0, 0.5, 0.5, "C5"), (0, 1, 1, "E5"), (0, 2, 2, "G5"), (1, 0, 1.5, "A5"), (1, 1.5, 0.5, "G5"),
+               (1, 2, 2, "F5"), (2, 0, 1, "E5"), (2, 1, 1, "D5"), (2, 2, 2, "G5"), (3, 0, 4, "C6")]
+    for start in (0, 4):
+        for bo, b, ln, note in fanfare:
+            s.put("trumpet", trumpet(hz(note), s.beats(ln)), start + bo, b, 0.4, pan=0.15, send=0.35)
+    drum_beat(s, 8, [0, 2], [1, 3], hats=0.5, hat_gain=0.15, crash_on=(0, 4))
+    fill(s, 7)
+    return s.render(0.6)
+
+
+def theme_jace():
+    """Moody alt-rock in D minor: a clean arpeggio that breaks into a heavy, fast chorus."""
+    seed(33)
+    s = Song(140, 8)
+    prog = ["D2", "Bb1", "F2", "C2"]
+    for bar in range(8):
+        root = prog[bar % 4]
+        m = midi(root)
+        if bar < 4:
+            for i, b in enumerate([0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5]):
+                note = [m + 24, m + 27, m + 31, m + 36][i % 4]
+                s.put("clean", guitar([hz(note)], s.beats(0.6), gain_drive=1.5, bright=0.7), bar, b, 0.35, pan=-0.2, send=0.4)
+            s.put("bass", bass(hz(m), s.beats(4)), bar, 0, 0.6)
+        else:
+            g = guitar(power(m + 12), s.beats(1.9), gain_drive=11.0)
+            for b in (0, 2):
+                s.put("gtrL", g, bar, b, 0.65, pan=-0.6, send=0.15)
+                s.put("gtrR", g, bar, b + 0.012, 0.65, pan=0.6, send=0.15)
+            for b in (0, 1, 2, 3):
+                s.put("bass", bass(hz(m), s.beats(0.9)), bar, b, 0.8)
+    drum_beat(s, 4, [0, 2.5], [2], hats=0.5, hat_gain=0.12, start=0, crash_on=(0,))
+    drum_beat(s, 4, [0, 1, 2, 2.5, 3], [1, 3], hats=0.5, hat_gain=0.2, start=4, crash_on=(0, 2))
+    fill(s, 3)
+    return s.render(0.6)
+
+
+def theme_mack():
+    """A punchy, cocky rock riff in A with a synth stab on every fourth beat."""
+    seed(34)
+    s = Song(128, 8)
+    riff = [(0, 0.5, "A2"), (0.5, 0.5, "A2"), (1, 0.5, "C3"), (1.5, 0.5, "A2"), (2, 1, "D3"), (3, 0.5, "C3"), (3.5, 0.5, "G2")]
+    for bar in range(8):
+        for b, ln, note in riff:
+            g = guitar(power(midi(note) - 12), s.beats(ln) * 0.9, gain_drive=9.0)
+            s.put("gtrL", g, bar, b, 0.65, pan=-0.6, send=0.12)
+            s.put("gtrR", g, bar, b + 0.012, 0.65, pan=0.6, send=0.12)
+            s.put("bass", bass(hz(midi(note) - 12), s.beats(ln) * 0.9), bar, b, 0.8)
+        s.put("stab", synth_hit([hz("A4"), hz("C5"), hz("E5")], 0.4), bar, 3, 0.25, send=0.3)
+    drum_beat(s, 8, [0, 1.5, 2], [1, 3], hats=0.5, hat_gain=0.2, crash_on=(0, 4))
+    fill(s, 7)
+    return s.render(0.6)
+
+
+def theme_goldbrick():
+    """Heavy, pounding industrial metal in drop D: a machine-gun riff and anvil hits."""
+    seed(35)
+    s = Song(150, 8)
+    for bar in range(8):
+        root = ["D2", "D2", "F2", "C2"][bar % 4]
+        for b in [0, 0.25, 0.5, 1, 1.25, 1.5, 2, 2.25, 2.5, 3, 3.5]:
+            g = guitar(power(midi(root)), s.beats(0.22), mute=True, gain_drive=12.0)
+            s.put("gtrL", g, bar, b, 0.7, pan=-0.6, send=0.06)
+            s.put("gtrR", g, bar, b + 0.01, 0.7, pan=0.6, send=0.06)
+            s.put("bass", bass(hz(root), s.beats(0.22)), bar, b, 0.75)
+        s.put("anvil", metal([620, 1420, 2650], 0.6, [0.4, 0.25, 0.15]), bar, 2, 0.25, send=0.3)
+    drum_beat(s, 8, [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5], [1, 3], hats=0.5, hat_gain=0.15, crash_on=(0, 2, 4, 6))
+    fill(s, 7)
+    return s.render(0.6)
+
+
+def theme_stingray():
+    """Dark, brooding grunge in E minor: a slow, heavy sway with tolling bells and a crow's cry of a lead."""
+    seed(36)
+    s = Song(76, 8)
+    prog = ["E2", "C2", "G2", "D2"]
+    for bar in range(8):
+        root = prog[bar % 4]
+        g = guitar(power(midi(root)), s.beats(1.9), gain_drive=9.0, bright=0.6)
+        for b in (0, 2):
+            s.put("gtrL", g, bar, b, 0.6, pan=-0.6, send=0.3)
+            s.put("gtrR", g, bar, b + 0.012, 0.6, pan=0.6, send=0.3)
+        s.put("bass", bass(hz(root), s.beats(3.8), 0.7), bar, 0, 0.8)
+        if bar % 2 == 0:
+            s.put("bell", metal([330, 830, 1240], 2.5, [1.8, 1.0, 0.6]), bar, 0, 0.2, send=0.6)
+    mel = [(4, 0, 3, "B4"), (4, 3, 1, "G4"), (5, 0, 4, "E5"), (6, 0, 3, "D5"), (6, 3, 1, "B4"), (7, 0, 4, "E5")]
+    for bar, b, ln, note in mel:
+        s.put("lead", lead(hz(note), s.beats(ln), 0.014, drive_=5.0), bar, b, 0.35, send=0.5)
+    drum_beat(s, 8, [0, 2.5], [2], hats=0.5, hat_gain=0.12, crash_on=(0, 4))
+    return s.render(0.7)
+
+
+def theme_shin():
+    """A dramatic, sweeping strings-and-rock theme in B minor with a soaring violin-style lead."""
+    seed(37)
+    s = Song(104, 8)
+    prog = ["B2", "G2", "D3", "A2"]
+    for bar in range(8):
+        root = prog[bar % 4]
+        m = midi(root)
+        s.put("strings", strings([hz(m), hz(m + 7), hz(m + 12)], s.beats(4)), bar, 0, 0.3, send=0.45)
+        s.put("bass", bass(hz(m - 12), s.beats(1.9)), bar, 0, 0.7)
+        s.put("bass", bass(hz(m - 12), s.beats(1.9)), bar, 2, 0.6)
+        if bar >= 4:
+            g = guitar(power(m - 12), s.beats(1.9), gain_drive=9.0)
+            for b in (0, 2):
+                s.put("gtrL", g, bar, b, 0.55, pan=-0.6, send=0.2)
+                s.put("gtrR", g, bar, b + 0.012, 0.55, pan=0.6, send=0.2)
+    mel = [(0, 0, 2, "F#5"), (0, 2, 2, "D5"), (1, 0, 4, "B4"), (2, 0, 1, "A5"), (2, 1, 1, "F#5"), (2, 2, 2, "D5"),
+           (3, 0, 4, "E5"), (4, 0, 2, "F#5"), (4, 2, 2, "B5"), (5, 0, 4, "G5"), (6, 0, 2, "A5"), (6, 2, 2, "F#5"), (7, 0, 4, "B5")]
+    for bar, b, ln, note in mel:
+        s.put("lead", lead(hz(note), s.beats(ln), 0.018, kind="saw", drive_=1.5), bar, b, 0.3, pan=0.2, send=0.5)
+    drum_beat(s, 4, [0, 2], [2], hats=0.5, hat_gain=0.1, start=0, crash_on=(0,))
+    drum_beat(s, 4, [0, 1.5, 2], [1, 3], hats=0.5, hat_gain=0.18, start=4, crash_on=(0,))
+    fill(s, 7)
+    return s.render(0.6)
+
+
 def main():
     import sys
     songs = {"theme_hank": theme_hank, "theme_duke": theme_duke, "theme_rayo": theme_rayo,
@@ -1069,6 +1240,9 @@ def main():
              "theme_spike": theme_spike, "theme_bjorn": theme_bjorn, "theme_creeper": theme_creeper,
              "theme_sarge": theme_sarge, "theme_vance": theme_vance, "theme_wildfire": theme_wildfire,
              "theme_hunter": theme_hunter, "theme_glitter": theme_glitter,
+             "theme_inferno": theme_inferno, "theme_bastion": theme_bastion, "theme_kirk": theme_kirk,
+             "theme_jace": theme_jace, "theme_mack": theme_mack, "theme_goldbrick": theme_goldbrick,
+             "theme_stingray": theme_stingray, "theme_shin": theme_shin,
              "theme_menu": theme_menu}
     only = sys.argv[1:]
     for name, fn in songs.items():

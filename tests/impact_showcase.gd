@@ -91,7 +91,9 @@ func _run() -> void:
 			"ronan": "rex", "hayden": "brent", "mcmann": "shay", "shay": "mcmann", "brent": "hayden",
 			"johnny": "clint", "spike": "bjorn", "bjorn": "spike",
 			"creeper": "vance", "sarge": "wildfire", "vance": "hunter", "wildfire": "sarge", "hunter": "glitter",
-			"glitter": "creeper"}
+			"glitter": "creeper",
+			"inferno": "digger", "bastion": "hunter", "kirk": "brent", "jace": "mack", "mack": "jace",
+			"goldbrick": "colossus", "stingray": "rex", "shin": "spike"}
 	if only.is_empty():
 		await start("boulder", "hank")
 		for cam in main.find_children("*", "RingCamera", true, false):

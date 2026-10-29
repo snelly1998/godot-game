@@ -2428,6 +2428,41 @@ const SIGNATURES := {
 		"damage": 13.0, "base_knockback": 360.0, "knockback_growth": 6.0, "angle": 70.0,
 		"hitbox_offset": Vector2(36, -50), "hitbox_size": Vector2(58, 44), "lunge": 380.0,
 	},
+	"signature_flying_clothesline": {  # An uppercut, then up top and a flying clothesline off it.
+		"type": "strike", "startup": 0.18, "active": 0.14, "recovery": 0.4,
+		"damage": 14.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 80.0,
+		"hitbox_offset": Vector2(30, -50), "hitbox_size": Vector2(50, 50), "lunge": 200.0,
+	},
+	"signature_rolling_germans": {  # Round the waist from behind: German, German, German.
+		"type": "strike", "startup": 0.16, "active": 0.14, "recovery": 0.4,
+		"damage": 14.0, "base_knockback": 420.0, "knockback_growth": 6.0, "angle": 75.0,
+		"hitbox_offset": Vector2(30, -40), "hitbox_size": Vector2(52, 56), "lunge": 260.0,
+	},
+	"signature_whisper": {  # Up the corner, and a spinning crossbody off the middle rope.
+		"type": "strike", "startup": 0.14, "active": 0.16, "recovery": 0.4,
+		"damage": 13.0, "base_knockback": 380.0, "knockback_growth": 6.0, "angle": 45.0,
+		"hitbox_offset": Vector2(34, -36), "hitbox_size": Vector2(56, 50), "lunge": 300.0,
+	},
+	"signature_side_effect": {  # An arm over the shoulder, a spin, and a side slam.
+		"type": "strike", "startup": 0.16, "active": 0.14, "recovery": 0.4,
+		"damage": 14.0, "base_knockback": 390.0, "knockback_growth": 6.0, "angle": 70.0,
+		"hitbox_offset": Vector2(32, -44), "hitbox_size": Vector2(54, 52), "lunge": 260.0,
+	},
+	"signature_brick_spear": {  # Crouched in the corner, then folded in half.
+		"type": "strike", "startup": 0.14, "active": 0.2, "recovery": 0.42,
+		"damage": 15.0, "base_knockback": 440.0, "knockback_growth": 6.0, "angle": 30.0,
+		"hitbox_offset": Vector2(36, -30), "hitbox_size": Vector2(60, 48), "lunge": 480.0,
+	},
+	"signature_stinger_splash": {  # Into the corner, and a running splash right into them.
+		"type": "strike", "startup": 0.14, "active": 0.18, "recovery": 0.4,
+		"damage": 13.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 40.0,
+		"hitbox_offset": Vector2(36, -46), "hitbox_size": Vector2(58, 50), "lunge": 420.0,
+	},
+	"signature_good_vibrations": {  # Sat down in the corner, and a boot to the face, shaking.
+		"type": "strike", "startup": 0.16, "active": 0.14, "recovery": 0.4,
+		"damage": 13.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 35.0,
+		"hitbox_offset": Vector2(34, -36), "hitbox_size": Vector2(56, 48), "lunge": 280.0,
+	},
 }
 const METER_MAX := 100.0
 const METER_PER_DAMAGE_DEALT := 1.0
@@ -2507,6 +2542,10 @@ const SUBMISSIONS := {
 		"time": 3.8, "damage": 2.0, "escape": 1.05},
 	"cobra_clutch": {"name": "Cobra Clutch", "pose": "headlock", "victim": "kneel_both", "at": Vector2(-18, 0),
 		"time": 4.0, "damage": 2.1, "escape": 1.1},
+	"ankle_lock": {"name": "Ankle Lock", "pose": "sharpshoot", "victim": "lie_down", "at": Vector2(-28, 0),
+		"time": 3.8, "damage": 2.2, "escape": 1.1},
+	"scorpion_deathlock": {"name": "Scorpion Deathlock", "pose": "sharpshoot", "victim": "lie_down", "at": Vector2(-24, 0),
+		"time": 4.0, "damage": 2.2, "escape": 1.1},
 }
 const SIGNATURE_HOLD_BONUS := 1.3     ## Your own hold: more damage and they tap sooner.
 

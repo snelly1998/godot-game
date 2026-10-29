@@ -472,6 +472,14 @@ the bottom, and all the human players pick at once.
 | The Wildfire Warrior | Strong and very fast | Running Lariat, Gorilla Press, every throw |
 | Hunter Kingsley | Strong all-rounder | Rising Knee, Chair Shot, Jab |
 | Glitterdust | All-rounder | Uppercut, DDT (the bulldog), Jab |
+| Inferno | A masked giant: heavy, slow, sits up like his brother | Uppercut, Lariat, every throw |
+| Bastion the Animal | Big and strong | Spinebuster, Powerbomb, Spear |
+| Kirk Angler | Amateur wrestler, quick | German Suplex, every throw |
+| Jace Harding | Light high-flyer, triple jump | Dropkick, Leg Drop, Elbow Drop |
+| Mack Harding | All-rounder | Leg Drop, DDT, Jab |
+| Goldbrick | Big, strong and fast, shrugs things off | Spear, every throw |
+| Stingray | All-rounder, bat in hand | DDT, Chair Shot, Running Lariat |
+| Shin Nakamachi | Showman striker | Rising Knee, Big Boot |
 
 All original parody characters, loosely inspired by wrestling legends.
 Their "best at" moves do extra damage. The stats live in `scripts/roster.gd`.
@@ -896,6 +904,14 @@ Each player has a **meter** under their stocks. It fills as you deal damage
 | The Wildfire Warrior | **Press and Splash**: shakes the ropes, clothesline, Gorilla Press, drop, splash (26%). Enters with the new Sprint entrance |
 | Hunter Kingsley | **The Pedigree**: spits water into the lights, a sledgehammer to the gut, then the Pedigree (26%) |
 | Glitterdust | **The Curtain Call**: presents himself to the crowd, an uppercut, then across his back and down on top of them (24%) |
+| Inferno | **Inferno Chokeslam**: an uppercut, both arms up and down to set the ring posts on fire, then by the throat and the chokeslam (26%). Signature: the flying clothesline off the top. Sits up like the Gravedigger |
+| Bastion the Animal | **The Animal Bomb**: a clothesline, thumbs up, thumbs down, then up high and a sit-out powerbomb (26%). Signature: the spinebuster |
+| Kirk Angler | **The Olympic Slam**: "It's true! It's damn true!", up on the shoulders, spun out into the slam, then the Ankle Lock (25%). Signature: rolling German suplexes. His own hold is the Ankle Lock |
+| Jace Harding | **The Swanton Bomb**: kick to the gut, Twist of Fate, up the corner, the guns, Swanton (25%). Signature: Whisper in the Wind |
+| Mack Harding | **Twist of Fate**: kick to the gut, "DELETE!", Twist of Fate, more "DELETE!" (24%). Signature: the Side Effect |
+| Goldbrick | **The Jackhammer**: a clothesline, a snort, held upside down up there, and dropped forward. Who's next? (27%). Signature: the spear |
+| Stingray | **Scorpion Death Drop**: a right hand, "It's showtime!", the inverted DDT, then the Scorpion Deathlock (25%). Signature: the Stinger Splash in the corner. His own hold is the Scorpion Deathlock |
+| Shin Nakamachi | **Boma Ye**: a kick, the wobbly "come on!", on his knees across the ring, then a running knee to the head (25%). Signature: Good Vibrations in the corner |
 
 Each finisher is a timeline of poses and positions in `scripts/finishers.gd`,
 with "beats" (smaller hits, rope rattles, bumps on the canvas), on-screen
