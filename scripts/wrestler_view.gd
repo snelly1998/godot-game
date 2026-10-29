@@ -82,6 +82,34 @@ const STYLES := {
 	"wildfire": {"stance": "brawler", "run": "charge", "walk_time": 0.85, "sell": 0.8, "strikes": {"jab": "hammer"}},
 	"hunter": {"stance": "brawler", "walk": "strut", "strikes": {"jab": "haymaker", "hook": "hammer"}},
 	"glitter": {"stance": "showman", "walk": "strut", "sell": 1.3, "strikes": {"combo_kick": "superkick"}},
+	"inferno": {"stance": "giant", "walk": "lumber", "walk_time": 1.2, "sell": 0.6, "combo": "combo_uppercut",
+			"strikes": {"jab": "hammer", "signature_flying_clothesline": "uppercut"}},
+	"bastion": {"stance": "brawler", "run": "charge", "sell": 0.8, "combo": "combo_hammer", "strikes": {"jab": "haymaker"}},
+	"kirk": {"stance": "low", "walk_time": 0.95, "sell": 1.2},
+	"jace": {"stance": "low", "kip_up": true, "walk_time": 1.05, "sell": 1.3},
+	"mack": {"stance": "boxer", "strikes": {"hook": "hammer"}},
+	"goldbrick": {"stance": "brawler", "run": "charge", "walk_time": 0.9, "sell": 0.6, "combo": "combo_hammer",
+			"strikes": {"jab": "hammer"}},
+	"stingray": {"stance": "low", "walk_time": 1.1, "strikes": {"jab": "haymaker", "hook": "hammer"}},
+	"shin": {"stance": "showman", "walk": "strut", "sell": 1.2, "combo": "combo_kick",
+			"strikes": {"combo_kick": "superkick", "signature_good_vibrations": "superkick"}},
+	"rusty": {"stance": "showman", "walk": "strut", "walk_time": 1.05, "sell": 1.2, "strikes": {"jab": "hammer", "signature_bionic_elbow": "hammer"}},
+	"ricky": {"stance": "boxer", "kip_up": true, "strikes": {"jab": "chop", "hook": "chop", "signature_dragon_chops": "chop"}},
+	"billion": {"stance": "showman", "walk": "strut", "strikes": {"jab": "haymaker"}},
+	"flawless": {"stance": "boxer", "sell": 1.8, "strikes": {"jab": "chop"}},
+	"yokohama": {"stance": "giant", "walk": "lumber", "walk_time": 1.4, "sell": 0.5, "combo": "combo_hammer",
+			"strikes": {"jab": "hammer", "hook": "chop"}},
+	"sheik": {"stance": "brawler", "walk": "lumber", "walk_time": 1.1, "strikes": {"jab": "hammer"}},
+	"marty": {"stance": "boxer", "kip_up": true, "sell": 1.4, "combo": "combo_kick",
+			"strikes": {"big_boot": "superkick", "combo_kick": "superkick"}},
+	"anvil": {"stance": "brawler", "run": "charge", "walk_time": 1.05, "sell": 0.8, "combo": "combo_hammer",
+			"strikes": {"jab": "hammer"}},
+	"owen": {"stance": "boxer", "kip_up": true, "sell": 1.3, "combo": "combo_kick", "strikes": {"combo_kick": "superkick"}},
+	"bulldog": {"stance": "brawler", "run": "charge", "sell": 0.9, "strikes": {"jab": "haymaker"}},
+	"kojo": {"stance": "low", "kip_up": true, "walk_time": 0.95, "sell": 1.3, "combo": "combo_kick",
+			"strikes": {"combo_kick": "superkick"}},
+	"bigeli": {"stance": "brawler", "run": "charge", "sell": 0.8, "combo": "combo_hammer", "strikes": {"jab": "haymaker"}},
+	"xander": {"stance": "boxer", "kip_up": true, "strikes": {"hook": "chop"}},
 }
 const NO_STYLE := {}
 const STANCES := {
@@ -148,6 +176,11 @@ const MOVE_FRAMES := {
 	"signature_roundhouse": Frame.BIG_BOOT, "signature_belly_to_belly": Frame.TOSS,
 	"signature_club": Frame.HAMMER, "signature_sarge_cannon": Frame.LARIAT, "signature_rope_ddt": Frame.UPPERCUT,
 	"signature_wild_clothesline": Frame.LARIAT, "signature_spinebuster": Frame.SLAM_KNEEL, "signature_bulldog": Frame.DDT_FALL,
+	"signature_flying_clothesline": Frame.UPPERCUT, "signature_rolling_germans": Frame.CLINCH, "signature_whisper": Frame.KICK,
+	"signature_side_effect": Frame.LARIAT, "signature_brick_spear": Frame.RUN, "signature_stinger_splash": Frame.SPLASH,
+	"signature_good_vibrations": Frame.BIG_BOOT, "signature_bionic_elbow": Frame.HAMMER, "signature_dragon_chops": Frame.CHOP,
+	"signature_fist_drop": Frame.JAB, "signature_neck_snap": Frame.STUNNER_GRAB, "signature_samoan_drop": Frame.CLINCH,
+	"signature_gutwrench": Frame.CLINCH,
 }
 ## The pose held during each move's startup, before it can hit.
 const WINDUP_FRAMES := {
@@ -169,6 +202,11 @@ const WINDUP_FRAMES := {
 	"signature_hip_attack": Frame.JIG, "signature_roundhouse": Frame.BOOT_WIND, "signature_belly_to_belly": Frame.CLINCH,
 	"signature_club": Frame.HAMMER_WIND, "signature_sarge_cannon": Frame.LARIAT_WIND, "signature_rope_ddt": Frame.UPPERCUT_WIND,
 	"signature_wild_clothesline": Frame.LARIAT_WIND, "signature_spinebuster": Frame.GRAB_WIND, "signature_bulldog": Frame.HEADLOCK,
+	"signature_flying_clothesline": Frame.UPPERCUT_WIND, "signature_rolling_germans": Frame.GRAB_WIND,
+	"signature_whisper": Frame.KICK_WIND, "signature_side_effect": Frame.LARIAT_WIND, "signature_brick_spear": Frame.SPEAR_WIND,
+	"signature_stinger_splash": Frame.LARIAT_WIND, "signature_good_vibrations": Frame.BOOT_WIND,
+	"signature_bionic_elbow": Frame.HAMMER_WIND, "signature_dragon_chops": Frame.CHOP_WIND, "signature_fist_drop": Frame.JAB_WIND,
+	"signature_neck_snap": Frame.GRAB_WIND, "signature_samoan_drop": Frame.GRAB_WIND, "signature_gutwrench": Frame.GRAB_WIND,
 }
 ## The limb swinging through at the end of a strike's startup, from PASS_FROM
 ## of the way through it, so the windup doesn't jump straight to the hit.

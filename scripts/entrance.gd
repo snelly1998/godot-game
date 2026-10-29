@@ -106,6 +106,27 @@ const BUILTIN := {
 	"wildfire": {"style": "sprint", "pyro": "Pink", "poses": [["hulk", 1.0], ["flex", 0.9], ["taunt", 0.8]]},
 	"hunter": {"style": "pyro", "pyro": "Green", "poses": [["spit", 1.4], ["flex", 1.0]]},
 	"glitter": {"style": "showman", "pyro": "Gold", "poses": [["present", 1.2], ["point", 0.9]]},
+	"inferno": {"style": "giant", "pyro": "Red", "poses": [["taunt", 1.2], ["slam_kneel", 0.9], ["hulk", 0.8]]},
+	"bastion": {"style": "pyro", "pyro": "White", "poses": [["crouch", 1.2], ["hulk", 0.9], ["point_up", 0.7]]},
+	"kirk": {"style": "pyro", "pyro": "Gold", "poses": [["point_up", 1.0], ["flex", 0.9]]},
+	"jace": {"style": "flyer", "pyro": "Purple", "poses": [["sign", 1.2], ["point_up", 0.8]]},
+	"mack": {"style": "pyro", "pyro": "Purple", "poses": [["point", 1.0], ["point_up", 0.8]]},
+	"goldbrick": {"style": "giant", "pyro": "Fire", "poses": [["hulk", 1.4], ["flex", 0.9]]},
+	"stingray": {"style": "dark", "pyro": "White", "poses": [["point_up", 1.4], ["taunt", 0.8]]},
+	"shin": {"style": "showman", "pyro": "Red", "poses": [["jig", 1.2], ["taunt", 0.9], ["point", 0.6]]},
+	"rusty": {"style": "showman", "pyro": "Gold", "poses": [["jig", 1.2], ["point", 0.9]]},
+	"ricky": {"style": "pyro", "pyro": "Fire", "poses": [["hulk", 1.0], ["point_up", 0.9]]},
+	"billion": {"style": "boss", "pyro": "Gold", "poses": [["taunt", 1.2], ["point", 0.9]]},
+	"flawless": {"style": "glass", "pyro": "White", "poses": [["point", 0.8], ["flex", 1.0]]},
+	"yokohama": {"style": "giant", "pyro": "Red", "poses": [["hulk", 1.2], ["point_up", 0.8]]},
+	"sheik": {"style": "boss", "pyro": "Red", "poses": [["flex", 1.0], ["point", 0.9]]},
+	"marty": {"style": "flyer", "pyro": "Pink", "poses": [["point_up", 0.9], ["taunt", 0.8]]},
+	"anvil": {"style": "pyro", "pyro": "Pink", "poses": [["hulk", 1.1], ["flex", 0.9]]},
+	"owen": {"style": "pyro", "pyro": "Blue", "poses": [["point", 0.8], ["point_up", 1.0]]},
+	"bulldog": {"style": "pyro", "pyro": "Red", "poses": [["flex", 1.0], ["point_up", 0.9]]},
+	"kojo": {"style": "showman", "pyro": "Green", "poses": [["jig", 1.2], ["point_up", 0.8]]},
+	"bigeli": {"style": "showman", "pyro": "Blue", "poses": [["flex", 1.0], ["jig", 1.0]]},
+	"xander": {"style": "showman", "pyro": "Purple", "poses": [["sign", 1.0], ["jig", 1.0]]},
 }
 
 const WALK_CYCLE_TIME := 0.9      ## Seconds per walk cycle (8 frames)...
@@ -262,12 +283,32 @@ func run(list: Array) -> void:
 		for i in list.size():
 			if ((list[i] as Wrestler).belt != "") == champs:
 				order.append(i)
+	# Tag teams and stablemates on the same side come out together
+	# (scripts/tag_teams.gd): the legal man leads, his partner beside him.
+	var buddies := {}
+	var groups: Dictionary = main.get("tag_team_of") if main.get("tag_team_of") != null else {}
+	for team in groups:
+		var side: Array[Wrestler] = []
+		for w: Wrestler in list:
+			if w.team == team:
+				side.append(w)
+		if side.size() == 2:
+			var lead := 0 if rest[side[1]]["state"] == Wrestler.State.APRON else 1
+			buddies[side[lead]] = [side[1 - lead], groups[team]]
+			buddies[side[1 - lead]] = [null, ""]  # (Comes out with them.)
 	for i in order:
 		var w: Wrestler = list[i]
+		if buddies.has(w) and buddies[w][0] == null:
+			continue
 		w.state = Wrestler.State.FINISHED
+		var buddy: Wrestler = buddies[w][0] if buddies.has(w) else null
+		if buddy:
+			buddy.state = Wrestler.State.FINISHED
 		if not skipped_all:
-			await _bring_out(w, i, rest[w])
+			await _bring_out(w, i, rest[w], buddy, rest.get(buddy, {}), buddies[w][1] if buddy else "")
 		_restore(w, rest[w])
+		if buddy:
+			_restore(buddy, rest[buddy])
 	if main.title_belt != "" and not skipped_all:
 		await _present_title()
 	_finish()
@@ -330,15 +371,40 @@ func skip(all := false) -> void:
 
 # ------------------------------------------------------------ one entrance
 
-func _bring_out(w: Wrestler, i: int, r: Dictionary) -> void:
+## `buddy`: their tag partner (or stablemate), coming out with them as
+## `group` (a TagTeams key), to the team's music, under the team's name.
+func _bring_out(w: Wrestler, i: int, r: Dictionary, buddy: Wrestler = null, buddy_r := {}, group := "") -> void:
 	_skip = false
 	var id := w.character
 	var e := entrance_of(id)
+	var info := Roster.info(id) if id != "" and Roster.has(id) else {"name": w.tag, "bio": ""}
+	var pair_poses: Array = []
+	var theme := Roster.theme(id) if id != "" else "theme_menu"
+	if buddy and group != "":
+		var g := TagTeams.group(group)
+		var ge: Dictionary = g["entrance"]
+		e["style"] = ge["style"]
+		e["pyro"] = ge["pyro"]
+		e["fx"] = ""
+		e["lights"] = ""
+		e["light"] = "pyro"
+		e["way_in"] = ""
+		var members: Array = g["members"]
+		var first := members.find(id) <= members.find(buddy.character) or members.find(buddy.character) < 0
+		for p in ge["poses"]:
+			pair_poses.append([p[0] if first else p[1], p[1] if first else p[0], p[2]])
+		e["poses"] = []
+		for p in pair_poses:
+			e["poses"].append([p[0], p[2]])
+		info = {"name": g["name"], "bio": "%s & %s" % [Roster.info(id)["name"], Roster.info(buddy.character)["name"]]}
+		theme = String(ge["theme"])
+		if not ResourceLoader.exists("res://audio/music/%s.ogg" % theme):
+			theme = Roster.theme(id)
 	var style := style_of(e)
 	var pyro := _pyro_color(e["pyro"])
 	var side := -1.0 if i % 2 == 0 else 1.0   # Player 1 (and 3) from the left, 2 (and 4) from the right.
-	var info := Roster.info(id) if id != "" and Roster.has(id) else {"name": w.tag, "bio": ""}
 	var to_apron: bool = r["state"] == Wrestler.State.APRON
+	var beside := Vector3(-side * 34.0, 0.0, -26.0)  # Where the buddy walks, next to them.
 
 	# Where they walk: out of the tunnel, down the runway to the gate, then
 	# round to the ring. The one coming in on the left goes up the steps in
@@ -364,6 +430,9 @@ func _bring_out(w: Wrestler, i: int, r: Dictionary) -> void:
 		ringside = Vector3(mid_x + side * (half + 36.0), _floor_y, spot_depth)
 	_place(w, start, int(side))
 	w.wearing_belt = w.belt != "" and w.belt_sheet != null
+	if buddy:
+		_place(buddy, start + beside, int(side))
+		buddy.wearing_belt = buddy.belt != "" and buddy.belt_sheet != null
 	_light_screen(pyro, 2.5)
 
 	# Lights down (in their color), music up, name on screen.
@@ -382,7 +451,7 @@ func _bring_out(w: Wrestler, i: int, r: Dictionary) -> void:
 		_style_label.text = "MAKING THEIR WAY TO THE RING, WITH %s..." % Managers.name_of(manager.id).to_upper()
 	_follow(w, 4.2, true)
 	if _audio:
-		_audio.play_music(Roster.theme(id) if id != "" else "theme_menu", 0.0)
+		_audio.play_music(theme, 0.0)
 		_audio.crowd("pop", -4.0)
 	if style.get("gong"):
 		if _audio:
@@ -404,12 +473,16 @@ func _bring_out(w: Wrestler, i: int, r: Dictionary) -> void:
 
 	# Out of the tunnel, down the runway, through the gate and over to the ring.
 	var speed: float = style["walk"]
-	await _walk(w, start, ramp, speed, style)
-	await _walk(w, ramp, Vector3(mid_x, _floor_y, gate_depth), speed, style)  # Down the slope.
-	await _walk(w, Vector3(mid_x, _floor_y, gate_depth), gate, speed, style)
+	await _walk_pair(w, buddy, start, ramp, beside, speed, style)
+	await _walk_pair(w, buddy, ramp, Vector3(mid_x, _floor_y, gate_depth), beside, speed, style)  # Down the slope.
+	await _walk_pair(w, buddy, Vector3(mid_x, _floor_y, gate_depth), gate, beside, speed, style)
 	_follow(w, 6.0, false, 0.62)  # Up high, to see over the ring to the back of it.
+	if buddy:
+		_buddy_left = 1
+		_buddy_in(buddy, gate + beside, buddy_r, speed, style)  # Off to their own spot.
 	await _walk(w, gate, ringside, speed, style)
 	if to_apron:
+		await _wait_buddy()
 		_card_out()
 		return
 	if style.get("flip"):
@@ -448,17 +521,63 @@ func _bring_out(w: Wrestler, i: int, r: Dictionary) -> void:
 	_following = null  # Hold the shot: the posts are in it, for the pyro.
 	_strobe = false
 	_arena.spotlight.visible = true
+	await _wait_buddy()
 	_celebrate(w, style, pyro)
-	for p in e["poses"]:
+	if buddy and buddy.state == Wrestler.State.FINISHED and buddy_r.get("state") != Wrestler.State.APRON:
+		buddy.facing = int(signf(mid_x - buddy.global_position.x)) if absf(mid_x - buddy.global_position.x) > 1.0 else w.facing
+	for k in e["poses"].size():
+		var p: Array = e["poses"][k]
 		if _skip:
 			break
 		w.pose_override = p[0]
+		if buddy and k < pair_poses.size():
+			buddy.pose_override = pair_poses[k][1]
 		await _wait(float(p[1]))
+	if buddy:
+		buddy.pose_override = "idle"
 	if w.belt != "" and not _skip:
 		await _hold_up_belt(w)
 	w.pose_override = "idle"
 	await _wait(0.35)
 	_card_out()
+
+
+## Walk `w` from `from` to `to`, and `buddy` (if any) alongside, `beside` them.
+func _walk_pair(w: Wrestler, buddy: Wrestler, from: Vector3, to: Vector3, beside: Vector3, speed: float, style: Dictionary) -> void:
+	if buddy:
+		_walk(buddy, from + beside, to + beside, speed, style)
+	await _walk(w, from, to, speed, style)
+
+
+var _buddy_left := 0  ## A partner still on their way to their spot.
+
+## A partner, from the gate to where they start the match: round to their
+## corner of the apron (a Tag Team match), or up onto the apron and over the
+## ropes to their spot in the ring.
+func _buddy_in(b: Wrestler, from: Vector3, r: Dictionary, speed: float, style: Dictionary) -> void:
+	var mid_x := _ring.global_position.x
+	var half := _ring.width / 2.0
+	var spot_depth := clampf(r["depth"], -_ring.depth / 2.0 + 40.0, _ring.depth / 2.0 - 40.0)
+	if r["state"] == Wrestler.State.APRON:
+		var side := signf(r["pos"].x - mid_x) if absf(r["pos"].x - mid_x) > 1.0 else 1.0
+		await _walk(b, from, Vector3(mid_x + side * (half + 36.0), _floor_y, spot_depth), speed, style)
+	else:
+		var front := _ring.depth / 2.0
+		var outside := Vector3(r["pos"].x, _floor_y, front + 40.0)
+		await _walk(b, from, outside, speed, style)
+		var apron := Vector3(r["pos"].x, _ring.global_position.y, front + 4.0)
+		await _arc(b, outside, apron, 30.0, 0.35, ["crouch", "rise", "crouch"])
+		var spot := Vector3(r["pos"].x, _ring.global_position.y, r["depth"])
+		await _arc(b, apron, spot, 70.0, 0.5, ["rise", "apex", "crouch"])
+	b.pose_override = "idle"
+	_buddy_left = 0
+
+
+func _wait_buddy() -> void:
+	var left := 6.0
+	while _buddy_left > 0 and left > 0.0 and not _skip and is_inside_tree():
+		await get_tree().process_frame
+		left -= get_process_delta_time()
 
 
 ## A champion takes the belt off and holds it up high. Flashbulbs.

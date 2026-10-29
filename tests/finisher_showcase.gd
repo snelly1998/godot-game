@@ -25,7 +25,11 @@ func _run() -> void:
 			"ronan": "rex", "hayden": "brent", "mcmann": "shay", "shay": "mcmann", "brent": "hayden",
 			"johnny": "clint", "spike": "bjorn", "bjorn": "spike",
 			"creeper": "vance", "sarge": "wildfire", "vance": "hunter", "wildfire": "sarge", "hunter": "glitter",
-			"glitter": "creeper"}
+			"glitter": "creeper",
+			"inferno": "digger", "bastion": "hunter", "kirk": "brent", "jace": "mack", "mack": "jace",
+			"goldbrick": "colossus", "stingray": "rex", "shin": "spike",
+			"rusty": "rex", "ricky": "rex", "billion": "rusty", "flawless": "hank", "yokohama": "brent", "sheik": "hank",
+			"marty": "brent", "anvil": "hayden", "owen": "brent", "bulldog": "hunter", "kojo": "rex", "bigeli": "boulder", "xander": "vance"}
 	var only := OS.get_cmdline_user_args()  # `-- rayo hank` for just those.
 	for id in Roster.ORDER:
 		if not only.is_empty() and not only.has(id):

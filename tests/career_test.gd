@@ -308,7 +308,8 @@ func _init() -> void:
 	c = fresh("normal")
 	check(Roster.ids().all(func(id): return id == "hank" or c.brands.has(id)), "Everyone else is on a brand")
 	var on_brand: Array = Roster.ids().filter(func(id): return c.brand_of(id) == c.brand and id != "hank")
-	check(on_brand.size() >= 5 and on_brand.size() <= 14, "The roster is split about in half (%d on %s)" % [on_brand.size(), c.brand])
+	var others := Roster.ids().size() - 1
+	check(on_brand.size() >= others * 0.3 and on_brand.size() <= others * 0.7, "The roster is split about in half (%d on %s)" % [on_brand.size(), c.brand])
 	check(c.foes().all(func(id): return c.brand_of(id) == c.brand), "Your TV opponents are on your brand")
 	skip_to(c, 11)
 	c.partner = ""
