@@ -1728,9 +1728,16 @@ static func on_ladder(timeline: Dictionary, height: float) -> Dictionary:
 	var scale := height / TOP_ROPE
 	var last := -1  # The last key up on top.
 	for i in track.size():
-		if track[i][2] in ["climb", "perch"]:
-			track[i][1] = Vector2(track[i][1].x, track[i][1].y * scale)
+		# The climb, and everything done up there (pointing to the sky, a
+		# taunt...: the same height as the key before it), until the leap.
+		var up_top: bool = track[i][2] in ["climb", "perch"]
+		if last >= 0 and last == i - 1 and not up_top:
+			up_top = absf(timeline["attacker"][i][1].y - timeline["attacker"][last][1].y) < 2.0
+		if up_top:
+			track[i][1] = Vector2(track[i][1].x, timeline["attacker"][i][1].y * scale)
 			last = i
+		elif last >= 0:
+			break
 	if last < 0:
 		return out
 	var lift: float = track[last][1].y - timeline["attacker"][last][1].y
