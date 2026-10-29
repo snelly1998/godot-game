@@ -548,8 +548,10 @@ func _snapshot() -> Dictionary:
 		if n:
 			states[id] = _grab(n)
 	var cam: Camera3D = _cam
+	# A saved highlight plays on a copy of the ring with no match behind it.
+	var ropes: Array = arena.rope_state() if arena.has_method("rope_state") else []
 	return {"t": _clock, "n": states, "c": [cam.global_transform, cam.fov, cam.h_offset, cam.v_offset],
-			"r": main.arena.rope_state()}
+			"r": ropes}
 
 
 func _play(delta: float) -> void:
