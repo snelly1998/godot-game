@@ -21,18 +21,18 @@ BAYER = (np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
 STYLE = {"tones": 5, "muscle": 1.0, "dither": 0.09, "head": 1.0}  # How much detail (see configure()).
 
 
-def configure(k=2, tones=5, muscle=1.0, dither=0.09, head=1.0):
+def configure(k=2, tones=5, muscle=1.0, dither=0.09, head=1.0, retro=False):
     """k: pixels per old pixel; tones: shades per color (3 or 5); muscle: how
     strongly muscles show; dither: checker noise between shades."""
     global K, S, _ii, _jj, UX, UY
     K, S = k, 48 * k
-    STYLE.update(tones=tones, muscle=muscle, dither=dither, head=head)
+    STYLE.update(tones=tones, muscle=muscle, dither=dither, head=head, retro=retro)
     _ii, _jj = np.meshgrid(np.arange(S), np.arange(S))
     UX = (_ii + 0.5) / K - 0.5
     UY = (_jj + 0.5) / K - 0.5
 
 
-configure()
+configure(muscle=0.7, dither=0.0, head=1.1, retro=True)  # The 16-bit look Jared picked.
 
 
 def c01(col):
@@ -54,6 +54,7 @@ class Canvas:
         self.gloss = np.zeros((S, S))
         self.dim = np.ones((S, S))       # Back limbs sit in shadow.
         self.flat = np.zeros((S, S), bool)  # Painted on unlit (eye whites, teeth...).
+        self.force = np.full((S, S), -1)     # A shade drawn in by hand (muscle lines), or -1.
 
     def put(self, mask, base, normal, layer, gloss=0.0, dim=1.0):
         self.alive |= mask
@@ -63,6 +64,12 @@ class Canvas:
         self.gloss[mask] = gloss
         self.dim[mask] = dim
         self.flat[mask] = False
+        self.force[mask] = -1
+
+    def line(self, mask, band=1):
+        """A hand-drawn shading line (the 16-bit look's muscle definition)."""
+        if STYLE.get("retro"):
+            self.force[mask & self.alive] = band
 
     def recolor(self, mask, base, gloss=None):
         mask = mask & self.alive
@@ -122,7 +129,29 @@ def ramp(c, gloss):
     sh = np.clip((c ** 1.15) * 0.68 * warm + np.array([0.02, 0.0, 0.03]), 0, 1)
     lt = np.clip(c + (1 - c) * 0.16 + 0.05 * (lum < 0.2), 0, 1)
     hi = np.clip(c + (1 - c) * (0.42 if gloss else 0.32) + 0.10 * (lum < 0.2), 0, 1) * np.array([1.0, 0.99, 0.94])
+    if STYLE.get("retro"):  # Punchier: deeper, redder shadows and bright highlights.
+        sh = np.clip((c ** 1.45) * 0.62 * np.array([1.1, 0.88, 1.0]) + np.array([0.03, 0.0, 0.06]), 0, 1)
+        lt = np.clip(c + (1 - c) * 0.25 + 0.07 * (lum < 0.2), 0, 1)
+        hi = np.clip(c + (1 - c) * (0.6 if lum > 0.2 else 0.22), 0, 1)
     return [deep, sh, c, lt, hi]
+
+
+INK = np.array([0.07, 0.06, 0.15])   # The retro outline: a deep navy, like the old cartridge games.
+
+
+def _clean(band, cv):
+    """Pixel-art cleanup: a lone pixel of a shade takes its neighbors' shade."""
+    lay = np.where(cv.alive, cv.layer, -1)
+    for _ in range(2):
+        nbs = [np.roll(np.roll(band, dy, 0), dx, 1) for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0))]
+        lays = [np.roll(np.roll(lay, dy, 0), dx, 1) for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0))]
+        same = sum(((nb == band) | (l != lay)).astype(int) for nb, l in zip(nbs, lays))
+        lone = (same == 0) & cv.alive
+        # The most common neighboring shade.
+        stack = np.stack(nbs, -1)
+        vals = np.stack([(stack == k).sum(-1) for k in range(5)], -1)
+        band = np.where(lone, vals.argmax(-1), band)
+    return band
 
 
 def shade(cv):
@@ -134,7 +163,12 @@ def shade(cv):
     v = v * cv.dim + rim * cv.dim
     v = v + BAYER[_jj % 4, _ii % 4] * STYLE["dither"]
     spec = (np.clip(n @ HALF, 0, 1) ** 24) * cv.gloss
-    if STYLE["tones"] >= 5:
+    if STYLE.get("retro"):  # 16-bit style: shadow, base, light and a hot highlight.
+        band = np.array([1, 2, 3])[np.digitize(v, [0.47, 0.98])]
+        band = np.where((spec > 0.55) | (v > 1.16), 4, band)
+        band = _clean(band, cv)
+        band = np.where(cv.force >= 0, cv.force, band)
+    elif STYLE["tones"] >= 5:
         band = np.digitize(v, [0.36, 0.58, 0.86, 1.08])
         band = np.where(spec > 0.5, 4, band)
     else:  # Just shadow, base and light: flatter, more like a cartoon.
@@ -153,7 +187,10 @@ def shade(cv):
     for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
         nb = np.roll(np.roll(lay, dy, 0), dx, 1)
         dark |= cv.alive & (nb // 10 > lay // 10) & (nb >= 0)
-    img[dark, :3] *= 0.6
+    if STYLE.get("retro"):
+        img[dark, :3] = INK
+    else:
+        img[dark, :3] *= 0.6
     # Outline: dark, tinted by the color it wraps.
     out = img.copy()
     a = cv.alive
@@ -161,7 +198,7 @@ def shade(cv):
         nb = np.roll(np.roll(img, dy, 0), dx, 1)
         nba = np.roll(np.roll(a, dy, 0), dx, 1)
         edge = (~a) & nba & (out[..., 3] == 0)
-        out[edge, :3] = nb[edge, :3] * 0.25 + np.array([0.04, 0.03, 0.06])
+        out[edge, :3] = INK if STYLE.get("retro") else nb[edge, :3] * 0.25 + np.array([0.04, 0.03, 0.06])
         out[edge, 3] = 1
     # Keep the frame's edge clear: the GPU can sample a hair past a frame's
     # edge, and anything there would show as a sliver next to the neighbor.
@@ -247,7 +284,9 @@ def draw(pose, look_all):
         a = norm(el - sh)
         dm, dn, _, _ = ellipse(lerp(sh, el, 0.08), 2.7 * bulk, 2.4 * bulk, a)
         cv.put(dm, col, dn, layer, gloss=0.15, dim=dim)
-        bm, bn, _, _ = ellipse(lerp(sh, el, 0.5), 2.0 * bulk, 1.5 * bulk, a)
+        bm, bn, blu, blv = ellipse(lerp(sh, el, 0.5), 2.0 * bulk, 1.5 * bulk, a)
+        bq = blu * blu + blv * blv
+        cv.line(m & (cv.layer == layer) & (bq > 0.6) & (bq <= 1.0) & (blu < -0.5) & (blv > 0))  # Under the deltoid.
         cv.bump(bm & (cv.layer == layer), bn, 0.55)
         m2, nrm2, t2 = capsule(el, ha, arm_lo)
         cv.put(m2, skin, nrm2, layer + 1, gloss=0.15, dim=dim)
@@ -277,13 +316,18 @@ def draw(pose, look_all):
         # Pecs, abs and the lats, as bumps on the torso's surface.
         L = np.linalg.norm(p["neck"] - p["hip"])
         pc = neck_base - up * L * 0.28 + fwd * tw * 0.35
-        pm, pn, _, _ = ellipse(pc, tw * 0.75, tw * 0.55, fwd)
+        pm, pn, plu, plv = ellipse(pc, tw * 0.75, tw * 0.55, fwd)
         cv.bump(pm & torso_mask, pn, 0.9)
+        pq = plu * plu + plv * plv
+        cv.line(torso_mask & (pq > 0.62) & (pq <= 1.0) & (plv > 0.35) & (plu > -0.3))   # Under the pecs.
         for row in range(3):
             for side in (0.0, 0.5):
                 ac = neck_base - up * L * (0.5 + row * 0.15) + fwd * tw * (0.25 + side * 0.55)
-                am, an, _, _ = ellipse(ac, tw * 0.28, L * 0.07, fwd)
+                am, an, alu, alv = ellipse(ac, tw * 0.28, L * 0.07, fwd)
                 cv.bump(am & torso_mask, an, 0.8)
+                if row > 0 and side > 0:
+                    aq = alu * alu + alv * alv
+                    cv.line(torso_mask & (aq > 0.55) & (aq <= 1.0) & (alv < -0.3) & (alu > -0.5))  # Between the abs.
         lm, ln, _, _ = ellipse(neck_base - up * L * 0.4 - fwd * tw * 0.4, tw * 0.5, L * 0.35, fwd)
         cv.bump(lm & torso_mask, ln, 0.4)
     else:
@@ -391,7 +435,7 @@ def draw(pose, look_all):
                 dot(3.0, -2.2, (face * 0.55), 0.45, True)  # Mouth line.
         if eye is not None and upright:
             if look.get("beard"):
-                cv.recolor(jaw_m & (hu < -0.9) & (hf > -1.0), c01(look["beard"]), 1.0)
+                cv.recolor(jaw_m & (hu < -1.4) & (hf > 0.0), c01(look["beard"]), 1.0)
                 cv.recolor(head_m & (hu < -0.4) & (hu > -1.4) & (hf > 0.2) & (hf < 1.4), c01(look["beard"]), 1.0)
             if look.get("mustache"):
                 mc = c01(look["mustache"])
