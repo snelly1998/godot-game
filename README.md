@@ -746,6 +746,18 @@ saved straight away:
 - **Match Defaults**: what the Vs and Tournament pages start on (Items,
   Entrances, Venue, Interference, Iron Man time). Changing them on the Vs
   page only lasts until you quit.
+- **Names**: your own names for everyone. **Export Names** saves a
+  spreadsheet file (`wrestler_names.csv`) with a row for every wrestler (name,
+  short name, signature, finisher), tag team, stable and manager. Change any
+  of them in Excel, Google Sheets, Numbers or a text editor (leave the ID
+  column alone, a blank cell keeps the game's own name), then **Import Names**
+  and the game uses yours: on the select screen, the health bars, entrances,
+  finisher call-outs, the move list and Career. They're kept on your device
+  only (`user://names.json`), and **Your Names** resets them. On the web build
+  (iPhone) Export downloads the file and Import uses the browser's file picker.
+  The announcer's recorded name calls and the story mode's lines still say
+  the game's own names. A name you change in Create a Wrestler beats the
+  file's. The code is `scripts/custom_names.gd`.
 
 ## Controls
 | Action | Player 1 | Player 2 | Controller (Xbox / PlayStation) |

@@ -505,7 +505,7 @@ func _show_moves() -> void:
 			if e[2] == "signature":
 				e[0] = "Signature: " + w.signature_name.capitalize()
 			elif e[2] == "finisher":
-				e[0] = "Finisher: " + String(Finishers.TIMELINES[w.finisher]["name"]).capitalize()
+				e[0] = "Finisher: " + Finishers.name_of(w.finisher).capitalize()
 			var row := Button.new()
 			row.text = "  " + e[0]
 			row.alignment = HORIZONTAL_ALIGNMENT_LEFT
