@@ -840,7 +840,9 @@ class MovePreview extends Control:
 				pose_frame = step[0]
 				break
 		if p < 1.0:
-			var pose := Wrestler.carry_pose(throw["arc"], p, 1)
+			var pose := WrestlerView.grip_pose(_move, p, 1, -1, _w.sprite_scale, _other.sprite_scale)
+			if pose.is_empty():
+				pose = Wrestler.carry_pose(throw["arc"], p, 1)
 			_draw_sprite(_other, feet + pose[0], WrestlerView.Frame.CARRIED, -1, Color.WHITE, pose[1])
 		else:
 			_draw_thrown(throw, t - throw_end, feet)

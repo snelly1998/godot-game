@@ -797,9 +797,17 @@ throw starts. The higher their %, the longer it takes.
 A throw is two wrestlers moving together. The thrower plays a few poses in
 order (for the suplex: clinch, lift, bridge), picked by how far through the
 throw they are (`THROW_POSES` in `wrestler_view.gd`). The opponent is carried
-along a path and spun (`_carry_offset()` in `wrestler.gd`) so they stay in the
-thrower's hands. To change a throw's timing, edit its `duration` and
-`recovery` in the `THROWS` table.
+along a path and spun (`_carry_offset()` in `wrestler.gd`), and the view lines
+their body up with the thrower's hands: `THROW_GRIPS` in `wrestler_view.gd`
+says, through each throw, which point on the held body (the waist, the head)
+sits on which point of the thrower's pose (the hands overhead, the mat behind
+a bridge), in sprite pixels from the poses in `tools/gen_sprites.py`. The move
+list in the pause menu uses the same grips. `tests/grapple_frames.gd` saves
+key frames of every throw and the pin to check them. To change a throw's
+timing, edit its `duration` and `recovery` in the `THROWS` table.
+
+On a pin the cover lies on top of them (`Wrestler.cover_spot()`: chest on
+their chest, up off the mat, drawn in front), just back from their head.
 
 ### Fighting styles
 Every wrestler moves their own way. The moves hit exactly the same for
@@ -1182,6 +1190,7 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `tests/mode_test.gd` | Tests the menu, CPU vs CPU matches, CPUs getting back to the ring, controller mapping and Training mode. |
 | `tests/pad_controls_test.gd` | Tests the controller: the default pad layout, Xbox / PlayStation / Switch button names, the round dead zone and 8-way stick, Run, right-stick strikes, rebinding triggers and the Pad Layouts. |
 | `tests/throw_showcase.gd` | Every throw once, in slow motion. Record it the same way as the demo match. |
+| `tests/grapple_frames.gd` | Key frames of every throw and the pin, cropped close, as contact sheets: `xvfb-run -a godot -s tests/grapple_frames.gd -- /abs/out/dir [throw ...]`. |
 | `tests/items_test.gd` | Tests chairs (pick up, swing, throw, drop when hit), tables (slammed through) and ladders (climb, dive, height bonus). |
 | `tests/items_showcase.gd` | Records a clip of the items. |
 | `tests/moves_showcase.gd` | Every directional move and air throw, with its input on screen. |

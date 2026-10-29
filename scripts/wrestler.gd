@@ -440,6 +440,8 @@ const HOLD_DIZZY_BONUS := 1.2         ## ...plus this if they were dizzy (or slu
 const HOLD_PULLED_UP_BONUS := 0.8     ## ...or this if we pulled them up off the mat.
 const DRAG_SPEED := 0.45              ## Dragging someone: this fraction of our walk speed.
 const COVER_TIME := 0.22              ## The dive onto a pin.
+const COVER_BACK := 18.0              ## Lying this far back from their head on the cover...
+const COVER_LIFT := 13.0              ## ...and this high: on top of them, not in the mat.
 const KICK_OUT_POSE_TIME := 0.35      ## Shoulder up off the mat after kicking out.
 const THROW_RECOVERY := 0.15
 const THROW_TURN_TIME := 0.24         ## Aiming a throw the other way: a full turn around takes this long.
@@ -3046,6 +3048,12 @@ func _pin_target() -> Wrestler:
 	return null
 
 
+## Lying on top of them for the cover: our chest on theirs (just back from
+## their head, so it shows), up off the mat by the thickness of their body.
+func cover_spot(target: Wrestler) -> Vector2:
+	return target.global_position + Vector2(-facing * COVER_BACK, -COVER_LIFT)
+
+
 func _start_pin(target: Wrestler) -> void:
 	_cover_from = global_position
 	_begin_hold(target, State.PINNING, State.PINNED, pin_escape_needed(target))
@@ -3318,8 +3326,7 @@ func _state_pinning(delta: float) -> void:
 		# Diving onto the cover: across their chest, hooking the leg.
 		_cover_left -= delta
 		var k := _ease(1.0 - clampf(_cover_left / COVER_TIME, 0.0, 1.0))
-		var spot := t.global_position + Vector2(0, -10)
-		global_position = _cover_from.lerp(spot, k) + Vector2(0, -sin(k * PI) * 18.0)
+		global_position = _cover_from.lerp(cover_spot(t), k) + Vector2(0, -sin(k * PI) * 18.0)
 		pose_override = "splash" if k < 0.75 else "lie_down"
 		return
 	if t._escape >= t._escape_needed:
