@@ -68,7 +68,7 @@ func _ready() -> void:
 	_toggle(p, "Hitboxes", "Outlines on strikes and grabs while they can hit (handy for learning the moves).",
 		func(): return GameSettings.show_hitboxes,
 		func(on): GameSettings.show_hitboxes = on; GameSettings.save_options())
-	_toggle(p, "Controller Rumble", "Controllers shake on big hits, slams and finishers.",
+	_toggle(p, "Controller Rumble", "Controllers shake on big hits and slams, when your finisher is ready, when you can reverse, and in pins and holds.",
 		func(): return GameSettings.rumble_on,
 		func(on): GameSettings.rumble_on = on; GameSettings.save_options())
 	_toggle(p, "Ring Announcer", "The announcer calls the match (introductions, big moves and the winner).",
@@ -107,6 +107,22 @@ func _ready() -> void:
 	_cycle(p, "Buttons and Keys", "Rebind any key or controller button, for all four players.",
 		func(): return "Change...",
 		func(): get_tree().change_scene_to_file(controls_scene))
+	_cycle(p, "Button Prompts", "Which button names to show. Auto goes by the controller (Xbox, PlayStation or Switch).",
+		func(): return {"auto": "Auto", "xbox": "Xbox", "playstation": "PlayStation", "switch": "Switch"}[GameSettings.pad_style],
+		func():
+			var styles: Array = GameSettings.PAD_STYLES
+			GameSettings.pad_style = styles[(styles.find(GameSettings.pad_style) + 1) % styles.size()]
+			GameSettings.save_options())
+	_cycle(p, "Stick Dead Zone", "How far the stick moves before you walk. Raise it if you drift on your own.",
+		func(): return "%d%%" % roundi(GameSettings.stick_deadzone * 100.0),
+		func():
+			var steps: Array = GameSettings.DEADZONE_STEPS
+			var i := steps.find(GameSettings.stick_deadzone)
+			GameSettings.stick_deadzone = steps[(i + 1) % steps.size()]
+			GameSettings.save_options())
+	_toggle(p, "Right Stick Strikes", "Flick the right stick to strike that way (up = headbutt, down = leg sweep, side = big boot).",
+		func(): return GameSettings.right_stick_strikes,
+		func(on): GameSettings.right_stick_strikes = on; GameSettings.save_options())
 	_cycle(p, "Touch Controls", "Auto shows them on a touchscreen until you use a controller or keys. On always shows them.",
 		func(): return GameSettings.touch_mode.capitalize(),
 		func(): GameSettings.cycle_touch_mode())

@@ -30,7 +30,7 @@ func _run() -> void:
 	settings.reset_controls()
 	check(settings.key_names(0, "attack") == "F" and settings.pad_names(0, "attack") == "A", "default strike: F / pad A")
 	check(settings.pad_names(0, "grab") == "RB" and settings.pad_names(0, "finisher") == "Y", "grab on RB, finisher on Y")
-	check(settings.pad_names(0, "shield") == "LB / LT / RT", "shield on LB and the triggers (%s)" % settings.pad_names(0, "shield"))
+	check(settings.pad_names(0, "shield") == "LB", "shield on LB (%s)" % settings.pad_names(0, "shield"))
 
 	var menu = load("res://scenes/controls_menu.tscn").instantiate()
 	root.add_child(menu)

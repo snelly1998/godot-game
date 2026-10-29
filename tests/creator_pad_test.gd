@@ -77,8 +77,11 @@ func _run() -> void:
 	await button(JOY_BUTTON_RIGHT_SHOULDER)
 	check(c._tab == 1, "RB: next tab")
 	check(focused() != null and c._rows.is_ancestor_of(focused()), "the focus stays in the rows (%s)" % focused())
-	await push(JOY_AXIS_TRIGGER_RIGHT, 1.0)  # Triggers are shield: back a tab.
-	check(c._tab == 0, "a trigger pull moves one tab (%d)" % c._tab)
+	await push(JOY_AXIS_TRIGGER_RIGHT, 1.0)  # RT: on a tab, LT: back one.
+	check(c._tab == 2, "a trigger pull moves one tab (%d)" % c._tab)
+	await push(JOY_AXIS_TRIGGER_LEFT, 1.0)
+	await push(JOY_AXIS_TRIGGER_LEFT, 1.0)
+	check(c._tab == 0, "LT goes back (%d)" % c._tab)
 	await push(JOY_AXIS_TRIGGER_LEFT, 1.0)
 	check(c._tab == 4, "another wraps round to the last (%d)" % c._tab)
 	await button(JOY_BUTTON_RIGHT_SHOULDER)

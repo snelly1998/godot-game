@@ -511,7 +511,7 @@ you've made, then the 20 built-ins), then go through the tabs:
 
 The wrestler on the left is drawn live from your choices. Every row is a
 button: press it, or **left/right** on it. **Shield/Grab** flip tabs (on a
-controller: LB/RB or the triggers), **Esc** or **B** goes back (it asks first if
+controller: LB / LT back a tab, RB / RT on one), **Esc** or **B** goes back (it asks first if
 you haven't saved). With a controller, press **A** on a name box for the
 on-screen keyboard (**X** deletes, **Y** is a space, **B** is done). **Save** puts them on the character select screen. Editing a
 built-in keeps only what you changed (untouched stats stay exactly the same,
@@ -625,7 +625,8 @@ saved straight away:
 - **Audio**: Master, Music, Sound Effects, Crowd and Announcer Voice volume.
 - **Display**: Window / Full Screen (PC), Graphics (High / Medium / Low, phones
   start on Medium), V-Sync, Frame Rate Cap.
-- **Controls**: rebind buttons and keys, Touch Controls Auto / On / Off, Touch Layout.
+- **Controls**: rebind buttons and keys, Button Prompts (Auto / Xbox / PlayStation /
+  Switch), Stick Dead Zone, Right Stick Strikes, Touch Controls Auto / On / Off, Touch Layout.
 - **Match Defaults**: what the Vs and Tournament pages start on (Items,
   Entrances, Venue, Interference, Iron Man time). Changing them on the Vs
   page only lasts until you quit.
@@ -634,19 +635,35 @@ saved straight away:
 | Action | Player 1 | Player 2 | Controller (Xbox / PlayStation) |
 |---|---|---|---|
 | Move left / right (double-tap to run) | A / D | ← / → | Left stick or d-pad |
+| Run (hold it and push left or right) | Q | Numpad 4 | RT / R2 |
 | Move back / forward around the ring (also aims moves) | W / S | ↑ / ↓ | Left stick or d-pad |
 | Jump (press again in the air to double jump) | Space | Numpad 0 or M | X / Square |
 | Strike | F | Numpad 1 or , | A / Cross |
 | Heavy | G | Numpad 2 or . | B / Circle |
 | Grab | H | Numpad 3 or / | RB / R1 |
-| Shield (hold to block, tap to parry) | Shift | Numpad - | LB / L1, LT / L2 or RT / R2 |
+| Shield (hold to block, tap to parry) | Shift | Numpad - | LB / L1 |
 | Finisher (when it's ready; see below) | R | Numpad 5 or L | Y / Triangle |
-| Taunt (your own poses; see below) | T | Numpad 7 | R3 (click the right stick) |
+| Taunt (your own poses; see below) | T | Numpad 7 | LT / L2 or R3 (click the right stick) |
+| Directional strike (up = headbutt, down = leg sweep, side = big boot) | - | - | Flick the right stick |
 | Play again (or reset the bag in Training) | R / Enter | R / Enter | Pause, then Restart Match (or Reset Bag) |
 | Pause (move list, hitboxes, quit) | Esc or P | Esc or P | Start / Options or Back / Share |
 
 Switch Pro and other controllers work too, using the same button positions
-(the bottom face button is strike, like Smash).
+(the bottom face button is strike, like Smash). Button names on screen match
+the pad: Cross / Circle / Square / Triangle on a PlayStation pad, the Switch
+letters on a Switch one (Settings > Controls > Button Prompts picks them by
+the controller's name on Auto, or you can set one).
+
+The stick has a round dead zone (Settings > Controls > Stick Dead Zone, 20% to
+start): a light push walks slowly, all the way walks at full speed. It goes 8
+ways, each one a 45-degree slice, so a stick that's a bit crooked still picks
+straight up (or a clean diagonal) for moves, aimed throws and whips.
+
+The Controls screen has a **Pad Layout** button for each player that swaps
+their whole controller layout: **Standard** (above), **Wrestling** (strike X,
+grab A, heavy B, jump RB, block RT, run LT or LB) or **Smash Classic** (the
+old one: shield on LB and both triggers, run on L3). Any button or trigger
+can be rebound there too.
 
 Up and down walk you around the ring, toward and away from the camera, so
 pushing up no longer jumps. The direction you're holding when you press strike
@@ -662,7 +679,10 @@ Player 3 is on the second controller. Players 3 and 4 have no keyboard keys
 wrong way round, press **Pads** on the Vs or Tournament screen: it passes
 them along one player. The
 menu also lists which controllers it can see. Controllers rumble when your
-wrestler gets hit (harder for slams).
+wrestler gets hit (harder for slams), with a long pulse when your finisher is
+ready, a light buzz when you've been grabbed or a throw starts on you (your
+chance to reverse), a thump on each count of a pin (yours, or a lighter one
+when you're the one pinning) and a growing shake while you're in a submission.
 Change any key or button on the **Controls** screen (title menu > **Settings** > Controls). Changes are
 saved (to `user://controls.cfg`); **Reset to defaults** puts them back. The
 defaults live in **Project > Project Settings > Input Map**. Training mode
@@ -1135,6 +1155,7 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `audio/` + `tools/audio/` | The sound files, and the Python scripts that generated them. |
 | `tests/sim_test.gd` | An automated test that plays a few moves and checks the results (see below). |
 | `tests/mode_test.gd` | Tests the menu, CPU vs CPU matches, CPUs getting back to the ring, controller mapping and Training mode. |
+| `tests/pad_controls_test.gd` | Tests the controller: the default pad layout, Xbox / PlayStation / Switch button names, the round dead zone and 8-way stick, Run, right-stick strikes, rebinding triggers and the Pad Layouts. |
 | `tests/throw_showcase.gd` | Every throw once, in slow motion. Record it the same way as the demo match. |
 | `tests/items_test.gd` | Tests chairs (pick up, swing, throw, drop when hit), tables (slammed through) and ladders (climb, dive, height bonus). |
 | `tests/items_showcase.gd` | Records a clip of the items. |
