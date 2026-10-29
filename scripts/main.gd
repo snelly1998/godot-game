@@ -999,6 +999,9 @@ func _connect_finisher(w: Wrestler, i: int) -> void:
 		var gs := get_node_or_null("/root/GameSettings")
 		if gs == null or w.brain != null:
 			return ""
+		var touch := get_node_or_null("TouchControls")
+		if touch and touch.visible and slot == 0:
+			return ""  # The Finisher button lights up instead.
 		var pad := not Input.get_connected_joypads().is_empty()
 		return " [%s]" % (gs.pad_names(slot, "finisher") if pad else gs.key_names(slot, "finisher"))
 	var refresh := func(_x = null) -> void:

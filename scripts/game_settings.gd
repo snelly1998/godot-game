@@ -119,6 +119,11 @@ var show_hitboxes: bool = true  ## Hitbox outlines in the match (pause menu togg
 ## Show the button to press over your head when you can reverse a grab or a
 ## throw (pause menu toggle, saved to OPTIONS_FILE).
 var reversal_prompts: bool = false
+## On-screen touch controls (scripts/touch_controls.gd): "auto" shows them
+## on a touchscreen until a controller or keyboard is used, "on" always
+## (a mouse works as a finger then), "off" never. Saved to OPTIONS_FILE.
+var touch_mode: String = "auto"
+const TOUCH_MODES := ["auto", "on", "off"]
 ## Story mode (scripts/story.gd): which chapter, and whether to skip straight
 ## to the fight (after losing it, "try again" doesn't replay the cut-scene).
 var story_chapter: int = 1
@@ -177,6 +182,9 @@ func load_options() -> void:
 		if not _under_test():
 			game_speed = clampf(float(cfg.get_value("options", "game_speed", game_speed)), 0.5, 1.0)
 		reversal_prompts = bool(cfg.get_value("options", "reversal_prompts", false))
+		touch_mode = str(cfg.get_value("options", "touch_mode", "auto"))
+		if not touch_mode in TOUCH_MODES:
+			touch_mode = "auto"
 
 
 func save_options() -> void:
@@ -184,7 +192,14 @@ func save_options() -> void:
 	cfg.load(OPTIONS_FILE)
 	cfg.set_value("options", "game_speed", game_speed)
 	cfg.set_value("options", "reversal_prompts", reversal_prompts)
+	cfg.set_value("options", "touch_mode", touch_mode)
 	cfg.save(OPTIONS_FILE)
+
+
+## Controls screen: Touch Controls Auto -> On -> Off, saved.
+func cycle_touch_mode() -> void:
+	touch_mode = TOUCH_MODES[(TOUCH_MODES.find(touch_mode) + 1) % TOUCH_MODES.size()]
+	save_options()
 
 
 ## Pause menu: the next Game Speed step (wraps round), saved.

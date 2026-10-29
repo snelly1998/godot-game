@@ -127,7 +127,7 @@ func setup(match_node: Node) -> void:
 	_build_main_page()
 	_build_moves_page()
 	# Phones and tablets have no Esc key: a small pause button in the corner.
-	if DisplayServer.is_touchscreen_available():
+	if _touch_on():
 		var touch := Button.new()
 		touch.text = "II"
 		touch.position = Vector2(1210, 16)
@@ -138,6 +138,24 @@ func setup(match_node: Node) -> void:
 		holder.layer = 19
 		holder.add_child(touch)
 		main.add_child.call_deferred(holder)
+
+
+## On-screen touch controls are in play: a touchscreen, or the setting forced on.
+func _touch_on() -> bool:
+	var gs := main.get_node_or_null("/root/GameSettings")
+	var mode: String = gs.touch_mode if gs else "auto"
+	return mode == "on" or (mode == "auto" and DisplayServer.is_touchscreen_available())
+
+
+## Pause > Touch Layout: hide the menu and drag the touch controls about.
+func _edit_touch_layout() -> void:
+	var touch: TouchControls = main.get_node("TouchControls")
+	_dim.hide()
+	_main_page.hide()
+	touch.edit()
+	await touch.editing_done
+	_dim.show()
+	_show_main()
 
 
 func is_open() -> bool:
@@ -182,6 +200,12 @@ func _input(event: InputEvent) -> void:
 		return
 	if main.replay and main.replay.active:
 		return  # The replay has its own buttons.
+	var touch: TouchControls = main.get_node_or_null("TouchControls")
+	if touch and touch.editing:
+		if event.is_action_pressed("menu") or event.is_action_pressed("ui_cancel"):
+			get_viewport().set_input_as_handled()
+			touch.finish_editing()
+		return  # The layout editor has its own buttons.
 	# Esc / Start / Back steps out one page; so does B (nothing else to do with it while paused).
 	if event.is_action_pressed("menu") or event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
@@ -218,6 +242,8 @@ func _build_main_page() -> void:
 	_hitbox_button = _button(col, "", _toggle_hitboxes)
 	_speed_button = _button(col, "", _cycle_speed)
 	_prompts_button = _button(col, "", _toggle_prompts)
+	if _touch_on() and main.get_node_or_null("TouchControls"):
+		_button(col, "Touch Layout", _edit_touch_layout)
 	if not training:
 		_button(col, "Restart Match", func():
 			get_tree().paused = false
