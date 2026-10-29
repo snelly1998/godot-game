@@ -544,6 +544,7 @@ static func look_texture(look: Dictionary) -> Texture2D:
 		DirAccess.make_dir_recursive_absolute(SHEET_CACHE)
 		img.save_png(path)
 	var tex := ImageTexture.create_from_image(img)
+	tex.set_meta("net_look", look.duplicate(true))  # Online: the friend draws the same sheet (scripts/net_mirror.gd).
 	_sheets[hash] = tex
 	return tex
 

@@ -19,6 +19,7 @@ config/icon="res://icon.svg"
 
 GameSettings="*res://scripts/game_settings.gd"
 Audio="*res://scripts/audio.gd"
+Online="*res://scripts/online.gd"
 
 [display]
 

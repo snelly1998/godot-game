@@ -35,6 +35,11 @@ var announcer_on := false            ## The announcer is switched off for now (J
 ## crowd eases toward it. ~0.3 = cheering, ~0.85+ = clapping and stomping in time.
 var heat: float = 0.0
 var muted := false
+## Online (scripts/online.gd): the friend's frozen copy of the match makes
+## no sounds of its own; the host's come over the network instead.
+var net_mute := false
+var _relaying := false
+signal called(method: StringName, args: Array)  ## Every sound the game asks for (the host sends them on).
 
 var _streams := {}                   ## "dir/name" -> Array of AudioStream variants.
 var _last_played := {}               ## name -> time it last played.
@@ -108,12 +113,32 @@ func _process(delta: float) -> void:
 	_update_crowd(delta, duck_db)
 
 
+# ----------------------------------------------------------------- online
+
+## Tells the host's online code about the sound; true when the friend's
+## copy should keep quiet instead (it plays the host's, through relay()).
+func _held(method: StringName, args: Array) -> bool:
+	if net_mute and not _relaying:
+		return true
+	called.emit(method, args)
+	return false
+
+
+## Play a sound the host's game asked for.
+func relay(method: StringName, args: Array) -> void:
+	_relaying = true
+	callv(method, args)
+	_relaying = false
+
+
 # ---------------------------------------------------------------- effects
 
 ## Play a sound effect. `where` is a position in the 2D gameplay (pans the
 ## sound); leave it out for menu sounds. Picks a random variant (hit_heavy_1,
 ## _2, ...) and nudges the pitch so repeats don't sound identical.
 func play(sound: String, where = null, volume_db: float = 0.0, pitch: float = 1.0, pitch_jitter: float = 0.05) -> void:
+	if _held(&"play", [sound, where, volume_db, pitch, pitch_jitter]):
+		return
 	if muted:
 		return
 	var stream := _pick(SFX_DIR, sound, ".wav")
@@ -145,6 +170,8 @@ func play(sound: String, where = null, volume_db: float = 0.0, pitch: float = 1.
 ## line waits its turn, and anything beyond one waiting line is dropped, so
 ## the announcer never falls behind the action.
 func announce(line: String, priority: int = 0) -> void:
+	if _held(&"announce", [line, priority]):
+		return
 	if line == "" or not announcer_on:
 		return  # Nothing to say (a made-up wrestler's name, say).
 	var stream := _pick(VOICE_DIR, line, ".ogg")
@@ -163,6 +190,8 @@ func announce(line: String, priority: int = 0) -> void:
 ## Say several lines in a row, e.g. ["game", "winner", "name_duke"].
 ## Interrupts whatever is being said. `gap` is the pause between lines.
 func announce_sequence(lines: Array, gap: float = 0.25) -> void:
+	if _held(&"announce_sequence", [lines, gap]):
+		return
 	_voice_queue.clear()
 	if not announcer_on:
 		return
@@ -203,6 +232,8 @@ func _on_voice_finished() -> void:
 ## the track that's already on does nothing, so it's safe to call every time
 ## a screen opens.
 func play_music(track: String, fade: float = 0.6) -> void:
+	if _held(&"play_music", [track, fade]):
+		return
 	if track == _music_name and _music[_music_on].playing:
 		return
 	var stream := _loop_stream(MUSIC_DIR + track + ".ogg")
@@ -217,6 +248,8 @@ func play_music(track: String, fade: float = 0.6) -> void:
 
 
 func stop_music() -> void:
+	if _held(&"stop_music", []):
+		return
 	_music_name = ""
 	_music_on = 1 - _music_on  # The old one fades out in _process.
 	_music[_music_on].stop()
@@ -230,6 +263,8 @@ func music_playing() -> String:
 
 ## Start the arena crowd (at the start of a match).
 func crowd_start(level: float = 1.0) -> void:
+	if _held(&"crowd_start", [level]):
+		return
 	if not _crowd_on:
 		for c in _crowd_loops.values():
 			c.play(randf() * 8.0)
@@ -240,11 +275,15 @@ func crowd_start(level: float = 1.0) -> void:
 
 ## Fade the crowd out (leaving a match).
 func crowd_stop() -> void:
+	if _held(&"crowd_stop", []):
+		return
 	_crowd_target_volume = 0.0
 
 
 ## A one-shot reaction: "cheer", "pop" (huge), "ooh" or "gasp".
 func crowd(reaction: String, volume_db: float = 0.0) -> void:
+	if _held(&"crowd", [reaction, volume_db]):
+		return
 	if muted or not _crowd_on or _crowd_target_volume <= 0.0:
 		return
 	var stream := _pick(CROWD_DIR, reaction, ".ogg")

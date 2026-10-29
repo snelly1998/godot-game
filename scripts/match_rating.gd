@@ -14,6 +14,8 @@ extends Control
 ## When the match ends a card shows the final rating, which also looks at
 ## how even it was: a squash loses a little, a back-and-forth match gains.
 
+## Online: what the friend's copy needs to draw the stars (scripts/net_mirror.gd).
+const NET_FIELDS := ["_shown", "_pulse"]
 const MAX_STARS := 5.0
 const POINTS_SCALE := 120.0      ## stars = 5 * (1 - e^(-points / POINTS_SCALE)).
 const BIG_MOVE := 12.0           ## Damage for a move to count as a big one.

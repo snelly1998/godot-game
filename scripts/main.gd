@@ -219,7 +219,7 @@ func _ready() -> void:
 	add_child(replay)  # After the pause menu, so it gets Esc first while it's playing.
 	if story:
 		add_child(story)  # Plays the opening cut-scene, then starts the fight.
-	else:
+	elif not Online.is_copy():  # Online, the friend's copy just shows the host's.
 		_countdown()
 
 
