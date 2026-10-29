@@ -134,9 +134,10 @@ func _run() -> void:
 
 	# Double-tap to run off the ropes
 	await place(Vector2(700, 470), 0.0, Vector2(300, 470), 0.0)
-	await tap("p1_right", 2); await tap("p1_right", 2); await wait(3)
+	await tap("p1_right", 2); Input.action_press("p1_right"); await wait(3)  # (Keep holding it: a sprint.)
 	check(p1.state == Wrestler.State.RUNNING, "double-tap to run")
 	await wait(60)
+	Input.action_release("p1_right")
 
 	# All four corners have a turnbuckle; jump in one to climb it
 	var corners := get_nodes_in_group("turnbuckles")

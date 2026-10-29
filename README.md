@@ -1234,6 +1234,17 @@ strike goes straight through a shield; you have to dodge it), and grabs and thro
 before. CPUs parry now and then: the `"parry"` chance in `CpuBrain.SETTINGS`
 (3% of strikes on Easy, 10% Normal, 25% Hard). Tested by `tests/parry_test.gd`.
 
+**Air dodge**: knocked up into the air (being juggled), press **Heavy** (B on a
+pad) to twist out of it: `AIR_DODGE_INVINCIBLE` (0.4 s) where nothing touches
+you, and you land on your feet. Hold a direction to drift that way. Once per
+trip into the air, and not before `AIR_DODGE_AFTER` (0.12 s) into the hit.
+Tested by `tests/air_dodge_test.gd`.
+
+**Sprinting**: running on your own (hold Run, or double-tap) is a sprint, not
+an Irish whip: it builds up speed, steers toward or away from the camera, and
+stops when you let go. Only bouncing off the ropes (or getting whipped) locks
+you into a run.
+
 **Reversals**: press grab within `GRAB_REVERSAL_WINDOW` (0.2 s) of being
 grabbed and the hold is turned around. Once you're held, press the *same
 button* that picked their throw within `REVERSAL_WINDOW` (0.25 s, or 80% of a

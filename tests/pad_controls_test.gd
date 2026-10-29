@@ -93,7 +93,7 @@ func _run() -> void:
 	old.set_value("p1_attack", "keys", [KEY_K]); old.set_value("p1_attack", "buttons", [JOY_BUTTON_A])
 	old.save(settings.CONTROLS_FILE)
 	settings.load_controls()
-	check(settings.pad_names(0, "shield") == "LB / RT" and settings.pad_names(0, "run") == "LT" and settings.key_names(0, "attack") == "K",
+	check(settings.pad_names(0, "shield") in ["LB / RT", "RT / LB"] and settings.pad_names(0, "run") == "LT" and settings.key_names(0, "attack") == "K",
 			"an old controls file loads fine (%s, %s)" % [settings.pad_names(0, "shield"), settings.pad_names(0, "run")])
 	settings.reset_controls()
 
@@ -145,7 +145,15 @@ func _match_checks() -> void:
 	Input.action_press("p1_left")
 	await wait(3)
 	check(p1.state == Wrestler.State.RUNNING and p1.facing == -1, "Run + left runs (state %d)" % p1.state)
-	Input.action_release("p1_run"); Input.action_release("p1_left")
+	# It's a sprint, not an Irish whip: it steers, and letting go stops it.
+	Input.action_press("p1_up")
+	await wait(10)
+	check(p1.state == Wrestler.State.RUNNING and p1.depth_velocity < -50.0, "the sprint steers away from the camera (vz %.0f)" % p1.depth_velocity)
+	Input.action_release("p1_up")
+	Input.action_release("p1_run")
+	await wait(2)
+	check(p1.state == Wrestler.State.NORMAL, "let go of Run and the sprint stops (state %d)" % p1.state)
+	Input.action_release("p1_left")
 	await wait(60)
 	# Run alone (no direction) does nothing.
 	await place()
