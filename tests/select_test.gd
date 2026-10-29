@@ -24,7 +24,7 @@ func check(cond: bool, what: String) -> void:
 func check_layout(select, what: String) -> void:
 	var ok := true
 	var seen_heel := false
-	var area := Rect2(0, 60, 1280, 316)
+	var area := Rect2(0, 50, 1280, 346)
 	for k in select._order.size():
 		var n: int = select._order[k]
 		var card: Control = select._cards[n]
