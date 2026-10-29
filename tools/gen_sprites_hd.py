@@ -21,12 +21,12 @@ BAYER = (np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
 STYLE = {"tones": 5, "muscle": 1.0, "dither": 0.09, "head": 1.0}  # How much detail (see configure()).
 
 
-def configure(k=2, tones=5, muscle=1.0, dither=0.09, head=1.0, retro=False):
+def configure(k=2, tones=5, muscle=1.0, dither=0.09, head=1.0, retro=False, lines=True, inner="ink", shades=4):
     """k: pixels per old pixel; tones: shades per color (3 or 5); muscle: how
     strongly muscles show; dither: checker noise between shades."""
     global K, S, _ii, _jj, UX, UY
     K, S = k, 48 * k
-    STYLE.update(tones=tones, muscle=muscle, dither=dither, head=head, retro=retro)
+    STYLE.update(tones=tones, muscle=muscle, dither=dither, head=head, retro=retro, lines=lines, inner=inner, shades=shades)
     _ii, _jj = np.meshgrid(np.arange(S), np.arange(S))
     UX = (_ii + 0.5) / K - 0.5
     UY = (_jj + 0.5) / K - 0.5
@@ -68,7 +68,7 @@ class Canvas:
 
     def line(self, mask, band=1):
         """A hand-drawn shading line (the 16-bit look's muscle definition)."""
-        if STYLE.get("retro"):
+        if STYLE.get("retro") and STYLE.get("lines", True):
             self.force[mask & self.alive] = band
 
     def recolor(self, mask, base, gloss=None):
@@ -164,8 +164,13 @@ def shade(cv):
     v = v + BAYER[_jj % 4, _ii % 4] * STYLE["dither"]
     spec = (np.clip(n @ HALF, 0, 1) ** 24) * cv.gloss
     if STYLE.get("retro"):  # 16-bit style: shadow, base, light and a hot highlight.
-        band = np.array([1, 2, 3])[np.digitize(v, [0.47, 0.98])]
-        band = np.where((spec > 0.55) | (v > 1.16), 4, band)
+        if STYLE.get("shades", 4) >= 4:
+            band = np.array([1, 2, 3])[np.digitize(v, [0.47, 0.98])]
+            band = np.where((spec > 0.55) | (v > 1.16), 4, band)
+        elif STYLE.get("shades") == 3:
+            band = np.array([1, 2, 3])[np.digitize(v, [0.45, 1.06])]
+        else:  # Two: just a shadow side, like the NES.
+            band = np.array([1, 2])[np.digitize(v, [0.45])]
         band = _clean(band, cv)
         band = np.where(cv.force >= 0, cv.force, band)
     elif STYLE["tones"] >= 5:
@@ -187,8 +192,10 @@ def shade(cv):
     for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
         nb = np.roll(np.roll(lay, dy, 0), dx, 1)
         dark |= cv.alive & (nb // 10 > lay // 10) & (nb >= 0)
-    if STYLE.get("retro"):
+    if STYLE.get("retro") and STYLE.get("inner", "ink") == "ink":
         img[dark, :3] = INK
+    elif STYLE.get("retro") and STYLE.get("inner") == "none":
+        pass
     else:
         img[dark, :3] *= 0.6
     # Outline: dark, tinted by the color it wraps.
