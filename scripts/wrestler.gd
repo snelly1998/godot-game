@@ -576,6 +576,9 @@ const HOLD_DIZZY_BONUS := 1.2         ## ...plus this if they were dizzy (or slu
 const HOLD_PULLED_UP_BONUS := 0.8     ## ...or this if we pulled them up off the mat.
 const DRAG_SPEED := 0.45              ## Dragging someone: this fraction of our walk speed.
 const COVER_TIME := 0.22              ## The dive onto a pin.
+const COVER_BACK := 7.5               ## The cover kneels this far back from them (toward their legs)...
+const CRADLE_BACK := 5.0              ## ...the cradle this far.
+const CRADLE_CHANCE := 0.4            ## Coming in from their feet: this often it's a cradle, not a cover.
 const KICK_OUT_POSE_TIME := 0.35      ## Shoulder up off the mat after kicking out.
 const THROW_RECOVERY := 0.15
 const THROW_TURN_TIME := 0.24         ## Aiming a throw the other way: a full turn around takes this long.
@@ -943,6 +946,7 @@ var held_by: Wrestler = null           ## Who last pinned us or held us down (se
 var referee: Referee = null            ## The ref (main.gd adds one when pins count).
 var _cover_left: float = 0.0           ## Diving onto a cover: time left.
 var _cover_from := Vector2.ZERO
+var _cradle := false                  ## This pin's a cradle (rolled up), not a cover across the chest.
 var dragging: bool = false             ## Walking with someone held (for the view).
 var _hold_count: int = 0
 var _escape: float = 0.0               ## Presses so far, escaping a pin or a hold.
@@ -3252,9 +3256,20 @@ func _may_pin(target: Wrestler) -> bool:
 	return true
 
 
+## Where we kneel for the pin: the cover's chest across theirs, the
+## cradle on their folded legs (the poses are drawn to fit from here).
+func cover_spot(target: Wrestler) -> Vector2:
+	return target.global_position - Vector2(target.facing * (CRADLE_BACK if _cradle else COVER_BACK), 0.0)
+
+
 func _start_pin(target: Wrestler) -> void:
 	_cover_from = global_position
+	var lying := target.facing  # Their head points this way; the pin doesn't turn them round.
 	_begin_hold(target, State.PINNING, State.PINNED, pin_escape_needed(target))
+	target.facing = lying
+	# The cover kneels by their head, facing their legs and hooking one. Coming
+	# in from their feet, it's sometimes a cradle: rolled up, legs and all.
+	_cradle = facing == lying and randf() < CRADLE_CHANCE
 	# Dive across them for the cover (see _state_pinning).
 	_cover_left = COVER_TIME
 	pose_override = "splash"
@@ -3524,9 +3539,12 @@ func _state_pinning(delta: float) -> void:
 		# Diving onto the cover: across their chest, hooking the leg.
 		_cover_left -= delta
 		var k := _ease(1.0 - clampf(_cover_left / COVER_TIME, 0.0, 1.0))
-		var spot := t.global_position + Vector2(0, -10)
-		global_position = _cover_from.lerp(spot, k) + Vector2(0, -sin(k * PI) * 18.0)
-		pose_override = "splash" if k < 0.75 else "lie_down"
+		global_position = _cover_from.lerp(cover_spot(t), k) + Vector2(0, -sin(k * PI) * 18.0)
+		if k >= 0.75:
+			# Down on them: hook the leg (or roll them up).
+			facing = t.facing if _cradle else -t.facing
+			pose_override = "pin_cradle" if _cradle else "pin_cover"
+			t.pose_override = "cradled" if _cradle else "pinned"
 		return
 	if t._escape >= t._escape_needed:
 		# Kick out! Shoulder up, and they throw us off.

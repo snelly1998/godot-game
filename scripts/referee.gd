@@ -16,7 +16,7 @@ const WALK_SPEED := 220.0        ## Pixels a second, following the action.
 const HURRY_SPEED := 750.0       ## Sliding in for a count or a rope break.
 const BEHIND := 110.0            ## Following: this far behind the wrestlers (in depth)...
 const ASIDE := 130.0             ## ...and off to one side, so he's not in the way.
-const COVER_SPOT := Vector2(72.0, -30.0)   ## Counting: past their head (x, along the pinner's facing) and just behind (depth).
+const COVER_SPOT := Vector2(72.0, -30.0)   ## Counting: past their head (x, the way they face) and just behind (depth).
 const HOLD_SPOT := Vector2(30.0, -45.0)    ## Checking a submission.
 const BREAK_TIME := 0.45         ## Rope break: how long he's in there pulling them apart.
 const SLAP_TIME := 0.15          ## How long the hand's on the mat for each count.
@@ -215,7 +215,8 @@ func _spot() -> Vector3:
 	if _call and _mode != "" and _call._hold_target:
 		var t: Wrestler = _call._hold_target
 		var off := COVER_SPOT if _mode == "pin" else HOLD_SPOT
-		var x := t.global_position.x + off.x * _call.facing
+		# Past their head for a pin (it points the way they face), past the hold otherwise.
+		var x := t.global_position.x + off.x * (t.facing if _mode == "pin" else _call.facing)
 		return Vector3(x, t.global_position.y, t.depth + off.y)
 	# Hang back behind whoever's in the ring, on the far side from the camera.
 	var sum := Vector2.ZERO

@@ -30,7 +30,7 @@ enum Frame { IDLE, WALK_A, WALK_B, RUN, AIR, JAB, LARIAT, UPPERCUT, KICK,
 		SLEDGE_SWING, SALUTE,
 		SPIN_KICK_WIND, SPIN_KICK, RUNNING_KNEE, CROSSBODY, DIVE, FOREARM_LEAP, EURO_UPPERCUT, TOE_HOLD,
 		FULL_NELSON, DISCUS_WIND, HEAD_SMASH_WIND, HEAD_SMASH, FOREARM_WIND, FOREARM_SMASH, SHOULDER_TACKLE,
-		GIANT_CHOP_WIND, GIANT_CHOP }
+		GIANT_CHOP_WIND, GIANT_CHOP, PINNED, PIN_COVER, CRADLED, PIN_CRADLE }
 
 ## Sheets come two ways: the old one row of 48-pixel frames, or the realistic
 ## art (tools/gen_sprites_hd.py), a grid of 96-pixel frames SHEET_COLS across
@@ -183,6 +183,114 @@ const THROW_POSES := {
 	"spinebuster": [[Frame.CLINCH, 0.4], [Frame.SLAM_KNEEL, 99.0]],
 	"superplex": [[Frame.CLINCH, 0.35], [Frame.SUPLEX_LIFT, 0.75], [Frame.BRIDGE, 99.0]],
 }
+
+## Where the thrown wrestler's body sits through each throw, so they're really
+## in the thrower's arms. Keys are [t, spot, grip, turn]: at t (0 to 1 through
+## the throw) the grip point on the held body (their CARRIED frame) sits on
+## the spot on the thrower (the hands, mostly, in the pose THROW_POSES shows
+## then), turned by `turn` half-turns (minus = back over the thrower's head).
+## Both points are in sprite pixels: 48x48, facing right, feet on the bottom
+## row (see the poses in tools/gen_sprites.py). Between keys it eases along.
+## Throws not listed just use Wrestler.carry_pose().
+const GRIP_STANDING := [[0.0, Vector2(37, 24), Vector2(27, 26), 0.0]]  # Clinched: hands on their chest.
+const THROW_GRIPS := {
+	"german_suplex": [
+		GRIP_STANDING[0],
+		[0.2, Vector2(37, 24), Vector2(27, 30), -0.05],  # Arms round the waist, off their feet...
+		[0.45, Vector2(23, 4), Vector2(24, 31), -0.3],   # ...up over our head by the waist...
+		[0.6, Vector2(14, 20), Vector2(24, 31), -0.6],   # ...over the top as we arch back...
+		[1.0, Vector2(0, 44), Vector2(24, 8), -0.8],     # ...and their head and shoulders hit the mat behind us.
+	],
+	"superplex": [
+		GRIP_STANDING[0],
+		[0.35, Vector2(37, 24), Vector2(27, 30), -0.05],
+		[0.6, Vector2(23, 4), Vector2(24, 31), -0.3],
+		[0.75, Vector2(14, 20), Vector2(24, 31), -0.6],
+		[1.0, Vector2(0, 44), Vector2(24, 8), -0.8],
+	],
+	"air_suplex": [
+		GRIP_STANDING[0],
+		[0.2, Vector2(37, 24), Vector2(27, 30), -0.05],
+		[1.0, Vector2(23, 4), Vector2(24, 31), -0.6],    # Overhead and on the way over when we let go.
+	],
+	"back_body_drop": [
+		[0.0, Vector2(28, 22), Vector2(24, 31), -0.4],   # Folded over our back as we duck...
+		[0.3, Vector2(24, 4), Vector2(24, 31), -0.55],   # ...stood up under them, overhead...
+		[0.7, Vector2(14, 20), Vector2(24, 31), -0.7],
+		[1.0, Vector2(0, 44), Vector2(24, 8), -0.8],     # ...and flat on their back behind us.
+	],
+	"gorilla_press": [
+		GRIP_STANDING[0],
+		[0.2, Vector2(37, 24), Vector2(27, 30), 0.0],
+		[0.45, Vector2(28, 8), Vector2(24, 27), 0.3],    # Pressed up, tipping flat...
+		[0.65, Vector2(24.5, 0), Vector2(24, 26), 0.5],  # ...flat on our palms at full stretch...
+		[0.75, Vector2(40, 18), Vector2(24, 26), 0.5],   # ...pushed out in front...
+		[1.0, Vector2(50, 42), Vector2(24, 26), 0.5],    # ...and dropped face first.
+	],
+	"ddt": [
+		GRIP_STANDING[0],
+		[0.4, Vector2(36, 28), Vector2(24, 9), -0.45],   # Head tucked under our arm, bent over...
+		[1.0, Vector2(31, 43), Vector2(24, 8), -0.75],   # ...and spiked into the mat as we fall back.
+	],
+	"spinebuster": [
+		GRIP_STANDING[0],
+		[0.3, Vector2(37, 22), Vector2(27, 34), -0.1],   # Scooped up round the waist...
+		[0.4, Vector2(38, 26), Vector2(25, 32), -0.2],
+		[1.0, Vector2(40, 41), Vector2(24, 31), -0.5],   # ...and driven flat on their back under our hands.
+	],
+	"hip_toss": [
+		GRIP_STANDING[0],
+		[0.35, Vector2(33, 28), Vector2(26, 30), -0.1],  # Loaded onto our hip...
+		[0.7, Vector2(38, 11), Vector2(24, 31), 0.25],   # ...swung up and over...
+		[1.0, Vector2(44, 8), Vector2(24, 31), 0.5],
+	],
+	"air_toss": [
+		GRIP_STANDING[0],
+		[0.35, Vector2(33, 28), Vector2(26, 30), -0.1],
+		[0.7, Vector2(38, 11), Vector2(24, 31), 0.25],
+		[1.0, Vector2(44, 8), Vector2(24, 31), 0.5],
+	],
+	"falling_powerbomb": [
+		[0.0, Vector2(37, 24), Vector2(27, 28), 0.0],
+		[0.6, Vector2(25, 2), Vector2(24, 31), 0.7],     # Up on our hands, hanging head down in front...
+		[1.0, Vector2(25, 2), Vector2(24, 31), 0.75],    # ...till we land and drive them down.
+	],
+	"sky_toss": [
+		[0.0, Vector2(37, 24), Vector2(27, 30), 0.0],
+		[0.3, Vector2(30, 18), Vector2(24, 36), 0.0],
+		[1.0, Vector2(25, 2), Vector2(24, 38), 0.0],     # Held up high by the thighs, then shoved skyward.
+	],
+}
+const SPRITE_PX := 2.5                 ## Gameplay pixels per sprite pixel (pixel_size 0.025 m, 100 px a meter).
+const COVER_NEARER := 0.04             ## A pinner sits this much nearer the camera (m), so they're on top.
+const BODY_TURN := Vector2(0, -50)     ## The point a body turns round: the Pivot, 0.5 m up.
+
+
+## Where a thrown wrestler's feet go, from their thrower's feet, and how far
+## they're turned, `t` through `throw` (see THROW_GRIPS). Written as if thrown
+## straight ahead along `facing`, like Wrestler.carry_pose(). Empty for a throw
+## with no grips. Static so the pause menu's move list can line throws up too.
+static func grip_pose(throw: String, t: float, facing: int, held_facing: int,
+		thrower_scale: float = 1.0, held_scale: float = 1.0) -> Array:
+	var keys: Array = THROW_GRIPS.get(throw, [])
+	if keys.is_empty():
+		return []
+	var a: Array = keys[-1]
+	var b: Array = keys[-1]
+	var k := 0.0
+	for i in keys.size() - 1:
+		if t < keys[i + 1][0]:
+			a = keys[i]
+			b = keys[i + 1]
+			k = Wrestler._ease(clampf((t - a[0]) / maxf(b[0] - a[0], 0.001), 0.0, 1.0))
+			break
+	var spot: Vector2 = (a[1] as Vector2).lerp(b[1], k)
+	var grip: Vector2 = (a[2] as Vector2).lerp(b[2], k)
+	var turn := lerpf(a[3], b[3], k) * PI * facing
+	var hand := Vector2((spot.x - 24.0) * facing, spot.y - 48.0) * SPRITE_PX * thrower_scale
+	var held := Vector2((grip.x - 24.0) * held_facing, grip.y - 48.0) * SPRITE_PX * held_scale
+	return [hand - BODY_TURN - (held - BODY_TURN).rotated(turn), turn]
+
 
 ## Which frame each move uses.
 const MOVE_FRAMES := {
@@ -483,10 +591,17 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	position = Arena.to_3d(wrestler.global_position, wrestler.depth)
+	var turn := wrestler.carry_rotation
+	var gripped := _gripped_pose()
+	if not gripped.is_empty():
+		position = Arena.to_3d(gripped[0], gripped[1])  # In their arms, wherever the hands are.
+		turn = gripped[2]
+	elif wrestler.state == Wrestler.State.PINNING:
+		position.z += COVER_NEARER  # Drawn over the one we're pinning, not under them.
 
 	# 2D's y axis points down and 3D's points up, so rotations flip sign.
 	_update_motion(delta)
-	pivot.rotation.z = -wrestler.carry_rotation + _body_lean(delta)
+	pivot.rotation.z = -turn + _body_lean(delta)
 	if _flip_left > 0.0:
 		pivot.rotation.z -= wrestler.facing * TAU * (1.0 - _flip_left / FLIP_TIME)
 	sprite.flip_h = wrestler.facing < 0
@@ -528,6 +643,22 @@ func _process(delta: float) -> void:
 
 	_update_shadow()
 	_update_hitbox_debug()
+
+
+## Being thrown: [2D spot, depth, turn] that puts us in the thrower's arms
+## for the pose they're in (see THROW_GRIPS), or empty to just follow the
+## gameplay body (turning round to aim it, or a throw with no grips).
+func _gripped_pose() -> Array:
+	if not wrestler.is_being_thrown():
+		return []
+	var h := wrestler._holder
+	if h.is_turning_throw() or h._throw_released:
+		return []
+	var pose := grip_pose(h.current_throw, h.throw_progress(), h.facing, wrestler.facing, h.sprite_scale, wrestler.sprite_scale)
+	if pose.is_empty():
+		return []
+	var spot := h._aimed_spot(pose[0])
+	return [spot[0], spot[1], pose[1]]
 
 
 ## Flying off the ropes (see Wrestler._launch_springboard()): tucked for the
