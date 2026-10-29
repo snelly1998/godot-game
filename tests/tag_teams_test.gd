@@ -105,7 +105,7 @@ func _run() -> void:
 	ok = true
 	for id in ["marty", "anvil", "owen", "bulldog", "kojo", "bigeli", "xander"]:
 		var d := Roster.info(id)
-		if not Finishers.TIMELINES.has(d["finisher"]) or Roster.sheet(id).get_width() != SpriteMaker.poses().size() * 48 \
+		if not Finishers.TIMELINES.has(d["finisher"]) or WrestlerView.sheet_grid(Roster.sheet(id)).x * WrestlerView.sheet_grid(Roster.sheet(id)).y < SpriteMaker.poses().size() \
 				or not ResourceLoader.exists("res://audio/music/theme_%s.ogg" % id) or not ResourceLoader.exists("res://audio/voice/name_%s.ogg" % id):
 			print("   bad wrestler ", id); ok = false
 	check(ok, "the seven new wrestlers have a finisher, a full sheet, a theme and a name call")

@@ -352,6 +352,7 @@ func _fill_info(i: int) -> void:
 			+ (" (their own)" if _manager[i] == Managers.AUTO and not random and Managers.default_for(_ids[_cursor[i]]) != "" else "")
 	if random and _manager[i] == Managers.AUTO:
 		ui["manager"].text = "Manager: their own"
+	ui["manager"].tooltip_text = ui["manager"].text
 	for stat in ui["bars"]:
 		ui["bars"][stat].visible = not random
 	if random:
@@ -694,11 +695,13 @@ func _add_info_panel(i: int, k: int, pos: Vector2, is_bag: bool) -> Dictionary:
 	ui["outfit"].add_theme_constant_override("outline_size", 5)
 	box.add_child(ui["outfit"])
 	# Who walks out with them (Taunt, or click it, for the next one).
-	ui["manager"] = _left_label(box, Vector2(0, 200) if _compact else Vector2(0 if right else 310, 0), 13 if _compact else 16)
-	ui["manager"].size = Vector2(285 if _compact else 250, 20)
-	ui["manager"].horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if _compact or right else HORIZONTAL_ALIGNMENT_RIGHT
-	if right:
-		ui["manager"].position.x = 120.0  # (After "P2 HEEL" on the mirrored panel.)
+	# (Under the outfit on the big panels: the top line is full with FACE,
+	# their archetype and their teams.)
+	ui["manager"] = _left_label(box, Vector2(0, 200) if _compact else ui["outfit"].position + Vector2(-10, 18), 13 if _compact else 14)
+	ui["manager"].size = Vector2(285, 20) if _compact else ui["outfit"].size + Vector2(20, 0)
+	ui["manager"].horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if _compact else HORIZONTAL_ALIGNMENT_CENTER
+	ui["manager"].clip_text = true
+	ui["manager"].text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	ui["manager"].add_theme_color_override("font_color", Color(0.85, 0.8, 1.0))
 	ui["manager"].mouse_filter = Control.MOUSE_FILTER_STOP
 	ui["manager"].gui_input.connect(func(event: InputEvent):
