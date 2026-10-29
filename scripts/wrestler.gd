@@ -1245,13 +1245,9 @@ func _spray() -> void:
 	for w in foes():
 		var dx := (w.global_position.x - global_position.x) * facing
 		if dx > -10.0 and dx < Item.SPRAY_RANGE and absf(w.depth - depth) < HIT_DEPTH * 1.5 \
-				and absf(w.global_position.y - global_position.y) < 90.0 and w.can_be_dazed():
-			w.state = State.DIZZY
-			w._stun_left = Item.SPRAY_DAZE
-			w.velocity.x = facing * 60.0
-			w.lose_item()
-			w.got_hit.emit(0.0)
-			weapon_hit.emit(w)
+				and absf(w.global_position.y - global_position.y) < 90.0:
+			if w.blind(Item.SPRAY_DAZE, facing * 60.0):
+				weapon_hit.emit(w)
 	item.sprays_left -= 1
 	if item.sprays_left <= 0:
 		var empty := item
@@ -3476,6 +3472,49 @@ func _check_comeback(_from: Wrestler) -> void:
 
 func is_fired_up() -> bool:
 	return _fired_up_left > 0.0
+
+
+## Someone at ringside (a manager, scripts/manager.gd) gets the crowd behind
+## us: fired up now, however hurt we are. False if we already are.
+func fire_up() -> bool:
+	if is_fired_up() or not is_in_play():
+		return false
+	_fired_up_left = COMEBACK_TIME
+	set_meter(meter + COMEBACK_METER)
+	comeback.emit()
+	return true
+
+
+## Hit by someone who isn't in the match (a manager's cheap shot from the
+## apron or the floor): the damage, and a stagger away from `from_x`, or
+## knocked flat with `down`. False if it can't land right now.
+func cheap_shot(damage: float, from_x: float, down := false) -> bool:
+	if not (can_be_dazed() or state == State.DIZZY):
+		return false
+	var dir := 1.0 if global_position.x >= from_x else -1.0
+	percent += damage * DAMAGE_SCALE
+	percent_changed.emit(percent)
+	got_hit.emit(damage)
+	struck.emit(global_position + Vector2(-dir * 12.0, -60.0), damage, int(dir), false)
+	lose_item()
+	if down:
+		_knock_down(true, Vector2(dir * 60.0, -120.0))
+	else:
+		_stun(0.55, Vector2(dir * 160.0, 0.0))
+	return true
+
+
+## Something in the eyes (an extinguisher's spray, a manager's salt): dazed,
+## a free shot for whoever's there.
+func blind(seconds: float, push := 0.0) -> bool:
+	if not can_be_dazed():
+		return false
+	state = State.DIZZY
+	_stun_left = seconds
+	velocity.x = push
+	lose_item()
+	got_hit.emit(0.0)
+	return true
 
 
 ## Shrug off `attacker`'s strike? Rare: fired up (once per comeback), or a

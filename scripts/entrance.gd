@@ -377,6 +377,9 @@ func _bring_out(w: Wrestler, i: int, r: Dictionary) -> void:
 	_arena.spotlight_on(Arena.to_3d(Vector2(start.x, start.y), start.z), 1.0)
 	create_tween().tween_property(_arena, "house_lights", _house * (1.0 - 0.7 * float(style["dim"])), 0.5)
 	_show_card(info, e, pyro, w.belt)
+	var manager: Manager = main.manager_of(w) if main.has_method("manager_of") else null
+	if manager and w.belt == "":
+		_style_label.text = "MAKING THEIR WAY TO THE RING, WITH %s..." % Managers.name_of(manager.id).to_upper()
 	_follow(w, 4.2, true)
 	if _audio:
 		_audio.play_music(Roster.theme(id) if id != "" else "theme_menu", 0.0)

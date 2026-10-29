@@ -18,6 +18,10 @@ const TEXTURES := {
 	Item.Kind.STAPLE_GUN: preload("res://art/item_staple_gun.png"),
 	Item.Kind.BARBED_BAT: preload("res://art/item_barbed_bat.png"),
 	Item.Kind.BARBED_BOARD: preload("res://art/item_barbed_board.png"),
+	Item.Kind.URN: preload("res://art/item_urn.png"),
+	Item.Kind.MEGAPHONE: preload("res://art/item_megaphone.png"),
+	Item.Kind.CANE: preload("res://art/item_cane.png"),
+	Item.Kind.SLEDGEHAMMER: preload("res://art/item_sledgehammer.png"),
 }
 
 var item: Item
