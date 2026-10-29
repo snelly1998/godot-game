@@ -423,11 +423,13 @@ Top they're **Off** or **Human**: a human Player 3 or 4 comes out as entrant
   into them is safe. Barbed wire bats and boards are lying about.
 
 ## Character select
-After Training or **FIGHT!** comes the character select screen. Each human
+After Training or **FIGHT!** comes the character select screen. The faces
+are on top and the heels underneath, each card with the wrestler's short name
+(their full name is in your panel). Each human
 player moves their cursor with **left/right** (**up/down** jumps between the
-two rows) and picks with **jump** or
+faces and the heels) and picks with **jump** or
 **strike**; **grab** un-picks (or goes back to the menu). You can also click or
-tap a wrestler. The last card, **Random** (the question mark), gives you
+tap a wrestler. The last card, **Random** (the question mark, after the heels), gives you
 someone at random when the match starts. Once the first human player has
 picked, they pick for each CPU in turn: the CPU's cursor starts on Random, so
 press jump to leave it random, or move it to choose the CPU's wrestler

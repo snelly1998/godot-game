@@ -19,6 +19,32 @@ func check(cond: bool, what: String) -> void:
 	print(("PASS " if cond else "FAIL ") + what)
 	if not cond: fails += 1
 
+## Every card on screen above the info panels, none on top of each other,
+## each name fits, and the faces come before the heels.
+func check_layout(select, what: String) -> void:
+	var ok := true
+	var seen_heel := false
+	var area := Rect2(0, 60, 1280, 316)
+	for k in select._order.size():
+		var n: int = select._order[k]
+		var card: Control = select._cards[n]
+		var r := Rect2(card.position, card.size)
+		if not area.encloses(r):
+			ok = false
+		for j in k:
+			if r.intersects(Rect2(select._cards[select._order[j]].position, card.size)):
+				ok = false
+		for c in card.get_children():
+			if c is Label and c.text != "?" and (c.get_minimum_size().y > c.size.y + 1.0 or c.position.x + c.size.x > card.size.x):
+				ok = false
+		if n != select._random:
+			var heel: bool = Roster.alignment(select._ids[n]) == "heel"
+			if seen_heel and not heel:
+				ok = false
+			seen_heel = seen_heel or heel
+	check(ok and select._order.size() == select._ids.size() + 1 and select._order[-1] == select._random,
+			"%s: every card fits, faces then heels then Random" % what)
+
 func _initialize() -> void:
 	settings = root.get_node_or_null("GameSettings")
 	if settings == null:
@@ -41,9 +67,17 @@ func _run() -> void:
 	await tap("p2_left")
 	check(select._cursor[1] == select._random, "P2's cursor wraps around to the Random card")
 	await tap("p2_left")
-	check(select._cursor[1] == Roster.ORDER.size() - 1, "and then the last wrestler")
+	check(select._cursor[1] == select._order[-2] and Roster.alignment(select._ids[select._cursor[1]]) == "heel", "and then the last heel")
 	await tap("p2_right")
 	check(not select._starting, "P2 hasn't picked yet, so no match")
+	check_layout(select, "the roster")
+	# Faces on top, heels underneath.
+	await tap("p2_right")  # From Random round to Hank.
+	await tap("p2_down")
+	check(Roster.alignment(select._ids[select._cursor[1]]) == "heel" and select._cursor[1] == select._rows[1][0], "down goes from Hank to the first heel (%s)" % select._ids[select._cursor[1]])
+	await tap("p2_up")
+	check(select._cursor[1] == 0, "and up comes back to Hank")
+	await tap("p2_left")
 	await tap("p1_grab")
 	check(not select._ready_flags[0], "grab un-picks")
 	await tap("p1_attack")
@@ -115,5 +149,30 @@ func _run() -> void:
 	select._cursor[0] = select._random
 	select._pick(0); select._pick(1)
 	check(select._starting and settings.characters[0] in Roster.ids(), "P1 on Random gets a real wrestler (%s)" % settings.characters[0])
+	select.queue_free()
+	await wait(2)
+
+	# A big roster: lots of made-up wrestlers with long names and no short
+	# name still fit, in more rows.
+	Roster.use_save_file("user://test_select_wrestlers.json")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Roster.save_path))
+	Roster.reload_saves()
+	for k in 14:
+		var entry: Dictionary = Roster.info("hank").duplicate(true)
+		entry["name"] = "The Extremely Long Named Wrestler %d" % k
+		entry["tag"] = ""
+		entry["align"] = "heel" if k % 2 else "face"
+		Roster.save_created("", entry)
+	settings.slots.assign(["Human", "Human", "Human", "Human"])
+	select = load("res://scenes/character_select.tscn").instantiate()
+	select.match_scene = ""
+	root.add_child(select)
+	await wait(2)
+	check(select._rows.size() >= 2 and select._card.x >= 40.0, "the cards shrink but stay big enough to see (%d rows, %d wide)" % [select._rows.size(), select._card.x])
+	check_layout(select, "a big roster")
+	select.queue_free()
+	await wait(2)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Roster.save_path))
+	Roster.use_save_file(Roster.SAVE_FILE)
 	print("DONE, %d failures" % fails)
 	quit(fails)
