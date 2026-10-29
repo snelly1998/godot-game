@@ -886,8 +886,11 @@ Turn them off with **Items** on the Vs screen.
   through it. Slam someone onto a standing table (suplex, press, DDT,
   powerbomb, leg sweep, or any hit that knocks them flat) and they go
   **through the table**: extra damage, extra time on the mat, a beat of slow
-  motion and a big pop. Dive off the top onto it and **miss**, and you go
-  through it yourself. It snaps in two and the splinters stay on the floor.
+  motion and a big pop. Knock someone **flying** into it (a big strike, or
+  off a ladder or the top rope onto it) and they go through it too. Grab
+  someone who's down next to a table and press **Up + Grab** to lay them on
+  it, then leg drop them through it. Dive off the top onto it and **miss**,
+  and you go through it yourself. It snaps in two and the splinters stay on the floor.
 - **Ladder:** drops in **folded up** too. **Grab** to carry it (strike swings
   it, heavy throws it), **grab** again to open it up into an A-frame. Set it
   up by the **ropes** and it leans on them, or in a **corner**: **Irish whip**
