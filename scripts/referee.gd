@@ -21,6 +21,8 @@ const HOLD_SPOT := Vector2(30.0, -45.0)    ## Checking a submission.
 const BREAK_TIME := 0.45         ## Rope break: how long he's in there pulling them apart.
 const SLAP_TIME := 0.15          ## How long the hand's on the mat for each count.
 const SIGNAL_TIME := 1.4         ## Calling for the bell after a 3-count or a tap.
+const CORNER_COUNT_TIME := 0.75  ## Tag team: each count of five when a partner holds someone in the corner.
+const CORNER_SPOT := Vector2(70.0, 45.0)   ## Counting that: into the ring from the post (x), in front (depth).
 
 var main: Node
 var position := Vector2.ZERO     ## Feet, in the 2D gameplay space.
@@ -29,12 +31,14 @@ var facing := 1
 var puppet: StoryPuppet
 
 var _call: Wrestler = null       ## Who we're officiating right now (the one on top).
-var _mode := ""                  ## "", "pin", "sub", "rope" or "ladder".
+var _mode := ""                  ## "", "pin", "sub", "rope", "corner" or "ladder".
 var _break_left := 0.0
 var _signal_left := 0.0
 var _signal_pose := ""
 var _present_left := 0.0         ## Holding the title up in the middle of the ring, before the bell.
 var _run: LadderRun = null       ## Fetching a ladder.
+var _count_time := 0.0           ## Corner count: time since he got there.
+var _counted := 0
 
 
 func _init(match_node: Node = null) -> void:
@@ -78,6 +82,18 @@ func call_rope_break(holder: Wrestler) -> void:
 	_call = holder
 	_mode = "rope"
 	_break_left = BREAK_TIME
+
+
+## Tag team: `holder` on the apron is holding someone in their corner.
+## Go over and count them out of there: on five, they have to let go.
+## Does nothing while he's busy (the holder lets go on their own, later).
+func call_corner_count(holder: Wrestler) -> void:
+	if _mode != "" or _run:
+		return
+	_call = holder
+	_mode = "corner"
+	_count_time = 0.0
+	_counted = 0
 
 
 ## Is the ref on the way to (or breaking up) a rope break on `holder`?
@@ -174,6 +190,9 @@ func _check_call() -> void:
 		"sub":
 			if _call.state != Wrestler.State.SUBMITTING:
 				_mode = ""
+		"corner":
+			if not _call.is_gripping_in_corner():
+				_mode = ""
 	if _mode == "":
 		_call = null
 	# Someone else just went into a submission: go and check on it.
@@ -190,6 +209,9 @@ func _spot() -> Vector3:
 	var ring: StageBlock = main.ring
 	if _present_left > 0.0:
 		return Vector3(ring.global_position.x, ring.global_position.y, ring.rope_back() + 70.0)
+	if _call and _mode == "corner":
+		var post: Vector2 = _call.corner_grip_spot()
+		return Vector3(post.x - _call.corner * CORNER_SPOT.x, ring.global_position.y, post.y + CORNER_SPOT.y)
 	if _call and _mode != "" and _call._hold_target:
 		var t: Wrestler = _call._hold_target
 		var off := COVER_SPOT if _mode == "pin" else HOLD_SPOT
@@ -241,6 +263,8 @@ func _pose(delta: float, moving: bool) -> void:
 	elif _call and _mode == "sub":
 		puppet.pose("kneel_both")  # "Ask him, ref!"
 		facing = -_call.facing
+	elif _call and _mode == "corner":
+		_corner_count(delta)
 	elif _call and _mode == "rope":
 		_break_left -= delta
 		puppet.pose("point" if _break_left > BREAK_TIME * 0.5 else "grab")
@@ -262,6 +286,27 @@ func _pose(delta: float, moving: bool) -> void:
 				n += 1
 		if n > 0 and absf(foe_x / n - position.x) > 4.0:
 			facing = 1 if foe_x / n > position.x else -1
+
+
+## Five fingers up, one at a time, then pull them apart.
+func _corner_count(delta: float) -> void:
+	var holder := _call
+	if not is_instance_valid(holder) or not holder.is_gripping_in_corner():
+		_call = null
+		_mode = ""
+		return
+	puppet.pose("point")
+	facing = holder.corner
+	_count_time += delta
+	var count := int(_count_time / CORNER_COUNT_TIME)
+	if count > _counted and count <= 5:
+		_counted = count
+		if main.has_method("_show_message"):
+			main._show_message("%d!" % count, CORNER_COUNT_TIME * 0.8)
+	if _count_time >= CORNER_COUNT_TIME * 5.5:
+		_call = null
+		_mode = ""
+		holder._release_corner_grip()
 
 
 func _place() -> void:

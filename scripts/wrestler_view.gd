@@ -326,6 +326,14 @@ func _build_reversal_prompt() -> void:
 func _update_reversal_prompt() -> void:
 	var gs := get_node_or_null("/root/GameSettings")
 	var button := wrestler.reversal_button() if gs and gs.reversal_prompts and wrestler.brain == null else ""
+	if button == "" and wrestler.calling_for_tag():
+		# Tag team: on the apron, arm out. "Tag me in!"
+		_reversal_label.visible = true
+		_reversal_label.text = "TAG ME IN!"
+		_reversal_label.modulate = Color(1.0, 0.85, 0.3)
+		_reversal_label.position = Vector3(0, tag.position.y + 0.45, 0)
+		return
+	_reversal_label.modulate = Color(0.45, 1.0, 1.0)
 	_reversal_label.visible = button != ""
 	if button == "":
 		return
@@ -411,7 +419,7 @@ func _process(delta: float) -> void:
 	var color := Color.WHITE
 	if wrestler.is_flashing():
 		color = Color(4, 4, 4)  # Over 1 = brighter than the texture: a hit flash.
-	elif wrestler.state == Wrestler.State.DIZZY:
+	elif wrestler.state == Wrestler.State.DIZZY and wrestler.corner_held_by == null:
 		color = Color(1.3, 1.3, 0.6)
 	elif wrestler.is_fired_up():
 		color = Color(1.35, 1.15, 0.85)  # Fired up: a warm glow.
@@ -429,7 +437,7 @@ func _process(delta: float) -> void:
 	shield.scale = Vector3.ONE * (0.5 + 0.5 * wrestler.shield_ratio())
 	if wrestler.is_parrying():
 		shield.scale *= 1.25  # The parry window: a quick flare of the shield.
-	stars.visible = wrestler.state == Wrestler.State.DIZZY
+	stars.visible = wrestler.state == Wrestler.State.DIZZY and wrestler.corner_held_by == null  # (Held in a corner: not dizzy, just stuck.)
 	stars.rotation.y += delta * 6.0
 	_update_escape_bar()
 	_update_reversal_prompt()

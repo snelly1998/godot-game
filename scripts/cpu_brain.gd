@@ -38,6 +38,7 @@ var match_type: String = "standard"  ## Set by main.gd: "tag", "rumble" and "cas
 var calm: float = 1.0      ## Over 1: waits longer between attacks and backs off more (early story chapters).
 var _cfg: Dictionary
 var _wants_tag: bool = false  ## Tag team: heading to our corner to tag out.
+const TAG_CORNER_WHIP := 0.3  ## Tag team: chance a throw is a whip into our own corner (partner on the apron holds them).
 var _held := {}            ## action -> frames left to hold it.
 var _was_held := {}        ## What was held last frame, for "just pressed".
 var _queue: Array = []     ## Planned presses: [frames_from_now, action, hold_frames].
@@ -234,6 +235,8 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	# 2. Down on the ringside floor while they're in the ring: climb back in.
 	var me_in := _on_ring(me)
 	var foe_in := _on_ring(foe)
+	if me.brawling and foe_in:
+		return  # Tag team: came down to brawl. The ring's for the legal men.
 	if not me_in and (foe_in or _wants_tag) and me.is_on_floor():
 		var out_x := absf(me.global_position.x - ring.global_position.x) - ring.width / 2.0
 		var out_z := absf(me.depth) - ring.depth / 2.0
@@ -806,6 +809,10 @@ func _pick_throw(me: Wrestler, foe: Wrestler) -> String:
 	if _cfg["smart"] and foe.toll() >= 110.0:
 		_aim(_nearest_ropes(me))
 		return "shield"  # Hip toss: the throw that can win a ring-out.
+	if match_type == "tag" and me.partner and me.partner.state == Wrestler.State.APRON and me.partner.brain \
+			and me.ring and me.ring.inside_ropes(me.global_position.x, me.depth) and randf() < TAG_CORNER_WHIP:
+		_aim(Vector2(me.corner, -1))  # Whip them into our corner: our partner holds them there.
+		return "grab"
 	var pick: String = ["attack", "heavy", "grab", "finisher", "shield"].pick_random()
 	if me.favorites.get("german_suplex", 1.0) >= 1.4 and randf() < 0.6:
 		pick = "attack"  # A German suplex fan: one more trip to Suplex City.
@@ -895,7 +902,9 @@ func _tag_plan(me: Wrestler) -> bool:
 		return false
 	if not _wants_tag:
 		var tired := me.toll() > 60.0 and me.toll() > p.toll() + 35.0
-		if not tired or randf() > 0.03:
+		# Our partner's calling for the tag: go and make it (a player's call, nearly always).
+		var called := p.calling_for_tag() and randf() < (0.08 if p.brain == null else 0.03)
+		if not called and (not tired or randf() > 0.03):
 			return false
 		_wants_tag = true
 	if not me.is_on_floor() or not _on_ring(me):
