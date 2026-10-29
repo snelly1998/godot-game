@@ -3361,6 +3361,7 @@ func _team_helper(target: Wrestler) -> Wrestler:
 ## Lock our partner into the show with us (we move them, like the victim).
 func _bring_in_helper(p: Wrestler) -> void:
 	_helper_from_apron = p.state == State.APRON
+	p._release_corner_grip()  # (Holding someone in our corner from the apron: let go.)
 	p.velocity = Vector2.ZERO
 	p.depth_velocity = 0.0
 	p.lose_item()
