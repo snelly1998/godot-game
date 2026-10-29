@@ -138,6 +138,30 @@ func _run() -> void:
 	audio.play_music("theme_hank")
 	check(audio.music_playing() == "theme_hank", "asking for the same track again keeps it going")
 
+	# --- Menu music: a shuffle of entrance themes ---
+	var themes: Array = audio.menu_themes()
+	check(themes.size() >= 40 and "theme_hank" in themes and not "theme_menu" in themes, "menu shuffle has every entrance theme (%d)" % themes.size())
+	audio.menu_music = "themes"
+	audio.play_menu_music()
+	var first: String = audio.music_playing()
+	check(first in themes and audio._menu_shuffle, "menus play an entrance theme (%s)" % first)
+	audio.play_menu_music()
+	check(audio.music_playing() == first, "another menu keeps the same theme going")
+	audio._menu_left = 0.0
+	await wait(2)
+	check(audio.music_playing() != first and audio.music_playing() in themes, "the shuffle moves on to another theme")
+	await seconds(1.0)
+	check(audio._music[audio._music_on].volume_db < -2.0, "menu themes sit a bit quieter (%.1f dB)" % audio._music[audio._music_on].volume_db)
+	audio.play_music("theme_duke")
+	check(not audio._menu_shuffle, "a wrestler's own theme (character select) stops the shuffle")
+	audio.menu_music = "menu"
+	audio.play_menu_music()
+	check(audio.music_playing() == "theme_menu", "Menu Music: Menu Song plays the old menu song")
+	audio.menu_music = "off"
+	audio.play_menu_music()
+	check(audio.music_playing() == "", "Menu Music: Off is silent")
+	audio.menu_music = "themes"
+
 	# --- A match wires it all up ---
 	var gs = root.get_node("GameSettings")
 	gs.mode = gs.Mode.VS

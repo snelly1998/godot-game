@@ -48,7 +48,7 @@ func _ready() -> void:
 	else:
 		_show_new()
 	if _audio:
-		_audio.play_music("theme_menu")
+		_audio.play_menu_music()
 
 
 func _unhandled_input(event: InputEvent) -> void:

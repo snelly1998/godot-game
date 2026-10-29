@@ -11,6 +11,7 @@ extends Control
 @export_file("*.tscn") var controls_scene: String = "res://scenes/controls_menu.tscn"
 @export_file("*.tscn") var touch_layout_scene: String = "res://scenes/touch_layout.tscn"
 
+const MENU_MUSIC_NAMES := {"themes": "Wrestler Themes", "menu": "Menu Song", "off": "Off"}
 const TABS := ["Gameplay", "Audio", "Display", "Controls", "Match Defaults", "Names"]
 ## Volume sliders: bus -> name shown.
 const VOLUMES := {"Master": "Master Volume", "Music": "Music", "SFX": "Sound Effects",
@@ -79,6 +80,14 @@ func _ready() -> void:
 	p = _pages[1]
 	for bus in VOLUMES:
 		_slider(p, VOLUMES[bus], "Left and right to change it. 0 is silent.", bus)
+	_cycle(p, "Menu Music", "What plays on the menus: a shuffle of the wrestlers' entrance themes, the menu song, or nothing.",
+		func(): return MENU_MUSIC_NAMES.get(_audio().menu_music if _audio() else "themes", "Wrestler Themes"),
+		func():
+			if not _audio():
+				return
+			var modes: Array = _audio().MENU_MUSIC_MODES
+			_audio().set_menu_music(modes[(modes.find(_audio().menu_music) + 1) % modes.size()])
+			_audio().play_menu_music())
 
 	# Display
 	p = _pages[2]
@@ -204,7 +213,7 @@ func _ready() -> void:
 	_show_tab(0)
 	var audio := _audio()
 	if audio:
-		audio.play_music("theme_menu")
+		audio.play_menu_music()
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -155,7 +155,7 @@ func _ready() -> void:
 	_show_hint()
 	Input.joy_connection_changed.connect(func(_id, _connected): _show_hint())
 	if _audio:
-		_audio.play_music("theme_menu")
+		_audio.play_menu_music()
 
 
 ## LB / LT (and Player 1's shield) go a tab left, RB / RT (and grab) a tab

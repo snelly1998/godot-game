@@ -142,7 +142,7 @@ func _ready() -> void:
 	_show_main()
 	var audio := get_node_or_null("/root/Audio")
 	if audio:
-		audio.play_music("theme_menu")
+		audio.play_menu_music()
 
 
 func _unhandled_input(event: InputEvent) -> void:
