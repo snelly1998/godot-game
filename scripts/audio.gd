@@ -8,7 +8,7 @@ extends Node
 ##
 ##   Audio.play("hit_heavy", position)   a sound effect (random variant, panned by x)
 ##   Audio.announce("ko")                the announcer (one line at a time)
-##   Audio.play_music("theme_hank")      music, crossfaded and looping
+##   Audio.play_music("theme_hank")      music, crossfaded and looping (or an imported song's path)
 ##   Audio.crowd_start() / crowd_stop()  the crowd loops for a match
 ##   Audio.heat = 0.0 .. 1.0             how excited the crowd is (louder, then chanting)
 ##   Audio.crowd("cheer")                a crowd one-shot: cheer, pop, ooh, gasp
@@ -199,13 +199,14 @@ func _on_voice_finished() -> void:
 
 # ----------------------------------------------------------------- music
 
-## Crossfade to a music track (audio/music/<name>.ogg). It loops. Playing
+## Crossfade to a music track (audio/music/<name>.ogg, or an imported song's
+## user://music/ path, see MyMusic). It loops. Playing
 ## the track that's already on does nothing, so it's safe to call every time
 ## a screen opens.
 func play_music(track: String, fade: float = 0.6) -> void:
 	if track == _music_name and _music[_music_on].playing:
 		return
-	var stream := _loop_stream(MUSIC_DIR + track + ".ogg")
+	var stream := MyMusic.stream(track) if MyMusic.is_song(track) else _loop_stream(MUSIC_DIR + track + ".ogg")
 	if stream == null:
 		return
 	_music_name = track
