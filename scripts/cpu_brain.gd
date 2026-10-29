@@ -28,6 +28,7 @@ const LINE_UP := 22.0       ## Get within this much of their depth before swingi
 const TABLE_SEEK := 320.0  ## Grab someone this close to a table and we take them to it.
 const WEAPON_SEEK := 420.0 ## Go and fetch a weapon lying this close.
 const TAUNT_CHANCE := 0.012 ## Each frame a CPU could taunt over a downed foe.
+const THROW_AIM_CHANCE := 0.35 ## Aim a throw (8 ways) instead of throwing it the way we face.
 const PARRY_LEAD := 0.04    ## Tap shield this long before their strike comes out.
 const FULL_JUMP_FRAMES := 10 ## Hold jump this long for a full jump (past Wrestler.SHORT_HOP_WINDOW).
 const SHORT_HOP_CHANCE := 0.1 ## Now and then, short hop and swing in the air instead of a ground move.
@@ -748,14 +749,42 @@ func _on_ring(w: Wrestler) -> bool:
 ## whip, finisher gorilla press, shield hip toss.
 func _pick_throw(me: Wrestler, foe: Wrestler) -> String:
 	if match_type == "rumble" and foe.toll() >= 25.0 and randf() > float(_cfg["mistakes"]):
-		# Toss them toward the nearest ropes: the hip toss throws forward,
-		# the German suplex behind us.
-		return "shield" if _rope_ahead(me) else "attack"
+		_aim(_nearest_ropes(me))  # Hip toss them at the nearest ropes, and over.
+		return "shield"
 	if _cfg["smart"] and foe.toll() >= 110.0:
+		_aim(_nearest_ropes(me))
 		return "shield"  # Hip toss: the throw that can win a ring-out.
+	var pick: String = ["attack", "heavy", "grab", "finisher", "shield"].pick_random()
 	if me.favorites.get("german_suplex", 1.0) >= 1.4 and randf() < 0.6:
-		return "attack"  # A German suplex fan: one more trip to Suplex City.
-	return ["attack", "heavy", "grab", "finisher", "shield"].pick_random()
+		pick = "attack"  # A German suplex fan: one more trip to Suplex City.
+	if pick != "grab" and randf() < THROW_AIM_CHANCE:
+		# Aim it somewhere (any of 8 ways): turn round with them first if we have to.
+		_aim(Vector2(randi_range(-1, 1), randi_range(-1, 1)))
+	return pick
+
+
+## Hold the stick this way (x: left/right, y: up/down the ring) as we pick
+## a throw, so it lands that way. See Wrestler._aim_throw().
+func _aim(way: Vector2) -> void:
+	if way.x != 0.0:
+		_hold("right" if way.x > 0.0 else "left", 3)
+	if way.y != 0.0:
+		_hold("down" if way.y > 0.0 else "up", 3)
+
+
+## Which ropes are nearest: left/right (x) or back/front (y).
+func _nearest_ropes(me: Wrestler) -> Vector2:
+	var r := me.ring
+	if r == null:
+		return Vector2.ZERO
+	var x := me.global_position.x
+	var options := {Vector2.LEFT: x - r.rope_left(), Vector2.RIGHT: r.rope_right() - x,
+			Vector2.UP: me.depth - r.rope_back(), Vector2.DOWN: r.rope_front() - me.depth}
+	var best := Vector2.LEFT
+	for k in options:
+		if options[k] < options[best]:
+			best = k
+	return best
 
 
 ## Air throws: strike air suplex, heavy powerbomb, grab air toss, finisher sky toss.

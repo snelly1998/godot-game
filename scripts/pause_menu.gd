@@ -65,6 +65,7 @@ const MOVE_LIST := [
 		["Drag", "Grab, then walk", "", "", "Drag them around. The more hurt (or dizzy) they are, the longer you can hang on."],
 		["German Suplex", "Grab, then {attack}", "throw", "german_suplex", "Over your head: they land on their back behind you."],
 		["DDT", "Grab, then {heavy}", "throw", "ddt", "Spike them head first. They stay down longest."],
+		["Aim a Throw", "Grab, then hold a direction + a throw", "throw", "german_suplex", "8 ways: it lands where you point. You turn round with them first if you have to."],
 		["Irish Whip", "Grab, then {grab}", "throw", "irish_whip", "Fling them into the ropes, then meet them coming back."],
 		["Whip Any Way", "Grab, then a direction + {grab}", "throw", "irish_whip", "8 ways: straight, back, or up and down the ring into the far ropes."],
 		["Whip Into the Corner", "Grab, then a diagonal + {grab}", "throw", "irish_whip", "They crash into that corner's turnbuckle and slump there."],

@@ -433,6 +433,14 @@ const DRAG_SPEED := 0.45              ## Dragging someone: this fraction of our 
 const COVER_TIME := 0.22              ## The dive onto a pin.
 const KICK_OUT_POSE_TIME := 0.35      ## Shoulder up off the mat after kicking out.
 const THROW_RECOVERY := 0.15
+const THROW_TURN_TIME := 0.24         ## Aiming a throw the other way: a full turn around takes this long.
+const THROW_TURN_MIN := 0.1           ## ...and a small pivot (a quarter turn) at least this long.
+## Throws that land behind us (they go over our head). Aim one and we turn
+## our back that way first, so it still lands where the stick points.
+const BEHIND_ARCS := ["over", "superplex"]
+## Throws the stick doesn't aim: the whip has its own 8 ways, the superplex
+## comes off the corner, and the catches off the ropes use the stick to pick.
+const UNAIMED_THROWS := ["irish_whip", "superplex", "back_body_drop", "spinebuster"]
 const INPUT_BUFFER := 0.1             ## A button pressed this early (say, while landing) still counts.
 const BUFFERED := ["jump", "attack", "heavy", "grab", "finisher"]
 ## The jab combo, like Smash: strike, strike, strike = jab, hook, then the
@@ -720,6 +728,12 @@ var break_ups: bool = false            ## Triple Threat / Fatal 4-Way / Tornado 
 var _in_corner: bool = false           ## Slumped in the turnbuckle after a whip there.
 var _corner_hold: bool = false         ## Grabbed them out of the corner: strike does a superplex.
 var _whip_corner: float = 0.0          ## Whipping toward a corner: -1 back, +1 front, 0 straight.
+var throw_aim := Vector2.ZERO          ## Where (x, depth) the stick aimed this throw. Zero: not aimed.
+var _throw_front := Vector2(1, 0)      ## The way we face for this throw, along the mat (x, depth).
+var _turn_left: float = 0.0            ## Turning round with them before an aimed throw.
+var _turn_time: float = 0.0
+var _turn_from: float = 0.0            ## Angle (on the mat) we turn from...
+var _turn_by: float = 0.0              ## ...and how far.
 var _corner_depth: float = 0.0         ## Being whipped: the depth of the corner we're headed for.
 var _corner_bound: bool = false
 var _fired_up_left: float = 0.0        ## Comeback: faster and harder-hitting while this runs.
@@ -3299,14 +3313,88 @@ func _start_throw(throw_name: String) -> void:
 		_held._rev_spent = false  # A new throw: a new guess.
 	_whip_corner = signf(_depth_dir()) if throw_name == "irish_whip" else 0.0
 	_whip_x = int(signf(_input_dir())) if throw_name == "irish_whip" else 0
+	_aim_throw(throw_name)
 	if throw_name == "superplex":
 		velocity.y = jump_velocity * 0.7  # Up onto the turnbuckle with them...
 	if _throw.has("until_landing"):
 		velocity.y = maxf(velocity.y, 150.0)  # Drive them down.
 
 
+## 8 ways: the stick held as a throw starts picks where it lands. We turn
+## (or pivot) with them first if we have to: round to face that way for
+## the throws that land in front, our back to it for the suplexes.
+func _aim_throw(throw_name: String) -> void:
+	throw_aim = Vector2.ZERO
+	_turn_left = 0.0
+	_throw_front = Vector2(facing, 0)
+	if throw_name in UNAIMED_THROWS:
+		return
+	var stick := Vector2(signf(_input_dir()), signf(_depth_dir()))
+	if stick == Vector2.ZERO:
+		return
+	throw_aim = stick.normalized()
+	var front := throw_aim * (-1.0 if _throw["arc"] in BEHIND_ARCS else 1.0)
+	var from := Vector2(facing, 0).angle()
+	var by := wrapf(front.angle() - from, -PI, PI)
+	if absf(absf(by) - PI) < 0.01:
+		# Right round: swing them past the front of us (toward the camera), so you see it.
+		by = PI if sin(from + PI / 2.0) > 0.0 else -PI
+	_throw_front = front
+	if front.x != 0.0 and (not is_on_floor() or _throw.has("until_landing")):
+		facing = int(signf(front.x))  # In the air there's no time: just twist.
+	elif absf(by) > 0.2 and _held:
+		_turn_from = from
+		_turn_by = by
+		_turn_time = maxf(THROW_TURN_TIME * absf(by) / PI, THROW_TURN_MIN)
+		_turn_left = _turn_time
+	elif front.x != 0.0:
+		facing = int(signf(front.x))
+
+
+## Where the held opponent goes for a carry offset (which is written as if
+## we threw straight ahead along `facing`): turned to the way this throw faces.
+func _aimed_spot(offset: Vector2) -> Array:
+	if throw_aim == Vector2.ZERO:
+		return [global_position + offset, depth]
+	var ahead := offset.x * facing
+	return _inside_ropes(Vector2(global_position.x + ahead * _throw_front.x, global_position.y + offset.y),
+			depth + ahead * _throw_front.y)
+
+
+## In the ring, an aimed throw keeps them inside the ropes (not on the apron).
+func _inside_ropes(at: Vector2, z: float) -> Array:
+	if ring and ring.inside_ropes(global_position.x, depth):
+		at.x = clampf(at.x, ring.rope_left() + 22.0, ring.rope_right() - 22.0)
+		z = clampf(z, ring.rope_back() + 22.0, ring.rope_front() - 22.0)
+	return [at, z]
+
+
+## Turning round with them before an aimed throw: they swing round us.
+func _turn_with_held(delta: float) -> void:
+	_turn_left -= delta
+	var a := _turn_from + _turn_by * _ease(clampf(1.0 - _turn_left / _turn_time, 0.0, 1.0))
+	var side := Vector2.from_angle(a)
+	if absf(side.x) > 0.15:
+		facing = int(signf(side.x))
+	if _turn_left <= 0.0:
+		facing = int(signf(_throw_front.x)) if _throw_front.x != 0.0 else facing
+	if _held:
+		var spot := _inside_ropes(global_position + Vector2(side.x * HOLD_DISTANCE, 0.0), depth + side.y * HOLD_DISTANCE)
+		_held.global_position = spot[0]
+		_held.depth = spot[1]
+		_held.facing = -facing
+
+
+## Is this throw turning round before it happens?
+func is_turning_throw() -> bool:
+	return state == State.THROWING and _turn_left > 0.0
+
+
 func _state_throwing(delta: float) -> void:
 	velocity.x = 0.0
+	if _turn_left > 0.0:
+		_turn_with_held(delta)
+		return
 	_throw_time += delta
 	var duration: float = _throw["duration"]
 
@@ -3314,8 +3402,9 @@ func _state_throwing(delta: float) -> void:
 		var until_landing: bool = _throw.get("until_landing", false)
 		if _held:
 			var t := clampf(_throw_time / duration, 0.0, 1.0)
-			_held.global_position = global_position + _carry_offset(t)
-			_held.depth = depth
+			var spot := _aimed_spot(_carry_offset(t))
+			_held.global_position = spot[0]
+			_held.depth = spot[1]
 		var done := _throw_time >= duration
 		if until_landing:
 			# Air slams land when we do (or after a while, if we never land).
@@ -3326,7 +3415,9 @@ func _state_throwing(delta: float) -> void:
 			if until_landing:
 				_throw_time = duration  # So the recovery and poses line up.
 				if _held:
-					_held.global_position = global_position + Vector2(HOLD_DISTANCE * facing, 0)
+					var spot := _aimed_spot(Vector2(HOLD_DISTANCE * facing, 0))
+					_held.global_position = spot[0]
+					_held.depth = spot[1]
 			if _held:
 				var target := _held
 				_held = null
@@ -3342,10 +3433,22 @@ func _state_throwing(delta: float) -> void:
 					target.get_slammed(thrown, self)
 					_hitlag_left = HITLAG * 2.0
 				else:
-					target.receive_hit(thrown, self, true)
+					if target.receive_hit(thrown, self, true) and throw_aim != Vector2.ZERO:
+						_aim_launch(target, float(thrown.get("angle", 0.0)))
 					_hitlag_left = HITLAG * 2.0
 	elif _throw_time >= duration + float(_throw.get("recovery", THROW_RECOVERY)):
 		state = State.NORMAL
+
+
+## An aimed toss: send them flying the way the stick pointed (just as hard).
+func _aim_launch(target: Wrestler, angle_deg: float) -> void:
+	var ahead := signf(cos(deg_to_rad(angle_deg)))
+	if absf(cos(deg_to_rad(angle_deg))) < 0.2:
+		return  # Straight up (the sky toss): nowhere to aim.
+	var speed := Vector2(target.velocity.x, target.depth_velocity).length()
+	var way := _throw_front * ahead
+	target.velocity.x = way.x * speed
+	target.depth_velocity = way.y * speed
 
 
 ## Where the held opponent is during a throw. t goes from 0 to 1.
