@@ -4,7 +4,8 @@ Sound credits
 Recorded in a real wrestling ring (freesound.org), cut straight from the
 recordings by tools/audio/ring_recordings.py:
 
-  slam, slam_small and land (the bumps):
+  slam, slam_small, land, mat and tune_up (the bumps, and stomping the
+  mat before a finisher):
     "thud impact wrestling ring heavy wrestler fall on mat +breath exhale"
     by kyles, CC0 (public domain)
     https://freesound.org/people/kyles/sounds/454221/

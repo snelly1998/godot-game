@@ -26,6 +26,12 @@ const SETTINGS_FILE := "user://audio.cfg"
 ## and the announcer cuts through everything.
 const BUSES := {"Music": -5.0, "SFX": -1.0, "Crowd": -7.0, "Voice": 0.0}
 const MAX_VARIANTS := 6
+const SFX_EXTS := [".wav", ".ogg", ".mp3"]  ## Effects can be any of these (drop-in downloads).
+## A body hitting the mat. Save your own recordings in audio/sfx/ as mat_1.wav,
+## mat_2.wav... (.ogg or .mp3 work too) and every bump and tune-up uses them.
+## Without any, bumps play slam/slam_small, and the tune-up stomps play
+## tune_up_1, _2... or, without those either, slam_small.
+const MAT_SOUNDS := ["slam", "slam_small", "tune_up"]
 const SFX_VOICES := 20               ## How many effects can play at once.
 const SAME_SOUND_GAP := 0.045        ## Seconds before the same effect can play again.
 const DUCK_DB := -7.0                ## Music and crowd dip this much under the announcer.
@@ -116,7 +122,7 @@ func _process(delta: float) -> void:
 func play(sound: String, where = null, volume_db: float = 0.0, pitch: float = 1.0, pitch_jitter: float = 0.05) -> void:
 	if muted:
 		return
-	var stream := _pick(SFX_DIR, sound, ".wav")
+	var stream := _effect(sound)
 	if stream == null:
 		return
 	var now := Time.get_ticks_msec() / 1000.0
@@ -371,23 +377,44 @@ func _make_buses() -> void:
 
 # --------------------------------------------------------------- loading
 
+## A sound effect, with the mat recordings standing in where there are any
+## (see MAT_SOUNDS).
+func _effect(sound: String) -> AudioStream:
+	if sound == "tune_up" and not _variants(SFX_DIR, "tune_up", SFX_EXTS).is_empty():
+		return _pick(SFX_DIR, "tune_up", ".wav")
+	if sound in MAT_SOUNDS and not _variants(SFX_DIR, "mat", SFX_EXTS).is_empty():
+		return _pick(SFX_DIR, "mat", ".wav")
+	if sound == "tune_up":
+		sound = "slam_small"
+	return _pick(SFX_DIR, sound, ".wav")
+
+
 ## A random variant of a sound: "hit_heavy" finds hit_heavy_1, _2, _3...
 ## (or just hit_heavy.wav). Loaded once, then kept.
 func _pick(dir: String, sound: String, ext: String) -> AudioStream:
+	var list := _variants(dir, sound, SFX_EXTS if dir == SFX_DIR else [ext])
+	if list.is_empty():
+		if not _streams.has("warned " + dir + sound):
+			_streams["warned " + dir + sound] = []
+			push_warning("Audio: no sound called '%s' in %s" % [sound, dir])
+		return null
+	return list.pick_random()
+
+
+## Every variant of a sound there is, in any of `exts`.
+func _variants(dir: String, sound: String, exts: Array) -> Array:
 	var key := dir + sound
 	if not _streams.has(key):
 		var found: Array[AudioStream] = []
-		if ResourceLoader.exists(dir + sound + ext):
-			found.append(load(dir + sound + ext))
-		for i in range(1, MAX_VARIANTS + 1):
-			var path := "%s%s_%d%s" % [dir, sound, i, ext]
-			if ResourceLoader.exists(path):
-				found.append(load(path))
-		if found.is_empty():
-			push_warning("Audio: no sound called '%s' in %s" % [sound, dir])
+		for ext in exts:
+			if ResourceLoader.exists(dir + sound + ext):
+				found.append(load(dir + sound + ext))
+			for i in range(1, MAX_VARIANTS + 1):
+				var path := "%s%s_%d%s" % [dir, sound, i, ext]
+				if ResourceLoader.exists(path):
+					found.append(load(path))
 		_streams[key] = found
-	var list: Array = _streams[key]
-	return null if list.is_empty() else list.pick_random()
+	return _streams[key]
 
 
 func _loop_stream(path: String) -> AudioStream:

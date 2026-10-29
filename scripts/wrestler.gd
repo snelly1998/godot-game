@@ -67,6 +67,7 @@ signal finisher_ready_changed(ready: bool)
 signal finisher_started(move_name: String)
 signal finisher_impact(move_name: String)   ## The moment it lands.
 signal finisher_beat(power: float)           ## A smaller hit along the way (finishers.gd "beats").
+signal mat_tapped(power: float)              ## A stomp or slap on the canvas, tuning up for a finisher ("mat" beats).
 signal finisher_call(text: String)           ## Something to shout on screen ("UNO!").
 ## A top-rope finisher out on the floor: get a ladder over to `spot` (x, feet
 ## y, depth) to dive off. main.gd answers with ladder_coming().
@@ -3255,6 +3256,11 @@ func _finisher_beat(target: Wrestler, power: float, kind: String) -> void:
 				_finisher_ladder.shake = 0.3  # Up on the ladder, not the ropes: it wobbles.
 			elif ring:
 				ring.shake_ropes()
+		"mat", "mat_partner":
+			# Tuning up: a stomp or a slap on the canvas. Just the sound, no jolt.
+			var who := _cinematic_helper if kind == "mat_partner" and _cinematic_helper else self
+			who.mat_tapped.emit(power)
+			return
 	finisher_beat.emit(power if kind != "ropes" else power * 0.3)
 
 

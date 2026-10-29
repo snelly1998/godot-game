@@ -1442,6 +1442,7 @@ godot --headless -s tests/sim_test.gd
 godot --headless -s tests/mode_test.gd
 godot --headless -s tests/items_test.gd
 godot --headless -s tests/audio_test.gd
+godot --headless -s tests/tune_up_test.gd
 godot --headless -s tests/depth_test.gd
 godot --headless -s tests/finisher_test.gd
 godot --headless --fixed-fps 60 -s tests/match_types_test.gd

@@ -17,7 +17,8 @@ extends RefCounted
 ## strike connects, see Wrestler.FINISHER_STRIKE; after that it can't be escaped.)
 ## "beats" are things along the way, [time, power, kind]: a strike on the
 ## "victim" (the default) or the "attacker" (a flash and a camera jolt, no
-## damage), a "slam" into the canvas, or the "ropes" rattling.
+## damage), a "slam" into the canvas, the "ropes" rattling, or a "mat" tune-up:
+## the attacker stomping or slapping the canvas ("mat_partner" for the partner).
 ## "calls" are shouted on screen, [time, text]. "tremble" shakes someone,
 ## [from, to, "attacker"/"victim"]. "slow" are slow-motion windows,
 ## [from, to, speed], for hang time at the top of a jump.
@@ -873,7 +874,7 @@ const TIMELINES := {
 	# crouches and pounds the mat, roars, and spears them in half.
 	"rulers_spear": {
 		"name": "THE CHIEF'S SPEAR", "duration": 6.0, "impact": 4.25, "damage": 26.0,
-		"beats": [[0.42, 11.0], [0.75, 6.0, "slam"], [1.7, 2.0, "attacker"], [2.0, 2.0, "attacker"]],
+		"beats": [[0.42, 11.0], [0.75, 6.0, "slam"], [1.7, 6.0, "mat"], [2.0, 6.0, "mat"]],
 		"calls": [[0.45, "LEAPING PUNCH!"], [1.7, "HE'S SETTING UP..."], [2.6, "HEAR HIM ROAR!"],
 				[5.2, "BOW TO THE CHIEF!"]],
 		"tremble": [[2.55, 3.0, "attacker"]],
@@ -926,7 +927,8 @@ const TIMELINES := {
 	"sweet_chin_serenade": {
 		"name": "THE GOLDEN BOOT", "duration": 7.4, "impact": 6.3, "damage": 25.0,
 		"rope": -140.0, "corner": true, "outside": "ladder",
-		"beats": [[0.2, 7.0], [0.45, 5.0, "slam"], [1.2, 2.0, "ropes"], [2.65, 10.0]],
+		"beats": [[0.2, 7.0], [0.45, 5.0, "slam"], [1.2, 2.0, "ropes"], [2.65, 10.0],
+				[3.9, 4.0, "mat"], [4.3, 4.0, "mat"], [4.6, 5.0, "mat"], [4.84, 5.0, "mat"], [5.04, 6.0, "mat"], [5.2, 6.0, "mat"]],
 		"calls": [[1.5, "TO THE TOP!"], [3.7, "HE'S STOMPING THE MAT!"], [6.35, "THE GOLDEN BOOT!"]],
 		"slow": [[6.2, 6.45, 0.25]],
 		"shots": [[1.6, 2.65, "high"], [3.7, 5.3, "tight"], [5.3, 6.3, "reverse"]],
@@ -1466,7 +1468,7 @@ const TIMELINES := {
 	# it, and when they get up: the Snap, out of nowhere.
 	"viper_rko": {
 		"name": "THE SNAP", "duration": 5.4, "impact": 3.05, "damage": 25.0,
-		"beats": [[0.3, 7.0], [1.3, 2.0, "slam"], [1.8, 2.0, "slam"], [2.15, 2.0, "slam"]],
+		"beats": [[0.3, 7.0], [1.3, 5.0, "mat"], [1.8, 5.0, "mat"], [2.15, 6.0, "mat"]],
 		"calls": [[1.2, "HE'S WAITING..."], [2.9, "THE SNAP! OUT OF THE BLUE!"]],
 		"tremble": [[1.0, 2.6, "attacker"]],
 		"slow": [[2.7, 2.98, 0.2]],
@@ -2488,7 +2490,8 @@ const TIMELINES := {
 	# superkicks at once.
 	"stereo_superkicks": {
 		"name": "STEREO SUPERKICKS", "duration": 3.9, "impact": 2.0, "damage": 28.0,
-		"beats": [[0.05, 3.0, "slam"]],
+		"beats": [[0.05, 3.0, "slam"], [1.05, 4.0, "mat"], [1.1, 4.0, "mat_partner"], [1.32, 5.0, "mat"],
+				[1.36, 5.0, "mat_partner"], [1.54, 6.0, "mat"], [1.57, 6.0, "mat_partner"]],
 		"calls": [[0.9, "THEY'RE STOMPING THE MAT!"], [2.05, "STEREO SUPERKICKS!"], [2.9, "THE HEARTTHROBS!"]],
 		"slow": [[1.88, 2.05, 0.25]],
 		"impact_slow": [0.25, 0.8],
@@ -3035,7 +3038,7 @@ static func team_show(id: String, swap: bool) -> Dictionary:
 	for track in ["attacker", "victim", "partner"]:
 		for key in show[track]:
 			key[1] = (key[1] as Vector2) - Vector2(dx, 0)
-	var who := {"attacker": "partner", "partner": "attacker"}
+	var who := {"attacker": "partner", "partner": "attacker", "mat": "mat_partner", "mat_partner": "mat"}
 	for beat in show.get("beats", []):
 		if beat.size() > 2 and who.has(beat[2]):
 			beat[2] = who[beat[2]]
