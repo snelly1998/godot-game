@@ -18,9 +18,21 @@ HALF = LIGHT + np.array([0.0, 0.0, 1.0]); HALF /= np.linalg.norm(HALF)
 BAYER = (np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16.0 - 0.47)
 
 # Unit-space (old 48-pixel coordinates) position of every pixel center.
-_ii, _jj = np.meshgrid(np.arange(S), np.arange(S))
-UX = (_ii + 0.5) / K - 0.5
-UY = (_jj + 0.5) / K - 0.5
+STYLE = {"tones": 5, "muscle": 1.0, "dither": 0.09, "head": 1.0}  # How much detail (see configure()).
+
+
+def configure(k=2, tones=5, muscle=1.0, dither=0.09, head=1.0):
+    """k: pixels per old pixel; tones: shades per color (3 or 5); muscle: how
+    strongly muscles show; dither: checker noise between shades."""
+    global K, S, _ii, _jj, UX, UY
+    K, S = k, 48 * k
+    STYLE.update(tones=tones, muscle=muscle, dither=dither, head=head)
+    _ii, _jj = np.meshgrid(np.arange(S), np.arange(S))
+    UX = (_ii + 0.5) / K - 0.5
+    UY = (_jj + 0.5) / K - 0.5
+
+
+configure()
 
 
 def c01(col):
@@ -62,6 +74,7 @@ class Canvas:
     def bump(self, mask, normal, k):
         """Push the existing normals toward a bump's normals (muscle shapes)."""
         mask = mask & self.alive
+        k = k * STYLE["muscle"]
         nn = self.n[mask] + k * (normal[mask] - np.array([0, 0, 1.0]))
         nn /= np.linalg.norm(nn, axis=1, keepdims=True) + 1e-9
         self.n[mask] = nn
@@ -119,10 +132,14 @@ def shade(cv):
     v = 0.18 + 0.95 * lam
     rim = np.clip(-n[..., 1] - 0.55, 0, 1) * 0.5          # Lights overhead catch the tops.
     v = v * cv.dim + rim * cv.dim
-    v = v + BAYER[_jj % 4, _ii % 4] * 0.09
+    v = v + BAYER[_jj % 4, _ii % 4] * STYLE["dither"]
     spec = (np.clip(n @ HALF, 0, 1) ** 24) * cv.gloss
-    band = np.digitize(v, [0.36, 0.58, 0.86, 1.08])
-    band = np.where(spec > 0.5, 4, band)
+    if STYLE["tones"] >= 5:
+        band = np.digitize(v, [0.36, 0.58, 0.86, 1.08])
+        band = np.where(spec > 0.5, 4, band)
+    else:  # Just shadow, base and light: flatter, more like a cartoon.
+        band = np.array([1, 2, 3])[np.digitize(v, [0.5, 1.02])]
+        band = np.where(spec > 0.7, 3, band)
     cache = {}
     for y, x in zip(*np.nonzero(cv.alive)):
         key = (tuple(np.round(cv.base[y, x], 4)), cv.gloss[y, x] > 0)
@@ -294,28 +311,29 @@ def draw(pose, look_all):
         cv.recolor(gm & torso_mask, gem, 1.0)
 
     # Neck and head.
-    hc = p["head"] - hup * 0.4
-    nm, nn, _ = capsule(p["neck"] - up * 0.5, hc - hup * 1.6, [(0, 2.6 * bulk), (1, 2.0 * bulk)])
+    hs = STYLE["head"]  # Head size: 1 = real proportions, bigger = more cartoony.
+    hc = p["head"] - hup * (0.4 - (hs - 1) * 1.6)
+    nm, nn, _ = capsule(p["neck"] - up * 0.5, hc - hup * hs * 1.6, [(0, 2.6 * bulk), (1, 2.0 * bulk)])
     cv.put(nm, skin, nn, 40, gloss=0.15)
     face = c01(mask_col) if mask_col else c01(look["paint"]) if look.get("paint") else skin
-    sk_m, sk_n, s_lu, s_lv = ellipse(hc + hup * 0.6 - hfwd * 0.2, 3.5, 3.9, hfwd, hup)
-    jaw_m, jaw_n, j_lu, j_lv = ellipse(hc - hup * 1.5 + hfwd * 0.9, 2.6, 2.2, hfwd, hup)
+    sk_m, sk_n, s_lu, s_lv = ellipse(hc + hup * hs * 0.6 - hfwd * hs * 0.2, 3.5 * hs, 3.9 * hs, hfwd, hup)
+    jaw_m, jaw_n, j_lu, j_lv = ellipse(hc - hup * hs * 1.5 + hfwd * hs * 0.9, 2.6 * hs, 2.2 * hs, hfwd, hup)
     cv.put(jaw_m, face, jaw_n, 41, gloss=0.15)
     cv.put(sk_m, face, sk_n, 42, gloss=0.15)
     head_m = sk_m | jaw_m
     # Nose and brow.
-    no_m, no_n, _, _ = ellipse(hc + hfwd * 3.5 - hup * 0.4, 0.9, 1.1, hfwd, hup)
+    no_m, no_n, _, _ = ellipse(hc + hfwd * hs * 3.5 - hup * hs * 0.4, 0.9 * hs, 1.1 * hs, hfwd, hup)
     cv.put(no_m, face, no_n, 42, gloss=0.15)
     head_m = head_m | no_m
-    br_m, br_n, _, _ = ellipse(hc + hfwd * 2.6 + hup * 0.9, 1.4, 0.7, hfwd, hup)
+    br_m, br_n, _, _ = ellipse(hc + hfwd * hs * 2.6 + hup * hs * 0.9, 1.4 * hs, 0.7 * hs, hfwd, hup)
     cv.bump(br_m, br_n, 0.8)
-    ear_m, ear_n, _, _ = ellipse(hc - hfwd * 0.5 - hup * 0.2, 0.9, 1.2, hfwd, hup)
+    ear_m, ear_n, _, _ = ellipse(hc - hfwd * hs * 0.5 - hup * hs * 0.2, 0.9 * hs, 1.2 * hs, hfwd, hup)
     cv.bump(ear_m & sk_m, ear_n, 1.0)
 
     # Head-local coordinates of every pixel.
     dx, dy = UX - hc[0], UY - hc[1]
-    hf = dx * hfwd[0] + dy * hfwd[1]
-    hu = dx * hup[0] + dy * hup[1]
+    hf = (dx * hfwd[0] + dy * hfwd[1]) / hs
+    hu = (dx * hup[0] + dy * hup[1]) / hs
     upright = pose_hair == "top"
 
     def dot(f, u, col, w=0.5, flat=True):
@@ -343,7 +361,7 @@ def draw(pose, look_all):
             elif style == "sides":
                 hair_cells = back & (hu < 2.2)
             elif style == "pompadour":
-                pm_, pn_, _, _ = ellipse(hc + hup * 3.6 + hfwd * 1.0, 3.2, 1.9, hfwd, hup)
+                pm_, pn_, _, _ = ellipse(hc + hup * hs * 3.6 + hfwd * hs * 1.0, 3.2 * hs, 1.9 * hs, hfwd, hup)
                 cv.put(pm_, hair_col, pn_, 43, gloss=1.0)
                 hair_cells = topcap | pm_ | (back & (hu < 0.5))
             else:  # long
@@ -352,8 +370,8 @@ def draw(pose, look_all):
                 # A mane from the crown, falling behind the shoulders.
                 g = np.array([0.0, 1.0])
                 hang = norm(-hfwd * 0.35 + g * 1.0 - hup * 0.6)
-                start = hc - hfwd * 1.4 + hup * 1.6
-                lm_, ln_, lt_ = capsule(start, start + hang * 8.0, [(0, 3.2), (0.5, 2.9), (0.85, 2.3), (1, 1.4)])
+                start = hc - hfwd * hs * 1.4 + hup * hs * 1.6
+                lm_, ln_, lt_ = capsule(start, start + hang * 8.0 * hs, [(0, 3.2 * hs), (0.5, 2.9 * hs), (0.85, 2.3 * hs), (1, 1.4 * hs)])
                 free = ~(cv.alive & (cv.layer >= 40))
                 cv.put(lm_ & free, hair_col, ln_, 39, gloss=1.0)
             cv.recolor(hair_cells, hair_col, 1.0)
@@ -384,9 +402,9 @@ def draw(pose, look_all):
                 dot(2.6, 0.5, np.array([1.0, 1.0, 1.0]), 0.4)
             if look.get("hat"):
                 hat = c01(look["hat"])
-                bm_, bn_, _, _ = ellipse(hc + hup * 2.2, 7.2, 1.0, hfwd, hup)
+                bm_, bn_, _, _ = ellipse(hc + hup * hs * 2.2, 7.2 * hs, 1.0 * hs, hfwd, hup)
                 cv.put(bm_, hat, bn_, 44, gloss=0.3)
-                cm_, cn_, _, _ = ellipse(hc + hup * 4.0, 3.6, 2.4, hfwd, hup)
+                cm_, cn_, _, _ = ellipse(hc + hup * hs * 4.0, 3.6 * hs, 2.4 * hs, hfwd, hup)
                 cv.put(cm_, hat, cn_, 44, gloss=0.3)
                 cv.recolor(cm_ & (np.abs(hu - 2.9) < 0.55), c01(look.get("hat_band", look["hat"])))
 
