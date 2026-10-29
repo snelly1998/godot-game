@@ -720,6 +720,16 @@ and right.
   launched (see How you win).
 - Tag partners wait in their corner by the **back** post, so walk into that
   corner to tag.
+- **Calling for the tag:** on the apron, press **Grab** (or **Taunt**) to reach
+  out and shout "TAG ME IN!". A CPU partner comes over and tags you in as soon
+  as nobody's on them. A CPU on the apron calls for it too when you're hurting.
+- **Held in the corner:** bring a foe (or whip them) into your own corner and
+  your partner on the apron holds them there while you hit them (a player on the
+  apron presses Grab). The ref comes over and counts five, then they have to let
+  go. Big moves knock them loose, and mashing gets them out sooner. Works both ways.
+- **Brawl outside:** when the fight spills out of the ring, both partners hop
+  off the apron and brawl too. They can't pin or be pinned. Once the legal men are
+  back in the ring, they walk back to their corners.
 
 ## The ring and the ropes
 - The ring sits on a **ringside floor**, so you can fight outside the ring too.

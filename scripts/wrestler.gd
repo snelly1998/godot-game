@@ -97,6 +97,10 @@ signal being_counted(count: int)            ## Pinned: the referee's 1, 2 (and 3
 signal held_in_submission                   ## Someone's put us in a submission.
 # Match types (main.gd turns these on). For the HUD, the crowd and sound:
 signal tagged_out(partner: Wrestler)        ## Tag team: we tagged our partner in.
+signal tag_called                            ## Tag team: on the apron, calling for the tag.
+signal corner_grip_started(foe: Wrestler)    ## Tag team: holding a foe in our corner.
+signal corner_grip_ended
+signal brawl_joined                          ## Tag team: came off the apron to brawl outside.
 signal went_over_top                        ## Thrown over the top rope and hit the floor (Rumble elimination).
 signal reaching_for_briefcase               ## Cash Grab: started pulling the briefcase down.
 signal grabbed_briefcase                    ## ...and got it. Match over.
@@ -573,6 +577,13 @@ const SHORT_HOP_WINDOW := 0.12
 const SHORT_HOP_SCALE := 0.65         ## ...to this much of the jump speed (about 40% as high).
 const TAG_RANGE := 70.0               ## How close to your corner's ropes to tag your partner.
 const APRON_RECOVERY := 2.0           ## % healed per second, resting on the apron.
+const TAG_CALL_TIME := 3.0            ## Calling for the tag: arm out over the ropes this long.
+const CORNER_GRIP_REACH := 55.0       ## A foe this close to our corner post (in the ring) can be held there...
+const CORNER_GRIP_PARTNER := 450.0    ## ...while our partner's at most this far away (a whip from mid-ring) to come and hit them.
+const CORNER_GRIP_MAX := 5.5          ## Let go after this long if the ref never got there.
+const CORNER_GRIP_COOLDOWN := 6.0     ## Seconds before we can hold someone again.
+const CORNER_GRIP_MASH := 0.25        ## Each mash by the one held takes this off the hold.
+const BRAWL_BACK_TIME := 6.0          ## Heading back to the apron after a brawl: climb up after this long anyway.
 const BRIEFCASE_REACH := 60.0         ## Ladder top this close (sideways) to the briefcase to reach it.
 const BRIEFCASE_PULL_TIME := 2.4      ## Seconds of holding grab to pull it down.
 ## Punching someone who's on the same ladder knocks them off it.
@@ -597,6 +608,15 @@ var opponent: Wrestler
 var team: int = 0                       ## Teammates can't hit each other. Set by main.gd.
 var partner: Wrestler = null            ## Tag team: the one on the apron (or in the ring).
 var corner: int = -1                    ## Tag team: our corner, -1 left, 1 right.
+var brawling: bool = false              ## Tag team: came down off the apron to brawl outside (see TagBrawl).
+var corner_held_by: Wrestler = null     ## Held in a foe's corner by their partner on the apron.
+var _corner_grip: Wrestler = null       ## On the apron: the foe we're holding in our corner.
+var _grip_left: float = 0.0
+var _grip_cooldown: float = 0.0
+var _calling_left: float = 0.0          ## On the apron: calling for the tag.
+var _back_to_apron: bool = false        ## Brawl's over: walking back to our corner.
+var _back_left: float = 0.0
+var _pins_before_brawl: bool = true
 var pins_allowed: bool = true           ## Off in the Rumble and Cash Grab (no pins or submissions there, unless submissions_only).
 var run_in: bool = false                ## Ran in from the back (scripts/interference.gd): not in the match, so pinning them doesn't count.
 var submissions_only: bool = false      ## A submission match: grab on someone who's down always goes for the hold.
@@ -875,7 +895,11 @@ func _physics_process(delta: float) -> void:
 			carry_rotation = 0.0  # Hit out of a flip.
 		springboard_move = ""
 	match state:
-		State.NORMAL: _state_normal(delta)
+		State.NORMAL:
+			if _back_to_apron:
+				_state_back_to_apron(delta)
+			else:
+				_state_normal(delta)
 		State.ATTACK: _state_attack(delta)
 		State.SHIELD: _state_shield(delta)
 		State.TAUNT: _state_taunt(delta)
@@ -936,6 +960,8 @@ func _physics_process(delta: float) -> void:
 		_rope_push_time = 0.0
 	_track_ring_exit()
 	_check_blast_zone()
+	if corner_held_by:
+		_stay_held_in_corner()
 	queue_redraw()
 
 
@@ -3038,7 +3064,7 @@ func _pin_target() -> Wrestler:
 	if not pins_allowed and not submissions_only:
 		return null
 	for o in foes():
-		if o.state == State.KNOCKDOWN and o._down_on_mat and not o.run_in \
+		if o.state == State.KNOCKDOWN and o._down_on_mat and not o.run_in and not o.brawling \
 				and absf(o.global_position.x - global_position.x) < PIN_RANGE \
 				and absf(o.depth - depth) < HIT_DEPTH * 1.5 \
 				and absf(o.global_position.y - global_position.y) < 20.0:
@@ -4997,6 +5023,8 @@ func _lose_stock() -> void:
 	_reaching = false
 	if partner and partner.state == State.APRON:
 		partner.enter_from_apron()  # Our partner comes in to take over.
+	elif partner and partner.brawling:
+		partner.become_legal()  # (Brawling outside: they're the legal man now.)
 	if stocks <= 0:
 		state = State.OUT
 		eliminated.emit()
@@ -5067,6 +5095,8 @@ func _update_target() -> void:
 	var best_d := INF
 	for w in foes():
 		var d := global_position.distance_squared_to(w.global_position) + pow(w.depth - depth, 2.0)
+		if partner and w.brawling != brawling and not (brawling and ring and not ring.covers(w.global_position.x, w.depth)):
+			d += 1.0e8  # Tag team: the legal men go after each other, the brawlers after whoever's outside.
 		if d < best_d:
 			best = w
 			best_d = d
@@ -5106,6 +5136,13 @@ func tag_partner() -> void:
 
 
 func go_to_apron() -> void:
+	_release_corner_grip()
+	_calling_left = 0.0
+	_back_to_apron = false
+	if brawling:
+		brawling = false
+		pins_allowed = _pins_before_brawl
+	corner_held_by = null
 	lose_item()
 	ladder = null
 	_reaching = false
@@ -5125,6 +5162,9 @@ func go_to_apron() -> void:
 
 ## Hop over the top rope into the ring, briefly untouchable.
 func enter_from_apron() -> void:
+	_release_corner_grip()
+	_calling_left = 0.0
+	pose_override = ""
 	depth = APRON_DEPTH
 	global_position = apron_spot() + Vector2(0, -100)
 	velocity = Vector2(-corner * 260.0, -420.0)
@@ -5137,7 +5177,10 @@ func enter_from_apron() -> void:
 	state = State.NORMAL
 
 
-## On the apron: rest (heal a little) and wait for a tag.
+## On the apron: rest (heal a little) and wait for a tag. A player presses
+## grab (or taunt) to call for it; a foe brought into our corner gets held
+## there for our partner to beat on (a CPU grabs them right away, a player
+## with grab), until the ref counts five.
 func _state_apron(delta: float) -> void:
 	global_position = apron_spot()
 	velocity = Vector2.ZERO
@@ -5147,6 +5190,206 @@ func _state_apron(delta: float) -> void:
 		percent = maxf(percent - APRON_RECOVERY * delta, 0.0)
 		if int(percent) != before:
 			percent_changed.emit(percent)
+	_grip_cooldown -= delta
+	_calling_left -= delta
+	if _corner_grip:
+		_hold_in_corner(delta)
+		return
+	var grab := false
+	var call := false
+	if brain == null and can_act:
+		grab = _raw_just_pressed("grab")
+		call = grab or _raw_just_pressed("taunt")
+	var foe := _foe_in_our_corner()
+	if foe and (brain != null or grab):
+		_grip_in_corner(foe)
+		return
+	if brain and can_act and partner and partner.is_in_play() and _calling_left <= -2.0:
+		# Our partner's hurting and we're fresh: reach out for the tag now and then.
+		call = partner.toll() > 60.0 and partner.toll() > toll() + 30.0 and randf() < 0.01
+	if call:
+		_calling_left = TAG_CALL_TIME
+		tag_called.emit()
+	pose_override = "jab" if _calling_left > 0.0 else ""  # Arm out over the top rope.
+
+
+## On the apron with an arm out: "Tag me in!"
+func calling_for_tag() -> bool:
+	return state == State.APRON and _calling_left > 0.0
+
+
+## A foe (in the ring, on their feet) right up against our corner post,
+## with our partner in there close enough to come and hit them.
+func _foe_in_our_corner() -> Wrestler:
+	if _grip_cooldown > 0.0 or partner == null or not partner.is_in_play() or ring == null or brawling:
+		return null
+	var post := Vector2(apron_spot().x - corner * 20.0, APRON_DEPTH + 10.0)
+	if Vector2(partner.global_position.x - post.x, partner.depth - post.y).length() > CORNER_GRIP_PARTNER:
+		return null
+	for w in partner.foes():
+		if w.corner_held_by or w.run_in or not w.is_on_floor() or absf(w.global_position.y - ring.global_position.y) > 5.0:
+			continue
+		if not w.state in [State.NORMAL, State.DIZZY, State.HITSTUN, State.TAUNT, State.PARRY_WHIFF]:
+			continue
+		if Vector2(w.global_position.x - post.x, w.depth - post.y).length() < CORNER_GRIP_REACH:
+			return w
+	return null
+
+
+## Reach through the ropes and hook their arms from behind.
+func _grip_in_corner(foe: Wrestler) -> void:
+	_corner_grip = foe
+	_grip_left = CORNER_GRIP_MAX
+	_calling_left = 0.0
+	foe.corner_held_by = self
+	foe._whipped = false
+	foe._corner_bound = false
+	foe.lose_item()
+	foe.state = State.DIZZY
+	foe._stun_left = 0.3
+	foe._in_corner = true
+	foe.velocity = Vector2.ZERO
+	foe.depth_velocity = 0.0
+	pose_override = "grab"
+	corner_grip_started.emit(foe)
+	if referee:
+		referee.call_corner_count(self)
+
+
+func _hold_in_corner(delta: float) -> void:
+	var foe := _corner_grip
+	_grip_left -= delta
+	if not is_instance_valid(foe) or foe.corner_held_by != self or not foe.state in [State.DIZZY, State.HITSTUN] \
+			or partner == null or not partner.is_in_play() or _grip_left <= 0.0:
+		_release_corner_grip()
+		return
+	if referee:
+		referee.call_corner_count(self)  # (Does nothing once he's on his way.)
+	pose_override = "grab"
+
+
+## Where the one we're holding stands: back against our corner post.
+func corner_grip_spot() -> Vector2:
+	return Vector2(apron_spot().x - corner * 30.0, APRON_DEPTH + 16.0)
+
+
+## The ref's count got to five (or they got loose): let go.
+func _release_corner_grip() -> void:
+	var foe := _corner_grip
+	_corner_grip = null
+	if pose_override == "grab":
+		pose_override = ""
+	if foe == null:
+		return
+	_grip_cooldown = CORNER_GRIP_COOLDOWN
+	if is_instance_valid(foe) and foe.corner_held_by == self:
+		foe.corner_held_by = null
+		foe._in_corner = false
+		if foe.state == State.DIZZY or foe.state == State.HITSTUN:
+			foe._stun_left = minf(foe._stun_left, 0.35)
+	corner_grip_ended.emit()
+
+
+func is_gripping_in_corner() -> bool:
+	return _corner_grip != null
+
+
+## Held in their corner: we stay put (hits don't knock us out of it) and mash
+## to wriggle loose sooner. Anything bigger than a strike breaks the hold.
+func _stay_held_in_corner() -> void:
+	var holder := corner_held_by
+	if not is_instance_valid(holder) or holder._corner_grip != self or not state in [State.DIZZY, State.HITSTUN]:
+		corner_held_by = null
+		_in_corner = false
+		if is_instance_valid(holder) and holder._corner_grip == self:
+			holder._release_corner_grip()
+		return
+	if can_act:
+		for action in MASH_ACTIONS:
+			if _raw_just_pressed(action):
+				holder._grip_left -= CORNER_GRIP_MASH
+				break
+	var spot := holder.corner_grip_spot()
+	global_position = spot if ring == null else Vector2(spot.x, ring.global_position.y)
+	depth = spot.y
+	velocity = Vector2.ZERO
+	depth_velocity = 0.0
+	_tumbling = false
+	facing = -holder.corner
+	state = State.DIZZY
+	_in_corner = true
+	_stun_left = maxf(_stun_left, 0.25)
+
+
+## The fight's spilled outside: hop down off the apron and brawl (no pins
+## for us: we're not the legal man).
+func join_brawl() -> void:
+	if state != State.APRON:
+		return
+	_release_corner_grip()
+	_calling_left = 0.0
+	pose_override = ""
+	brawling = true
+	_pins_before_brawl = pins_allowed
+	pins_allowed = false
+	_back_to_apron = false
+	_invincible_left = 0.4
+	velocity = Vector2(corner * 230.0, -360.0)  # Off the apron, away from the ring.
+	facing = corner
+	_jumps_left = 0
+	_was_on_floor = false
+	_last_x = global_position.x
+	_over_top = false
+	state = State.NORMAL
+	brawl_joined.emit()
+
+
+## The legal men are back in the ring: walk back to our corner and get up
+## on the apron.
+func end_brawl() -> void:
+	if brawling:
+		_back_to_apron = true
+		_back_left = BRAWL_BACK_TIME
+
+
+## Our partner's gone (lost a stock) while we were brawling: we're the one
+## fighting now, so no going back to the apron.
+func become_legal() -> void:
+	brawling = false
+	_back_to_apron = false
+	pins_allowed = _pins_before_brawl
+
+
+## Walking back round the ring to our corner (no buttons), then up on the apron.
+func _state_back_to_apron(delta: float) -> void:
+	_back_left -= delta
+	if ring == null:
+		go_to_apron()
+		return
+	var spot := Vector2(apron_spot().x + corner * 55.0, APRON_DEPTH)
+	var on_ring := ring.covers(global_position.x, depth) and global_position.y <= ring.global_position.y + 20.0
+	var gap := Vector2(spot.x - global_position.x, spot.y - depth)
+	if _back_left <= 0.0 or gap.length() < 20.0 or on_ring or not is_on_floor() and _back_left < BRAWL_BACK_TIME - 3.0:
+		go_to_apron()
+		return
+	# Round the ring, not through it: out past our side first, along the
+	# front or back if we're on the far side.
+	var half_w := ring.width / 2.0
+	var half_d := ring.depth / 2.0
+	var our_side := (global_position.x - ring.global_position.x) * corner > half_w + 10.0
+	var to := spot
+	if not our_side:
+		if absf(depth) > half_d + 15.0:
+			to = Vector2(spot.x, depth)  # In front of (or behind) the ring: along it to our side.
+		else:
+			to = Vector2(global_position.x, half_d + 50.0)  # Far side: out to the front first.
+	var dir := Vector2(to.x - global_position.x, to.y - depth)
+	if dir.length() > 1.0:
+		dir = dir.normalized()
+	velocity.x = dir.x * run_speed * 0.6
+	depth_velocity = dir.y * run_speed * 0.6
+	if absf(dir.x) > 0.2:
+		facing = 1 if dir.x > 0.0 else -1
 
 
 ## Rumble rule: over the top rope and both feet on the floor = eliminated.

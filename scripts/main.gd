@@ -76,6 +76,7 @@ const SHED_DOOR_X := 1000.0
 var pause_menu: PauseMenu  ## Esc / Start: move list, hitboxes, training weapons.
 var replay: Replay  ## The pause menu's instant replay of the last few seconds.
 var referee: Referee = null  ## The ref in the ring (only when pins count).
+var tag_brawl: TagBrawl = null  ## Tag team: partners brawling outside (scripts/tag_brawl.gd).
 var commentators: Commentators = null  ## At the front announce table (when there is one).
 var story: StoryMode = null  ## Story mode: the chapter being played (scripts/story.gd).
 var rules: MatchRules = null  ## Ten Count, Iron Man, Tap Out, TLC, Gauntlet, Triple Threat, Fatal 4-Way and the rest (scripts/match_rules.gd).
@@ -602,6 +603,11 @@ func _setup_tag() -> void:
 			first[w.team] = w
 			w.global_position = Vector2(460.0 if w.team == 0 else 820.0, ring.global_position.y)
 			w.facing = -w.corner
+	if tag_brawl == null:
+		tag_brawl = TagBrawl.new(self)  # The partners come down when it spills outside.
+		add_child(tag_brawl)
+		for w in wrestlers:
+			w.corner_grip_started.connect(func(_foe: Wrestler): arena.cheer())
 
 
 func _on_tag(partner: Wrestler, from: Wrestler) -> void:
