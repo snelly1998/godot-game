@@ -152,5 +152,20 @@ func _run() -> void:
 	check(p1.current_throw == "piledriver", "Bruiser: grab + Heavy is a piledriver (%s)" % p1.current_throw)
 	await wait(120)
 
+	# Aimed: hold a direction as you pick it and it lands that way.
+	# Aimed: hold a direction as you pick it and it lands that way (a
+	# suplex turns its back that way first, so it lands there too).
+	for pick in [["bruiser", "heavy", "piledriver"], ["technician", "attack", "dragon_suplex"]]:
+		await place(pick[0], "")
+		p1._start_holding(p2)
+		await wait(12)
+		Input.action_press("p1_left")
+		await press(pick[1])
+		Input.action_release("p1_left")
+		check(p1.current_throw == pick[2], "%s picked (%s)" % [pick[2], p1.current_throw])
+		await wait(120)
+		var dx := p2.global_position.x - p1.global_position.x
+		check(dx < 0.0, "%s aimed left lands on the left (%.0f)" % [pick[2], dx])
+
 	print("ALL PASS" if fails == 0 else "%d FAILED" % fails)
 	quit(1 if fails else 0)
