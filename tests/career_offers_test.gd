@@ -68,11 +68,19 @@ func _init() -> void:
 	await process_frame
 	var gs = root.get_node("GameSettings")
 	Career.save_path = "user://career_offers_test.cfg"
+
+	# Day one: the boss signs you, before any offer.
+	var first := Career.create("hank", "normal")
+	check(first.event.get("id", "") == "signing" and first.arc.is_empty(), "A new career starts with the boss's contract, not a storyline")
+	check(not first.scene.is_empty() and first.scene.all(func(l): return l[0] == Career.BOSS), "...he does the talking")
+	check(CareerCutscene.place_for(first, first.scene) == "office", "...in his office")
+	first.answer(0)
+	check(first.event.is_empty() and first.arc.is_empty() and first.news.any(func(n): return "signed" in n), "Sign it: no offer yet")
+	first.report(true, "PINFALL")
+	check(not first.event.is_empty() or not first.arc.is_empty(), "After your first match, the offers start")
 	Career.delete_saved()
 
-	# A new career starts with an offer.
 	var c := Career.create("hank", "normal")
-	check(c.event.get("id", "") == "offer" or not c.arc.is_empty(), "A new career starts with an offer (%s)" % c.event.get("kind", c.arc.get("id", "")))
 
 	# Every storyline books real people and ends at the big show.
 	var all_ok := true

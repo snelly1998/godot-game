@@ -231,9 +231,18 @@ static func create(id: String, cpu_level: String = "normal") -> Career:
 	for belt in BELTS:
 		c._crown(belt)
 	c._fill_rankings()
-	CareerStory.tick(c)  # The first offer, straight away.
+	c._signing()  # The boss signs you first; the offers start after your first match.
 	c.pick_card()
 	return c
+
+
+## Day one: the boss signs you to the company, in his office.
+func _signing() -> void:
+	var you := tag_of(wrestler)
+	scene = [[BOSS, "%s. I've seen your matches. I like what I see." % you],
+			[BOSS, "I'm offering you a contract. %d months, on %s, starting this week." % [CONTRACT_MONTHS, brand]],
+			[BOSS, "Do well out there, and you'll get your chances. Sign here."]]
+	event = {"id": "signing", "who": BOSS, "text": "%s offers you a contract." % name_of(BOSS), "choices": ["Sign the contract"]}
 
 
 ## The saved career, or null if there isn't one (or its wrestler's gone).
@@ -1335,6 +1344,8 @@ func answer(choice: int) -> void:
 	var who: String = str(e.get("who", ""))
 	var yes := choice == 0
 	match String(e["id"]):
+		"signing":
+			news.append("You signed with %s. Your first match is this week." % brand)
 		"manager_offer":
 			if yes:
 				manager = who
