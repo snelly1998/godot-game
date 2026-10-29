@@ -1934,7 +1934,7 @@ const SIGNATURES := {
 	"signature_peoples_elbow": {  # Spinebuster, then off both ropes and the elbow, for the people.
 		"type": "strike", "startup": 0.16, "active": 0.14, "recovery": 0.4,
 		"damage": 15.0, "base_knockback": 380.0, "knockback_growth": 6.0, "angle": 80.0,
-		"hitbox_offset": Vector2(32, -40), "hitbox_size": Vector2(52, 56), "lunge": 260.0,
+		"hitbox_offset": Vector2(32, -40), "hitbox_size": Vector2(52, 56), "lunge": 440.0,
 	},
 	"signature_knockout": {  # The giant's right hand: a long windup, then lights out.
 		"type": "strike", "startup": 0.30, "active": 0.12, "recovery": 0.45,
@@ -1997,7 +1997,7 @@ const SIGNATURES := {
 	"signature_flying_forearm": {  # A chop, off the ropes, the flying forearm, and a kip-up.
 		"type": "strike", "startup": 0.12, "active": 0.12, "recovery": 0.34,
 		"damage": 14.0, "base_knockback": 420.0, "knockback_growth": 6.2, "angle": 35.0,
-		"hitbox_offset": Vector2(44, -62), "hitbox_size": Vector2(56, 36), "lunge": 260.0,
+		"hitbox_offset": Vector2(44, -62), "hitbox_size": Vector2(56, 36), "lunge": 400.0,
 	},
 	"signature_slap": {  # The boss slaps you across the face. You're fired.
 		"type": "strike", "startup": 0.12, "active": 0.12, "recovery": 0.3,
