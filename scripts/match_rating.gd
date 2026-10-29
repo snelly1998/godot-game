@@ -119,6 +119,7 @@ func _track(w: Wrestler) -> void:
 		add(9.0, move_name.capitalize()))
 	w.submission_started.connect(func(): add(1.5))
 	w.springboarded.connect(func(): add(1.5))
+	w.springboard_hit.connect(func(_m): add(2.5))  # A high-flying spot that lands.
 	w.corner_splash.connect(func(): add(2.0))
 	w.high_flying.connect(func(bonus: float): add(4.0 + bonus * 0.1, "High flyer by " + _name(w)))
 	w.table_broken.connect(func(): add(6.0, "Through the table"))

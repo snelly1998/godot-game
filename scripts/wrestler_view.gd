@@ -218,7 +218,8 @@ const GHOST_LIFE := 0.22
 ## Moves fast enough to leave afterimages behind.
 const BLUR_MOVES := ["running_lariat", "spear", "running_spear", "dropkick", "flying_elbow",
 		"finisher_strike", "signature_spear", "signature_rocket", "signature_elbow", "signature_press", "signature_old_school", "signature_running_knee", "signature_shoulder",
-		"signature_superman", "rising_knee", "leg_drop", "elbow_drop"]
+		"signature_superman", "rising_knee", "leg_drop", "elbow_drop",
+		"springboard_crossbody", "springboard_moonsault", "springboard_450", "springboard_cutter", "springboard_plancha"]
 
 var wrestler: Wrestler                ## Set by arena.gd.
 var _cycle: float = 0.0               ## 0..1 through the walk or run cycle.
@@ -437,6 +438,27 @@ func _process(delta: float) -> void:
 	_update_hitbox_debug()
 
 
+## Flying off the ropes (see Wrestler._launch_springboard()): tucked for the
+## flips, laid out flat for the splashes and the crossbody, an arm round
+## their head for the cutter. Then back up off the mat.
+func _springboard_frame(move: String, data: Dictionary, t: float, startup: float) -> int:
+	var active_end := startup + float(data["active"])
+	if t >= active_end:
+		var r := (t - active_end) / maxf(float(data["recovery"]), 0.001)
+		if move == "springboard_cutter" and wrestler._move_connected:
+			return Frame.DDT_FALL if r < 0.45 else (Frame.SIT_UP if r < 0.75 else Frame.GETUP)
+		return Frame.CROUCH if r < 0.5 else Frame.GETUP_RISE
+	if t < startup:
+		return Frame.RISE
+	match move:
+		"springboard_cutter":
+			return Frame.DDT_FALL if wrestler._move_connected else Frame.HEADLOCK
+		"springboard_moonsault", "springboard_450":
+			var k := t / maxf(wrestler._spring_flight * 0.85, 0.2)
+			return Frame.TUCK if k < 0.8 else Frame.SPLASH
+	return Frame.SPLASH
+
+
 func _style() -> Dictionary:
 	return STYLES.get(wrestler.move_style, NO_STYLE)
 
@@ -450,6 +472,8 @@ func _pick_frame(delta: float) -> int:
 		return Frame.JAB  # Arm out, pistol pointed.
 	if wrestler.state == Wrestler.State.NORMAL and wrestler.loading_gun:
 		return Frame.BLOCK  # Fumbling a bullet in.
+	if wrestler.is_spring_loading():
+		return Frame.CROUCH  # Sinking back into the ropes.
 	match wrestler.state:
 		Wrestler.State.ATTACK:
 			if wrestler.current_move == "chair_shot":
@@ -460,6 +484,8 @@ func _pick_frame(delta: float) -> int:
 			var data: Dictionary = Wrestler.move_data(move)
 			var t := wrestler.move_time()
 			var startup := float(data["startup"])
+			if move.begins_with("springboard_"):
+				return _springboard_frame(move, data, t, startup)
 			var kit: Dictionary = STRIKE_KITS.get(_style().get("strikes", NO_STYLE).get(move, ""), NO_STYLE)
 			if not kit.is_empty():
 				return _kit_frame(kit, t, startup, data)
