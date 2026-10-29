@@ -50,6 +50,7 @@ func _run() -> void:
 	c.save()
 	var screen = load("res://scenes/career.tscn").instantiate()
 	screen.match_scene = ""
+	screen.cutscene_scene = ""
 	root.add_child(screen)
 	await wait(20)
 	await shot("01_offer_pitch")
@@ -59,10 +60,53 @@ func _run() -> void:
 	await wait(2)
 	screen = load("res://scenes/career.tscn").instantiate()
 	screen.match_scene = ""
+	screen.cutscene_scene = ""
 	root.add_child(screen)
 	await wait(20)
 	await shot("02_offer_choice")
+	c._set_rank("tv", 2)
+	screen._show_rankings()
+	await wait(5)
+	await shot("11_rankings")
 	screen.queue_free()
+	await wait(2)
+
+	# The same offer, backstage: Duke walks up to you.
+	c = career()
+	c.event = e
+	settings.career = c
+	CareerCutscene.pending = [["duke", CareerStory.fill(c, e["pitch"][0])]]
+	CareerCutscene.pending_title = ""
+	var cut = load("res://scenes/career_cutscene.tscn").instantiate()
+	cut.career_scene = ""
+	root.add_child(cut)
+	await wait(35)
+	await shot("07_cutscene_walk_up")
+	while not cut._box.visible: await wait(1)
+	await wait(60)
+	await shot("08_cutscene_pitch")
+	while not cut._choices.visible:
+		cut._advance = true
+		await wait(5)
+	await wait(10)
+	await shot("09_cutscene_choice")
+	cut.queue_free()
+	await wait(2)
+	# The boss, in his office.
+	c = career()
+	settings.career = c
+	CareerStory.start(c, "legend_brent")
+	c.arc["beat"] = 2
+	c.pick_card()
+	CareerCutscene.pending = c.card["scene"]
+	CareerCutscene.pending_title = c.card["note"]
+	cut = load("res://scenes/career_cutscene.tscn").instantiate()
+	cut.career_scene = ""
+	root.add_child(cut)
+	while not cut._box.visible: await wait(1)
+	await wait(60)
+	await shot("10_cutscene_office")
+	cut.queue_free()
 	await wait(2)
 
 	# Beat The Mangler: chairs.

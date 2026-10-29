@@ -135,21 +135,34 @@ func _init() -> void:
 	c.answer(1)
 	check(c.arc.get("id", "") == "spurned" and c.rival == "rayo", "...and once you've had theirs, the usual rivalry")
 
-	# A title challenge: chase the belt, or it gets personal.
+	# Number one in the rankings: the champion comes to you, and the shot is
+	# at the big show.
 	c = fresh()
 	var tv_champ: String = c.champion_of("tv")[0]
-	c.event = {"id": "offer", "kind": "title", "who": tv_champ, "belt": "tv", "text": "", "choices": ["Accept", "Not yet"]}
+	c._set_rank("tv", 1)
+	CareerOffers.offer(c)
+	check(c.event.get("kind", "") == "title" and c.event["who"] == tv_champ, "Number one for the TV title: the champion comes to see you")
 	c.answer(0)
-	check(c.arc.get("id", "") == "title_chase" and c.arc.get("belt", "") == "tv", "Accept a TV title challenge: the chase")
+	check(c.arc.get("id", "") == "title_shot" and c.arc.get("belt", "") == "tv", "Take the shot: the contender's storyline")
 	guard = 0
-	while c.arc.get("id", "") == "title_chase" and guard < 10:
+	while c.arc.get("id", "") == "title_shot" and guard < 10:
 		c.event = {}
 		c.pick_card()
-		if CareerStory.current_beat(c) == CareerStory.beats(c)[-1] and c.card.get("arc", "") == "title_chase":
+		if CareerStory.current_beat(c) == CareerStory.beats(c)[-1] and c.card.get("arc", "") == "title_shot":
 			check(c.is_ppv() and c.card["title"] == "tv" and c.foes() == c.champion_of("tv"), "...for the TV title, at the big show")
 		c.report(true, "PINFALL")
 		guard += 1
 	check(c.holds("tv"), "...and you win it")
+
+	# A feud with a champion ends with the belt on the line.
+	c = fresh()
+	var hc: String = c.champion_of("hardcore")[0]
+	CareerStory.start(c, "spurned", {"rival": hc})
+	c.arc["beat"] = 3
+	c.week = 1
+	c.month = 8
+	c.pick_card()
+	check(c.card["title"] == "hardcore" and c.foes() == [hc], "Your rival is the Hardcore champion: the blowoff is for the belt")
 
 	# Turns.
 	c = fresh()
@@ -201,8 +214,9 @@ func _init() -> void:
 	check(c.card.get("screwjob", false) and c.card["title"] == "world" and c.foes() == ["brent"],
 			"...and ends in a World title match where the boss calls for the bell")
 	var brent_card := c.card.duplicate(true)
+	var brent_brand := c.brand_of("brent")
 	c.report(true, "SCREWJOB")
-	check(c.holds("world") and c.brand_of("brent") != c.brand, "Win it: you're champion, and Bram leaves for the other brand")
+	check(c.holds("world") and c.brand_of("brent") == brent_brand, "Win it: you're the World champion, and Bram stays")
 
 	# In a real match: the crowd's chairs.
 	c = fresh()
