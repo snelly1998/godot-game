@@ -36,6 +36,8 @@ const MOVE_LIST := [
 	["DEFENSE", [
 		["Block", "Hold {shield}", "", "", "Blocks strikes (not grabs). The shield shrinks while held and when hit; if it breaks you're dizzy."],
 		["Parry", "Tap {shield} just as a strike lands", "", "", "No damage, and they reel: a free hit. Tap too early and you're off balance for a moment. Finishers can't be parried."],
+		["Reverse a Grab", "Press {grab} right as they grab you", "", "", "Turn it around: you're the one holding them."],
+		["Reverse a Throw", "Press the same button as their throw, right as it starts", "", "", "You throw them instead. One guess, and mashing doesn't count. Finishers and air throws can't be reversed. Pause: Reversal Prompts shows the button."],
 	]],
 	["OFF THE ROPES", [
 		["Running Spear", "Double-tap to run off the ropes, then {attack}", "strike", "running_spear", "A low tackle as you come off the ropes."],
@@ -102,6 +104,7 @@ var _replay_button: Button
 var _moves_page: Control
 var _hitbox_button: Button
 var _speed_button: Button
+var _prompts_button: Button
 var _drops_button: Button
 var _status: Label
 var _moves_title: Label
@@ -150,6 +153,7 @@ func open() -> void:
 	main.get_node("HUD").hide()
 	_hitbox_button.text = "Hitboxes: " + ("On" if _settings().show_hitboxes else "Off")
 	_speed_button.text = _speed_text()
+	_prompts_button.text = _prompts_text()
 	_status.text = ""
 	_show_main()
 
@@ -213,6 +217,7 @@ func _build_main_page() -> void:
 	_replay_button = _button(col, "Instant Replay", _show_replay)
 	_hitbox_button = _button(col, "", _toggle_hitboxes)
 	_speed_button = _button(col, "", _cycle_speed)
+	_prompts_button = _button(col, "", _toggle_prompts)
 	if not training:
 		_button(col, "Restart Match", func():
 			get_tree().paused = false
@@ -300,6 +305,16 @@ func _cycle_speed() -> void:
 
 func _speed_text() -> String:
 	return "Game Speed: %d%%" % roundi(_settings().game_speed * 100.0)
+
+
+func _prompts_text() -> String:
+	return "Reversal Prompts: " + ("On" if _settings().reversal_prompts else "Off")
+
+
+func _toggle_prompts() -> void:
+	_settings().reversal_prompts = not _settings().reversal_prompts
+	_settings().save_options()
+	_prompts_button.text = _prompts_text()
 
 
 ## Training: drop an item in front of Player 1. It falls in when you resume.

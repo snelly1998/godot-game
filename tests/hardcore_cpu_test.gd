@@ -78,6 +78,10 @@ func _run() -> void:
 		var cut := [0]
 		var stapled := [0]
 		for w in main.wrestlers:
+			if type == "nhb" and w.brain:
+				# Think about a trip out the back sooner: a quick match (a reversal or
+				# two can swing it) could otherwise end before the first one.
+				w.brain._trip_in = randi_range(300, 600)
 			w.barbed_wire.connect(func(): cut[0] += 1)
 			w.stapled.connect(func(): stapled[0] += 1)
 		var was_back := false
