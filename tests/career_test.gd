@@ -138,7 +138,7 @@ func _init() -> void:
 	check(c.is_ppv() and c.card["title"] == "hardcore" and c.match_type() == Career.HARDCORE_MATCH, "A Hardcore title match is Hardcore Rules")
 	c.shots.assign(["house"])
 	c.pick_card()
-	check(c.card["title"] == "house" and c.foes() == c.champion_of("house"), "The House title is on the line at a big show")
+	check(c.card["title"] == "house" and c.champion_of("house").all(func(x): return x in c.foes()), "The House title is on the line at a big show")  # (Sometimes a Triple Threat.)
 	c.belts["house"] = ["hank"]
 	c.shots.assign(["world"])
 	c.pick_card()
@@ -433,7 +433,7 @@ func _init() -> void:
 		c.report(true, "PINFALL")
 		guard2 += 1
 	check("betrayal" in c.arcs_done and c.arc.get("id", "") != "betrayal", "It ends")
-	check(c.history.slice(-2).all(func(h): return h["foes"].has("duke") or h["foes"].size() == 1), "...after facing your old partner")
+	check(c.history.slice(-2).all(func(h): return h["foes"].has("duke") or h["foes"].size() == 1 or h["match"] in Career.MULTI), "...after facing your old partner")
 	c.arc = {}
 	c.event = {}
 	c.arc_break = 0

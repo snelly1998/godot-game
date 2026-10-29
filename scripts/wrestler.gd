@@ -2375,6 +2375,8 @@ func _check_hitbox() -> void:
 			continue  # No hitting your own tag partner.
 		if absf(target.depth - depth) > HIT_DEPTH:
 			continue  # Lined up sideways, but they're in front of or behind us.
+		if target.state in [State.PINNED, State.SUBMITTED, State.GROUND_HELD]:
+			continue  # Held down (nothing hurts them): the swing's for whoever's holding them.
 		if current_move == "finisher_strike":
 			# The finisher only happens if this connects. A shield stops it cold.
 			if target.state == State.SHIELD:
