@@ -83,7 +83,7 @@ func setup(match_node: Node) -> void:
 	visible = false
 	_build_screen()
 	for c in arena.get_children():
-		if c is WrestlerView or c is ItemView:
+		if c is WrestlerView or c is ItemView or c is TableView or c is LadderView or c is Splinters:
 			_watch(c)
 	arena.child_entered_tree.connect(_watch)
 	_fx.played.connect(func(method: StringName, args: Array):
@@ -93,7 +93,8 @@ func setup(match_node: Node) -> void:
 		_track_extra(arena.get_node_or_null(path))
 	for views in main.arena._prop_views.values():
 		for v in views:
-			_track_extra(v)
+			if v is Node3D:
+				_track_extra_tree(v)  # (The announce table's pieces move when it caves in.)
 	if main.commentators:
 		for puppet in main.commentators.puppets():
 			_track_extra(puppet)
@@ -126,6 +127,8 @@ func _watch(node: Node) -> void:
 		_hook_moments(node)
 	elif node is ItemView:
 		_tracked.append(node.get_instance_id())
+	elif node is TableView or node is LadderView or node is Splinters:
+		_track_tree(node)  # Every piece: they fold, snap and fly apart.
 	elif node.get_class() == "Sprite3D" and node.get_script() == null and _recording():
 		_pending_ghosts.append(node)  # Its place and frame are set right after it's added.
 
@@ -141,6 +144,12 @@ func _track_extra(node: Node) -> void:
 	if node is Node3D:
 		_tracked.append(node.get_instance_id())
 		_extra_ids.append(node.get_instance_id())
+
+
+func _track_extra_tree(node: Node) -> void:
+	_track_extra(node)
+	for c in node.get_children():
+		_track_extra_tree(c)
 
 
 func _exit_tree() -> void:

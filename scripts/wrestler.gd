@@ -41,6 +41,8 @@ signal move_landed(move_name: String, damage: float)  ## We hit someone with thi
 signal high_flying(bonus: float)  ## Landed a dive from way up high (main.gd cheers).
 signal table_broken  ## Went through a table.
 signal laid_on_table  ## Whipped into a table: lying on top of it, waiting for the leg drop.
+signal table_set_up   ## Opened up a table we were carrying and stood it up.
+signal missed_dive    ## Dove off the top, missed, and went through a table ourselves.
 signal prop_broken(block: StageBlock)  ## Went through an announce table (or a crate backstage).
 signal wall_crash(hard: bool)  ## Knocked into the barricade (or a wall, or the cage). `hard`: a really big one.
 signal escaped_cage          ## Steel Cage: over the top (or out the door) and down on the floor. Match over.
@@ -57,6 +59,7 @@ signal barbed_wire           ## Barbed Wire match: thrown (or whipped, or ran) i
 signal meter_changed(meter: float)          ## 0 to METER_MAX.
 signal taunted                               ## Started playing to the crowd.
 signal signature_landed(move_name: String)  ## We've earned a finisher (it stays until we use it).
+signal signature_started(move_name: String)  ## Our signature connected: its show starts (signatures.gd).
 signal finisher_missed                       ## Threw the finisher and didn't connect (or got blocked).
 signal finisher_ready_changed(ready: bool)
 signal finisher_started(move_name: String)
@@ -86,6 +89,9 @@ signal no_sold                              ## Shrugged off a strike (or sat str
 signal parried                              ## Tapped shield right as a strike landed: they reel.
 signal tapped_out
 signal reversal                             ## Turned a grab, a throw or a submission around.
+signal reversal_chance                      ## We've been grabbed (or a throw's starting on us): reverse it now (controllers rumble).
+signal being_counted(count: int)            ## Pinned: the referee's 1, 2 (and 3), on our side.
+signal held_in_submission                   ## Someone's put us in a submission.
 # Match types (main.gd turns these on). For the HUD, the crowd and sound:
 signal tagged_out(partner: Wrestler)        ## Tag team: we tagged our partner in.
 signal went_over_top                        ## Thrown over the top rope and hit the floor (Rumble elimination).
@@ -462,6 +468,7 @@ const ALIGN_SPEED := 400.0            ## ...this fast...
 const ALIGN_CLOSE := 18.0             ## ...until they're this close.
 const AIM_LEAN := 0.45                ## Hold up or down as a hit lands: it launches them that way (radians).
 const ROLL_UNDER_TIME := 0.35         ## Walk into the ropes this long and you roll out under them.
+const RIGHT_STICK_TIME := 0.12        ## A right-stick flick holds its direction this long (so the strike reads it).
 const DOUBLE_TAP := 0.25              ## Tap left or right twice this fast to run (at the ropes, and off them).
 const BARRICADE_DEPTH := -540.0       ## The crowd barricade behind the ring (and in front, at +540).
 const BARRICADE_X := 600.0            ## The side barricades, this far left and right of the ring's middle.
@@ -474,6 +481,13 @@ const DEPTH_BLAST := 950.0            ## Somehow further than this in depth (pas
 const TABLE_REACH := 70.0             ## Slammed (or whipped) this close to an announce table: through it.
 const PROP_DAMAGE := 12.0             ## Extra damage for going through an announce table or crate...
 const TABLE_LAID_TIME := 1.5          ## Extra time lying on a table after being whipped onto it.
+const CORNER_TABLE_REACH := 90.0      ## Whipped into a corner this close to a table stood up there: through it.
+const MISSED_DIVE_DROP := 130.0       ## Dove from at least this high, hit nobody, and landed on a table: through it.
+const MISSED_DIVE_DAMAGE := 5.0       ## (Plus the table's own.)
+const FLYING_TABLE_SPEED := 220.0     ## Knocked into a table at least this fast: through it.
+const LAY_ON_REACH := 70.0            ## Up + Grab in a ground hold this close to a table: lay them on it.
+const LADDER_WHIP_DAMAGE := 10.0      ## Irish whipped into a ladder leaning in the corner or on the ropes.
+const ROPE_LADDER_REACH := 60.0       ## How close along the ropes to a ladder leaning on them.
 const PROP_DOWN_TIME := 0.8           ## ...and extra time lying in the wreckage.
 # Steel Cage
 const CAGE_CLIMB_SPEED := 110.0       ## Slower than a ladder.
@@ -620,6 +634,13 @@ var _rope_pushed: bool = false          ## Pushed into the ropes this frame.
 var _barbed_left: float = 0.0           ## Barbed Wire: just cut on the ropes, so not again for this long.
 var _tap_dir: int = 0                   ## Last left (-1) or right (1) tap, for double-tap running...
 var _tap_left: float = 0.0              ## ...and how long a second tap still counts.
+## A human's controller stick, read once a frame (see _read_sticks()):
+var _stick := Vector2.ZERO              ## The left stick, dead zone taken out.
+var _stick8 := Vector2i.ZERO            ## ...snapped to 8 ways (or a right-stick flick, see below)...
+var _stick8_was := Vector2i.ZERO        ## ...and last frame's, for "just pushed".
+var _flick := Vector2i.ZERO             ## The right stick was flicked this way: a strike that way.
+var _flick_left: float = 0.0            ## ...for this long.
+var _rstick_was := Vector2i.ZERO
 var _reaching: bool = false
 var _last_x: float = 0.0
 var _last_depth: float = 0.0
@@ -697,13 +718,17 @@ var _hold_jumped: bool = false        ## Jumped while holding someone: air throw
 var _buffer := {}                      ## Buffered button -> seconds it's still good for.
 var carry_rotation: float = 0.0       ## Spins us while being suplexed.
 var meter: float = 0.0                 ## Fills as you deal and take damage.
-var signature: String = "signature_boot"         ## Set by Roster.apply().
+var signature: String = "signature_boot":        ## Set by Roster.apply().
+	set(v):
+		signature = SIGNATURE_RENAMED.get(v, v)  # (Saved wrestlers can still have the old names.)
 var signature_name: String = "SIGNATURE BOOT"
 var finisher: String = "boulder_slam"            ## A key of Finishers.TIMELINES.
 var pose_override: String = ""        ## Set during a finisher: the frame to show (WrestlerView).
 var _finisher_whiff_told: bool = false
 var has_finisher: bool = false        ## Landed our signature: the finisher button throws the finisher.
-var _cinematic: Dictionary = {}       ## The finisher we're doing (or getting).
+var _cinematic: Dictionary = {}       ## The finisher (or signature) we're doing (or getting).
+var _cinematic_signature: bool = false  ## It's our signature's show, not the finisher.
+var _move_floor_y: float = 0.0        ## Where the floor was when we started the move (a signature can connect in the air).
 var _cinematic_time: float = 0.0
 var _cinematic_anchor := Vector2.ZERO
 var _cinematic_facing: int = 1
@@ -871,6 +896,11 @@ func _physics_process(delta: float) -> void:
 		# Launched hard and didn't do anything before landing? Splat.
 		var landed := is_on_floor() and not _was_on_floor
 		_was_on_floor = is_on_floor()
+		if landed and state == State.ATTACK and not _move_connected and global_position.y - fall_from >= MISSED_DIVE_DROP \
+				and _table_under_feet():
+			_missed_dive_through_table()
+		if (state == State.HITSTUN or is_bouncing()) and _laid_on == null:
+			_check_flying_into_table()
 		if landed and in_shed() and fall_from <= shed_top + 10.0 and global_position.y - fall_from > SHED_FALL_HEIGHT:
 			_fell_from_shed()
 		if landed and _tumbling and (state == State.HITSTUN or state == State.NORMAL):
@@ -916,6 +946,11 @@ func _state_normal(delta: float) -> void:
 			_face_opponent()  # Not walking sideways: keep squared up to them.
 
 	if not can_act:
+		return
+
+	# Hold Run (RT on a controller) and push left or right: run.
+	if is_on_floor() and item == null and _pressed("run") and _digital_x() != 0:
+		_start_running(_digital_x(), false)
 		return
 
 	# Double-tap left or right: run. Run into the ropes to bounce off them.
@@ -1010,6 +1045,11 @@ func _state_normal(delta: float) -> void:
 		elif _just_pressed("heavy"):
 			item.throw_from(self)
 			item = null
+		elif _just_pressed("grab") and (item.kind == Item.Kind.TABLE or item.kind == Item.Kind.LADDER):
+			var table := item
+			item = null
+			table.set_up(self)  # Open it up and stand it in front of us (or in the corner, or on the ropes).
+			table_set_up.emit()
 		elif _just_pressed("grab"):
 			lose_item()
 		return
@@ -1055,6 +1095,8 @@ func _state_normal(delta: float) -> void:
 			_start_move("dropkick")
 	elif _just_pressed("grab") and is_on_floor():
 		var chair := nearest_weapon(PICKUP_RANGE)
+		# (CPUs only pick up a table or a ladder when they mean to: see CpuBrain._set_up_table().)
+		var table := carryable_near() if brain == null or brain.carrying else null
 		var downed := _pin_target()
 		var climber := _cage_climber_in_reach()
 		if climber:
@@ -1070,6 +1112,8 @@ func _state_normal(delta: float) -> void:
 			tag_partner()  # Reach out and slap our partner's hand.
 		elif chair and chair.pick_up(self):
 			item = chair  # Grab next to a chair picks it up.
+		elif table and not _foe_within(PICKUP_RANGE + 40.0) and table.pick_up(self):
+			item = table  # Grab next to a table or ladder (nobody in reach): fold it up and carry it.
 		else:
 			_start_move("grab")
 
@@ -1183,13 +1227,33 @@ func lose_item() -> void:
 
 ## The corner we're standing in, if any.
 func _nearest_turnbuckle() -> Item:
+	return _nearest_turnbuckle_within(TURNBUCKLE_RANGE)
+
+
+## The corner within `reach` of us (left/right and in depth), if any.
+func _nearest_turnbuckle_within(reach: float) -> Item:
 	for node in get_tree().get_nodes_in_group("turnbuckles"):
 		var t := node as Item
-		if absf(t.global_position.x - global_position.x) < TURNBUCKLE_RANGE \
-				and absf(t.depth - depth) < TURNBUCKLE_RANGE \
+		if absf(t.global_position.x - global_position.x) < reach \
+				and absf(t.depth - depth) < reach \
 				and absf(t.global_position.y - global_position.y) < 10.0:
 			return t
 	return null
+
+
+## A table (or ladder) close enough to fold up and carry off (see Item.can_carry()).
+func carryable_near() -> Item:
+	var best: Item = null
+	for node in get_tree().get_nodes_in_group("items"):
+		var t := node as Item
+		if not t.can_carry() or absf(t.global_position.y - global_position.y) > 30.0 \
+				or absf(t.depth - depth) > HIT_DEPTH:
+			continue
+		var reach := (40.0 if t.folded and t.kind == Item.Kind.TABLE else t.size().x / 2.0) + PICKUP_RANGE / 2.0
+		if absf(t.global_position.x - global_position.x) <= reach and (best == null
+				or absf(t.global_position.x - global_position.x) < absf(best.global_position.x - global_position.x)):
+			best = t
+	return best
 
 
 ## Walking out toward the corner post (left/right or up/down, either will do).
@@ -1851,7 +1915,7 @@ func _aim() -> String:
 		return "up"
 	if _pressed("down"):
 		return "down"
-	return "side" if _input_dir() != 0.0 else "neutral"
+	return "side" if _digital_x() != 0 else "neutral"
 
 
 func _state_running(delta: float) -> void:
@@ -1910,6 +1974,8 @@ func _run_in_depth(delta: float) -> void:
 	ring.shake_ropes(Vector2(0, -_whip_depth_dir), global_position.x, depth)
 	if ring.barbed and _into_barbed_wire(Vector2(0, -_whip_depth_dir)):
 		return
+	if _into_rope_ladder(Vector2(0, -_whip_depth_dir)):
+		return
 	_run_left = WHIP_RECOVER_TIME * 1.4  # (Running in depth is slower: give them time to come back.)
 
 
@@ -1930,6 +1996,10 @@ func _start_move(move_name: String) -> void:
 	_move = move_data(move_name)
 	if move_name == "chair_shot" and item and Item.WEAPONS.has(item.kind):
 		_move = _move.merged(Item.WEAPONS[item.kind]["swing"], true)  # A pipe hits harder than a chair...
+	elif move_name == "chair_shot" and item and item.kind == Item.Kind.TABLE:
+		_move = _move.merged(Item.TABLE_SWING, true)  # ...and a folded-up table harder still.
+	elif move_name == "chair_shot" and item and item.kind == Item.Kind.LADDER:
+		_move = _move.merged(Item.LADDER_SWING, true)
 	current_move = move_name
 	_combo_step = -1
 	_combo_queued = false
@@ -1954,6 +2024,7 @@ func _start_move(move_name: String) -> void:
 	(hitbox_shape.shape as RectangleShape2D).size = _move["hitbox_size"]
 
 	velocity.x += facing * float(_move.get("lunge", 0.0))
+	_move_floor_y = global_position.y
 	if _move.has("vertical_boost"):
 		velocity.y = _move["vertical_boost"]
 		_fast_falling = false
@@ -2114,11 +2185,19 @@ func _check_hitbox() -> void:
 				_move_connected = true
 				_start_finisher(target)
 			return
+		if SIGNATURES.has(current_move) and Signatures.TIMELINES.has(current_move) and target.state != State.SHIELD \
+				and not target.is_parrying() and target.can_be_finished() and target.state != State.KNOCKDOWN:
+			# The signature connects: into its show, which leaves them set up for the finisher.
+			_move_connected = true
+			_start_signature(target)
+			return
 		if _move["type"] == "grab":
 			if target.can_be_grabbed():
 				var coming_back := target.state == State.RUNNING and target._whipped
 				_start_holding(target)
 				_fresh_grab = not coming_back
+				if _fresh_grab:
+					target.reversal_chance.emit()
 				_move_connected = true
 				if coming_back:
 					# Caught them coming off the ropes: straight into a slam.
@@ -2178,28 +2257,35 @@ func _check_ladder_hit() -> void:
 
 ## Full meter + heavy on the ground = our signature (each wrestler has one,
 ## see roster.gd). Landing it readies the finisher.
+## Signatures that were swapped for the real wrestler's move: old name, new one.
+const SIGNATURE_RENAMED := {
+	"signature_elbow": "signature_axe_handle", "signature_rocket": "signature_headscissors",
+	"signature_spear": "signature_peoples_elbow", "signature_running_knee": "signature_double_arm_ddt",
+	"signature_backhand": "signature_fallaway", "signature_shoulder": "signature_five_moves",
+	"signature_superkick": "signature_flying_forearm", "signature_punt": "signature_rope_ddt",
+}
 const SIGNATURES := {
 	"signature_boot": {  # A running big boot that takes their head off.
 		"type": "strike", "startup": 0.16, "active": 0.14, "recovery": 0.35,
 		"damage": 15.0, "base_knockback": 420.0, "knockback_growth": 6.0, "angle": 35.0,
 		"hitbox_offset": Vector2(48, -64), "hitbox_size": Vector2(64, 36), "lunge": 420.0,
 	},
-	"signature_elbow": {  # A leaping elbow from across the ring.
+	"signature_axe_handle": {  # Up top, then both fists clubbed down on them from way up there.
 		"type": "strike", "startup": 0.18, "active": 0.20, "recovery": 0.35,
 		"damage": 14.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 40.0,
 		"hitbox_offset": Vector2(36, -50), "hitbox_size": Vector2(58, 50), "lunge": 380.0,
 		"vertical_boost": -520.0,
 	},
-	"signature_rocket": {  # A flying dropkick, feet first, like a rocket.
+	"signature_headscissors": {  # Leaps on them, swings round and flips them over with his legs.
 		"type": "strike", "startup": 0.14, "active": 0.22, "recovery": 0.35,
 		"damage": 13.0, "base_knockback": 440.0, "knockback_growth": 6.5, "angle": 30.0,
 		"hitbox_offset": Vector2(40, -40), "hitbox_size": Vector2(62, 40), "lunge": 560.0,
 		"vertical_boost": -380.0,
 	},
-	"signature_spear": {  # A spear that goes clean through them.
-		"type": "strike", "startup": 0.14, "active": 0.24, "recovery": 0.40,
-		"damage": 15.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 25.0,
-		"hitbox_offset": Vector2(40, -40), "hitbox_size": Vector2(60, 46), "lunge": 700.0,
+	"signature_peoples_elbow": {  # Spinebuster, then off both ropes and the elbow, for the people.
+		"type": "strike", "startup": 0.16, "active": 0.14, "recovery": 0.4,
+		"damage": 15.0, "base_knockback": 380.0, "knockback_growth": 6.0, "angle": 80.0,
+		"hitbox_offset": Vector2(32, -40), "hitbox_size": Vector2(52, 56), "lunge": 440.0,
 	},
 	"signature_knockout": {  # The giant's right hand: a long windup, then lights out.
 		"type": "strike", "startup": 0.30, "active": 0.12, "recovery": 0.45,
@@ -2225,8 +2311,8 @@ const SIGNATURES := {
 	"signature_old_school": {  # Walk the top rope, leap, and bring both fists down.
 		"type": "strike", "startup": 0.20, "active": 0.20, "recovery": 0.40,
 		"damage": 15.0, "base_knockback": 420.0, "knockback_growth": 6.0, "angle": 45.0,
-		"hitbox_offset": Vector2(40, -56), "hitbox_size": Vector2(58, 48), "lunge": 300.0,
-		"vertical_boost": -560.0,
+		"hitbox_offset": Vector2(40, -30), "hitbox_size": Vector2(60, 64), "lunge": 300.0,
+		"vertical_boost": -300.0,  # (It used to jump clean over them.)
 	},
 	"signature_chop": {  # A knife-edge chop you hear in the back row. WOOO!
 		"type": "strike", "startup": 0.14, "active": 0.12, "recovery": 0.32,
@@ -2238,20 +2324,19 @@ const SIGNATURES := {
 		"damage": 18.0, "base_knockback": 460.0, "knockback_growth": 6.5, "angle": 40.0,
 		"hitbox_offset": Vector2(44, -72), "hitbox_size": Vector2(56, 42), "lunge": 160.0,
 	},
-	"signature_running_knee": {  # A running knee to the face.
-		"type": "strike", "startup": 0.14, "active": 0.18, "recovery": 0.38,
+	"signature_double_arm_ddt": {  # Both arms hooked, and dropped on their head.
+		"type": "strike", "startup": 0.14, "active": 0.16, "recovery": 0.38,
 		"damage": 14.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 45.0,
-		"hitbox_offset": Vector2(38, -50), "hitbox_size": Vector2(56, 44), "lunge": 520.0,
-		"vertical_boost": -220.0,
+		"hitbox_offset": Vector2(38, -46), "hitbox_size": Vector2(56, 46), "lunge": 300.0,
 	},
-	"signature_backhand": {  # A big swinging backhand.
+	"signature_fallaway": {  # A backhand, then scooped up and thrown back over him: fallaway slam.
 		"type": "strike", "startup": 0.14, "active": 0.14, "recovery": 0.34,
 		"damage": 14.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 35.0,
 		"hitbox_offset": Vector2(46, -66), "hitbox_size": Vector2(60, 34), "lunge": 300.0,
 	},
-	"signature_shoulder": {  # A running shoulder block.
+	"signature_five_moves": {  # Two shoulder blocks, a slam, "can't see me", and the fist drop.
 		"type": "strike", "startup": 0.14, "active": 0.22, "recovery": 0.38,
-		"damage": 13.0, "base_knockback": 420.0, "knockback_growth": 6.0, "angle": 30.0,
+		"damage": 14.0, "base_knockback": 420.0, "knockback_growth": 6.0, "angle": 30.0,
 		"hitbox_offset": Vector2(38, -54), "hitbox_size": Vector2(56, 50), "lunge": 620.0,
 	},
 	"signature_superman": {  # A leap off one foot into a punch.
@@ -2260,10 +2345,10 @@ const SIGNATURES := {
 		"hitbox_offset": Vector2(46, -64), "hitbox_size": Vector2(60, 40), "lunge": 480.0,
 		"vertical_boost": -340.0,
 	},
-	"signature_superkick": {  # A superkick, straight to the chin.
-		"type": "strike", "startup": 0.12, "active": 0.12, "recovery": 0.36,
-		"damage": 15.0, "base_knockback": 450.0, "knockback_growth": 6.5, "angle": 32.0,
-		"hitbox_offset": Vector2(48, -66), "hitbox_size": Vector2(60, 34), "lunge": 260.0,
+	"signature_flying_forearm": {  # A chop, off the ropes, the flying forearm, and a kip-up.
+		"type": "strike", "startup": 0.12, "active": 0.12, "recovery": 0.34,
+		"damage": 14.0, "base_knockback": 420.0, "knockback_growth": 6.2, "angle": 35.0,
+		"hitbox_offset": Vector2(44, -62), "hitbox_size": Vector2(56, 36), "lunge": 400.0,
 	},
 	"signature_slap": {  # The boss slaps you across the face. You're fired.
 		"type": "strike", "startup": 0.12, "active": 0.12, "recovery": 0.3,
@@ -2306,10 +2391,10 @@ const SIGNATURES := {
 		"damage": 13.0, "base_knockback": 410.0, "knockback_growth": 6.0, "angle": 50.0,
 		"hitbox_offset": Vector2(38, -54), "hitbox_size": Vector2(62, 40), "lunge": 420.0,
 	},
-	"signature_punt": {  # A running kick, low enough to catch someone getting up.
-		"type": "strike", "startup": 0.16, "active": 0.14, "recovery": 0.4,
-		"damage": 14.0, "base_knockback": 420.0, "knockback_growth": 6.0, "angle": 30.0,
-		"hitbox_offset": Vector2(36, -22), "hitbox_size": Vector2(58, 40), "lunge": 300.0,
+	"signature_rope_ddt": {  # Hung up in the ropes and dropped with a DDT, then he pounds the mat.
+		"type": "strike", "startup": 0.14, "active": 0.14, "recovery": 0.38,
+		"damage": 14.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 40.0,
+		"hitbox_offset": Vector2(40, -56), "hitbox_size": Vector2(58, 44), "lunge": 400.0,
 	},
 	"signature_wild_clothesline": {  # Flat out off the ropes, arm first.
 		"type": "strike", "startup": 0.12, "active": 0.2, "recovery": 0.38,
@@ -2444,14 +2529,28 @@ func _start_finisher(target: Wrestler) -> void:
 	if has_finisher:
 		has_finisher = false
 		finisher_ready_changed.emit(false)
+	_cinematic_signature = false
+	_start_cinematic(target, Finishers.TIMELINES[finisher], global_position.y)
+	finisher_started.emit(_cinematic["name"])
+
+
+## Our signature connected: play it out (signatures.gd). The meter's already spent.
+func _start_signature(target: Wrestler) -> void:
+	_cinematic_signature = true
+	_start_cinematic(target, Signatures.TIMELINES[current_move], _move_floor_y)
+	signature_started.emit(signature_name)
+
+
+## Lock both of us into a timeline (finishers.gd), played from `floor_y`.
+func _start_cinematic(target: Wrestler, timeline: Dictionary, floor_y: float) -> void:
 	if _held:
 		_held = null
-	_cinematic = Finishers.TIMELINES[finisher]
+	_cinematic = timeline
 	_cinematic_time = 0.0
 	_cinematic_hit = false
 	_cinematic_partner = target
 	facing = 1 if target.global_position.x >= global_position.x else -1
-	var in_ring := ring != null and absf(global_position.y - ring.global_position.y) < 5.0 \
+	var in_ring := ring != null and absf(floor_y - ring.global_position.y) < 5.0 \
 			and ring.inside_ropes(global_position.x, depth)
 	var rope_at := float(_cinematic.get("rope", 0.0))
 	if in_ring and rope_at != 0.0:
@@ -2463,11 +2562,11 @@ func _start_finisher(target: Wrestler) -> void:
 	_cinematic_from = [global_position, target.global_position]
 	# Keep the whole show inside the ring: leave room in front (and behind,
 	# for run-ups off the ropes).
-	_cinematic_anchor = global_position
+	_cinematic_anchor = Vector2(global_position.x, floor_y)
 	if in_ring and rope_at != 0.0:
 		var rope_x := ring.rope_right() if facing * signf(rope_at) > 0.0 else ring.rope_left()
 		_cinematic_anchor.x = rope_x - rope_at * facing
-	elif ring and absf(global_position.y - ring.global_position.y) < 5.0:
+	elif ring and absf(floor_y - ring.global_position.y) < 5.0:
 		var front := 0.0
 		var back := 0.0
 		for track in [_cinematic["attacker"], _cinematic["victim"]]:
@@ -2495,7 +2594,6 @@ func _start_finisher(target: Wrestler) -> void:
 	target._holder = null
 	state = State.FINISHER
 	_place_cinematic()
-	finisher_started.emit(_cinematic["name"])
 
 
 func _state_finisher(delta: float) -> void:
@@ -2512,7 +2610,10 @@ func _state_finisher(delta: float) -> void:
 	for call in _cinematic.get("calls", []):
 		if before < float(call[0]) and _cinematic_time >= float(call[0]):
 			finisher_call.emit(call[1])
-	if not _cinematic_hit and _cinematic_time >= float(_cinematic["impact"]):
+	if not _cinematic_hit and _cinematic_time >= float(_cinematic["impact"]) and _cinematic_signature:
+		_cinematic_hit = true
+		_signature_impact(target)
+	elif not _cinematic_hit and _cinematic_time >= float(_cinematic["impact"]):
 		_cinematic_hit = true
 		var damage := float(_cinematic["damage"]) * power * DAMAGE_SCALE
 		target.percent += damage
@@ -2526,6 +2627,25 @@ func _state_finisher(delta: float) -> void:
 			ring.shake_ropes()
 	if _cinematic_time >= float(_cinematic["duration"]):
 		_end_finisher()
+
+
+## Our signature lands: its damage, and the finisher's ready.
+func _signature_impact(target: Wrestler) -> void:
+	var damage := float(SIGNATURES[current_move]["damage"]) * _power_now() \
+			* float(favorites.get(current_move, 1.0)) * DAMAGE_SCALE
+	target.percent += damage
+	target.percent_changed.emit(target.percent)
+	target.got_hit.emit(damage)
+	target.struck.emit(target._contact_point(self), damage, _cinematic_facing, false)
+	target.slammed.emit(500.0)
+	target._flash_left = 0.12
+	set_meter(meter + damage * METER_PER_DAMAGE_DEALT)
+	target.set_meter(target.meter + damage * METER_PER_DAMAGE_TAKEN)
+	has_finisher = true
+	signature_landed.emit(signature_name)
+	finisher_ready_changed.emit(true)
+	if ring:
+		ring.shake_ropes()
 
 
 ## Something happens along the way (finishers.gd "beats"): all show, no damage.
@@ -2543,6 +2663,16 @@ func _finisher_beat(target: Wrestler, power: float, kind: String) -> void:
 			if ring:
 				ring.shake_ropes()
 	finisher_beat.emit(power if kind != "ropes" else power * 0.3)
+
+
+## The timeline we're playing (finishers.gd or signatures.gd), or {} when not in one.
+func cinematic() -> Dictionary:
+	return _cinematic if state == State.FINISHER else {}
+
+
+## Doing our signature's show (not the finisher)?
+func in_signature() -> bool:
+	return state == State.FINISHER and _cinematic_signature
 
 
 ## How far into our finisher we are (seconds), or -1 when not doing one.
@@ -2584,7 +2714,15 @@ func _end_finisher() -> void:
 		w.carry_rotation = 0.0
 	state = State.NORMAL
 	facing = _cinematic_facing
-	if target and is_instance_valid(target) and target.state == State.FINISHED:
+	if target and is_instance_valid(target) and target.state == State.FINISHED and _cinematic_signature:
+		# Back on their feet, out on them, right in front of us: finish them.
+		_cinematic_signature = false
+		facing = 1 if target.global_position.x >= global_position.x else -1
+		target.facing = -facing
+		target.velocity = Vector2.ZERO
+		target.state = State.DIZZY
+		target._stun_left = Signatures.DAZE_TIME
+	elif target and is_instance_valid(target) and target.state == State.FINISHED:
 		# Left flat on the mat for a long count.
 		target.state = State.NORMAL
 		target._knock_down(true, Vector2(_cinematic_facing * 60.0, -120.0))
@@ -2677,6 +2815,7 @@ func _start_submission(target: Wrestler, hold: String = "camel_clutch") -> void:
 	pose_override = h["pose"]
 	target.pose_override = h["victim"]
 	submission_started.emit()
+	target.held_in_submission.emit()
 
 
 ## Seconds this submission takes to make them tap.
@@ -2757,8 +2896,11 @@ func _state_ground_hold(delta: float) -> void:
 	if _just_pressed("attack") and _punch_left <= 0.0:
 		_ground_punch(t)
 	elif _just_pressed("grab"):
+		var table := t._table_to_lay_on() if _pressed("up") else null
 		_release_hold()
-		if _pressed("down") and not submissions_only:
+		if table:
+			t._lay_on_table(table, 0.0)  # Up onto the table: now leg drop them through it.
+		elif _pressed("down") and not submissions_only:
 			_start_pin(t)
 		else:
 			_pull_up(t)
@@ -2911,6 +3053,7 @@ func _state_pinning(delta: float) -> void:
 	if count > _hold_count:
 		_hold_count = count
 		pin_count.emit(count)
+		t.being_counted.emit(count)
 		if count >= 3:
 			_release_hold()
 			t.state = State.KNOCKDOWN
@@ -3311,13 +3454,15 @@ func _start_throw(throw_name: String) -> void:
 	throw_reversible = true
 	if _held:
 		_held._rev_spent = false  # A new throw: a new guess.
-	_whip_corner = signf(_depth_dir()) if throw_name == "irish_whip" else 0.0
-	_whip_x = int(signf(_input_dir())) if throw_name == "irish_whip" else 0
+	_whip_corner = float(_digital_y()) if throw_name == "irish_whip" else 0.0
+	_whip_x = _digital_x() if throw_name == "irish_whip" else 0
 	_aim_throw(throw_name)
 	if throw_name == "superplex":
 		velocity.y = jump_velocity * 0.7  # Up onto the turnbuckle with them...
 	if _throw.has("until_landing"):
 		velocity.y = maxf(velocity.y, 150.0)  # Drive them down.
+	if _held and REVERSALS.has(throw_name):
+		_held.reversal_chance.emit()
 
 
 ## 8 ways: the stick held as a throw starts picks where it lands. We turn
@@ -3329,7 +3474,7 @@ func _aim_throw(throw_name: String) -> void:
 	_throw_front = Vector2(facing, 0)
 	if throw_name in UNAIMED_THROWS:
 		return
-	var stick := Vector2(signf(_input_dir()), signf(_depth_dir()))
+	var stick := Vector2(_digital_x(), _digital_y())
 	if stick == Vector2.ZERO:
 		return
 	throw_aim = stick.normalized()
@@ -3770,9 +3915,25 @@ func _table_item_ahead() -> Item:
 	return null
 
 
+## Lying next to a table (one standing on the floor, or the announce table):
+## the one to put us on top of (Up + Grab in a ground hold), or null.
+func _table_to_lay_on() -> Node2D:
+	for node in get_tree().get_nodes_in_group("items"):
+		var t := node as Item
+		if t.kind == Item.Kind.TABLE and t.is_standing() and absf(t.global_position.y - global_position.y) < 30.0 \
+				and absf(t.global_position.x - global_position.x) < t.size().x / 2.0 + LAY_ON_REACH \
+				and absf(t.depth - depth) < LAY_ON_REACH:
+			return t
+	var block := _table_beside()
+	if block and block.breakable:
+		return block
+	return null
+
+
 ## Whipped into a table (an announce table, or a table item): up onto it
 ## and laid out on top, face up, for someone to leg drop through it.
-func _lay_on_table(table: Node2D) -> void:
+## (`damage`: put up there by hand, it doesn't hurt.)
+func _lay_on_table(table: Node2D, damage: float = WHIP_WALL_DAMAGE) -> void:
 	var into := facing
 	_whipped = false
 	if table is StageBlock:
@@ -3781,10 +3942,11 @@ func _lay_on_table(table: Node2D) -> void:
 		global_position = Vector2(table.global_position.x, (table as Item).top_y())
 		depth = (table as Item).depth
 		velocity = Vector2.ZERO
-	percent += WHIP_WALL_DAMAGE
-	percent_changed.emit(percent)
-	got_hit.emit(WHIP_WALL_DAMAGE)
-	wall_crash.emit(false)
+	if damage > 0.0:
+		percent += damage
+		percent_changed.emit(percent)
+		got_hit.emit(damage)
+		wall_crash.emit(false)
 	facing = -into
 	_no_table_break = true
 	_knock_down(true, Vector2.ZERO)
@@ -3792,6 +3954,131 @@ func _lay_on_table(table: Node2D) -> void:
 	_down_left += TABLE_LAID_TIME
 	_laid_on = table
 	laid_on_table.emit()
+
+
+## A table (or ladder) stood up in the corner we've just reached (see Item.set_up()).
+func _corner_prop() -> Item:
+	for node in get_tree().get_nodes_in_group("items"):
+		var t := node as Item
+		if t.propped and t.mode == Item.Mode.RESTING \
+				and absf(t.propped.global_position.x - global_position.x) < CORNER_TABLE_REACH \
+				and absf(t.propped.depth - depth) < CORNER_TABLE_REACH:
+			return t
+	return null
+
+
+## Whipped into a corner with a table stood up in it: through the table and
+## into the buckle, then out face first into the wreckage. A ladder there
+## doesn't break: it's steel, it hurts more, and it falls flat after.
+func _into_corner_prop(table: Item, side: int) -> void:
+	_whipped = false
+	_corner_bound = false
+	var ladder := table.kind == Item.Kind.LADDER
+	if ladder:
+		table.fall_flat(-side)
+	else:
+		table.smash()
+	var damage := CORNER_DAMAGE + (LADDER_WHIP_DAMAGE if ladder else Item.TABLE_DAMAGE)
+	percent += damage
+	percent_changed.emit(percent)
+	got_hit.emit(damage)
+	_flash_left = 0.12
+	_hitlag_left = HITLAG * 2.0
+	if ring:
+		ring.shake_ropes()
+	facing = -side
+	_knock_down(false, Vector2(-side * 90.0, -220.0))
+	_down_left += Item.TABLE_DOWN_TIME
+	if ladder:
+		wall_crash.emit(true)
+	else:
+		table_broken.emit()
+
+
+## Irish whipped into the ropes where a ladder's leaning on them: smack into
+## the steel instead of bouncing off. `rope` is which ropes (see
+## Item.rope_lean). Returns true if there was a ladder there.
+func _into_rope_ladder(rope: Vector2) -> bool:
+	if not (state == State.RUNNING and _whipped):
+		return false
+	for node in get_tree().get_nodes_in_group("items"):
+		var t := node as Item
+		if t.kind != Item.Kind.LADDER or t.rope_lean != rope or t.mode != Item.Mode.RESTING:
+			continue
+		var along := absf(t.depth - depth) if rope.x != 0.0 else absf(t.global_position.x - global_position.x)
+		if along > ROPE_LADDER_REACH:
+			continue
+		_whipped = false
+		_corner_bound = false
+		t.fall_flat(-int(rope.x) if rope.x != 0.0 else -facing)
+		percent += LADDER_WHIP_DAMAGE
+		percent_changed.emit(percent)
+		got_hit.emit(LADDER_WHIP_DAMAGE)
+		_flash_left = 0.12
+		_hitlag_left = HITLAG * 2.0
+		if rope.x != 0.0:
+			facing = -int(rope.x)
+		_knock_down(false, Vector2(-rope.x * 100.0, -220.0))
+		wall_crash.emit(true)
+		return true
+	return false
+
+
+## Standing over a table (the item, or on top of an announce table) that
+## would give way under us.
+func _table_under_feet() -> bool:
+	for node in get_tree().get_nodes_in_group("items"):
+		if (node as Item).is_under(self):
+			return true
+	for block in _props():
+		if block.breakable and block.kind != "roof" and block.covers(global_position.x, depth) \
+				and absf(global_position.y - block.global_position.y) < 30.0:
+			return true
+	return false
+
+
+## Knocked flying (a big strike, thrown off a ladder or the top rope) into a
+## table: through it. A standing table we fly into (or drop onto), or the
+## side of an announce table we slam into.
+func _check_flying_into_table() -> void:
+	var fast := absf(velocity.x) > FLYING_TABLE_SPEED or velocity.y > FLYING_TABLE_SPEED
+	if not fast:
+		return
+	for node in get_tree().get_nodes_in_group("items"):
+		var t := node as Item
+		if t.kind == Item.Kind.TABLE and t.is_standing() \
+				and absf(global_position.x - t.global_position.x) < t.size().x / 2.0 - 5.0 \
+				and absf(depth - t.depth) < 45.0 \
+				and global_position.y >= t.top_y() - 10.0 and global_position.y <= t.global_position.y + 5.0:
+			t.smash()
+			percent += Item.TABLE_DAMAGE
+			percent_changed.emit(percent)
+			got_hit.emit(Item.TABLE_DAMAGE)
+			_hitlag_left = HITLAG * 2.0
+			facing = -1 if velocity.x > 0.0 else 1
+			_no_table_break = true  # (Already through it.)
+			_knock_down(true, Vector2(velocity.x * 0.25, -120.0))
+			_no_table_break = false
+			_down_left += Item.TABLE_DOWN_TIME
+			table_broken.emit()
+			return
+	if is_on_wall() and state == State.HITSTUN:
+		var block := _table_beside()
+		if block and block.breakable and block.kind != "casket":
+			_onto_table(block)
+			facing = -1 if velocity.x > 0.0 else 1
+			_knock_down(true, Vector2.ZERO)  # Up onto the top and down through it.
+
+
+## Dove off the top (a ladder, the top rope) and nobody was there: we go
+## through the table ourselves.
+func _missed_dive_through_table() -> void:
+	percent += MISSED_DIVE_DAMAGE
+	percent_changed.emit(percent)
+	got_hit.emit(MISSED_DIVE_DAMAGE)
+	_hitlag_left = HITLAG * 2.0
+	missed_dive.emit()
+	_knock_down(true, Vector2(velocity.x * 0.2, -150.0))  # (Knocking us down puts us through it.)
 
 
 ## Laid out on a table and dropped on: through it, into the wreckage.
@@ -3993,7 +4280,12 @@ func in_corner() -> bool:
 
 
 ## Whipped into the corner: crash into the turnbuckle and slump there.
+## A table stood up in that corner: straight through it instead.
 func _hit_corner(side: int) -> void:
+	var table := _corner_prop()
+	if table:
+		_into_corner_prop(table, side)
+		return
 	_whipped = false
 	_corner_bound = false
 	state = State.DIZZY
@@ -4138,6 +4430,8 @@ func _check_ropes(previous_x: float) -> void:
 	global_position.x = (ring.rope_right() - half) if side == 1 else (ring.rope_left() + half)
 	ring.shake_ropes(Vector2(side, 0), global_position.x, depth, speed / ROPE_RUN_SPEED)
 	if ring.barbed and _into_barbed_wire(Vector2(side, 0)):
+		return
+	if _into_rope_ladder(Vector2(side, 0)):
 		return
 	if cage:
 		_crash_into_wall(speed)  # Into the steel!
@@ -4619,10 +4913,14 @@ func is_hitlagged() -> bool:
 	return _hitlag_left > 0.0
 
 
-# All controls go through these three, so the CPU can stand in for a player.
+# All controls go through these, so the CPU can stand in for a player.
+# A controller's stick goes 8 ways (GameSettings.dir8): walking keeps how
+# far it's pushed, and every move, throw and whip reads the same 8 ways.
 func _input_dir() -> float:
 	if brain:
 		return brain.axis()
+	if _stick8 != Vector2i.ZERO:
+		return _stick8.x * _stick_push()
 	return Input.get_axis(player_prefix + "left", player_prefix + "right")
 
 
@@ -4630,13 +4928,39 @@ func _input_dir() -> float:
 func _depth_dir() -> float:
 	if brain:
 		return brain.depth_axis()
+	if _stick8 != Vector2i.ZERO:
+		return _stick8.y * _stick_push()
 	return Input.get_axis(player_prefix + "up", player_prefix + "down")
+
+
+## How far the stick is pushed (0 to 1). A flick of the right stick counts as all the way.
+func _stick_push() -> float:
+	return 1.0 if _flick_left > 0.0 else minf(_stick.length(), 1.0)
+
+
+## Left / right as -1, 0 or 1 (and up / down below), for picking moves.
+func _digital_x() -> int:
+	return (1 if _pressed("right") else 0) - (1 if _pressed("left") else 0)
+
+
+func _digital_y() -> int:
+	return (1 if _pressed("down") else 0) - (1 if _pressed("up") else 0)
+
+
+const STICK_ACTIONS := {"left": Vector2i(-1, 0), "right": Vector2i(1, 0), "up": Vector2i(0, -1), "down": Vector2i(0, 1)}
 
 
 func _pressed(action: String) -> bool:
 	if brain:
 		return brain.is_pressed(action)
+	if _stick8 != Vector2i.ZERO and STICK_ACTIONS.has(action):
+		return _stick_has(_stick8, action)
 	return Input.is_action_pressed(player_prefix + action)
+
+
+func _stick_has(dir: Vector2i, action: String) -> bool:
+	var want: Vector2i = STICK_ACTIONS[action]
+	return (want.x != 0 and dir.x == want.x) or (want.y != 0 and dir.y == want.y)
 
 
 ## A new press this frame. Buttons in BUFFERED also count if they were
@@ -4651,11 +4975,40 @@ func _just_pressed(action: String) -> bool:
 func _raw_just_pressed(action: String) -> bool:
 	if brain:
 		return brain.is_just_pressed(action)
+	if STICK_ACTIONS.has(action) and _flick_left > 0.0:
+		return false  # A right-stick flick is a strike, not a tap (no running off two of them).
+	if STICK_ACTIONS.has(action) and (_stick8 != Vector2i.ZERO or _stick8_was != Vector2i.ZERO):
+		return _stick_has(_stick8, action) and not _stick_has(_stick8_was, action)
 	return Input.is_action_just_pressed(player_prefix + action)
+
+
+## A human's sticks, once a frame. The left one walks (8 ways). Flicking
+## the right one is a strike in that direction (Settings > Controls > Right
+## Stick), like pushing the left stick that way and pressing Strike.
+func _read_sticks(delta: float) -> void:
+	if brain:
+		return
+	var gs := get_node_or_null("/root/GameSettings")
+	if gs == null:
+		return
+	var slot := clampi(player_prefix.substr(1, 1).to_int() - 1, 0, 3)
+	_stick8_was = _stick8 if _flick_left <= 0.0 else _stick8_was
+	_stick = gs.stick(slot)
+	_stick8 = gs.dir8(_stick, 0.0001)
+	_flick_left = maxf(_flick_left - delta, 0.0)
+	var right: Vector2i = gs.dir8(gs.stick(slot, true), 0.6) if gs.right_stick_strikes else Vector2i.ZERO
+	if right != Vector2i.ZERO and _rstick_was == Vector2i.ZERO:
+		_flick = right
+		_flick_left = RIGHT_STICK_TIME
+		_buffer["attack"] = INPUT_BUFFER
+	_rstick_was = right
+	if _flick_left > 0.0:
+		_stick8 = _flick
 
 
 ## Once a frame, before anything reads the buttons.
 func _read_buttons(delta: float) -> void:
+	_read_sticks(delta)
 	_shield_was_held = _shield_down
 	_shield_down = _pressed("shield")
 	# Fresh presses of the reversal buttons, and how soon after the last one.
@@ -4680,6 +5033,7 @@ func _read_buttons(delta: float) -> void:
 
 ## Keep presses for later, without reading anything else (frozen in hitlag).
 func _buffer_presses() -> void:
+	_read_sticks(get_physics_process_delta_time())
 	for action in BUFFERED:
 		if _raw_just_pressed(action):
 			_buffer[action] = INPUT_BUFFER

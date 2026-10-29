@@ -162,7 +162,7 @@ var creator_draft: Dictionary = {}
 const CONTROLS := {
 	"left": "Left", "right": "Right", "up": "Up / Jump", "down": "Down",
 	"jump": "Jump", "attack": "Strike", "heavy": "Heavy", "grab": "Grab",
-	"shield": "Shield", "finisher": "Finisher", "taunt": "Taunt",
+	"shield": "Shield", "finisher": "Finisher", "taunt": "Taunt", "run": "Run",
 }
 const CONTROLS_FILE := "user://controls.cfg"
 const PAD_NAMES := {
@@ -171,6 +171,53 @@ const PAD_NAMES := {
 	JOY_BUTTON_RIGHT_STICK: "R3", JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB",
 	JOY_BUTTON_DPAD_UP: "D-pad Up", JOY_BUTTON_DPAD_DOWN: "D-pad Down",
 	JOY_BUTTON_DPAD_LEFT: "D-pad Left", JOY_BUTTON_DPAD_RIGHT: "D-pad Right",
+	"LT": "LT", "RT": "RT",
+}
+## The same buttons as a PlayStation pad labels them (Godot names buttons by
+## where they sit, so "A" is always the bottom one).
+const PAD_NAMES_PS := {
+	JOY_BUTTON_A: "Cross", JOY_BUTTON_B: "Circle", JOY_BUTTON_X: "Square", JOY_BUTTON_Y: "Triangle",
+	JOY_BUTTON_BACK: "Share", JOY_BUTTON_START: "Options", JOY_BUTTON_LEFT_STICK: "L3",
+	JOY_BUTTON_RIGHT_STICK: "R3", JOY_BUTTON_LEFT_SHOULDER: "L1", JOY_BUTTON_RIGHT_SHOULDER: "R1",
+	"LT": "L2", "RT": "R2",
+}
+## ...and a Switch pad (its letters are swapped round: the bottom one is B).
+const PAD_NAMES_SWITCH := {
+	JOY_BUTTON_A: "B", JOY_BUTTON_B: "A", JOY_BUTTON_X: "Y", JOY_BUTTON_Y: "X",
+	JOY_BUTTON_BACK: "-", JOY_BUTTON_START: "+", JOY_BUTTON_LEFT_STICK: "L-Stick",
+	JOY_BUTTON_RIGHT_STICK: "R-Stick", JOY_BUTTON_LEFT_SHOULDER: "L", JOY_BUTTON_RIGHT_SHOULDER: "R",
+	"LT": "ZL", "RT": "ZR",
+}
+## Settings > Controls > Button Prompts: "auto" goes by the controller's name.
+const PAD_STYLES := ["auto", "xbox", "playstation", "switch"]
+var pad_style: String = "auto"
+## Settings > Controls > Stick Dead Zone: how far the stick has to move
+## before it walks you (a round zone, so diagonals are as easy as straight).
+var stick_deadzone: float = 0.2
+const DEADZONE_STEPS := [0.1, 0.15, 0.2, 0.25, 0.3]
+## Settings > Controls > Right Stick: flick it for a strike in that direction.
+var right_stick_strikes: bool = true
+## Tests only: slot -> [left stick, right stick], in place of a real pad's.
+var fake_sticks := {}
+## Whole controller layouts for the Controls screen. Each control gets its
+## buttons (Godot's JOY_BUTTON_*) and "LT" / "RT" for the triggers. The
+## stick and d-pad always walk, so they aren't in here.
+const PAD_LAYOUTS := {
+	"Standard": {
+		"jump": [JOY_BUTTON_X], "attack": [JOY_BUTTON_A], "heavy": [JOY_BUTTON_B],
+		"grab": [JOY_BUTTON_RIGHT_SHOULDER], "shield": [JOY_BUTTON_LEFT_SHOULDER],
+		"finisher": [JOY_BUTTON_Y], "taunt": [JOY_BUTTON_RIGHT_STICK, "LT"], "run": ["RT"],
+	},
+	"Wrestling": {  # Like the big wrestling games: strike on X, grab on A, block on RT.
+		"jump": [JOY_BUTTON_RIGHT_SHOULDER], "attack": [JOY_BUTTON_X], "heavy": [JOY_BUTTON_B],
+		"grab": [JOY_BUTTON_A], "shield": ["RT"], "finisher": [JOY_BUTTON_Y],
+		"taunt": [JOY_BUTTON_RIGHT_STICK], "run": ["LT", JOY_BUTTON_LEFT_SHOULDER],
+	},
+	"Smash Classic": {  # The old layout: shield on both triggers and LB, run with L3.
+		"jump": [JOY_BUTTON_X], "attack": [JOY_BUTTON_A], "heavy": [JOY_BUTTON_B],
+		"grab": [JOY_BUTTON_RIGHT_SHOULDER], "shield": [JOY_BUTTON_LEFT_SHOULDER, "LT", "RT"],
+		"finisher": [JOY_BUTTON_Y], "taunt": [JOY_BUTTON_RIGHT_STICK], "run": [JOY_BUTTON_LEFT_STICK],
+	},
 }
 
 
@@ -213,6 +260,11 @@ func load_options() -> void:
 			touch_mode = "auto"
 		show_hitboxes = bool(cfg.get_value("options", "show_hitboxes", show_hitboxes))
 		rumble_on = bool(cfg.get_value("options", "rumble", rumble_on))
+		pad_style = str(cfg.get_value("options", "pad_style", pad_style))
+		if not pad_style in PAD_STYLES:
+			pad_style = "auto"
+		stick_deadzone = clampf(float(cfg.get_value("options", "stick_deadzone", stick_deadzone)), 0.05, 0.5)
+		right_stick_strikes = bool(cfg.get_value("options", "right_stick_strikes", right_stick_strikes))
 		fullscreen = bool(cfg.get_value("display", "fullscreen", fullscreen))
 		vsync = bool(cfg.get_value("display", "vsync", vsync))
 		max_fps = int(cfg.get_value("display", "max_fps", max_fps))
@@ -229,6 +281,9 @@ func save_options() -> void:
 	cfg.set_value("options", "touch_mode", touch_mode)
 	cfg.set_value("options", "show_hitboxes", show_hitboxes)
 	cfg.set_value("options", "rumble", rumble_on)
+	cfg.set_value("options", "pad_style", pad_style)
+	cfg.set_value("options", "stick_deadzone", stick_deadzone)
+	cfg.set_value("options", "right_stick_strikes", right_stick_strikes)
 	cfg.set_value("display", "fullscreen", fullscreen)
 	cfg.set_value("display", "vsync", vsync)
 	cfg.set_value("display", "max_fps", max_fps)
@@ -253,6 +308,9 @@ func reset_options() -> void:
 	touch_mode = "auto"
 	show_hitboxes = true
 	rumble_on = true
+	pad_style = "auto"
+	stick_deadzone = 0.2
+	right_stick_strikes = true
 	fullscreen = false
 	vsync = true
 	max_fps = 0
@@ -466,24 +524,98 @@ func team_of(slot: int) -> int:
 # action's keyboard key (or its controller button) for a new one, and the
 # changes are saved to user://controls.cfg so they stick.
 
-## Bind `event` (a key or a controller button) to player `slot`'s `control`
-## ("attack", ...). It replaces that action's key, or its button.
+## Bind `event` (a key, a controller button or a trigger) to player
+## `slot`'s `control` ("attack", ...). It replaces that action's key, or
+## its buttons and triggers.
 func rebind(slot: int, control: String, event: InputEvent) -> void:
 	var action := "p%d_%s" % [slot + 1, control]
 	var is_key := event is InputEventKey
 	for old in InputMap.action_get_events(action):
-		if (is_key and old is InputEventKey) or (not is_key and old is InputEventJoypadButton):
+		if (is_key and old is InputEventKey) or (not is_key and _is_pad_button(old)):
 			InputMap.action_erase_event(action, old)
 	var e: InputEvent
 	if is_key:
 		e = InputEventKey.new()
 		e.physical_keycode = (event as InputEventKey).physical_keycode
+	elif event is InputEventJoypadMotion:
+		e = _pad_event("LT" if event.axis == JOY_AXIS_TRIGGER_LEFT else "RT")
 	else:
-		e = InputEventJoypadButton.new()
-		e.button_index = (event as InputEventJoypadButton).button_index
+		e = _pad_event((event as InputEventJoypadButton).button_index)
 	InputMap.action_add_event(action, e)
 	apply_pad_mapping()
 	save_controls()
+
+
+## Can this be bound to a control on the Controls screen? A button, or a
+## trigger pulled most of the way.
+func is_bindable_pad_input(event: InputEvent) -> bool:
+	if event is InputEventJoypadButton:
+		return event.pressed
+	return is_trigger(event) and event.axis_value > 0.6
+
+
+func is_trigger(e: InputEvent) -> bool:
+	return e is InputEventJoypadMotion and e.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]
+
+
+## A controller button or trigger (not the stick, which always walks).
+func _is_pad_button(e: InputEvent) -> bool:
+	return e is InputEventJoypadButton or is_trigger(e)
+
+
+## A button (JOY_BUTTON_*) or "LT" / "RT" as an Input Map event.
+func _pad_event(input: Variant) -> InputEvent:
+	if input is String:
+		var m := InputEventJoypadMotion.new()
+		m.axis = JOY_AXIS_TRIGGER_LEFT if input == "LT" else JOY_AXIS_TRIGGER_RIGHT
+		m.axis_value = 1.0
+		return m
+	var b := InputEventJoypadButton.new()
+	b.button_index = int(input)
+	return b
+
+
+## Put one of PAD_LAYOUTS on player `slot`'s controller (keys stay as they are).
+func apply_layout(slot: int, layout: String) -> void:
+	var controls: Dictionary = PAD_LAYOUTS[layout]
+	for control in controls:
+		var action := "p%d_%s" % [slot + 1, control]
+		for old in InputMap.action_get_events(action):
+			if _is_pad_button(old):
+				InputMap.action_erase_event(action, old)
+		for input in controls[control]:
+			InputMap.action_add_event(action, _pad_event(input))
+	apply_pad_mapping()
+	save_controls()
+
+
+## Which of PAD_LAYOUTS player `slot`'s controller is set to, or "Custom".
+func layout_of(slot: int) -> String:
+	for layout in PAD_LAYOUTS:
+		var same := true
+		for control in PAD_LAYOUTS[layout]:
+			var want: Array = PAD_LAYOUTS[layout][control].map(func(i): return str(i))
+			var have: Array = _pad_inputs("p%d_%s" % [slot + 1, control]).map(func(i): return str(i))
+			want.sort()
+			have.sort()
+			if want != have:
+				same = false
+				break
+		if same:
+			return layout
+	return "Custom"
+
+
+## The buttons ("LT" / "RT" for the triggers) bound to an action, leaving
+## out the d-pad (it always walks).
+func _pad_inputs(action: String) -> Array:
+	var list := []
+	for e in InputMap.action_get_events(action):
+		if e is InputEventJoypadButton and not e.button_index in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
+			list.append(e.button_index)
+		elif is_trigger(e):
+			list.append("LT" if e.axis == JOY_AXIS_TRIGGER_LEFT else "RT")
+	return list
 
 
 func reset_controls() -> void:
@@ -500,13 +632,17 @@ func save_controls() -> void:
 			var action := "p%d_%s" % [slot + 1, control]
 			var keys: Array[int] = []
 			var buttons: Array[int] = []
+			var triggers: Array[String] = []
 			for e in InputMap.action_get_events(action):
 				if e is InputEventKey:
 					keys.append(e.physical_keycode)
 				elif e is InputEventJoypadButton:
 					buttons.append(e.button_index)
+				elif is_trigger(e):
+					triggers.append("LT" if e.axis == JOY_AXIS_TRIGGER_LEFT else "RT")
 			cfg.set_value(action, "keys", keys)
 			cfg.set_value(action, "buttons", buttons)
+			cfg.set_value(action, "triggers", triggers)
 	cfg.save(CONTROLS_FILE)
 
 
@@ -517,18 +653,21 @@ func load_controls() -> void:
 	for action in cfg.get_sections():
 		if not InputMap.has_action(action):
 			continue
-		# Keep stick and trigger bindings; swap keys and buttons for the saved ones.
+		# Keep the stick bindings; swap keys, buttons and triggers for the
+		# saved ones. (A file saved before the triggers could be rebound has
+		# no "triggers": the default ones stay, minus the shield's old ones.)
+		var triggers_saved := cfg.has_section_key(action, "triggers")
 		for e in InputMap.action_get_events(action):
-			if e is InputEventKey or e is InputEventJoypadButton:
+			if e is InputEventKey or e is InputEventJoypadButton or (triggers_saved and is_trigger(e)):
 				InputMap.action_erase_event(action, e)
 		for code in cfg.get_value(action, "keys", []):
 			var k := InputEventKey.new()
 			k.physical_keycode = code
 			InputMap.action_add_event(action, k)
 		for index in cfg.get_value(action, "buttons", []):
-			var b := InputEventJoypadButton.new()
-			b.button_index = index
-			InputMap.action_add_event(action, b)
+			InputMap.action_add_event(action, _pad_event(int(index)))
+		for t in cfg.get_value(action, "triggers", []):
+			InputMap.action_add_event(action, _pad_event(str(t)))
 
 
 ## "F", "Space / M": the keys bound to player `slot`'s `control`.
@@ -540,12 +679,87 @@ func key_names(slot: int, control: String) -> String:
 	return " / ".join(names) if names else "-"
 
 
-## "A", "LB / LT / RT": the controller buttons (and triggers) for `control`.
+## "A", "LB / RT": the controller buttons (and triggers) for `control`,
+## named the way player `slot`'s controller labels them.
 func pad_names(slot: int, control: String) -> String:
 	var names: Array[String] = []
 	for e in InputMap.action_get_events("p%d_%s" % [slot + 1, control]):
 		if e is InputEventJoypadButton:
-			names.append(PAD_NAMES.get(e.button_index, "Button %d" % e.button_index))
-		elif e is InputEventJoypadMotion and e.axis in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
-			names.append("LT" if e.axis == JOY_AXIS_TRIGGER_LEFT else "RT")
+			names.append(button_name(e.button_index, slot))
+		elif is_trigger(e):
+			names.append(button_name("LT" if e.axis == JOY_AXIS_TRIGGER_LEFT else "RT", slot))
 	return " / ".join(names) if names else "-"
+
+
+## What player `slot`'s controller calls a button: "A" on an Xbox pad,
+## "Cross" on a PlayStation one, "B" on a Switch one. `input` is a
+## JOY_BUTTON_* or "LT" / "RT".
+func button_name(input: Variant, slot := 0) -> String:
+	var names: Dictionary = PAD_NAMES
+	match pad_kind(slot):
+		"playstation": names = PAD_NAMES_PS
+		"switch": names = PAD_NAMES_SWITCH
+	if names.has(input):
+		return names[input]
+	return PAD_NAMES.get(input, "Button %s" % input)
+
+
+## "xbox", "playstation" or "switch": the Button Prompts setting, or with it
+## on Auto, what kind of controller player `slot` has (by its name).
+func pad_kind(slot := 0) -> String:
+	if pad_style != "auto":
+		return pad_style
+	var joys := Input.get_connected_joypads()
+	if joys.is_empty():
+		return "xbox"
+	var device := pad_device(slot)
+	var id: int = device if device in joys else joys[0]
+	return pad_kind_for_name(Input.get_joy_name(id))
+
+
+static func pad_kind_for_name(joy_name: String) -> String:
+	var n := joy_name.to_lower()
+	for word in ["playstation", "dualsense", "dualshock", "ps3", "ps4", "ps5", "sony"]:
+		if word in n:
+			return "playstation"
+	for word in ["nintendo", "switch", "pro controller", "joy-con", "joycon"]:
+		if word in n:
+			return "switch"
+	return "xbox"
+
+
+## Player `slot`'s stick (the left one, or the right) with a round dead
+## zone taken out: nothing inside stick_deadzone, then 0 to 1 beyond it.
+## With one person playing it reads whichever pad's stick is pushed furthest.
+func stick(slot: int, right := false) -> Vector2:
+	if fake_sticks.has(slot):
+		return apply_deadzone(fake_sticks[slot][1 if right else 0], stick_deadzone)
+	var device := pad_device(slot)
+	var x_axis := JOY_AXIS_RIGHT_X if right else JOY_AXIS_LEFT_X
+	var y_axis := JOY_AXIS_RIGHT_Y if right else JOY_AXIS_LEFT_Y
+	var best := Vector2.ZERO
+	for id in Input.get_connected_joypads():
+		if device != -1 and id != device:
+			continue
+		var v := Vector2(Input.get_joy_axis(id, x_axis), Input.get_joy_axis(id, y_axis))
+		if v.length() > best.length():
+			best = v
+	return apply_deadzone(best, stick_deadzone)
+
+
+static func apply_deadzone(v: Vector2, zone: float) -> Vector2:
+	var length := v.length()
+	if length <= zone:
+		return Vector2.ZERO
+	return v / length * minf((length - zone) / (1.0 - zone), 1.0)
+
+
+## A stick direction snapped to the nearest of 8 (each part -1, 0 or 1),
+## or zero if it isn't pushed `past` far. Every direction gets the same
+## 45 degree slice, so diagonals don't slip to straight (or back).
+static func dir8(v: Vector2, past := 0.5) -> Vector2i:
+	if v.length() < past:
+		return Vector2i.ZERO
+	var step := roundi(v.angle() / (PI / 4.0))
+	var snapped := Vector2.from_angle(step * PI / 4.0)
+	return Vector2i(roundi(snapped.x), roundi(snapped.y))

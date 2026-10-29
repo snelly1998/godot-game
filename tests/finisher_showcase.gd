@@ -43,10 +43,14 @@ func _run() -> void:
 		p1.set_meter(Wrestler.METER_MAX)
 		await wait(30)
 		await tap("p1_heavy")  # Signature...
-		await wait(50)
-		p2.global_position.x = p1.global_position.x + 70 * p1.facing
-		await wait(30)
-		p1.has_finisher = true  # (In case the signature whiffed.)
+		var s8 := 0
+		while p1.state != Wrestler.State.FINISHER and s8 < 40: await wait(1); s8 += 1
+		while p1.state == Wrestler.State.FINISHER: await wait(1)
+		await wait(10)
+		if p2.state != Wrestler.State.DIZZY:
+			p2.global_position.x = p1.global_position.x + 70 * p1.facing  # (In case it whiffed.)
+			await wait(20)
+		p1.has_finisher = true
 		await tap("p1_finisher")  # ...then the finisher (once the strike connects).
 		var n := 0
 		while p1.state != Wrestler.State.FINISHER and n < 60: await wait(1); n += 1

@@ -178,8 +178,8 @@ func _show_end_card(title: String, subtitle: String) -> void:
 	_hint.hide()
 	_title.text = title
 	var next := chapter < CHAPTERS.size()
-	_subtitle.text = subtitle + ("\n\nEnter / A: on to chapter %d        Esc / Start: menu" % (chapter + 1) if next
-			else "\n\nEnter / A: back to the menu")
+	_subtitle.text = subtitle + ("\n\nEnter / %s: on to chapter %d        Esc / %s: menu" % [_pad(JOY_BUTTON_A), chapter + 1, _pad(JOY_BUTTON_START)] if next
+			else "\n\nEnter / %s: back to the menu" % _pad(JOY_BUTTON_A))
 	_title.modulate.a = 0.0
 	_subtitle.modulate.a = 0.0
 	_title.show()
@@ -204,7 +204,7 @@ func _show_lost(title: String) -> void:
 	_fade.color = Color(0, 0, 0, 0)
 	await _fade_to(0.75, 1.0)
 	_title.text = title
-	_subtitle.text = "Enter / A: try again        Esc / Start: back to the menu"
+	_subtitle.text = "Enter / %s: try again        Esc / %s: back to the menu" % [_pad(JOY_BUTTON_A), _pad(JOY_BUTTON_START)]
 	_title.modulate.a = 1.0
 	_subtitle.modulate.a = 1.0
 	_title.show()
@@ -784,7 +784,7 @@ func _build_ui() -> void:
 	_box.hide()
 	_ui.add_child(_box)
 
-	_hint = _label("Enter / A: next      Esc / Start: skip", 16, HORIZONTAL_ALIGNMENT_RIGHT)
+	_hint = _label("Enter / %s: next      Esc / %s: skip" % [_pad(JOY_BUTTON_A), _pad(JOY_BUTTON_START)], 16, HORIZONTAL_ALIGNMENT_RIGHT)
 	_hint.position = Vector2(780, 30)
 	_hint.size = Vector2(480, 30)
 	_hint.modulate = Color(1, 1, 1, 0.55)
@@ -850,3 +850,8 @@ class ScriptBrain extends CpuBrain:
 	func press(action: String) -> void:
 		_plan(1, action, FULL_JUMP_FRAMES if action == "jump" else 3)  # Next frame, so it counts as a fresh press.
 
+
+## A controller button's name the way the pad labels it ("A", "Cross").
+func _pad(button: int) -> String:
+	var gs := get_node_or_null("/root/GameSettings")
+	return gs.button_name(button) if gs else str(button)

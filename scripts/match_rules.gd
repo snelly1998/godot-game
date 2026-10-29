@@ -393,7 +393,7 @@ func _set_up_tlc() -> void:
 	main.spawn_item(Item.Kind.CHAIR, Vector2(ring.rope_left() + 60.0, mat_y), ring.rope_front() - 50.0)
 	main.spawn_item(Item.Kind.CHAIR, Vector2(ring.rope_right() - 60.0, mat_y), ring.rope_back() + 50.0)
 	main.spawn_item(Item.Kind.TABLE, Vector2(1100.0, floor_y), 300.0)
-	main.spawn_item(Item.Kind.LADDER, Vector2(180.0, floor_y), 300.0)
+	main.spawn_item(Item.Kind.LADDER, Vector2(180.0, floor_y), 300.0, true)  # Folded up: carry it in and set it up.
 
 
 # --- Gauntlet ---
