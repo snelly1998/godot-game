@@ -4,7 +4,8 @@ extends Control
 ## Pick a box, then press the new key (keyboard column) or controller button
 ## (controller column). Esc cancels. Changes are saved straight away.
 
-@export_file("*.tscn") var menu_scene: String = "res://scenes/menu.tscn"
+## Back goes to Settings (where the title menu's Controls moved to).
+@export_file("*.tscn") var menu_scene: String = "res://scenes/settings.tscn"
 
 const ROW_H := 44.0
 ## The same colors as character select: Players 1 to 4.
@@ -16,6 +17,7 @@ var _hint: Label
 var _pages: Array[Control] = []   ## Players 1 & 2, then Players 3 & 4.
 var _firsts: Array[Button] = []   ## Each page's first box (for focus).
 var _page_button: Button
+var _touch_button: Button
 
 
 func _ready() -> void:
@@ -80,6 +82,16 @@ func _ready() -> void:
 	var back := _button("Back", _back)
 	back.position = Vector2(790, 590)
 	back.size = Vector2(270, 50)
+	# Phones and tablets: the on-screen controls (scripts/touch_controls.gd).
+	_touch_button = _button("", func():
+		GameSettings.cycle_touch_mode()
+		_refresh())
+	_touch_button.position = Vector2(40, 18)
+	_touch_button.size = Vector2(230, 40)
+	var layout := _button("Touch Layout", func():
+		get_tree().change_scene_to_file("res://scenes/touch_layout.tscn"))
+	layout.position = Vector2(1010, 18)
+	layout.size = Vector2(230, 40)
 	_hint = _label("", 18)
 	_hint.add_theme_color_override("font_color", UiStyle.TEXT_DIM)
 	_hint.position = Vector2(0, 650)
@@ -142,6 +154,7 @@ func _back() -> void:
 
 
 func _refresh() -> void:
+	_touch_button.text = "Touch Controls: " + GameSettings.touch_mode.capitalize()
 	for key in _buttons:
 		var slot: int = key[0]
 		var control: String = key[1]

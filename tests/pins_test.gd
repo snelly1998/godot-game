@@ -379,14 +379,30 @@ func _run() -> void:
 	check(hard > easy * 2.0, "kicking out takes a lot more mashing at 150%% (%.0f vs %.0f presses)" % [hard, easy])
 	await wait(200)
 
+	# Players kick out harder than CPUs, and far harder right after a finisher.
+	var human := p1.pin_escape_needed(p2)
+	p2.brain = CpuBrain.new("normal")
+	var cpu := p1.pin_escape_needed(p2)
+	p2.brain = null
+	check(human > cpu * 1.8, "a player needs much more than a CPU at 150%% (%.0f vs %.0f presses)" % [human, cpu])
+	p2._finished_left = Wrestler.FINISHER_PIN_WINDOW
+	var finished := p1.pin_escape_needed(p2)
+	check(finished >= human * Wrestler.FINISHER_PIN_ESCAPE - 0.01, "and more again just after a finisher (%.0f presses)" % finished)
+	p1.brain = CpuBrain.new("easy")
+	check(is_equal_approx(p1.pin_escape_needed(p2), cpu), "but an Easy CPU's pins are as kickable as ever (early story)")
+	p1.brain = null
+	p2._finished_left = 0.0
+
 	# Springboard: jump while pushing into the ropes.
 	await place(Vector2(985, 470), Vector2(300, 470))
 	var sprang := [false]
 	p1.springboarded.connect(func(): sprang[0] = true)
 	Input.action_press("p1_right"); await wait(3)
 	await tap("p1_jump")
+	n = 0
+	while not sprang[0] and n < 20: await wait(1); n += 1  # (Sinks into the ropes first.)
 	Input.action_release("p1_right")
-	await wait(3)
+	await wait(2)
 	check(sprang[0] and p1.velocity.x < -200.0 and p1.velocity.y < -500.0 and p1.facing == -1, "springboard off the ropes, back into the ring (vx %.0f, vy %.0f)" % [p1.velocity.x, p1.velocity.y])
 	await wait(80)
 

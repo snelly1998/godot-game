@@ -42,7 +42,14 @@ const MOVE_LIST := [
 	["OFF THE ROPES", [
 		["Running Spear", "Double-tap to run off the ropes, then {attack}", "strike", "running_spear", "A low tackle as you come off the ropes."],
 		["Running Lariat", "Double-tap to run off the ropes, then {heavy}", "strike", "running_lariat", "Hits like a truck."],
-		["Springboard", "Push into the ropes + {jump}", "", "", "Bounce off the ropes, high enough for a dive."],
+		["Rebound", "Run into the ropes", "", "", "They sling you back faster, and a running lariat or spear off them hits harder."],
+		["Springboard", "Push into the ropes + {jump}", "", "", "The ropes stretch, then fling you off them, high enough for a dive. Tap {jump} for a lower one."],
+		["Springboard Crossbody", "Push into the ropes + {attack}", "", "", "Fly off the ropes and land across them: they go down."],
+		["Springboard Moonsault", "Push into the ropes + {heavy}", "", "", "A backflip off the ropes onto them."],
+		["450 Splash", "Push into the ropes + {heavy}, them lying down", "", "", "A flip and a half off the ropes onto someone on the mat."],
+		["Springboard Cutter", "Push into the ropes + {grab}", "", "", "Catch their head in mid-air and drive them face first into the mat."],
+		["Dive to the Outside", "Push into the ropes + {attack} or {heavy}, them on the floor outside", "", "", "Up on the top rope and over it, onto them."],
+		["Off a Run", "Run at the ropes, away from them, + {attack}, {heavy} or {grab}", "", "", "Bounce off the ropes straight into a springboard move."],
 		["Climb", "Walk into a corner, or {jump} next to a ladder", "", "", "Climb the ladder or the turnbuckle, then jump off. Higher dives hit harder."],
 	]],
 	["IN THE AIR", [
@@ -58,6 +65,7 @@ const MOVE_LIST := [
 		["Drag", "Grab, then walk", "", "", "Drag them around. The more hurt (or dizzy) they are, the longer you can hang on."],
 		["German Suplex", "Grab, then {attack}", "throw", "german_suplex", "Over your head: they land on their back behind you."],
 		["DDT", "Grab, then {heavy}", "throw", "ddt", "Spike them head first. They stay down longest."],
+		["Aim a Throw", "Grab, then hold a direction + a throw", "throw", "german_suplex", "8 ways: it lands where you point. You turn round with them first if you have to."],
 		["Irish Whip", "Grab, then {grab}", "throw", "irish_whip", "Fling them into the ropes, then meet them coming back."],
 		["Whip Any Way", "Grab, then a direction + {grab}", "throw", "irish_whip", "8 ways: straight, back, or up and down the ring into the far ropes."],
 		["Whip Into the Corner", "Grab, then a diagonal + {grab}", "throw", "irish_whip", "They crash into that corner's turnbuckle and slump there."],
@@ -127,7 +135,7 @@ func setup(match_node: Node) -> void:
 	_build_main_page()
 	_build_moves_page()
 	# Phones and tablets have no Esc key: a small pause button in the corner.
-	if DisplayServer.is_touchscreen_available():
+	if _touch_on():
 		var touch := Button.new()
 		touch.text = "II"
 		touch.position = Vector2(1210, 16)
@@ -138,6 +146,24 @@ func setup(match_node: Node) -> void:
 		holder.layer = 19
 		holder.add_child(touch)
 		main.add_child.call_deferred(holder)
+
+
+## On-screen touch controls are in play: a touchscreen, or the setting forced on.
+func _touch_on() -> bool:
+	var gs := main.get_node_or_null("/root/GameSettings")
+	var mode: String = gs.touch_mode if gs else "auto"
+	return mode == "on" or (mode == "auto" and DisplayServer.is_touchscreen_available())
+
+
+## Pause > Touch Layout: hide the menu and drag the touch controls about.
+func _edit_touch_layout() -> void:
+	var touch: TouchControls = main.get_node("TouchControls")
+	_dim.hide()
+	_main_page.hide()
+	touch.edit()
+	await touch.editing_done
+	_dim.show()
+	_show_main()
 
 
 func is_open() -> bool:
@@ -182,6 +208,12 @@ func _input(event: InputEvent) -> void:
 		return
 	if main.replay and main.replay.active:
 		return  # The replay has its own buttons.
+	var touch: TouchControls = main.get_node_or_null("TouchControls")
+	if touch and touch.editing:
+		if event.is_action_pressed("menu") or event.is_action_pressed("ui_cancel"):
+			get_viewport().set_input_as_handled()
+			touch.finish_editing()
+		return  # The layout editor has its own buttons.
 	# Esc / Start / Back steps out one page; so does B (nothing else to do with it while paused).
 	if event.is_action_pressed("menu") or event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
@@ -218,6 +250,8 @@ func _build_main_page() -> void:
 	_hitbox_button = _button(col, "", _toggle_hitboxes)
 	_speed_button = _button(col, "", _cycle_speed)
 	_prompts_button = _button(col, "", _toggle_prompts)
+	if _touch_on() and main.get_node_or_null("TouchControls"):
+		_button(col, "Touch Layout", _edit_touch_layout)
 	if not training:
 		_button(col, "Restart Match", func():
 			get_tree().paused = false
@@ -293,6 +327,7 @@ func _show_replay() -> void:
 
 func _toggle_hitboxes() -> void:
 	_settings().show_hitboxes = not _settings().show_hitboxes
+	_settings().save_options()
 	main.apply_hitbox_setting()
 	_hitbox_button.text = "Hitboxes: " + ("On" if _settings().show_hitboxes else "Off")
 

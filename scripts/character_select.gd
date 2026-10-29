@@ -1,8 +1,9 @@
 extends Control
 ## Character select: shown after the menu, before the match.
 ##
-## Each human player moves their cursor with left/right (and up/down between
-## rows, once the roster needs two) and locks in with
+## The cards come in two sections, Faces on top and Heels under them (each
+## wrestler's Roster.alignment). Each human player moves their cursor with
+## left/right (and up/down between rows) and locks in with
 ## jump or strike. Heavy changes their outfit (or click their picture in your
 ## panel). Grab un-picks (or, if you haven't picked, goes back to the
 ## menu). The last card is Random: you get someone at random when the match
@@ -18,14 +19,15 @@ extends Control
 @export_file("*.tscn") var bracket_scene: String = "res://scenes/bracket.tscn"
 
 const CARD_MAX := Vector2(220, 260)
-const ROW_WIDTH := 1240.0
-const MAX_PER_ROW := 10
-const MAX_PER_ROW_WIDE := 16    ## With lots of made-up wrestlers.
-const CARDS_HEIGHT := 324.0     ## The rows of cards fit in this, above the info panels.
+const ROW_WIDTH := 1192.0       ## Leaves room on the left for "FACES" / "HEELS" (on their side).
+const CARDS_TOP := 92.0         ## The sections fit between the title and the info panels
+const CARDS_BOTTOM := 372.0     ## (with room above each row for the P1 / CPU tags).
+const ROW_GAP := 30.0
+const NAME_HEIGHT := 24.0       ## The strip under the picture with their name.
 var _card := CARD_MAX           ## Shrinks to fit a big roster.
 var _card_gap := 30.0
-var _per_row := 1               ## Cards in each row (up/down jumps this many).
-var _cards_y := 110.0
+var _order: Array[int] = []     ## Card indices as they're laid out: faces, heels, then Random.
+var _rows: Array = []           ## Each row of cards on screen (Array[int] of card indices), top to bottom.
 const PLAYER_COLORS := [Color(1.0, 0.35, 0.3), Color(0.4, 0.65, 1.0), Color(0.35, 0.9, 0.4), Color(1.0, 0.85, 0.25)]
 
 ## Indexed by slot (Player 1 to 4).
@@ -73,31 +75,12 @@ func _ready() -> void:
 		for i in _players:  # All CPUs: nobody to pick for them, so they're random.
 			_ready_flags[i] = true
 
-	var count := _ids.size() + 1  # And the Random card.
-	# Made-up wrestlers make the rows longer (two rows fit up to 32), then
-	# a third row comes in, with smaller cards.
-	_per_row = mini(count, maxi(MAX_PER_ROW, mini(ceili(count / 2.0), MAX_PER_ROW_WIDE)))
-	var rows := ceili(float(count) / _per_row)
-	if _per_row * CARD_MAX.x + (_per_row - 1) * _card_gap > ROW_WIDTH:
-		_card_gap = 10.0 if rows > 1 else 12.0
-		var w := floorf((ROW_WIDTH - (_per_row - 1) * _card_gap) / _per_row)
-		w = minf(w, floorf(CARDS_HEIGHT / rows - _card_gap - 20.0 - 22.0))  # Room for every row.
-		_card = Vector2(w, w + (22.0 if rows > 1 else 40.0))
-	if rows > 1:
-		_cards_y = 76.0
-
-	var title := _label("CHOOSE YOUR WRESTLER", 38 if rows > 1 else 46)
+	var title := _label("CHOOSE YOUR WRESTLER", 38)
 	title.theme_type_variation = &"Title"
-	title.position = Vector2(0, 16 if rows > 1 else 30)
-	title.size = Vector2(1280, 50 if rows > 1 else 60)
+	title.position = Vector2(0, 14)
+	title.size = Vector2(1280, 50)
 	add_child(title)
-
-	for n in count:  # The last one is Random.
-		var row := n / _per_row
-		var in_row := mini(count - row * _per_row, _per_row)
-		var total := in_row * _card.x + (in_row - 1) * _card_gap
-		_add_card(n, Vector2((1280 - total) / 2.0 + (n % _per_row) * (_card.x + _card_gap),
-				_cards_y + row * (_card.y + _card_gap + 20.0)))
+	_lay_out_cards()
 	_cursor_tags.resize(4)
 	_info.resize(4)
 	for k in _players.size():
@@ -141,9 +124,9 @@ func _process(_delta: float) -> void:
 				_move(i, -1)
 			elif Input.is_action_just_pressed(p + "right"):
 				_move(i, 1)
-			elif Input.is_action_just_pressed(p + "down") and _per_row < _card_count():
+			elif Input.is_action_just_pressed(p + "down") and _rows.size() > 1:
 				_move_row(i, 1)
-			elif Input.is_action_just_pressed(p + "up") and _per_row < _card_count():
+			elif Input.is_action_just_pressed(p + "up") and _rows.size() > 1:
 				_move_row(i, -1)
 			elif Input.is_action_just_pressed(p + "jump") or Input.is_action_just_pressed(p + "attack"):
 				_pick(i)
@@ -187,8 +170,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		_back()
 
 
+## Left/right: the next card along, faces then heels then Random, wrapping round.
 func _move(i: int, step: int) -> void:
-	_cursor[i] = posmod(_cursor[i] + step, _card_count())
+	_cursor[i] = _order[posmod(_order.find(_cursor[i]) + step, _order.size())]
 	_outfit[i] = 0
 	_refresh()
 	if _audio:
@@ -196,13 +180,16 @@ func _move(i: int, step: int) -> void:
 		_play_theme(_cursor[i])
 
 
-## Up/down: the same column in the next row (or the nearest card, if that
-## row is shorter), wrapping round.
+## Up/down: the same column in the next row (or the last card, if that
+## row is shorter), wrapping round. Faces and heels are rows like any other.
 func _move_row(i: int, step: int) -> void:
-	var count := _card_count()
-	var rows := ceili(float(count) / _per_row)
-	var row := posmod(_cursor[i] / _per_row + step, rows)
-	_cursor[i] = mini(row * _per_row + _cursor[i] % _per_row, count - 1)
+	var row := 0
+	for r in _rows.size():
+		if _cursor[i] in _rows[r]:
+			row = r
+	var col: int = _rows[row].find(_cursor[i])
+	var next: Array = _rows[posmod(row + step, _rows.size())]
+	_cursor[i] = next[mini(col, next.size() - 1)]
 	_outfit[i] = 0
 	_refresh()
 	if _audio:
@@ -320,7 +307,7 @@ func _refresh() -> void:
 	if waiting.is_empty() and cpu >= 0 and _cpu[cpu]:
 		waiting.append("P%d to pick for CPU %d" % [_chooser + 1, cpu + 1])
 	if not waiting.is_empty():
-		_status.text = ("Arrows" if _per_row < _card_count() else "Left / Right") + " to choose,  Heavy for outfits,  Jump or Strike to pick,  Grab to go back   (waiting on %s)" % ", ".join(waiting)
+		_status.text = ("Arrows" if _rows.size() > 1 else "Left / Right") + " to choose,  Heavy for outfits,  Jump or Strike to pick,  Grab to go back   (waiting on %s)" % ", ".join(waiting)
 
 
 func _shows_cursor(i: int) -> bool:
@@ -400,6 +387,75 @@ func _worn(i: int) -> int:
 
 # --- Building the UI in code (like the menu) ---
 
+## The two sections: "FACES" with the good guys, then "HEELS" with the bad
+## guys and the Random card at the end. All the rows share one grid, so the
+## columns line up and up/down goes straight between them. A big roster gets
+## smaller cards, and sections wrap onto more rows when that makes them bigger.
+func _lay_out_cards() -> void:
+	var faces: Array[int] = []
+	var heels: Array[int] = []
+	for n in _ids.size():
+		(heels if Roster.alignment(_ids[n]) == "heel" else faces).append(n)
+	heels.append(_random)
+	var sections := [["face", faces], ["heel", heels]]
+	if faces.is_empty():
+		sections.pop_front()
+	# How many cards to a row: whichever gives the biggest cards.
+	var longest := 1
+	for s in sections:
+		longest = maxi(longest, s[1].size())
+	var per_row := longest
+	var best := 0.0
+	for n in range(1, longest + 1):
+		var lines := 0
+		for s in sections:
+			lines += ceili(float(s[1].size()) / n)
+		var gap := 30.0 if n * CARD_MAX.x + (n - 1) * 30.0 <= ROW_WIDTH else 8.0
+		var fit := minf(minf(CARD_MAX.x, (ROW_WIDTH - (n - 1) * gap) / n),
+				(CARDS_BOTTOM - CARDS_TOP - (lines - 1) * ROW_GAP) / lines - NAME_HEIGHT)
+		if fit > best + 0.5:
+			best = fit
+			per_row = n
+	_rows.clear()
+	for s in sections:
+		var cards: Array = s[1]
+		for start in range(0, cards.size(), per_row):
+			_rows.append(cards.slice(start, start + per_row))
+	_card_gap = 30.0
+	if per_row * CARD_MAX.x + (per_row - 1) * _card_gap > ROW_WIDTH:
+		_card_gap = 8.0
+	var w := minf(CARD_MAX.x, floorf((ROW_WIDTH - (per_row - 1) * _card_gap) / per_row))
+	var room := CARDS_BOTTOM - CARDS_TOP - (_rows.size() - 1) * ROW_GAP
+	var h := minf(minf(CARD_MAX.y, w + NAME_HEIGHT), floorf(room / _rows.size()))
+	_card = Vector2(minf(w, h - NAME_HEIGHT), h)
+	var grid := per_row * _card.x + (per_row - 1) * _card_gap
+	var x0 := (1280.0 - grid) / 2.0 + 16.0
+	var used := _rows.size() * _card.y + (_rows.size() - 1) * ROW_GAP
+	var y := CARDS_TOP + (CARDS_BOTTOM - CARDS_TOP - used) / 2.0
+	_order.clear()
+	_cards.resize(_card_count())
+	var row := 0
+	for s in sections:
+		var cards: Array = s[1]
+		var lines := ceili(float(cards.size()) / per_row)
+		# The section's name runs up its left side, in blue or red.
+		var header := _label("FACES" if s[0] == "face" else "HEELS", 20)
+		header.add_theme_font_override("font", UiStyle.BOLD_FONT)
+		header.add_theme_color_override("font_color", ALIGN_COLORS[s[0]])
+		header.add_theme_constant_override("outline_size", 6)
+		header.size = Vector2(lines * _card.y + (lines - 1) * ROW_GAP, 26)
+		header.position = Vector2(x0 - 32.0, y + header.size.x)
+		header.rotation = -PI / 2.0
+		add_child(header)
+		for _r in lines:
+			for c in _rows[row].size():
+				var n: int = _rows[row][c]
+				_add_card(n, Vector2(x0 + c * (_card.x + _card_gap), y))
+				_order.append(n)
+			y += _card.y + ROW_GAP
+			row += 1
+
+
 func _add_card(n: int, pos: Vector2) -> void:
 	var card := Panel.new()
 	var style := StyleBoxFlat.new()
@@ -412,7 +468,7 @@ func _add_card(n: int, pos: Vector2) -> void:
 	card.size = _card
 	card.gui_input.connect(_on_card_clicked.bind(n))
 	add_child(card)
-	_cards.append(card)
+	_cards[n] = card
 	var small := _card.x < CARD_MAX.x
 	var pad := 8.0 if small else 10.0
 	var side := _card.x - pad * 2.0
@@ -443,22 +499,21 @@ func _add_card(n: int, pos: Vector2) -> void:
 		var portrait := _portrait(Roster.sheet(_ids[n]), Vector2(side, side))
 		portrait.position = Vector2(pad, 4.0 if small else 6.0)
 		card.add_child(portrait)
-	var card_name: String = "Random" if random else Roster.info(_ids[n])["name"]
-	# Shrink long names until they fit across the card.
-	var name_size := 14 if small else 24
-	while name_size > 10 and UiStyle.TEXT_FONT.get_string_size(card_name, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x > _card.x - 18.0:
+	# Their short name (HANK, McMANN) on the card, the full one in the panel
+	# below. Shrunk to fit across the card on one line, and cut off with "..."
+	# if it still doesn't (a made-up wrestler with a long name and no short one).
+	var card_name: String = "Random" if random else _card_name(_ids[n])
+	var name_size := 16 if small else 24
+	while name_size > 11 and UiStyle.TEXT_FONT.get_string_size(card_name, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x > _card.x - 12.0:
 		name_size -= 1
 	var title := _label(card_name, name_size)
 	title.add_theme_constant_override("outline_size", 5 if small else 8)
-	title.position = Vector2(0, side + 2.0 if small else side + 12.0)
-	title.size = Vector2(_card.x, 40.0 if small else _card.y - side - 4.0)
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.clip_text = true  # Before the size, or it grows to fit the name.
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.position = Vector2(4.0, strip.position.y)
+	title.size = Vector2(_card.x - 8.0, strip.size.y)
 	card.add_child(title)
-	# FACE or HEEL in the top corner.
-	if not random:
-		var align := _alignment_label(_ids[n], 10 if small else 13)
-		align.position = Vector2(pad + 2.0, (4.0 if small else 6.0) + 2.0)
-		card.add_child(align)
 	# A champion's belt along the bottom of the picture.
 	var belt := "" if random else _belt_of(_ids[n])
 	if belt != "":
@@ -578,18 +633,11 @@ func _on_portrait_clicked(event: InputEvent, i: int) -> void:
 const ALIGN_COLORS := {"face": Color(0.45, 0.75, 1.0), "heel": Color(1.0, 0.4, 0.35)}
 
 
-## "FACE" in blue or "HEEL" in red.
-func _alignment_label(id: String, font_size: int) -> Label:
-	var side := Roster.alignment(id)
-	var l := Label.new()
-	l.text = side.to_upper()
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_font_override("font", UiStyle.BOLD_FONT)
-	l.add_theme_font_size_override("font_size", font_size)
-	l.add_theme_color_override("font_color", UiStyle.INK)
-	l.add_theme_constant_override("outline_size", 0)
-	l.add_theme_stylebox_override("normal", _pill(ALIGN_COLORS[side]))
-	return l
+## The name on `id`'s card: their short name, or their full one if they have none.
+func _card_name(id: String) -> String:
+	var d := Roster.info(id)
+	var tag := str(d.get("tag", "")).strip_edges()
+	return tag if tag != "" else str(d["name"])
 
 
 ## A small rounded tag behind a label (P1, CPU, FACE, HEEL).

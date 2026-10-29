@@ -423,11 +423,13 @@ Top they're **Off** or **Human**: a human Player 3 or 4 comes out as entrant
   into them is safe. Barbed wire bats and boards are lying about.
 
 ## Character select
-After Training or **FIGHT!** comes the character select screen. Each human
+After Training or **FIGHT!** comes the character select screen. The faces
+are on top and the heels underneath, each card with the wrestler's short name
+(their full name is in your panel). Each human
 player moves their cursor with **left/right** (**up/down** jumps between the
-two rows) and picks with **jump** or
+faces and the heels) and picks with **jump** or
 **strike**; **grab** un-picks (or goes back to the menu). You can also click or
-tap a wrestler. The last card, **Random** (the question mark), gives you
+tap a wrestler. The last card, **Random** (the question mark, after the heels), gives you
 someone at random when the match starts. Once the first human player has
 picked, they pick for each CPU in turn: the CPU's cursor starts on Random, so
 press jump to leave it random, or move it to choose the CPU's wrestler
@@ -616,6 +618,18 @@ Hell in a Cell or the Chamber (`scripts/interference.gd`).
   Iron Man is the one with more).
 - Last wrestler left wins. Press **R** (or Enter / Start) to play again.
 
+## Settings
+**Settings** on the title menu has every game-wide option in one place, all
+saved straight away:
+- **Gameplay**: Game Speed, Reversal Prompts, Hitboxes, Controller Rumble, Ring Announcer.
+- **Audio**: Master, Music, Sound Effects, Crowd and Announcer Voice volume.
+- **Display**: Window / Full Screen (PC), Graphics (High / Medium / Low, phones
+  start on Medium), V-Sync, Frame Rate Cap.
+- **Controls**: rebind buttons and keys, Touch Controls Auto / On / Off, Touch Layout.
+- **Match Defaults**: what the Vs and Tournament pages start on (Items,
+  Entrances, Venue, Interference, Iron Man time). Changing them on the Vs
+  page only lasts until you quit.
+
 ## Controls
 | Action | Player 1 | Player 2 | Controller (Xbox / PlayStation) |
 |---|---|---|---|
@@ -649,7 +663,7 @@ wrong way round, press **Pads** on the Vs or Tournament screen: it passes
 them along one player. The
 menu also lists which controllers it can see. Controllers rumble when your
 wrestler gets hit (harder for slams).
-Change any key or button on the **Controls** screen in the menu. Changes are
+Change any key or button on the **Controls** screen (title menu > **Settings** > Controls). Changes are
 saved (to `user://controls.cfg`); **Reset to defaults** puts them back. The
 defaults live in **Project > Project Settings > Input Map**. Training mode
 shows your buttons at the bottom of the screen.

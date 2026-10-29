@@ -91,8 +91,6 @@ func setup(match_node: Node) -> void:
 			_events.append([_clock, "fx", [method, args]]))
 	for path in ["RingSpotlight", "WarmFill", "CoolFill", "CrowdLight"]:
 		_track_extra(arena.get_node_or_null(path))
-	for rope in main.arena._side_ropes + main.arena._depth_ropes:
-		_track_extra(rope)
 	for views in main.arena._prop_views.values():
 		for v in views:
 			if v is Node3D:
@@ -189,7 +187,8 @@ func _record(delta: float) -> void:
 	for id in gone:
 		_tracked.erase(id)
 	var cam: Camera3D = _cam
-	_frames.append({"t": _clock, "n": states, "c": [cam.global_transform, cam.fov, cam.h_offset, cam.v_offset]})
+	_frames.append({"t": _clock, "n": states, "c": [cam.global_transform, cam.fov, cam.h_offset, cam.v_offset],
+			"r": main.arena.rope_state()})
 	if not _moment.is_empty() and _clock >= _moment[0]:
 		_save_in_steps(_moment[1], AUTO_BEFORE + AUTO_AFTER)
 		_moment.clear()
@@ -355,7 +354,7 @@ func _pack_highlight(what: String, seconds: float, in_steps: bool) -> PackedScen
 				st = st.duplicate()
 				st[2] = tex_of.call(st[2])
 			states[key_of.call(id)] = st
-		frames.append({"t": f["t"] - t0, "n": states, "c": f["c"]})
+		frames.append({"t": f["t"] - t0, "n": states, "c": f["c"], "r": f.get("r", [])})
 	var events: Array = []
 	for e in source_events:
 		if e[0] >= t0:
@@ -480,7 +479,7 @@ func setup_clip(stage: Node3D) -> void:
 			if st.size() > 2 and st[2] is int:
 				st[2] = textures[st[2]] if st[2] >= 0 else null
 			states[ids[i]] = st
-		_frames.append({"t": f["t"], "n": states, "c": f["c"]})
+		_frames.append({"t": f["t"], "n": states, "c": f["c"], "r": f.get("r", [])})
 	for e in data[1]:
 		if e[1] == "ghost":
 			e[2]["texture"] = textures[e[2]["texture"]] if e[2]["texture"] >= 0 else null
@@ -558,7 +557,10 @@ func _snapshot() -> Dictionary:
 		if n:
 			states[id] = _grab(n)
 	var cam: Camera3D = _cam
-	return {"t": _clock, "n": states, "c": [cam.global_transform, cam.fov, cam.h_offset, cam.v_offset]}
+	# A saved highlight plays on a copy of the ring with no match behind it.
+	var ropes: Array = arena.rope_state() if arena.has_method("rope_state") else []
+	return {"t": _clock, "n": states, "c": [cam.global_transform, cam.fov, cam.h_offset, cam.v_offset],
+			"r": ropes}
 
 
 func _play(delta: float) -> void:
@@ -633,6 +635,8 @@ func _frame_at(t: float) -> int:
 
 
 func _apply_frame(a: Dictionary, b: Variant = null, f: float = 0.0) -> void:
+	if arena.has_method("show_rope_state"):  # (Not a saved highlight's script-less copy.)
+		arena.show_rope_state(a.get("r", []))  # The ropes bend as they did.
 	var states: Dictionary = a["n"]
 	var next: Dictionary = b["n"] if b != null else {}
 	for id in states:
