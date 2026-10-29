@@ -27,6 +27,22 @@ const ROW_GAP := 30.0
 ## The part of each sheet's first frame a card shows: just the wrestler,
 ## standing, cut out of the empty space around them so they're drawn big.
 const PICTURE := Rect2(12, 0, 24, 48)
+## Too many wrestlers for full-height cards that are big enough to see: the
+## cards show them from the waist up instead, two rows at a time, and the
+## rows scroll (following the cursor, or the mouse wheel, or a finger drag).
+const CLOSE_PICTURE := Rect2(12, 1, 24, 24)
+const MIN_CARD := 118.0         ## Narrower than this and the grid scrolls instead.
+const SCROLL_GAP := 10.0
+const TAG_ROOM := 28.0          ## Above the top row, for the P1 / CPU tags.
+var _picture := PICTURE
+var _grid: Control              ## Holds the cards; slides up and down when they scroll.
+var _view: Control              ## The window the grid shows through.
+var _scroll := 0.0
+var _scroll_target := 0.0
+var _scroll_max := 0.0
+var _thumb: ColorRect           ## The scroll bar on the right (scrolling grids only).
+var _press_at := Vector2.ZERO   ## Where a click or touch on the grid started...
+var _dragged := false           ## ...and whether it's turned into a drag (no pick, then).
 const SMALL_CARD := 150.0       ## Narrower cards than this get thinner borders and padding.
 var _card := CARD_MAX           ## Shrinks to fit a big roster.
 var _card_gap := 30.0
@@ -87,6 +103,15 @@ func _ready() -> void:
 	title.position = Vector2(0, 4)
 	title.size = Vector2(1280, 44)
 	add_child(title)
+	_view = Control.new()
+	_view.position = Vector2(0, CARDS_TOP - TAG_ROOM)
+	_view.size = Vector2(1280, CARDS_BOTTOM - CARDS_TOP + TAG_ROOM)
+	_view.clip_contents = true
+	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_view)
+	_grid = Control.new()
+	_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_view.add_child(_grid)
 	_lay_out_cards()
 	_cursor_tags.resize(4)
 	_info.resize(4)
@@ -97,7 +122,7 @@ func _ready() -> void:
 		t.add_theme_constant_override("outline_size", 0)
 		t.add_theme_stylebox_override("normal", _pill(PLAYER_COLORS[i]))
 		t.size = Vector2(60, 26)
-		add_child(t)
+		_grid.add_child(t)
 		_cursor_tags[i] = t
 		var pos := Vector2(20 + k * 315, 422) if _compact else Vector2(70 + k * 600, 414)
 		_info[i] = _add_info_panel(i, k, pos, training and i == 1)
@@ -108,6 +133,10 @@ func _ready() -> void:
 	_status.size = Vector2(1280, 30)
 	add_child(_status)
 	_refresh()
+	if _chooser >= 0:
+		_follow(_target(_chooser))
+	_scroll = _scroll_target
+	_grid.position.y = -_scroll
 	# Each wrestler's entrance music plays while you're on them.
 	_audio = get_node_or_null("/root/Audio")
 	if _audio:
@@ -117,7 +146,13 @@ func _ready() -> void:
 		_maybe_start.call_deferred()  # All CPUs: nobody to wait for.
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if not is_equal_approx(_scroll, _scroll_target):
+		_scroll = lerpf(_scroll, _scroll_target, minf(1.0, delta * 14.0))
+		if absf(_scroll - _scroll_target) < 0.5:
+			_scroll = _scroll_target
+		_grid.position.y = -_scroll
+		_place_thumb()
 	if _starting:
 		return
 	for h in _players:
@@ -184,6 +219,7 @@ func _move(i: int, step: int) -> void:
 	_cursor[i] = _order[posmod(_order.find(_cursor[i]) + step, _order.size())]
 	_outfit[i] = 0
 	_refresh()
+	_follow(i)
 	if _audio:
 		_audio.play("ui_move")
 		_play_theme(_cursor[i])
@@ -201,6 +237,7 @@ func _move_row(i: int, step: int) -> void:
 	_cursor[i] = next[mini(col, next.size() - 1)]
 	_outfit[i] = 0
 	_refresh()
+	_follow(i)
 	if _audio:
 		_audio.play("ui_move")
 		_play_theme(_cursor[i])
@@ -234,12 +271,15 @@ func _pick(i: int) -> void:
 		if _cursor[i] != _random:
 			_audio.announce(Roster.voice(_ids[_cursor[i]]), 1)
 		_play_theme(_cursor[i])
+	if _chooser >= 0 and _target(_chooser) >= 0:
+		_follow(_target(_chooser))  # On to picking for a CPU.
 	_maybe_start()
 
 
 func _unpick(i: int) -> void:
 	_ready_flags[i] = false
 	_refresh()
+	_follow(i)
 	if _audio:
 		_audio.play("ui_back")
 
@@ -279,8 +319,53 @@ func _maybe_start() -> void:
 		get_tree().change_scene_to_file(next)
 
 
+## Scroll the grid (if it scrolls) so slot `i`'s card is in view.
+func _follow(i: int) -> void:
+	if i < 0 or _scroll_max <= 0.0:
+		return
+	var card := _cards[_cursor[i]]
+	var top := card.position.y - TAG_ROOM
+	var bottom := card.position.y + card.size.y + 2.0
+	if top < _scroll_target:
+		_scroll_target = top
+	elif bottom > _scroll_target + _view.size.y:
+		_scroll_target = bottom - _view.size.y
+	_scroll_target = clampf(_scroll_target, 0.0, _scroll_max)
+
+
+func _place_thumb() -> void:
+	if _thumb == null:
+		return
+	var track := _view.size.y - TAG_ROOM
+	var full := track + _scroll_max
+	_thumb.size.y = track * track / full
+	_thumb.position.y = CARDS_TOP + (track - _thumb.size.y) * (_scroll / _scroll_max)
+
+
+## The mouse wheel, or dragging the grid with a finger (or the mouse), scrolls it.
+func _input(event: InputEvent) -> void:
+	if _scroll_max <= 0.0 or _starting:
+		return
+	if event is InputEventMouseButton and _view.get_global_rect().has_point(event.position):
+		if event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			var step := -60.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 60.0
+			_scroll_target = clampf(_scroll_target + step, 0.0, _scroll_max)
+		elif event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			_press_at = event.position
+			_dragged = false
+	elif event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		if not _dragged and event.position.distance_to(_press_at) > 12.0 and _view.get_global_rect().has_point(_press_at):
+			_dragged = true
+		if _dragged:
+			_scroll_target = clampf(_scroll_target - event.relative.y, 0.0, _scroll_max)
+			_scroll = _scroll_target
+			_grid.position.y = -_scroll
+			_place_thumb()
+
+
 func _on_card_clicked(event: InputEvent, n: int) -> void:
-	var tapped: bool = event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT
+	# On letting go, so dragging to scroll doesn't pick whoever you touched first.
+	var tapped: bool = event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT and not _dragged
 	if not tapped or _starting or _chooser < 0:
 		return
 	var i := _target(_chooser)  # Player 1, or the CPU they're picking for.
@@ -475,25 +560,60 @@ func _lay_out_cards() -> void:
 		if f[2] >= best * 0.9 - 0.5 and f[1] < fewest:
 			fewest = f[1]
 			per_row = f[0]
+	# Too small to see: waist-up cards, as many to a row as fit at MIN_CARD,
+	# two rows in view at a time.
+	var scrolls := best < MIN_CARD
+	if scrolls:
+		_picture = CLOSE_PICTURE
+		per_row = maxi(1, floori((ROW_WIDTH + SCROLL_GAP) / (MIN_CARD + SCROLL_GAP)))
+		# One fewer to a row (bigger cards) if that leaves fewer gaps at the
+		# ends of the sections (no one left alone on a row).
+		var gaps := func(n: int) -> int:
+			var g := 0
+			for sec in sections:
+				g += posmod(-sec[1].size(), n)
+			return g
+		if per_row > 2 and gaps.call(per_row - 1) < gaps.call(per_row):
+			per_row -= 1
 	# A section that needs more than one row shares its cards out evenly.
 	_rows.clear()
 	for s in sections:
 		var cards: Array = s[1]
 		var lines := ceili(float(cards.size()) / per_row)
-		var each := ceili(float(cards.size()) / lines)
+		var each := per_row if scrolls else ceili(float(cards.size()) / lines)  # (Scrolling: full rows, so the columns line up.)
 		for start in range(0, cards.size(), each):
 			_rows.append(cards.slice(start, start + each))
 	_card_gap = 30.0
 	if per_row * CARD_MAX.x + (per_row - 1) * _card_gap > ROW_WIDTH:
 		_card_gap = 6.0
-	var room := CARDS_BOTTOM - CARDS_TOP - (_rows.size() - 1) * ROW_GAP
+	var shown := mini(_rows.size(), 2) if scrolls else _rows.size()
+	if scrolls:
+		_card_gap = SCROLL_GAP
+	var room := CARDS_BOTTOM - CARDS_TOP - (shown - 1) * ROW_GAP
 	var w := floorf(minf(minf(CARD_MAX.x, (ROW_WIDTH - (per_row - 1) * _card_gap) / per_row),
-			_card_width(minf(CARD_MAX.y, room / _rows.size()))))
+			_card_width(minf(CARD_MAX.y, room / shown))))
 	_card = Vector2(w, _card_height(w))
 	var grid := per_row * _card.x + (per_row - 1) * _card_gap
 	var x0 := (1280.0 - grid) / 2.0 + 16.0
 	var used := _rows.size() * _card.y + (_rows.size() - 1) * ROW_GAP
-	var y := CARDS_TOP + (CARDS_BOTTOM - CARDS_TOP - used) / 2.0
+	var view := CARDS_BOTTOM - CARDS_TOP
+	# (In the grid, y = 0 is the top of the view, above the tags.)
+	var y := TAG_ROOM + maxf(0.0, (view - used) / 2.0)
+	_scroll_max = maxf(0.0, used - view)
+	if _scroll_max > 0.0:
+		var track := ColorRect.new()
+		track.color = Color(1, 1, 1, 0.08)
+		track.position = Vector2(1268, CARDS_TOP)
+		track.size = Vector2(6, view)
+		track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(track)
+		_thumb = ColorRect.new()
+		_thumb.color = Color(1, 1, 1, 0.45)
+		_thumb.position = Vector2(1268, CARDS_TOP)
+		_thumb.size = Vector2(6, view)
+		_thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_thumb)
+		_place_thumb()
 	_order.clear()
 	_cards.resize(_card_count())
 	var row := 0
@@ -508,7 +628,14 @@ func _lay_out_cards() -> void:
 		header.size = Vector2(lines * _card.y + (lines - 1) * ROW_GAP, 26)
 		header.position = Vector2(x0 - 32.0, y + header.size.x)
 		header.rotation = -PI / 2.0
-		add_child(header)
+		_grid.add_child(header)
+		if scrolls:  # Only two rows show at a time: name every row.
+			header.size.x = _card.y
+			header.position.y = y + _card.y
+			for k in range(1, lines):
+				var again: Label = header.duplicate()
+				again.position.y += k * (_card.y + ROW_GAP)
+				_grid.add_child(again)
 		for _r in lines:
 			for c in _rows[row].size():
 				var n: int = _rows[row][c]
@@ -522,12 +649,12 @@ func _lay_out_cards() -> void:
 ## its width), with padding round it and the name strip under it.
 func _card_height(w: float) -> float:
 	var pad := _pad(w)
-	return floorf((w - pad * 2.0) * PICTURE.size.y / PICTURE.size.x + pad * 1.5 + _name_strip(w))
+	return floorf((w - pad * 2.0) * _picture.size.y / _picture.size.x + pad * 1.5 + _name_strip(w))
 
 
 ## The widest a card can be and still fit `h` tall.
 func _card_width(h: float) -> float:
-	var w := floorf(h * PICTURE.size.x / PICTURE.size.y) + 20.0
+	var w := floorf(h * _picture.size.x / _picture.size.y) + 20.0
 	while w > 1.0 and _card_height(w) > h:
 		w -= 1.0
 	return w
@@ -552,7 +679,7 @@ func _add_card(n: int, pos: Vector2) -> void:
 	card.position = pos
 	card.size = _card
 	card.gui_input.connect(_on_card_clicked.bind(n))
-	add_child(card)
+	_grid.add_child(card)
 	_cards[n] = card
 	var small := _card.x < SMALL_CARD
 	var pad := _pad(_card.x)
@@ -582,7 +709,7 @@ func _add_card(n: int, pos: Vector2) -> void:
 		mark.position = Vector2(pad, top)
 		card.add_child(mark)
 	else:
-		var portrait := _portrait(Roster.sheet(_ids[n]), pic, PICTURE)
+		var portrait := _portrait(Roster.sheet(_ids[n]), pic, _picture)
 		portrait.position = Vector2(pad, top)
 		card.add_child(portrait)
 	# Their short name (HANK, BIGSBY) on the card, the full one in the panel
@@ -629,7 +756,7 @@ func _add_info_panel(i: int, k: int, pos: Vector2, is_bag: bool) -> Dictionary:
 	back_style.set_corner_radius_all(6)
 	back_panel.add_theme_stylebox_override("panel", back_style)
 	back_panel.position = Vector2(-10, -10) if _compact else Vector2(-20, -14)
-	back_panel.size = Vector2(305, 226) if _compact else Vector2(580, 258)
+	back_panel.size = Vector2(305, 238) if _compact else Vector2(580, 258)
 	back_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(back_panel)
 	var ui := {}
@@ -655,7 +782,7 @@ func _add_info_panel(i: int, k: int, pos: Vector2, is_bag: bool) -> Dictionary:
 	ui["team"].text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	ui["team_right"] = (back_panel.position.x + back_panel.size.x - 12.0)
 	ui["name"] = _left_label(box, Vector2(x, 24 if _compact else 28), 24 if _compact else 32)
-	ui["bio"] = _left_label(box, Vector2(x, 68), 16)
+	ui["bio"] = _left_label(box, Vector2(x, 68), 18)
 	ui["bio"].add_theme_constant_override("line_spacing", -4)
 	ui["bio"].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ui["bio"].size = Vector2(360, 44)
@@ -666,7 +793,7 @@ func _add_info_panel(i: int, k: int, pos: Vector2, is_bag: bool) -> Dictionary:
 		x = 108.0  # Stats beside the portrait.
 	var y := 66.0 if _compact else 114.0
 	for stat in ["Power", "Speed", "Weight", "Air"]:
-		var l := _left_label(box, Vector2(x, y - 4), 14 if _compact else 16)
+		var l := _left_label(box, Vector2(x, y - 4), 15 if _compact else 17)
 		l.text = stat
 		var back := ColorRect.new()
 		back.color = Color(1, 1, 1, 0.1)
@@ -689,7 +816,7 @@ func _add_info_panel(i: int, k: int, pos: Vector2, is_bag: bool) -> Dictionary:
 	ui["best"] = _left_label(box, Vector2(x, y + 2), 15 if _compact else 18)
 	ui["best"].add_theme_color_override("font_color", UiStyle.GOLD)
 	# Under the portrait: which outfit they've got on.
-	ui["outfit"] = _label("", 13 if _compact else 15)
+	ui["outfit"] = _label("", 13 if _compact else 16)
 	ui["outfit"].position = portrait.position + Vector2(-20, portrait.size.y - 16 if _compact else portrait.size.y + 2)
 	ui["outfit"].size = Vector2(portrait.size.x + 40, 20)
 	ui["outfit"].add_theme_constant_override("outline_size", 5)
@@ -697,7 +824,7 @@ func _add_info_panel(i: int, k: int, pos: Vector2, is_bag: bool) -> Dictionary:
 	# Who walks out with them (Taunt, or click it, for the next one).
 	# (Under the outfit on the big panels: the top line is full with FACE,
 	# their archetype and their teams.)
-	ui["manager"] = _left_label(box, Vector2(0, 200) if _compact else ui["outfit"].position + Vector2(-10, 18), 13 if _compact else 14)
+	ui["manager"] = _left_label(box, Vector2(0, 212) if _compact else ui["outfit"].position + Vector2(-10, 19), 13 if _compact else 16)
 	ui["manager"].size = Vector2(285, 20) if _compact else ui["outfit"].size + Vector2(20, 0)
 	ui["manager"].horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if _compact else HORIZONTAL_ALIGNMENT_CENTER
 	ui["manager"].clip_text = true
