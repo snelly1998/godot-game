@@ -74,7 +74,11 @@ func _run() -> void:
 	# Faces on top, heels underneath.
 	await tap("p2_right")  # From Random round to Hank.
 	await tap("p2_down")
-	check(Roster.alignment(select._ids[select._cursor[1]]) == "heel" and select._cursor[1] == select._rows[1][0], "down goes from Hank to the first heel (%s)" % select._ids[select._cursor[1]])
+	var heel_row := 0  # (The faces can take more than one row.)
+	while Roster.alignment(select._ids[select._rows[heel_row][0]]) != "heel":
+		heel_row += 1
+	check(select._cursor[1] == select._rows[1][0] and (heel_row > 1 or Roster.alignment(select._ids[select._cursor[1]]) == "heel"),
+			"down goes from Hank to the start of the next row (%s; the heels start on row %d)" % [select._ids[select._cursor[1]], heel_row + 1])
 	await tap("p2_up")
 	check(select._cursor[1] == 0, "and up comes back to Hank")
 	await tap("p2_left")

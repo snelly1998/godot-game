@@ -486,6 +486,13 @@ the bottom, and all the human players pick at once.
 | Mr. Flawless | Technician who sells everything | Every throw, Rising Knee, Jab |
 | Yokohama | A sumo giant: slowest, heaviest, one jump | Headbutt, Leg Drop, every throw |
 | The Steel Sheik | Strong and slow | Stomp, German Suplex, every throw |
+| Marty Jett | Quick high flyer (the Rockers) | Dropkick, Big Boot (the superkick), Flying Elbow |
+| The Anvil | Big and strong (the Hart Foundation) | Spear (the shoulder tackle), Lariat, every throw |
+| Owen Hartley | Quick technician (the Hart Foundation) | Dropkick, Leg Sweep, every throw |
+| Bulldog Davies | Strong (the Hart Foundation) | Every throw, Running Lariat |
+| Kojo Kingstown | Light and fast, triple jump (the New Day) | Dropkick, Elbow Drop, Rising Knee |
+| Big Eli | Big and strong (the New Day) | Spear, every throw |
+| Xander Woodley | All-rounder (the New Day) | DDT, Rising Knee, Elbow Drop |
 
 All original parody characters, loosely inspired by wrestling legends.
 Their "best at" moves do extra damage. The stats live in `scripts/roster.gd`.
@@ -614,6 +621,53 @@ everyone in the match is on the same side, someone from the other side runs
 in and goes after all of them. Run-ins can't pin anyone or be pinned, and
 never count for the win. Not in Over the Top, the Gauntlet, the Steel Cage,
 Hell in a Cell or the Chamber (`scripts/interference.gd`).
+
+## Tag teams and stables
+Some wrestlers are real **tag teams**, and some are in bigger **stables**
+(`scripts/tag_teams.gd`). Character select shows each wrestler's teams (and
+who with) and stables after FACE / HEEL.
+
+| Tag team | Members | Double-team finisher |
+|---|---|---|
+| The Mega Powers | Hurricane Hank, Dazzlin' Duke | **The Mega Powers Drop**: Hank's big boot, Duke's elbow off the top, then Hank's leg drop |
+| The Rock 'n' Sock Connection | The Boulder, The Mangler | **The Rock 'n' Sock**: the Mangler holds the claw on while the Boulder runs the ropes for his elbow |
+| The Rockers | Heartthrob Hayden, Marty Jett | **Stereo Superkicks**: they tune up the band side by side, then two superkicks at once |
+| The Hart Foundation | Brent Hartley, The Anvil | **The Hart Attack**: the Anvil hoists them up, Brent's clothesline off the ropes |
+| D-Generation | Hunter Kingsley, Heartthrob Hayden | **Superkick... Pedigree!**: the sledgehammer, Hayden's superkick, Hunter's Pedigree |
+| The New Day | Big Eli, Kojo Kingstown, Xander Woodley | **The Midnight Hour**: Big Eli holds them up on his shoulders, his partner comes off the top |
+
+| Stable | Members |
+|---|---|
+| Evolution | Hunter Kingsley, Dandy Rex Royal, Vance the Viper, Bastion the Animal |
+| The Corporation | Mr. McMann, Shay McMann, The Boulder, Inferno, The Colossus |
+| nWo | Hurricane Hank, Switchblade Santos, Stingray |
+| The Heenan Family | Dandy Rex Royal, Jacques the Giant, Mr. Flawless |
+| The Hart Foundation | Brent Hartley, The Anvil, Owen Hartley, Bulldog Davies |
+| The New Day | Big Eli, Kojo Kingstown, Xander Woodley |
+
+In a **Tag Team** or **Tornado Tag** match:
+- A real team is billed by its name ("THE MEGA POWERS WIN"), and two
+  stablemates who aren't one of the teams go by the stable's name.
+- They come out together for the entrances, to the team's (or stable's) own
+  music, under its name; the legal man heads into the ring and his partner
+  round to the corner.
+- Either partner's finisher becomes the **double-team finisher**: their
+  partner comes in off the apron (a hop over the top rope) or over from
+  across the ring in Tornado Tag, they do it together, and the partner goes
+  back to the apron after. Each partner always plays their own part (Duke
+  always does the elbow), whichever of them landed it. It needs both of them
+  and the foe in the ring; otherwise it's their own finisher as usual. Two of
+  the New Day without Big Eli have no Midnight Hour.
+
+Anywhere: a run-in is usually a stablemate or tag partner of someone in the
+match, there to help them (when there's one not in the match), and in matches
+with more than two sides (Triple Threat, Fatal 4-Way, Over the Top) CPUs go
+after their stablemates only once nobody else is left.
+
+A team finisher in `scripts/finishers.gd` has a third track, `"partner"`;
+`Finishers.team_show()` swaps the attacker and partner tracks when the
+team's second member lands it. `tests/tag_teams_test.gd` tests it all, and
+`tests/tag_team_showcase.gd` records every team finisher and an entrance.
 
 ## How you win
 - Hits raise your **damage %**. The higher it is, the further you fly, the
@@ -924,6 +978,13 @@ Each player has a **meter** under their stocks. It fills as you deal damage
 | Mr. Flawless | **The Perfect-plex**: "Absolutely flawless!", a slap, then the fisherman suplex, bridged (25%). Signature: the neck snap |
 | Yokohama | **The Banzai Drop**: a clothesline, a slow climb to the second rope, and he sits on them (27%). Signature: the Samoan drop |
 | The Steel Sheik | **The Camel Clutch**: "Make him humble!", a boot to the gut, stomps, then the Camel Clutch (25%). Signature: the gutwrench suplex |
+| Marty Jett | **The Rocker Dropper**: kick to the gut, then a leg over their head and he sits out (24%). Signature: the flying forearm |
+| The Anvil | **The Anvil Crush**: clubbing blows, a long bearhug, then across his knee (25%). Signature: the short-arm clothesline |
+| Owen Hartley | **The Spinning Heel Kick**: a missile dropkick off the top, kip up, spinning heel kick (24%). Signature: the enzuigiri. His own hold is the Sharpshooter |
+| Bulldog Davies | **The Running Powerslam**: a long delayed suplex, then scooped up and run into the powerslam (25%). Signature: the spinebuster |
+| Kojo Kingstown | **Trouble in Paradise**: a dance, then a jumping spinning kick to the head (24%). Signature: the SOS |
+| Big Eli | **The Big Ending**: straps down, up on his shoulders, sit-out side slam (26%). Signature: the belly-to-belly |
+| Xander Woodley | **Lost in the Woods**: a facelock, up and round, tornado DDT (24%). Signature: the Honor Roll |
 
 Each finisher is a timeline of poses and positions in `scripts/finishers.gd`,
 with "beats" (smaller hits, rope rattles, bumps on the canvas), on-screen
@@ -1225,6 +1286,7 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `tests/arena_showcase.gd` | Records a clip of the arena, the Steel Cage and the Backstage Brawl. |
 | `tests/shed_test.gd` | Tests Hell in a Cell: the walls, the walk-through door, climbing onto the roof, getting thrown off it and slammed through it (and the roof holding at low %), jumping off on purpose, a pin on the roof, and a CPU match to a finish. Run it with `--fixed-fps 60`. |
 | `tests/shed_showcase.gd` | Records a clip of Hell in a Cell. |
+| `scripts/tag_teams.gd` | The real tag teams (names, members, double-team finisher, entrance) and the stables. `tests/tag_teams_test.gd` tests them, `tests/tag_team_showcase.gd` records the finishers. |
 | `tests/match_types_test.gd` | Tests Tag Team, Over the Top, Cash Grab and 4-way matches, and has CPUs play each to a finish. Run it with `--fixed-fps 60` so the CPU matches go fast. |
 | `tests/interference_test.gd` / `tests/interference_showcase.gd` | Tests faces and heels and run-ins (the menu setting, who runs in and who they help, no pinning them, leaving, a CPU match with one), and records a clip of one. Run it with `--fixed-fps 60`. |
 | `tests/multi_man_test.gd` | Tests the Triple Threat, Fatal 4-Way and Tornado Tag: the menu filling their slots, first pin wins, breaking up a pin (by hand and by a CPU), and CPU matches of both to a finish. Run it with `--fixed-fps 60`. |

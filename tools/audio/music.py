@@ -48,6 +48,14 @@ distorted power-chord guitar, bass, drums, brass, trumpet, nylon guitar,
   theme_flawless.ogg Mr. Flawless: an elegant, arrogant string line over a proud rock beat
   theme_yokohama.ogg Yokohama: a huge, slow ceremonial march with gongs
   theme_sheik.ogg    The Steel Sheik: a menacing Phrygian march with a reedy lead
+  theme_marty.ogg    Marty Jett: bright, cocky 80s hair metal
+  theme_anvil.ogg    The Anvil: a thick, stomping mid-tempo riff
+  theme_owen.ogg     Owen Hartley: quick, show-off rock with brass
+  theme_bulldog.ogg  Bulldog Davies: a proud, marching anthem
+  theme_kojo.ogg     Kojo Kingstown: a sunny, bouncing island-pop groove
+  theme_bigeli.ogg   Big Eli: a big, brassy gospel-funk strut
+  theme_xander.ogg   Xander Woodley: chiptune-flavored funk
+  theme_team_*.ogg   The tag teams' and theme_stable_*.ogg the stables' (scripts/tag_teams.gd)
   theme_menu.ogg     Main menu: upbeat driving rock
 """
 
