@@ -39,9 +39,21 @@ extends Node
 ##             freezes them in pain for a moment.
 ##  barbed   - the ropes are barbed wire (StageBlock.barbed): they cut you
 ##             instead of bouncing you back. Barbed wire bats and boards too.
+##  fca      - Falls Count Anywhere: pins and submissions count anywhere,
+##             and the fight can go backstage the same way as No Holds
+##             Barred (the gate behind the ring, the ARENA door back). Just
+##             the usual chairs and tables, no weapons laid out.
+##  hardcore - Hardcore, the No DQ match: chairs, pipes, kendo sticks, trash
+##             cans, a guitar and an extinguisher in the ring and round
+##             ringside at the bell, more thrown in, no rope breaks, falls
+##             count anywhere (but it stays at ringside).
+##
+## No count-outs in any of these; the standard rules (scripts/count_out.gd)
+## have them.
 
-const TYPES := ["tencount", "iron", "tapout", "tlc", "gauntlet", "triple", "fatal4", "tornado", "nhb", "casket", "chamber", "staple", "barbed"]
+const TYPES := ["tencount", "iron", "tapout", "tlc", "gauntlet", "triple", "fatal4", "tornado", "nhb", "casket", "chamber", "staple", "barbed", "fca", "hardcore"]
 const FIRST_FALL := ["triple", "fatal4", "tornado"]  ## First pin or submission wins.
+const BACKSTAGE_TRIPS := ["nhb", "fca"]  ## The gate behind the ring takes the fight out the back.
 const GOALS := {
 	"tencount": "TEN COUNT: no pins, no submissions. Beat them down and keep them down for the referee's 10.",
 	"iron": "IRON MAN: every pin and submission is a fall. Most falls when the time runs out wins.",
@@ -56,6 +68,8 @@ const GOALS := {
 	"chamber": "THE CHAMBER: another wrestler comes out of a pod every 20 seconds. Pin or submit them all to win.",
 	"staple": "STAPLE GUN MATCH: no rope breaks. Grab a staple gun and Strike: a staple leaves them frozen for a free shot.",
 	"barbed": "BARBED WIRE MATCH: the ropes are barbed wire. Throw and whip them into it, and use the wired bats and boards.",
+	"fca": "FALLS COUNT ANYWHERE: pin them on the floor, on the ramp, backstage... Walk Up into the gate behind the ring to take it to the back.",
+	"hardcore": "HARDCORE: no DQ, no count-outs, no rope breaks. Grab a weapon, and pins count anywhere.",
 }
 
 const COUNT_TIME := 0.8            ## Ten Count: seconds per number of the referee's count.
@@ -140,6 +154,13 @@ func setup(match_main: Node) -> void:
 				w.hold_broken_up.connect(_on_broken_up.bind(w))
 		"nhb":
 			_set_up_nhb()
+			_set_up_nhb_weapons()
+		"fca":
+			_set_up_nhb()
+		"hardcore":
+			_set_up_weapons([Item.Kind.CHAIR, Item.Kind.KENDO, Item.Kind.TRASH_CAN, Item.Kind.PIPE,
+					Item.Kind.GUITAR, Item.Kind.EXTINGUISHER, Item.Kind.CHAIR])
+			main.max_items = 9
 		"casket":
 			for block in main.props:
 				if block.kind == "casket":
@@ -190,7 +211,7 @@ static func build_venue(m: Node, floor_y: float) -> bool:
 				pod.set_meta("entrant", Roster.info(id)["tag"] if m.use_roster and Roster.has(id) else "#%d" % (i + 3))
 			m._add_ring_steps(floor_y)
 			return true
-		"nhb":
+		"nhb", "fca":
 			# The corridor out the back: its own floor, road cases and crates.
 			var corridor := StageBlock.new()
 			corridor.kind = "floor"
@@ -214,7 +235,8 @@ func _set_up_weapons(kinds: Array) -> void:
 	var mat_y: float = ring.global_position.y - 5.0
 	var floor_y: float = main.get_node("Gameplay/Floor").global_position.y - 5.0
 	var spots := [[Vector2(ring.rope_left() + 90.0, mat_y), -60.0], [Vector2(ring.rope_right() - 90.0, mat_y), 60.0],
-			[Vector2(180.0, floor_y), 330.0], [Vector2(1100.0, floor_y), -330.0]]
+			[Vector2(180.0, floor_y), 330.0], [Vector2(1100.0, floor_y), -330.0],
+			[Vector2(180.0, floor_y), -300.0], [Vector2(1100.0, floor_y), 300.0], [Vector2(640.0, mat_y), 0.0]]
 	for i in kinds.size():
 		main.spawn_item(kinds[i], spots[i % spots.size()][0], spots[i % spots.size()][1])
 	main.max_items = 6
@@ -238,7 +260,7 @@ func _process(delta: float) -> void:
 		"tencount": _update_counts(delta)
 		"iron": _update_clock(delta)
 		"gauntlet": _update_gauntlet(delta)
-		"nhb": _update_nhb(delta)
+		"nhb", "fca": _update_nhb(delta)
 		"casket": _update_casket(delta)
 		"chamber": _update_chamber(delta)
 	_update_label()
@@ -434,15 +456,16 @@ func struggle() -> Dictionary:
 		if _in_casket.brain != null and _closer:
 			text = "%s IS SHUTTING THE CASKET!" % main._display_name(_closer)
 		return {"text": text, "hold": _lid}
-	if match_type == "nhb":
+	if match_type in BACKSTAGE_TRIPS:
 		for w in _exit_push:
 			return {"text": "%s IS HEADING %s!" % [main._display_name(w), "BACK TO THE RING" if backstage else "TO THE BACK"],
 					"hold": _exit_push[w] / EXIT_TIME}
 	return {}
 
 
-# --- No Holds Barred ---
+# --- No Holds Barred (and Falls Count Anywhere) ---
 
+## The corridor out the back, and the gate to it.
 func _set_up_nhb() -> void:
 	main.arena.add_backstage_area(main.get_node("Gameplay/Floor").global_position.y, BACKSTAGE_WALLS)
 	var wide := Rect2(-250.0, -450.0, BACKSTAGE_WALLS.end.x + 500.0, 1350.0)  # Room for the corridor too.
@@ -450,8 +473,11 @@ func _set_up_nhb() -> void:
 	for w in main.wrestlers:
 		w.blast_zone = wide
 	_mark_exits()
+
+
+## No Holds Barred: weapons at ringside, and more out the back.
+func _set_up_nhb_weapons() -> void:
 	_set_up_weapons([Item.Kind.CHAIR, Item.Kind.KENDO, Item.Kind.TRASH_CAN])
-	# And more out the back.
 	var floor_y: float = main.get_node("Gameplay/Floor").global_position.y - 5.0
 	var x := BACKSTAGE_SHIFT
 	for spot in [[Item.Kind.PIPE, 560.0, 150.0], [Item.Kind.EXTINGUISHER, 1120.0, 60.0], [Item.Kind.TABLE, 700.0, -250.0],

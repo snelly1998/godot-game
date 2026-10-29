@@ -309,6 +309,8 @@ func _check_thrown_hit() -> void:
 		if r.has_point(global_position + Vector2(0, -size().y / 2.0)):
 			var fake_attacker := thrower if thrower else w
 			if w.receive_hit(THROWN_CHAIR, fake_attacker):
+				if thrower and is_weapon() and w.state != Wrestler.State.SHIELD:
+					thrower.weapon_hit.emit(w)
 				_use_up_hit()
 				velocity = Vector2(-velocity.x * 0.2, -250.0)
 				mode = Mode.FALLING

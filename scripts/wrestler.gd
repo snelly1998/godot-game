@@ -54,6 +54,7 @@ signal reached_shed_roof     ## Hell in a Cell: up and over, standing on the roo
 signal through_shed_door     ## Hell in a Cell: in or out of the door.
 signal fell_from_shed(thrown: bool, through_roof: bool)  ## Hell in a Cell: came down from the roof, the hard way (or not).
 signal stapled               ## Got a staple gun to the head: frozen in pain for a moment.
+signal weapon_hit(target: Wrestler)  ## We hit them with a weapon (swung, thrown or sprayed): a DQ under standard rules (CountOut).
 signal barbed_wire           ## Barbed Wire match: thrown (or whipped, or ran) into the wired ropes.
 # For the HUD, the crowd and sound effects:
 signal meter_changed(meter: float)          ## 0 to METER_MAX.
@@ -73,6 +74,7 @@ signal ladder_needed(spot: Vector3)
 signal pin_started
 signal pin_count(count: int)                ## The referee's 1, 2 (and 3).
 signal pin_won                              ## Three! They lose a stock (see last_victim).
+signal pin_refused                          ## Went for a cover out on the floor, where pins don't count (pins_in_ring).
 signal submission_started
 signal ground_hold_started                 ## Grabbed someone who's down: holding them on the mat.
 signal pulled_up                            ## Dragged a downed opponent up into a standing hold.
@@ -618,6 +620,8 @@ var _back_to_apron: bool = false        ## Brawl's over: walking back to our cor
 var _back_left: float = 0.0
 var _pins_before_brawl: bool = true
 var pins_allowed: bool = true           ## Off in the Rumble and Cash Grab (no pins or submissions there, unless submissions_only).
+var pins_in_ring: bool = false          ## A pin only counts on someone lying in the ring (all but the hardcore matches, see CountOut.PINS_ANYWHERE).
+var count_out: int = 0                  ## How far the referee's counted us while we're outside the ring (scripts/count_out.gd), 0 when he isn't.
 var run_in: bool = false                ## Ran in from the back (scripts/interference.gd): not in the match, so pinning them doesn't count.
 var submissions_only: bool = false      ## A submission match: grab on someone who's down always goes for the hold.
 var long_count: bool = false            ## Ten Count: big damage keeps you down for a long time (see LONG_COUNT_*).
@@ -1137,7 +1141,7 @@ func _state_normal(delta: float) -> void:
 		else:
 			_start_move("dropkick")
 	elif _just_pressed("grab") and is_on_floor():
-		var chair := nearest_weapon(PICKUP_RANGE)
+		var chair := nearest_weapon(PICKUP_RANGE) if brain == null or not brain.no_weapons else null
 		# (CPUs only pick up a table or a ladder when they mean to: see CpuBrain._set_up_table().)
 		var table := carryable_near() if brain == null or brain.carrying else null
 		var downed := _pin_target()
@@ -1147,7 +1151,7 @@ func _state_normal(delta: float) -> void:
 		elif downed:
 			# Grab someone who's down: hold them on the mat (then pick what
 			# to do with them). Hold down too to go straight for the pin.
-			if _pressed("down") and not submissions_only:
+			if _pressed("down") and _may_pin(downed):
 				_start_pin(downed)
 			else:
 				_start_ground_hold(downed)
@@ -1247,6 +1251,7 @@ func _spray() -> void:
 			w.velocity.x = facing * 60.0
 			w.lose_item()
 			w.got_hit.emit(0.0)
+			weapon_hit.emit(w)
 	item.sprays_left -= 1
 	if item.sprays_left <= 0:
 		var empty := item
@@ -2270,6 +2275,8 @@ func _check_hitbox() -> void:
 					signature_landed.emit(signature_name)
 					finisher_ready_changed.emit(true)
 				if current_move == "chair_shot" and item:
+					if item.is_weapon() and target.state != State.SHIELD:
+						weapon_hit.emit(target)
 					if item.kind == Item.Kind.STAPLE_GUN and target.state == State.HITSTUN:
 						# Frozen in pain: hardly moved, and a sitting duck.
 						target._stun(Item.STAPLE_STUN, Vector2(facing * 30.0, 0.0))
@@ -3072,6 +3079,18 @@ func _pin_target() -> Wrestler:
 	return null
 
 
+## Can we cover `target`? Not in a submission match, and not out on the
+## floor when pins only count in the ring (we tell the player so).
+func _may_pin(target: Wrestler) -> bool:
+	if submissions_only:
+		return false
+	if pins_in_ring and _has_ring() and not _in_ring(target):
+		if brain == null:
+			pin_refused.emit()  # (Tell the player why nothing happened.)
+		return false
+	return true
+
+
 func _start_pin(target: Wrestler) -> void:
 	_cover_from = global_position
 	_begin_hold(target, State.PINNING, State.PINNED, pin_escape_needed(target))
@@ -3226,7 +3245,7 @@ func _state_ground_hold(delta: float) -> void:
 		_release_hold()
 		if table:
 			t._lay_on_table(table, 0.0)  # Up onto the table: now leg drop them through it.
-		elif _pressed("down") and not submissions_only:
+		elif _pressed("down") and _may_pin(t):
 			_start_pin(t)
 		else:
 			_pull_up(t)
