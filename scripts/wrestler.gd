@@ -678,6 +678,7 @@ var dragging: bool = false             ## Walking with someone held (for the vie
 var _hold_count: int = 0
 var _escape: float = 0.0               ## Presses so far, escaping a pin or a hold.
 var _escape_needed: float = 1.0
+var _finished_left: float = 0.0        ## Just ate a finisher: pins on us are much harder to kick out of.
 var current_move: String = ""         ## Name of the move in ATTACK, for picking a sprite.
 var _combo_step: int = -1             ## Where we are in combo_chain() (-1 = not in a string).
 var _combo_queued: bool = false       ## Strike pressed during this hit: throw the next one.
@@ -2058,6 +2059,11 @@ const PIN_RANGE := 90.0               ## How close to a downed opponent to pin o
 const PIN_COUNT_TIME := 0.85          ## Seconds per count of the 3-count.
 const PIN_ESCAPE := 4.0               ## Presses to kick out at 0%...
 const PIN_ESCAPE_PER_PERCENT := 0.06  ## ...plus this many per % of damage (by toll()).
+## Players mash much faster than a CPU does, so a human being pinned needs more:
+const HUMAN_PIN_ESCAPE_PER_PERCENT := 0.15  ## ...this many per % instead...
+const FINISHER_PIN_ESCAPE := 1.8      ## ...and all of it times this, pinned soon after eating a finisher...
+const FINISHER_PIN_WINDOW := 8.0      ## ...(seconds from getting dropped by it).
+## An Easy CPU's pins stay as kickable as before (early story chapters), see pin_escape_needed().
 const SUB_ESCAPE := 7.0               ## Presses to escape a submission at 0%...
 const SUB_ESCAPE_PER_PERCENT := 0.075 ## ...plus this many per % (by toll()).
 const GROUND_HOLD_TIME := 2.0         ## Seconds we can keep someone held on the mat at 0%...
@@ -2300,6 +2306,7 @@ func _end_finisher() -> void:
 		target.state = State.NORMAL
 		target._knock_down(true, Vector2(_cinematic_facing * 60.0, -120.0))
 		target._down_left += 1.0
+		target._finished_left = FINISHER_PIN_WINDOW
 
 
 # ------------------------------------------------------ pins and submissions
@@ -2320,13 +2327,24 @@ func _pin_target() -> Wrestler:
 
 func _start_pin(target: Wrestler) -> void:
 	_cover_from = global_position
-	_begin_hold(target, State.PINNING, State.PINNED,
-			PIN_ESCAPE + target.toll() * PIN_ESCAPE_PER_PERCENT)
+	_begin_hold(target, State.PINNING, State.PINNED, pin_escape_needed(target))
 	# Dive across them for the cover (see _state_pinning).
 	_cover_left = COVER_TIME
 	pose_override = "splash"
 	target.pose_override = "lie_up"
 	pin_started.emit()
+
+
+## Presses `target` needs to kick out of our pin. CPUs keep the old rate; a
+## player needs a lot more as the damage piles up, and far more again right
+## after a finisher. An Easy CPU's pins stay as before (early story chapters).
+func pin_escape_needed(target: Wrestler) -> float:
+	if target.brain or (brain and brain.difficulty == "easy"):
+		return PIN_ESCAPE + target.toll() * PIN_ESCAPE_PER_PERCENT
+	var needed := PIN_ESCAPE + target.toll() * HUMAN_PIN_ESCAPE_PER_PERCENT
+	if target._finished_left > 0.0:
+		needed *= FINISHER_PIN_ESCAPE
+	return needed
 
 
 ## Let go of a pin or a hold: they stay down a moment, we get up.
@@ -2546,6 +2564,8 @@ func _mash_out() -> void:
 	for action in MASH_ACTIONS:
 		if _raw_just_pressed(action):
 			_escape += 1.0
+			if brain == null:
+				break  # A player only gets one press a frame, however many buttons they hit.
 
 
 ## 0 to 1: how close they are to kicking out or escaping.
@@ -2580,6 +2600,7 @@ func _state_pinning(delta: float) -> void:
 	if t._escape >= t._escape_needed:
 		# Kick out! Shoulder up, and they throw us off.
 		t._check_comeback(self)
+		t._finished_left = 0.0
 		_release_hold()
 		t._set_lying(false)
 		t.state = State.GETUP
@@ -3684,6 +3705,8 @@ func _update_timers(delta: float) -> void:
 		_combo_link = 0.0  # Hit, parried, grabbed...: the string is over.
 	_tap_left = maxf(_tap_left - delta, 0.0)
 	_fire_left = maxf(_fire_left - delta, 0.0)
+	if state != State.PINNED:
+		_finished_left = maxf(_finished_left - delta, 0.0)
 	_invincible_left = maxf(_invincible_left - delta, 0.0)
 	_taunt_cooldown = maxf(_taunt_cooldown - delta, 0.0)
 	_flash_left = maxf(_flash_left - delta, 0.0)
