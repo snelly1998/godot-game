@@ -1490,7 +1490,9 @@ func _update_item_spawns(delta: float) -> void:
 		return
 	var x := randf_range(ring.global_position.x - ring.width / 2.0 + 60.0, ring.global_position.x + ring.width / 2.0 - 60.0)
 	var z := randf_range(ring.rope_back() + 50.0, ring.rope_front() - 50.0)
-	if randf() < 0.25 and match_type != "cage":  # Sometimes it lands out on the ringside floor instead.
+	# Sometimes it lands out on the ringside floor instead. Where weapon shots
+	# are a DQ (count_out), always: nothing gets thrown into the ring.
+	if count_out != null or (randf() < 0.25 and match_type != "cage"):
 		if randf() < 0.5:
 			x = [randf_range(120.0, 260.0), randf_range(1020.0, 1160.0)].pick_random()
 		else:
