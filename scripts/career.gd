@@ -97,6 +97,13 @@ const HARDCORE_MATCH := "backstage"  ## The Hardcore title is always on the line
 const LADDER_TITLE := 0.15
 const LADDER_TYPES := ["cash", "tlc"]
 const SHOT_STREAK := 2
+## Title rankings: the top RANK_SIZE contenders for each singles belt. Beat
+## someone ranked above you and you take their spot, beat the champion in a
+## match that isn't for the belt and you're number one, lose and you slip.
+## Number one gets the champion walking up to you (a storyline: CareerOffers).
+const RANKED := ["world", "tv", "house", "hardcore"]
+const RANK_SIZE := 5
+const WORLD_RANK_POP := 55     ## Popular enough to be ranked for the World title.
 ## One-on-one match types a title match or a grudge match can be.
 const SINGLES := ["standard", "cage", "backstage", "tencount", "shed", "tapout", "iron", "nhb", "casket"]
 ## The blowoff of a rivalry is one of these.
@@ -196,6 +203,7 @@ var arcs_done: Array[String] = []  ## Storylines you've had (they come round aga
 var scene: Array = []          ## Scene lines still to show ([speaker id, text]), after a storyline match.
 ## The Cash Grab briefcase: {holder (a Roster id, or yours), months (left)}, or empty.
 var briefcase: Dictionary = {}
+var rankings: Dictionary = {}  ## Belt -> its contenders (Roster ids, you too), number one first.
 
 
 ## A new career for `id`, starting in month 5 of year 1.
@@ -208,6 +216,7 @@ static func create(id: String, cpu_level: String = "normal") -> Career:
 	c._split_brands()
 	for belt in BELTS:
 		c._crown(belt)
+	c._fill_rankings()
 	CareerStory.tick(c)  # The first offer, straight away.
 	c.pick_card()
 	return c
@@ -276,6 +285,7 @@ static func load_saved() -> Career:
 	c.arc_break = int(cfg.get_value("story", "break", 0))
 	c.arcs_done.assign(cfg.get_value("story", "done", []))
 	c.scene = cfg.get_value("story", "scene", [])
+	c.rankings = cfg.get_value("rankings", "lists", {})
 	if not c.arc.is_empty() and not CareerStory.exists(c.arc.get("id", "")):
 		c.arc = {}
 	c._split_brands()  # Anyone new on the roster gets a brand.
@@ -287,6 +297,7 @@ static func load_saved() -> Career:
 		var holders: Array = c.belts.get(belt, [])
 		if holders.is_empty() or holders.any(func(id): return not Roster.has(id)):
 			c._crown(belt)
+	c._fill_rankings()
 	if not Roster.has(c.rival):
 		c.rival = ""
 		c.heat = 0
@@ -349,6 +360,7 @@ func save() -> void:
 	cfg.set_value("story", "break", arc_break)
 	cfg.set_value("story", "done", arcs_done)
 	cfg.set_value("story", "scene", scene)
+	cfg.set_value("rankings", "lists", rankings)
 	cfg.set_value("briefcase", "briefcase", briefcase)
 	cfg.save(save_path)
 
@@ -550,7 +562,7 @@ func _book_ppv(c: Dictionary) -> void:
 	if partner != "" and (holds("tag") or "tag" in shots):
 		_book_tag(c, true)
 		return
-	c["foes"] = _pick_foes(1)
+	c["foes"] = _contender_or(_pick_foes(1))
 
 
 ## A tag match, with your partner (or someone the office pairs you with).
@@ -590,7 +602,7 @@ func _book_tv(c: Dictionary) -> void:
 	if (partner != "" or not stable.is_empty()) and (holds("tag") or randf() < 0.3):
 		_book_tag(c, false)
 		return
-	c["foes"] = _pick_foes(1, [], brand)
+	c["foes"] = _contender_or(_pick_foes(1, [], brand))
 
 
 ## Who might run in: McMann at a title match, or your manager.
@@ -747,6 +759,7 @@ func report(won: bool, how: String, stars: float = 0.0) -> void:
 	_rivalry_result(won, c)
 	_manager_result(c)
 	_partner_result(won, c)
+	_rankings_result(won, c)
 	if won and alignment == "heel":
 		boss_favor = mini(boss_favor + 2, 100)
 	if how != "LOST ON PURPOSE":
@@ -764,6 +777,7 @@ func report(won: bool, how: String, stars: float = 0.0) -> void:
 	if ppv:
 		_other_title_changes()
 	_earn_shots()
+	_fill_rankings()
 	CareerStory.tick(self)
 	if event.is_empty():
 		_roll_event()
@@ -954,17 +968,33 @@ func _other_title_changes() -> void:
 		if holds(belt) or randf() >= (0.25 if belt == "hardcore" else 0.1):
 			continue
 		var old := champion_line(belt)
-		var taken := champion_of(belt).duplicate()
+		var old_champs := champion_of(belt).duplicate()
+		var taken := old_champs.duplicate()
 		taken.append(rival)
 		var pool := _free(taken)
 		if pool.size() < 2:
 			continue
-		belts[belt] = pool.slice(0, 2 if belt == "tag" else 1)
+		# A singles belt goes to its number one contender (if that's not you).
+		var top: String = ""
+		for id in rankings.get(belt, []):
+			if id != wrestler and id in pool:
+				top = id
+				break
+		belts[belt] = [top] if top != "" else pool.slice(0, 2 if belt == "tag" else 1)
 		news.append("%s beat %s for the %s." % [champion_line(belt), old, BELT_NAMES[belt]])
+		if belt in RANKED and not old_champs.is_empty():
+			var list: Array = rankings.get(belt, [])
+			list.erase(top)
+			list.insert(mini(1, list.size()), old_champs[0])  # The old champion wants it back.
+			rankings[belt] = list
 
 
+## The Tag Team titles: popular enough, on a streak, with a partner. (The
+## singles belts go by the rankings.)
 func _earn_shots() -> void:
 	for belt in BELTS:
+		if belt in RANKED:
+			continue
 		if holds(belt) or belt in shots or popularity < int(SHOT_AT[belt]) or streak < SHOT_STREAK:
 			continue
 		if belt == "tag" and partner == "":
@@ -973,6 +1003,132 @@ func _earn_shots() -> void:
 			continue  # One of those at a time.
 		shots.append(belt)
 		news.append("You've earned a %s title shot." % BELT_SHORT[belt])
+
+
+# --- Title rankings ---
+
+## Your place in `belt`'s rankings (1 is number one), or 0.
+func rank_of(belt: String) -> int:
+	return (rankings.get(belt, []) as Array).find(wrestler) + 1
+
+
+## The belt you'd be ranked for now, by popularity ("" for none): the World
+## title once you're popular enough (or a midcard champion getting there),
+## otherwise the best midcard belt you could go for. One midcard belt at a
+## time.
+func division() -> String:
+	if holds("world"):
+		return ""
+	var midcard_champ := UNDERCARD.any(func(b): return holds(b))
+	if popularity >= WORLD_RANK_POP or (midcard_champ and popularity >= WORLD_RANK_POP - 15):
+		return "world"
+	if midcard_champ:
+		return ""
+	var best := ""
+	for belt in ["house", "tv", "hardcore"]:
+		if popularity >= int(SHOT_AT[belt]) - 10:
+			best = belt
+	return best
+
+
+## Can you be ranked for `belt` at all? (Not if you hold it, or hold the World title.)
+func _rankable(belt: String) -> bool:
+	return not holds(belt) and (belt == "world" or not holds("world"))
+
+
+## Keep the rankings full: champions, the boss and anyone gone come off,
+## and the next ones in fill the gaps.
+func _fill_rankings() -> void:
+	var champs := _all_champions()
+	for belt in RANKED:
+		var list: Array = []
+		for id in rankings.get(belt, []):
+			if id == wrestler or (Roster.has(id) and id != BOSS and not champs.has(id)):
+				list.append(id)
+		if not _rankable(belt):
+			list.erase(wrestler)
+		var pool: Array = []
+		for id in Roster.ids():
+			if id != wrestler and id != BOSS and not champs.has(id) and not list.has(id):
+				pool.append(id)
+		pool.shuffle()
+		while list.size() < RANK_SIZE and not pool.is_empty():
+			list.append(pool.pop_back())
+		rankings[belt] = list.slice(0, RANK_SIZE)
+
+
+## Put yourself at `place` in `belt`'s rankings (past the end: you're out).
+func _set_rank(belt: String, place: int) -> void:
+	var list: Array = rankings.get(belt, [])
+	var was := rank_of(belt)
+	list.erase(wrestler)
+	if place <= RANK_SIZE:
+		list.insert(mini(place - 1, list.size()), wrestler)
+	rankings[belt] = list.slice(0, RANK_SIZE)
+	var now := rank_of(belt)
+	if now == 1 and was != 1:
+		news.append("You're the number one contender for the %s title." % BELT_SHORT[belt])
+	elif now == 0 and was > 0:
+		news.append("You've dropped out of the %s title rankings." % BELT_SHORT[belt])
+	elif now > 0 and was == 0:
+		news.append("You're in the %s title rankings, at number %d." % [BELT_SHORT[belt], now])
+
+
+## After a match: beat someone ranked above you and you take their place;
+## beat a champion (not for their belt) and you're number one; win a couple
+## in a row and you move up one; lose and you slip one.
+func _rankings_result(won: bool, c: Dictionary) -> void:
+	var type := match_type()
+	if type in ["rumble", "gauntlet", "chamber"]:
+		return
+	var title: String = c.get("title", "")
+	if not won:
+		for belt in RANKED:
+			if rank_of(belt) > 0:
+				_set_rank(belt, rank_of(belt) + 1)
+		return
+	var d := division()
+	var moved := {}
+	if d != "" and _rankable(d) and rank_of(d) == 0:
+		_set_rank(d, RANK_SIZE)
+		moved[d] = true
+	for f in foes():
+		for belt in RANKED:
+			if not _rankable(belt) or belt == title:
+				continue
+			var in_reach: bool = rank_of(belt) > 0 or belt == d or (belt == "world" and popularity >= WORLD_RANK_POP - 15) \
+					or (belt != "world" and d != "world" and d != "")
+			if champion_of(belt).has(f) and in_reach:
+				if rank_of(belt) != 1:
+					_set_rank(belt, 1)
+					news.append("You beat the %s champion. That makes you next in line." % BELT_SHORT[belt])
+				moved[belt] = true
+				continue
+			var i: int = (rankings.get(belt, []) as Array).find(f)
+			if i >= 0 and rank_of(belt) > 0 and i + 1 < rank_of(belt):
+				_set_rank(belt, i + 1)  # (They drop one, below you.)
+				moved[belt] = true
+	if streak >= SHOT_STREAK and streak % SHOT_STREAK == 0:
+		for belt in RANKED:
+			if rank_of(belt) > 1 and not moved.has(belt):
+				_set_rank(belt, rank_of(belt) - 1)
+
+
+## Half the time, the office books you against whoever's just above you.
+func _contender_or(picked: Array) -> Array:
+	var next := next_contender()
+	if next != "" and next in _free([]) and randf() < 0.5:
+		return [next]
+	return picked
+
+
+## Who's just above you in the rankings you're highest in ("" for nobody).
+func next_contender() -> String:
+	for belt in RANKED:
+		var r := rank_of(belt)
+		if r > 1:
+			return rankings[belt][r - 2]
+	return ""
 
 
 # --- The Cash Grab briefcase ---

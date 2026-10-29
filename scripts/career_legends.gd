@@ -4,7 +4,7 @@ extends RefCounted
 ## one of them down (a team-up, a turn, a mentor: see CareerOffers), you get
 ## their story instead of the usual rivalry: The Mangler's crowd throws
 ## chairs in after you beat him the first time and it ends inside the Shed,
-## Brent Hartley's ends with the boss calling for the bell, and so on.
+## Brent Hartley's ends with the boss calling for the bell (he stays), and so on.
 ##
 ## Each is "legend_" + their Roster id. Roles that are Roster ids (or a
 ## manager's id) are always that wrestler; the rest are cast as usual. The
@@ -266,14 +266,14 @@ const ARCS := {
 			{"kind": "any", "match": "show", "foes": ["brent"], "note": "{you} vs {brent}",
 				"after_loss": [["brent", "The best there is, {you}."]]},
 			{"kind": "any", "match": "standard", "foes": ["goon2"],
-				"scene": [["boss", "{brent} is leaving us for {other}. He's not taking my World title with him."],
+				"scene": [["boss", "{brent} has been talking to {other}. He's not taking my World title anywhere."],
 						["boss", "{next}, you get your shot, {you}. Leave the rest to me."]]},
 			{"kind": "ppv", "match": "standard", "foes": ["brent"], "title": "world_story", "screwjob": true,
-				"note": "World title: {you} vs {brent}, his last match here. The boss is at ringside",
-				"scene": [["brent", "My last night here, {you}. And I'm not losing that title to you."]],
+				"note": "World title: {you} vs {brent}. The boss is at ringside",
+				"scene": [["brent", "I'm not losing this title to you, {you}. Not here, not ever."]],
 				"after_win": [["brent", "You and the boss screwed me, {you}."], ["boss", "{brent} screwed {brent}."]],
-				"after_loss": [["brent", "Not tonight. Not in my last match."]],
-				"win": {"pop": 4, "points": 2, "leave": "brent"}, "loss": {"pop": 1, "leave": "brent"}},
+				"after_loss": [["brent", "The best there is, {you}. Don't forget it."]],
+				"win": {"pop": 4, "points": 2}, "loss": {"pop": 1}},
 		],
 	},
 	"legend_johnny": {
@@ -299,10 +299,10 @@ const ARCS := {
 				"scene": [["spike", "I'm the best in the world, {you}. And nobody here wants to admit it."]]},
 			{"kind": "any", "match": "show", "foes": ["spike"], "note": "{you} vs {spike}"},
 			{"kind": "any", "match": "standard", "foes": ["goon2"],
-				"scene": [["spike", "My contract's up after {next}. Beat me there, or I walk out with everything."]]},
-			{"kind": "ppv", "match": "show", "foes": ["spike"], "title": "world_story", "note": "{you} vs {spike}, his last night here",
-				"after_loss": [["spike", "Best in the world. See you around."]],
-				"win": {"pop": 5, "points": 3}, "loss": {"pop": 1, "leave": "spike"}},
+				"scene": [["spike", "{next}. Beat me there, or admit I'm the best in the world."]]},
+			{"kind": "ppv", "match": "show", "foes": ["spike"], "title": "world_story", "note": "{you} vs {spike}",
+				"after_loss": [["spike", "Best in the world."]],
+				"win": {"pop": 5, "points": 3}, "loss": {"pop": 1}},
 		],
 	},
 	"legend_bjorn": {

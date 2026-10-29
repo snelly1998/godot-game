@@ -7,9 +7,10 @@ extends RefCounted
 ##
 ##  - Team up with them: your tag team story, ending in a Tag Team title
 ##    match at the big show. Say no and they're your rival.
-##  - A champion challenges you: chase that belt (World, TV, House or
-##    Hardcore), or turn them down and they make it personal, and it ends in
-##    a gimmick match for the belt anyway.
+##  - Number one in a belt's rankings (Career.rankings): the champion walks
+##    up to you. That one comes first, whatever else could. Take the shot,
+##    or say not yet and they make it personal, and it ends in a gimmick
+##    match for the belt anyway.
 ##  - Your partner wants the Tag Team titles: go after them together, or
 ##    say no and your partner turns on you (The Betrayal).
 ##  - Turn heel (or face) and join them, or say no and they're your rival.
@@ -23,7 +24,7 @@ extends RefCounted
 ## The arcs here work the way CareerStory's do (see CareerStory.ARCS).
 
 ## How likely each kind of offer is, when it can come up.
-const WEIGHTS := {"team": 4, "tag_gold": 3, "title": 3, "turn": 2, "mentor": 1, "manager": 2,
+const WEIGHTS := {"team": 4, "tag_gold": 3, "turn": 2, "mentor": 1, "manager": 2,
 		"stable": 1, "boss": 1, "brand": 1}
 const LEGEND_PICK := 0.7  ## The chance the offer comes from someone with a storyline of their own.
 
@@ -59,6 +60,18 @@ const ARCS := {
 			{"kind": "ppv", "match": "gimmick", "foes": ["rival"], "note": "{you} vs {rival}: it ends tonight",
 				"after_win": [["you", "It's over, {rival}."]],
 				"win": {"pop": 3, "points": 2}, "loss": {"pop": 1}},
+		],
+	},
+	"title_shot": {
+		"name": "Number One Contender",
+		"beats": [
+			{"kind": "any", "match": "standard", "foes": ["goon"], "run_in": {"role": "champ", "side": "them"},
+				"note": "The {belt} champion is watching",
+				"scene": [["champ", "Number one contender. Let's see what that's worth."]]},
+			{"kind": "ppv", "match": "title", "foes": ["champ"], "title": "chase", "note": "{belt} title match",
+				"scene": [["you", "{champ}. Tonight that belt is mine."]],
+				"after_win": [["you", "New champion."]],
+				"win": {"pop": 3}, "loss": {"pop": 1}},
 		],
 	},
 	"title_chase": {
@@ -168,6 +181,10 @@ const ARCS := {
 ## Make this week's offer (sets Career.event, and the pitch as a scene).
 static func offer(c: Career) -> void:
 	var options := []
+	var contender := _contender(c)
+	if not contender.is_empty():
+		_put(c, contender)  # Number one: the champion comes to you.
+		return
 	var weights := []
 	for kind in WEIGHTS:
 		var e := _make(c, kind)
@@ -189,10 +206,30 @@ static func offer(c: Career) -> void:
 		if roll <= 0.0:
 			e = options[i]
 			break
+	_put(c, e)
+
+
+static func _put(c: Career, e: Dictionary) -> void:
 	c.event = e
 	var pitch: Array = e.get("pitch", [])
 	if not pitch.is_empty():
 		c.scene.append([e["who"], CareerStory.fill(c, pitch[0])])
+
+
+## You're number one for a belt (the World title first): its champion comes
+## to see you.
+static func _contender(c: Career) -> Dictionary:
+	for belt in ["world", "hardcore", "tv", "house"]:
+		var champs := c.champion_of(belt)
+		if c.rank_of(belt) != 1 or c.holds(belt) or champs.is_empty() or champs.has(c.partner):
+			continue
+		var champ: String = champs[0]
+		var short: String = Career.BELT_SHORT[belt]
+		var e := _event("title", champ, "You're the number one contender. %s, the %s champion, has come to see you." % [Career.name_of(champ), short],
+				["Take the shot", "Not yet"], "So you're number one now, {you}. You want the %s title? Come and take it." % short)
+		e["belt"] = belt
+		return e
+	return {}
 
 
 ## Someone free, of `align` ("" for any), on your brand if possible. With
@@ -233,19 +270,6 @@ static func _make(c: Career, kind: String) -> Dictionary:
 				return {}
 			return _event(kind, c.partner, "%s wants the two of you to go after the Tag Team titles." % Career.name_of(c.partner),
 					["Let's do it", "Not yet"], "We've been teaming long enough, {you}. Let's go and get the gold.")
-		"title":
-			var belts := []
-			for belt in Career.UNDERCARD + ["world"]:
-				if _title_ok(c, belt):
-					belts.append(belt)
-			if belts.is_empty():
-				return {}
-			var belt: String = belts.pick_random()
-			var champ: String = c.champion_of(belt)[0]
-			var e := _event(kind, champ, "%s, the %s champion, has challenged you." % [Career.name_of(champ), Career.BELT_SHORT[belt]],
-					["Accept", "Not yet"], "You want the %s title, {you}? Come and get it." % Career.BELT_SHORT[belt])
-			e["belt"] = belt
-			return e
 		"turn":
 			if CareerStory.held_belt(c) != "":
 				return {}  # (A champion gets the boss's offer instead.)
@@ -315,16 +339,6 @@ static func _make(c: Career, kind: String) -> Dictionary:
 	return {}
 
 
-static func _title_ok(c: Career, belt: String) -> bool:
-	var champs := c.champion_of(belt)
-	if champs.is_empty() or c.holds(belt) or champs.has(c.partner) or champs.has(c.rival):
-		return false
-	if belt == "world":
-		return c.popularity >= 55
-	return not c.holds("world") and not Career.UNDERCARD.any(func(b): return c.holds(b)) \
-			and c.popularity >= int(Career.SHOT_AT[belt]) - 10
-
-
 static func _stable_members(c: Career, key: String) -> Array:
 	return (TagTeams.STABLES[key]["members"] as Array).filter(func(id): return Roster.has(id) and id != Career.BOSS and id != c.wrestler and id != "shay")
 
@@ -350,8 +364,9 @@ static func answer(c: Career, e: Dictionary, yes: bool) -> void:
 				CareerStory.start(c, "betrayal", {"friend": x})
 		"title":
 			var belt: String = e.get("belt", "world")
+			c.shots.erase(belt)  # (The storyline books it.)
 			if yes:
-				CareerStory.start(c, "gold" if belt == "world" else "title_chase", {}, {"belt": belt})
+				CareerStory.start(c, "title_shot", {}, {"belt": belt})
 			else:
 				CareerStory.start(c, "title_spurned", {}, {"belt": belt})
 		"turn":

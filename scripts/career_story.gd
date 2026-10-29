@@ -557,6 +557,17 @@ static func book(c: Career, card: Dictionary) -> void:
 	else:
 		card["title"] = title if title != "" and not c.holds(title) and foes == c.champion_of(title) else ""
 	card["note"] = fill(c, "%s: %s" % [info(c.arc["id"])["name"], beat.get("note", "part %d" % (int(c.arc["beat"]) + 1))])
+	# A feud's last match: if your rival holds a belt, it's on the line (and
+	# if you hold one, so is yours).
+	var last := int(c.arc["beat"]) == beats(c).size() - 1
+	if last and card["title"] == "" and foes.size() == 1 and foes[0] == c.rival and type != "tag":
+		for belt in Career.RANKED:
+			if c.champion_of(belt) == foes and not c.holds(belt) and (belt == "world" or not c.holds("world")):
+				card["title"] = belt
+		if card["title"] == "":
+			card["title"] = held_belt(c)
+		if card["title"] != "":
+			card["note"] += ", for the %s title" % Career.BELT_SHORT[card["title"]]
 	card["arc"] = c.arc["id"]
 	card["scene"] = lines(c, beat.get("scene", []))
 	card["scene_seen"] = false

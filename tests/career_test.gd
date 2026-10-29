@@ -76,20 +76,47 @@ func _init() -> void:
 	check(c.results_for(5)["tv"] == true and c.results_for(5)["ppv"] == false and c.results_for(6)["tv"] == null,
 			"The calendar knows how they went")
 
-	# Popularity and a win streak earn a title shot; win it and you're champion.
+	# The rankings: win your way up to number one, and the champion comes to
+	# see you; take the shot and win it, and you're champion.
 	c = fresh("easy")
-	c.popularity = 40
-	c.streak = 1
-	c.event = {}
+	c.popularity = 22
+	check(c.division() == "tv" and c.rank_of("tv") == 0, "Popular enough to go after the TV title (%s)" % c.division())
+	var unranked: String = c._free(c.rankings["tv"] + c._all_champions())[0]
+	c.card["foes"] = [unranked]
+	c.card["match"] = "standard"
+	c.card["title"] = ""
 	c.report(true, "PINFALL")
-	check("tv" in c.shots and not "house" in c.shots, "Popular enough and on a streak: a TV title shot, one belt at a time (%s)" % [c.shots])
-	check(c.is_ppv() and c.card["title"] == "", "The TV title isn't on the line at the big show...")
+	check(c.rank_of("tv") == 5, "A win puts you in the TV title rankings at number five")
+	var above: String = c.rankings["tv"][1]
 	c.event = {}
+	c.card = {"kind": "tv", "match": "standard", "foes": [above], "partner": "", "title": "", "run_in": {}, "note": ""}
 	c.report(true, "PINFALL")
-	check(not c.is_ppv() and c.card["title"] == "tv" and c.foes() == c.champion_of("tv"), "...it's next month's TV show, against the champion")
+	check(c.rank_of("tv") == 2 and c.rankings["tv"][2] == above, "Beat number two and you take their place")
 	c.event = {}
+	c.card = {"kind": "tv", "match": "standard", "foes": c.champion_of("tv").duplicate(), "partner": "", "title": "", "run_in": {}, "note": ""}
 	c.report(true, "PINFALL")
-	check(c.holds("tv") and not "tv" in c.shots, "Win it and you're the TV Champion")
+	check(c.rank_of("tv") == 1, "Beat the TV champion (not for the belt) and you're number one")
+	check(not "tv" in c.shots and c.card["title"] == "", "...which isn't a title match by itself")
+	c.event = {}
+	c.arc_break = 0
+	CareerStory.tick(c)
+	check(c.event.get("kind", "") == "title" and c.event.get("belt", "") == "tv" and c.event["who"] == c.champion_of("tv")[0],
+			"Number one: the TV champion comes to see you")
+	c.answer(0)
+	check(c.arc.get("id", "") == "title_shot", "Take the shot: the number one contender's storyline")
+	var g := 0
+	while c.arc.get("id", "") == "title_shot" and g < 8:
+		c.event = {}
+		c.report(true, "PINFALL")
+		g += 1
+	check(c.holds("tv") and c.history[-1]["title"] == "tv" and c.history[-1]["show"] != c.brand, "...and you win the TV title at the big show")
+	check(c.rank_of("tv") == 0, "The champion isn't in the rankings")
+	c.arc = {}
+	c.event = {}
+	c.arc_break = 999
+	c.month = 7  # (Back to where the old checks pick up.)
+	c.week = 0
+	c.pick_card()
 	skip_to(c, 7)
 	c.event = {}
 	c.report(true, "PINFALL")
