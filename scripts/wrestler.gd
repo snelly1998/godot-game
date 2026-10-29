@@ -76,6 +76,8 @@ signal submission_won                       ## They tapped: they lose a stock.
 signal hold_broken_up(by: Wrestler)        ## Someone else hit us off our pin or hold (break_ups).
 # ...and whoever is pinned or in the hold emits these:
 signal springboarded                        ## Jumped off the ropes.
+signal springboard_hit(move: String)        ## A springboard move landed on someone (they're down).
+signal rebounded                            ## Ran into the ropes and got slung back off them.
 signal kicked_out
 signal rope_break                           ## Got a foot (or a hand) on the ropes: the pin or hold is broken.
 signal corner_crash                         ## Whipped into the turnbuckle: slumped in the corner.
@@ -291,6 +293,41 @@ const MOVES := {
 		"hitbox_offset": Vector2(16, -10), "hitbox_size": Vector2(66, 30),
 		"vertical_boost": 650.0,
 	},
+	# --- Off the ropes (see _start_springboard()) ---
+	# Pushing into the ropes (or running at them, away from your foe) and
+	# pressing a button flings you off them into one of these. They stay out
+	# until you land ("until_landing"), and a "flatten" move takes them
+	# down with you.
+	"springboard_crossbody": {  # Attack: fly in flat and land across them.
+		"type": "strike", "startup": 0.12, "active": 1.2, "recovery": 0.35,
+		"damage": 10.0, "base_knockback": 200.0, "knockback_growth": 3.0, "angle": 15.0,
+		"hitbox_offset": Vector2(30, -50), "hitbox_size": Vector2(74, 60),
+		"until_landing": true, "flatten": true,
+	},
+	"springboard_moonsault": {  # Heavy: a backflip off the ropes, landing on them.
+		"type": "strike", "startup": 0.22, "active": 1.2, "recovery": 0.4,
+		"damage": 13.0, "base_knockback": 220.0, "knockback_growth": 3.5, "angle": -50.0,
+		"hitbox_offset": Vector2(12, -24), "hitbox_size": Vector2(84, 56),
+		"until_landing": true, "flatten": true, "spin": -1.0,
+	},
+	"springboard_450": {  # Heavy at someone lying down: a front flip and a half onto them.
+		"type": "strike", "startup": 0.26, "active": 1.2, "recovery": 0.45,
+		"damage": 15.0, "base_knockback": 230.0, "knockback_growth": 3.5, "angle": -70.0,
+		"hitbox_offset": Vector2(10, -16), "hitbox_size": Vector2(88, 48),
+		"until_landing": true, "flatten": true, "spin": 1.0,
+	},
+	"springboard_cutter": {  # Grab: catch their head in mid-air and drive it into the mat.
+		"type": "strike", "startup": 0.1, "active": 1.2, "recovery": 0.5,
+		"damage": 12.0, "base_knockback": 100.0, "knockback_growth": 1.5, "angle": -20.0,
+		"hitbox_offset": Vector2(34, -72), "hitbox_size": Vector2(64, 54),
+		"until_landing": true, "cutter": true,
+	},
+	"springboard_plancha": {  # Any move with them down on the floor outside: over the top rope onto them.
+		"type": "strike", "startup": 0.16, "active": 1.4, "recovery": 0.45,
+		"damage": 13.0, "base_knockback": 200.0, "knockback_growth": 3.0, "angle": 15.0,
+		"hitbox_offset": Vector2(28, -40), "hitbox_size": Vector2(84, 70),
+		"until_landing": true, "flatten": true,
+	},
 }
 
 ## Throws work like strikes (damage, knockback, angle), plus:
@@ -396,6 +433,14 @@ const DRAG_SPEED := 0.45              ## Dragging someone: this fraction of our 
 const COVER_TIME := 0.22              ## The dive onto a pin.
 const KICK_OUT_POSE_TIME := 0.35      ## Shoulder up off the mat after kicking out.
 const THROW_RECOVERY := 0.15
+const THROW_TURN_TIME := 0.24         ## Aiming a throw the other way: a full turn around takes this long.
+const THROW_TURN_MIN := 0.1           ## ...and a small pivot (a quarter turn) at least this long.
+## Throws that land behind us (they go over our head). Aim one and we turn
+## our back that way first, so it still lands where the stick points.
+const BEHIND_ARCS := ["over", "superplex"]
+## Throws the stick doesn't aim: the whip has its own 8 ways, the superplex
+## comes off the corner, and the catches off the ropes use the stick to pick.
+const UNAIMED_THROWS := ["irish_whip", "superplex", "back_body_drop", "spinebuster"]
 const INPUT_BUFFER := 0.1             ## A button pressed this early (say, while landing) still counts.
 const BUFFERED := ["jump", "attack", "heavy", "grab", "finisher"]
 ## The jab combo, like Smash: strike, strike, strike = jab, hook, then the
@@ -467,6 +512,8 @@ const MASH_ACTIONS := ["attack", "heavy", "grab", "jump", "shield", "left", "rig
 const STAND_HURTBOX := Rect2(-22, -100, 44, 100)
 const LYING_HURTBOX := Rect2(-45, -28, 90, 28)   ## Only low hits (elbow drop!) reach you.
 const ROPE_RUN_SPEED := 640.0         ## Speed coming off the ropes.
+const REBOUND_SPEED := 820.0          ## Ran into the ropes yourself: they sling you back this fast...
+const REBOUND_BONUS := 1.3            ## ...and a running lariat or spear off that hits this much harder.
 const ROPE_BOUNCE := 0.8              ## How much speed a knocked-back wrestler keeps.
 const ROPE_BREAK_SPEED := 750.0       ## Launched faster than this? You fly over the ropes.
 ## Barbed Wire match (StageBlock.barbed): the ropes don't bounce you back,
@@ -479,7 +526,17 @@ const RUN_TIME := 2.0                 ## Running gives out after this long.
 const WHIP_RECOVER_TIME := 0.7        ## Whipped wrestlers regain control this long after the rebound.
 const PICKUP_RANGE := 48.0            ## How close you need to be to pick up a chair.
 const TURNBUCKLE_RANGE := 35.0        ## How close to a corner to climb the turnbuckle.
-const SPRINGBOARD_RANGE := 40.0       ## How close to the ropes to springboard off them.
+const SPRINGBOARD_RANGE := 40.0       ## How close to the ropes to go through the cage door (and CPUs climb out).
+const SPRINGBOARD_REACH := 70.0       ## Pushing into the ropes this close: jump (or a move) springboards off them.
+const SPRING_LOAD_TIME := 0.14        ## Sinking back into the ropes before they fling you off.
+const SPRING_SAG := 40.0              ## How far the ropes stretch under you as you load up.
+const SPRING_SHORT := 0.95            ## Tap jump for a lower springboard: this much of the jump speed (held: 1.3).
+const SPRING_LIFT := {                ## How high each springboard move goes (times the jump speed).
+	"": 1.3, "springboard_crossbody": 1.05, "springboard_moonsault": 1.35, "springboard_450": 1.45,
+	"springboard_cutter": 1.0, "springboard_plancha": 1.15,
+}
+const SPRING_MIN_REACH := 90.0        ## Springboard moves sail at least this far...
+const SPRING_MAX_REACH := 460.0       ## ...and at most this far, to land on whoever they're aimed at.
 const LADDER_RANGE := 80.0            ## How close to a ladder's middle you need to be to climb it.
 const CLIMB_PUSH_TIME := 0.3          ## Walk into a turnbuckle (or the cell wall, from outside) this long to climb it.
 const CLIMB_SPEED := 170.0
@@ -586,6 +643,13 @@ var _ladder_side: int = -1              ## Which of its legs: -1 left, 1 right.
 var _air_peak_y: float = 0.0          ## Highest point of this trip into the air (smallest y).
 var _hit_ladder: bool = false         ## This move already hit a ladder.
 var _ladder_dive: bool = false        ## Jumped off a ladder and haven't landed yet.
+var _spring_load: float = 0.0         ## Loading up a springboard: time left before the ropes fling us.
+var _spring_side := Vector2.ZERO      ## The ropes we're springing off (see _rope_behind_push()).
+var _spring_move: String = ""         ## The move to throw off them ("" for a plain springboard jump).
+var _spring_out: bool = false         ## Over the top rope to the floor outside, instead of back in.
+var _spring_from_y: float = 0.0       ## Where our feet were when we started loading (outside dives step up onto the top rope).
+var _spring_flight: float = 0.6       ## How long this springboard should be in the air (spins are timed to it).
+var springboard_move: String = ""     ## The springboard move we're in the air doing (empty otherwise). For tests and the view.
 
 var _jumps_left: int = 2
 var _hop_check: float = 0.0           ## Ground jump: time left to let go of jump for a short hop.
@@ -596,6 +660,8 @@ var _taunt_poses: Array = []           ## [pose, until this many seconds in], fr
 var _taunt_cooldown: float = 0.0       ## Taunting again before this runs out earns no meter.
 var _run_left: float = 0.0
 var _whipped: bool = false            ## Running because we got Irish whipped.
+var rebounding: bool = false          ## Running back off the ropes after running into them: faster, and hits harder.
+var _rebound_move: bool = false       ## This running move came out of a rebound.
 
 var _move: Dictionary = {}            ## The move being done in ATTACK.
 var _move_time: float = 0.0
@@ -662,6 +728,12 @@ var break_ups: bool = false            ## Triple Threat / Fatal 4-Way / Tornado 
 var _in_corner: bool = false           ## Slumped in the turnbuckle after a whip there.
 var _corner_hold: bool = false         ## Grabbed them out of the corner: strike does a superplex.
 var _whip_corner: float = 0.0          ## Whipping toward a corner: -1 back, +1 front, 0 straight.
+var throw_aim := Vector2.ZERO          ## Where (x, depth) the stick aimed this throw. Zero: not aimed.
+var _throw_front := Vector2(1, 0)      ## The way we face for this throw, along the mat (x, depth).
+var _turn_left: float = 0.0            ## Turning round with them before an aimed throw.
+var _turn_time: float = 0.0
+var _turn_from: float = 0.0            ## Angle (on the mat) we turn from...
+var _turn_by: float = 0.0              ## ...and how far.
 var _corner_depth: float = 0.0         ## Being whipped: the depth of the corner we're headed for.
 var _corner_bound: bool = false
 var _fired_up_left: float = 0.0        ## Comeback: faster and harder-hitting while this runs.
@@ -678,6 +750,7 @@ var dragging: bool = false             ## Walking with someone held (for the vie
 var _hold_count: int = 0
 var _escape: float = 0.0               ## Presses so far, escaping a pin or a hold.
 var _escape_needed: float = 1.0
+var _finished_left: float = 0.0        ## Just ate a finisher: pins on us are much harder to kick out of.
 var current_move: String = ""         ## Name of the move in ATTACK, for picking a sprite.
 var _combo_step: int = -1             ## Where we are in combo_chain() (-1 = not in a string).
 var _combo_queued: bool = false       ## Strike pressed during this hit: throw the next one.
@@ -753,6 +826,12 @@ func _physics_process(delta: float) -> void:
 	var previous_x := global_position.x
 	var previous_depth := depth
 	_rope_pushed = false
+	if state != State.NORMAL:
+		_spring_load = 0.0  # Knocked (or grabbed) out of a springboard.
+	if springboard_move != "" and (state != State.ATTACK or current_move != springboard_move):
+		if not state in [State.GRABBED, State.THROWING, State.FINISHER, State.FINISHED, State.KNOCKDOWN]:
+			carry_rotation = 0.0  # Hit out of a flip.
+		springboard_move = ""
 	match state:
 		State.NORMAL: _state_normal(delta)
 		State.ATTACK: _state_attack(delta)
@@ -816,6 +895,9 @@ func _physics_process(delta: float) -> void:
 # ---------------------------------------------------------------- states
 
 func _state_normal(delta: float) -> void:
+	if _spring_load > 0.0:
+		_load_springboard(delta)
+		return
 	var dir := _input_dir() if can_act else 0.0
 	var ddir := _depth_dir() if can_act else 0.0
 
@@ -879,18 +961,9 @@ func _state_normal(delta: float) -> void:
 		return
 	elif is_on_floor() and rope != Vector2.ZERO and _just_pressed("jump"):
 		# Jump while pushing into the ropes: springboard off them, back into
-		# the ring, high enough for a dive.
-		var away := -rope
-		if away.x != 0.0:
-			facing = int(away.x)
-		velocity = Vector2(away.x * 360.0, jump_velocity * 1.3)
-		depth_velocity = away.y * 300.0
-		_jumps_left = 1
-		_ladder_dive = true
-		_air_peak_y = global_position.y
-		springboarded.emit()
-		if ring:
-			ring.shake_ropes()
+		# the ring, high enough for a dive (or out over them onto someone outside).
+		_start_springboard(rope, "")
+		return
 	elif _just_pressed("jump") and _jumps_left > 0:
 		_tumbling = false
 		if is_on_floor():
@@ -940,6 +1013,14 @@ func _state_normal(delta: float) -> void:
 		elif _just_pressed("grab"):
 			lose_item()
 		return
+
+	# A move while pushing into the ropes: springboard off them into it.
+	# (Not with them right there against the ropes: then it's a move at them.)
+	if rope != Vector2.ZERO and is_on_floor() and not _foe_in_way(rope):
+		var spring := _springboard_pick(rope, true)
+		if spring != "":
+			_start_springboard(rope, spring)
+			return
 
 	# Pick a move from the button and the direction being held, like Smash:
 	# neutral, side, up or down each give a different move.
@@ -1126,15 +1207,199 @@ func _rope_behind_push() -> Vector2:
 		return Vector2.ZERO
 	var dir := _input_dir()
 	var ddir := _depth_dir()
-	if dir > 0.0 and ring.rope_right() - global_position.x < SPRINGBOARD_RANGE:
+	if dir > 0.0 and ring.rope_right() - global_position.x < SPRINGBOARD_REACH:
 		return Vector2(1, 0)
-	if dir < 0.0 and global_position.x - ring.rope_left() < SPRINGBOARD_RANGE:
+	if dir < 0.0 and global_position.x - ring.rope_left() < SPRINGBOARD_REACH:
 		return Vector2(-1, 0)
-	if ddir > 0.0 and ring.rope_front() - depth < SPRINGBOARD_RANGE:
+	if ddir > 0.0 and ring.rope_front() - depth < SPRINGBOARD_REACH:
 		return Vector2(0, 1)
-	if ddir < 0.0 and depth - ring.rope_back() < SPRINGBOARD_RANGE:
+	if ddir < 0.0 and depth - ring.rope_back() < SPRINGBOARD_REACH:
 		return Vector2(0, -1)
 	return Vector2.ZERO
+
+
+# ------------------------------------------------------------ springboards
+
+## The springboard move for strike, heavy or grab pressed just now at the
+## `rope` ropes, or "" if none of them was. Leaves the press be unless `take`.
+func _springboard_pick(rope: Vector2, take: bool = false) -> String:
+	var pick := ""
+	var button := ""
+	for b in ["attack", "heavy", "grab"]:
+		if _buffer.has(b):
+			button = b
+			break
+	match button:
+		"attack":
+			pick = "springboard_crossbody"
+		"heavy":
+			var target := _spring_target(-rope)
+			pick = "springboard_450" if target and target.is_lying() else "springboard_moonsault"
+		"grab":
+			pick = "springboard_cutter"
+	if cage or (button == "grab" and can_tag()):
+		return ""  # (Steel walls don't bounce. And grab at our corner tags.)
+	if take and button != "":
+		_buffer.erase(button)
+	return pick
+
+
+## Someone on their feet right in front of us, between us and the `rope` ropes?
+func _foe_in_way(rope: Vector2) -> bool:
+	for w in foes():
+		if w.is_lying() or absf(w.global_position.y - global_position.y) > 60.0:
+			continue
+		var ahead := (w.global_position.x - global_position.x) * rope.x + (w.depth - depth) * rope.y
+		var aside := absf(w.depth - depth) if rope.x != 0.0 else absf(w.global_position.x - global_position.x)
+		if ahead > -10.0 and ahead < 110.0 and aside < HIT_DEPTH * 1.5:
+			return true
+	return false
+
+
+## Running off our own steam (not whipped), nearly into the ropes ahead, with
+## nobody in the way?
+func _running_at_ropes() -> bool:
+	if ring == null or _whipped or not ring.inside_ropes(global_position.x, depth) \
+			or absf(global_position.y - ring.global_position.y) > 5.0:
+		return false
+	var gap := (ring.rope_right() - global_position.x) if facing == 1 else (global_position.x - ring.rope_left())
+	return gap < SPRINGBOARD_REACH + 30.0 and not _foe_in_way(Vector2(facing, 0))
+
+
+## Who a springboard flinging us `dir` (see _rope_behind_push()) is aimed at:
+## the nearest foe that way, or null.
+func _spring_target(dir: Vector2) -> Wrestler:
+	var best: Wrestler = null
+	var best_d := SPRING_MAX_REACH + 120.0
+	for w in foes():
+		if not w.is_in_play():
+			continue
+		var to := Vector2(w.global_position.x - global_position.x, w.depth - depth)
+		var ahead := to.dot(dir)
+		if ahead > 20.0 and to.length() < best_d:
+			best = w
+			best_d = to.length()
+	return best
+
+
+## A foe down on the floor just outside the `rope` ropes (springboard out
+## over them onto them), or null. Not in a cage: those ropes are a wall.
+func _outside_target(rope: Vector2) -> Wrestler:
+	if ring == null or cage or in_shed():
+		return null
+	for w in foes():
+		if not w.is_in_play() or ring.inside_ropes(w.global_position.x, w.depth) \
+				or w.global_position.y < ring.global_position.y + 20.0:
+			continue
+		var past := (w.global_position.x - (ring.rope_right() if rope.x > 0.0 else ring.rope_left())) * rope.x if rope.x != 0.0 \
+				else (w.depth - (ring.rope_front() if rope.y > 0.0 else ring.rope_back())) * rope.y
+		var aside := absf(w.depth - depth) if rope.x != 0.0 else absf(w.global_position.x - global_position.x)
+		if past > 0.0 and past < 320.0 and aside < 200.0:
+			return w
+	return null
+
+
+## Push into the `rope` ropes and spring off them: sink back into them for a
+## moment (they stretch), then they fling us into `move` ("" just jumps).
+## Someone down outside past them? Out over the top rope onto them instead.
+func _start_springboard(rope: Vector2, move: String) -> void:
+	state = State.NORMAL
+	_spring_side = rope
+	_spring_move = move
+	_spring_out = _outside_target(rope) != null
+	if _spring_out and move != "":
+		_spring_move = "springboard_plancha"
+	_spring_load = SPRING_LOAD_TIME
+	_spring_from_y = global_position.y
+	_whipped = false
+	velocity = Vector2.ZERO
+	depth_velocity = 0.0
+	_hop_check = 0.0
+	if rope.x != 0.0:
+		facing = int(rope.x)  # Back to the ring, leaning into the ropes.
+
+
+func _load_springboard(delta: float) -> void:
+	_spring_load -= delta
+	velocity = Vector2.ZERO
+	depth_velocity = 0.0
+	var k := clampf(1.0 - _spring_load / SPRING_LOAD_TIME, 0.0, 1.0)
+	if ring:
+		ring.press_ropes(_spring_side, global_position.x, depth, SPRING_SAG * minf(k * 1.4, 1.0))
+		if _spring_out:
+			# Step up onto the top rope to go over it.
+			global_position.y = lerpf(_spring_from_y, ring.global_position.y - StageBlock.ROPE_HEIGHT - 4.0, minf(k * 1.3, 1.0))
+	if _spring_load <= 0.0:
+		_launch_springboard()
+
+
+## Loading up off the ropes right now (the view crouches us into them).
+func is_spring_loading() -> bool:
+	return _spring_load > 0.0 and state == State.NORMAL
+
+
+## The ropes let go: fly off them at whoever we're after, so we come down on them.
+func _launch_springboard() -> void:
+	_spring_load = 0.0
+	var dir := _spring_side if _spring_out else -_spring_side
+	var target := _outside_target(_spring_side) if _spring_out else _spring_target(dir)
+	var lift: float = SPRING_LIFT.get(_spring_move, 1.3)
+	if _spring_move == "" and not _pressed("jump"):
+		lift = SPRING_SHORT  # Tapped jump: a lower, quicker springboard (like a short hop).
+	var vy := jump_velocity * lift
+	# Up and back down to their level (the floor outside is lower than the ring).
+	var drop := clampf(target.global_position.y - global_position.y, -60.0, 300.0) if target else 0.0
+	var flight := (-vy + sqrt(vy * vy + 2.0 * gravity * drop)) / gravity
+	var along := 360.0 * flight
+	var aside := 0.0
+	if target:
+		var to := Vector2(target.global_position.x - global_position.x, target.depth - depth)
+		along = clampf(to.dot(dir), SPRING_MIN_REACH, SPRING_MAX_REACH)
+		aside = to.y if dir.x != 0.0 else to.x
+	# Mid-move, nothing steers us in depth and the air slows it a little
+	# (see _move_in_depth()): aim a touch further to make up for it.
+	var depth_drag := 125.0 * flight if _spring_move != "" else 0.0
+	if dir.x != 0.0:
+		velocity.x = dir.x * along / flight
+		depth_velocity = clampf(aside / flight, -260.0, 260.0)
+		depth_velocity += signf(depth_velocity) * minf(depth_drag, absf(depth_velocity))
+		facing = int(dir.x)
+	else:
+		velocity.x = clampf(aside / flight, -260.0, 260.0)
+		depth_velocity = dir.y * (along / flight + depth_drag)
+		if target and absf(aside) > 10.0:
+			facing = 1 if aside > 0.0 else -1
+	if _spring_move == "springboard_moonsault":
+		facing = -facing  # Still facing the ropes: flip backward off them.
+	velocity.y = vy
+	_jumps_left = 1
+	_ladder_dive = _spring_move == ""  # (A plain springboard dives like off a ladder; the moves have their own damage.)
+	_air_peak_y = global_position.y
+	_spring_flight = flight
+	springboarded.emit()
+	if ring:
+		ring.snap_ropes(_spring_side)
+	if _spring_move != "":
+		var f := facing
+		_start_move(_spring_move)
+		facing = f  # (_start_move turns us to the stick, still pushed into the ropes.)
+		hitbox_shape.position.x = float((_move["hitbox_offset"] as Vector2).x) * facing
+		springboard_move = _spring_move
+		if _spring_move == "springboard_moonsault":
+			hitbox_shape.position.x = -12.0 * facing  # Coming down back first, on whoever's behind us.
+
+
+## A springboard move connected with `target`: down they go, with us on them.
+func _land_springboard_on(target: Wrestler) -> void:
+	if _move.get("cutter", false):
+		# Their head in the crook of our arm, both of us dropping: face first into the mat.
+		target.facing = facing
+		target._knock_down(false, Vector2(facing * 40.0, -60.0))
+		velocity = Vector2(facing * 60.0, maxf(velocity.y, 500.0))
+	else:
+		target._knock_down(true, Vector2(facing * 50.0, -90.0))
+		velocity.x *= 0.3  # Land on them, not sail past.
+	springboard_hit.emit(current_move)
 
 
 ## Turn to face whoever we're fighting (unless they're right on top of us).
@@ -1595,7 +1860,7 @@ func _state_running(delta: float) -> void:
 		_whipped = false
 		state = State.NORMAL
 		return
-	velocity.x = facing * ROPE_RUN_SPEED
+	velocity.x = facing * (REBOUND_SPEED if rebounding else ROPE_RUN_SPEED)
 	depth_velocity = 0.0
 	if _whipped and _whip_depth_dir != 0.0:
 		_run_in_depth(delta)
@@ -1608,13 +1873,19 @@ func _state_running(delta: float) -> void:
 	var back := "left" if facing == 1 else "right"
 	if _just_pressed(back):
 		state = State.NORMAL  # Hit the brakes.
+	elif _running_at_ropes() and _springboard_pick(Vector2(facing, 0)) != "":
+		# Running away from them, nearly at the ropes: a move bounces us off
+		# them into it, straight back at them.
+		_start_springboard(Vector2(facing, 0), _springboard_pick(Vector2(facing, 0), true))
 	elif _just_pressed("jump"):
 		_start_ground_jump()  # Keeps the running speed: a flying leap (or a hop).
 		_jumps_left -= 1
 		state = State.NORMAL
 	elif _just_pressed("heavy"):
+		_rebound_move = rebounding
 		_start_move("running_lariat")
 	elif _just_pressed("attack"):
+		_rebound_move = rebounding
 		_start_move("running_spear")
 	elif _just_pressed("grab"):
 		_start_move("grab")
@@ -1636,7 +1907,7 @@ func _run_in_depth(delta: float) -> void:
 	else:
 		return
 	_whip_depth_dir = -_whip_depth_dir
-	ring.shake_ropes()
+	ring.shake_ropes(Vector2(0, -_whip_depth_dir), global_position.x, depth)
 	if ring.barbed and _into_barbed_wire(Vector2(0, -_whip_depth_dir)):
 		return
 	_run_left = WHIP_RECOVER_TIME * 1.4  # (Running in depth is slower: give them time to come back.)
@@ -1644,6 +1915,7 @@ func _run_in_depth(delta: float) -> void:
 
 func _start_running(dir: int, whipped: bool) -> void:
 	state = State.RUNNING
+	rebounding = false
 	_in_corner = false
 	_whip_depth_dir = 0.0
 	if not whipped:
@@ -1695,6 +1967,13 @@ func _state_attack(delta: float) -> void:
 
 	var startup: float = _move["startup"]
 	var active_end: float = startup + float(_move["active"])
+	if _move.get("until_landing", false):
+		if is_on_floor() and _move_time > 0.1 and _move_time < active_end:
+			_move_time = active_end  # Landed: that's the dive done, get up.
+		if _move.has("spin"):
+			# Flip through the air, timed to come round just before landing.
+			var k := smoothstep(0.0, 1.0, clampf(_move_time / maxf(_spring_flight * 0.85, 0.2), 0.0, 1.0))
+			carry_rotation = float(_move["spin"]) * TAU * k * facing if _move_time < active_end else 0.0
 	if _move_time < active_end and not _move_connected:
 		_line_up_with_target(delta)
 	if current_move == "chair_shot":
@@ -1715,6 +1994,8 @@ func _state_attack(delta: float) -> void:
 			return
 	if state == State.ATTACK and _move_time >= active_end + float(_move["recovery"]):
 		state = State.NORMAL
+		if _move.has("spin"):
+			carry_rotation = 0.0
 		if _combo_step in [0, 1]:
 			_combo_link = COMBO_LINK
 
@@ -1845,8 +2126,9 @@ func _check_hitbox() -> void:
 		else:
 			var bonus := _high_drop_bonus()
 			var splash := target.in_corner() and current_move in ["running_lariat", "running_spear"]
+			var rebound := _rebound_move and current_move in ["running_lariat", "running_spear"]
 			var move := _scaled(_move, float(favorites.get(current_move, 1.0)) * (1.0 + bonus)
-					* (CORNER_SPLASH_BONUS if splash else 1.0))
+					* (CORNER_SPLASH_BONUS if splash else 1.0) * (REBOUND_BONUS if rebound else 1.0))
 			if bonus > 0.0:
 				# Dove from way up high: hit much harder.
 				move = move.duplicate()  # (_scaled hands back the table entry itself when nothing changes.)
@@ -1859,6 +2141,8 @@ func _check_hitbox() -> void:
 					target._knock_down(false, Vector2(-facing * 70.0, -140.0))
 					ring.shake_ropes()
 					corner_splash.emit()
+				elif target.state != State.SHIELD and (_move.get("flatten", false) or _move.get("cutter", false)):
+					_land_springboard_on(target)
 				if SIGNATURES.has(current_move) and target.state != State.SHIELD:
 					has_finisher = true
 					signature_landed.emit(signature_name)
@@ -2058,6 +2342,11 @@ const PIN_RANGE := 90.0               ## How close to a downed opponent to pin o
 const PIN_COUNT_TIME := 0.85          ## Seconds per count of the 3-count.
 const PIN_ESCAPE := 4.0               ## Presses to kick out at 0%...
 const PIN_ESCAPE_PER_PERCENT := 0.06  ## ...plus this many per % of damage (by toll()).
+## Players mash much faster than a CPU does, so a human being pinned needs more:
+const HUMAN_PIN_ESCAPE_PER_PERCENT := 0.15  ## ...this many per % instead...
+const FINISHER_PIN_ESCAPE := 1.8      ## ...and all of it times this, pinned soon after eating a finisher...
+const FINISHER_PIN_WINDOW := 8.0      ## ...(seconds from getting dropped by it).
+## An Easy CPU's pins stay as kickable as before (early story chapters), see pin_escape_needed().
 const SUB_ESCAPE := 7.0               ## Presses to escape a submission at 0%...
 const SUB_ESCAPE_PER_PERCENT := 0.075 ## ...plus this many per % (by toll()).
 const GROUND_HOLD_TIME := 2.0         ## Seconds we can keep someone held on the mat at 0%...
@@ -2300,6 +2589,7 @@ func _end_finisher() -> void:
 		target.state = State.NORMAL
 		target._knock_down(true, Vector2(_cinematic_facing * 60.0, -120.0))
 		target._down_left += 1.0
+		target._finished_left = FINISHER_PIN_WINDOW
 
 
 # ------------------------------------------------------ pins and submissions
@@ -2320,13 +2610,24 @@ func _pin_target() -> Wrestler:
 
 func _start_pin(target: Wrestler) -> void:
 	_cover_from = global_position
-	_begin_hold(target, State.PINNING, State.PINNED,
-			PIN_ESCAPE + target.toll() * PIN_ESCAPE_PER_PERCENT)
+	_begin_hold(target, State.PINNING, State.PINNED, pin_escape_needed(target))
 	# Dive across them for the cover (see _state_pinning).
 	_cover_left = COVER_TIME
 	pose_override = "splash"
 	target.pose_override = "lie_up"
 	pin_started.emit()
+
+
+## Presses `target` needs to kick out of our pin. CPUs keep the old rate; a
+## player needs a lot more as the damage piles up, and far more again right
+## after a finisher. An Easy CPU's pins stay as before (early story chapters).
+func pin_escape_needed(target: Wrestler) -> float:
+	if target.brain or (brain and brain.difficulty == "easy"):
+		return PIN_ESCAPE + target.toll() * PIN_ESCAPE_PER_PERCENT
+	var needed := PIN_ESCAPE + target.toll() * HUMAN_PIN_ESCAPE_PER_PERCENT
+	if target._finished_left > 0.0:
+		needed *= FINISHER_PIN_ESCAPE
+	return needed
 
 
 ## Let go of a pin or a hold: they stay down a moment, we get up.
@@ -2546,6 +2847,8 @@ func _mash_out() -> void:
 	for action in MASH_ACTIONS:
 		if _raw_just_pressed(action):
 			_escape += 1.0
+			if brain == null:
+				break  # A player only gets one press a frame, however many buttons they hit.
 
 
 ## 0 to 1: how close they are to kicking out or escaping.
@@ -2580,6 +2883,7 @@ func _state_pinning(delta: float) -> void:
 	if t._escape >= t._escape_needed:
 		# Kick out! Shoulder up, and they throw us off.
 		t._check_comeback(self)
+		t._finished_left = 0.0
 		_release_hold()
 		t._set_lying(false)
 		t.state = State.GETUP
@@ -3009,14 +3313,88 @@ func _start_throw(throw_name: String) -> void:
 		_held._rev_spent = false  # A new throw: a new guess.
 	_whip_corner = signf(_depth_dir()) if throw_name == "irish_whip" else 0.0
 	_whip_x = int(signf(_input_dir())) if throw_name == "irish_whip" else 0
+	_aim_throw(throw_name)
 	if throw_name == "superplex":
 		velocity.y = jump_velocity * 0.7  # Up onto the turnbuckle with them...
 	if _throw.has("until_landing"):
 		velocity.y = maxf(velocity.y, 150.0)  # Drive them down.
 
 
+## 8 ways: the stick held as a throw starts picks where it lands. We turn
+## (or pivot) with them first if we have to: round to face that way for
+## the throws that land in front, our back to it for the suplexes.
+func _aim_throw(throw_name: String) -> void:
+	throw_aim = Vector2.ZERO
+	_turn_left = 0.0
+	_throw_front = Vector2(facing, 0)
+	if throw_name in UNAIMED_THROWS:
+		return
+	var stick := Vector2(signf(_input_dir()), signf(_depth_dir()))
+	if stick == Vector2.ZERO:
+		return
+	throw_aim = stick.normalized()
+	var front := throw_aim * (-1.0 if _throw["arc"] in BEHIND_ARCS else 1.0)
+	var from := Vector2(facing, 0).angle()
+	var by := wrapf(front.angle() - from, -PI, PI)
+	if absf(absf(by) - PI) < 0.01:
+		# Right round: swing them past the front of us (toward the camera), so you see it.
+		by = PI if sin(from + PI / 2.0) > 0.0 else -PI
+	_throw_front = front
+	if front.x != 0.0 and (not is_on_floor() or _throw.has("until_landing")):
+		facing = int(signf(front.x))  # In the air there's no time: just twist.
+	elif absf(by) > 0.2 and _held:
+		_turn_from = from
+		_turn_by = by
+		_turn_time = maxf(THROW_TURN_TIME * absf(by) / PI, THROW_TURN_MIN)
+		_turn_left = _turn_time
+	elif front.x != 0.0:
+		facing = int(signf(front.x))
+
+
+## Where the held opponent goes for a carry offset (which is written as if
+## we threw straight ahead along `facing`): turned to the way this throw faces.
+func _aimed_spot(offset: Vector2) -> Array:
+	if throw_aim == Vector2.ZERO:
+		return [global_position + offset, depth]
+	var ahead := offset.x * facing
+	return _inside_ropes(Vector2(global_position.x + ahead * _throw_front.x, global_position.y + offset.y),
+			depth + ahead * _throw_front.y)
+
+
+## In the ring, an aimed throw keeps them inside the ropes (not on the apron).
+func _inside_ropes(at: Vector2, z: float) -> Array:
+	if ring and ring.inside_ropes(global_position.x, depth):
+		at.x = clampf(at.x, ring.rope_left() + 22.0, ring.rope_right() - 22.0)
+		z = clampf(z, ring.rope_back() + 22.0, ring.rope_front() - 22.0)
+	return [at, z]
+
+
+## Turning round with them before an aimed throw: they swing round us.
+func _turn_with_held(delta: float) -> void:
+	_turn_left -= delta
+	var a := _turn_from + _turn_by * _ease(clampf(1.0 - _turn_left / _turn_time, 0.0, 1.0))
+	var side := Vector2.from_angle(a)
+	if absf(side.x) > 0.15:
+		facing = int(signf(side.x))
+	if _turn_left <= 0.0:
+		facing = int(signf(_throw_front.x)) if _throw_front.x != 0.0 else facing
+	if _held:
+		var spot := _inside_ropes(global_position + Vector2(side.x * HOLD_DISTANCE, 0.0), depth + side.y * HOLD_DISTANCE)
+		_held.global_position = spot[0]
+		_held.depth = spot[1]
+		_held.facing = -facing
+
+
+## Is this throw turning round before it happens?
+func is_turning_throw() -> bool:
+	return state == State.THROWING and _turn_left > 0.0
+
+
 func _state_throwing(delta: float) -> void:
 	velocity.x = 0.0
+	if _turn_left > 0.0:
+		_turn_with_held(delta)
+		return
 	_throw_time += delta
 	var duration: float = _throw["duration"]
 
@@ -3024,8 +3402,9 @@ func _state_throwing(delta: float) -> void:
 		var until_landing: bool = _throw.get("until_landing", false)
 		if _held:
 			var t := clampf(_throw_time / duration, 0.0, 1.0)
-			_held.global_position = global_position + _carry_offset(t)
-			_held.depth = depth
+			var spot := _aimed_spot(_carry_offset(t))
+			_held.global_position = spot[0]
+			_held.depth = spot[1]
 		var done := _throw_time >= duration
 		if until_landing:
 			# Air slams land when we do (or after a while, if we never land).
@@ -3036,7 +3415,9 @@ func _state_throwing(delta: float) -> void:
 			if until_landing:
 				_throw_time = duration  # So the recovery and poses line up.
 				if _held:
-					_held.global_position = global_position + Vector2(HOLD_DISTANCE * facing, 0)
+					var spot := _aimed_spot(Vector2(HOLD_DISTANCE * facing, 0))
+					_held.global_position = spot[0]
+					_held.depth = spot[1]
 			if _held:
 				var target := _held
 				_held = null
@@ -3052,10 +3433,22 @@ func _state_throwing(delta: float) -> void:
 					target.get_slammed(thrown, self)
 					_hitlag_left = HITLAG * 2.0
 				else:
-					target.receive_hit(thrown, self, true)
+					if target.receive_hit(thrown, self, true) and throw_aim != Vector2.ZERO:
+						_aim_launch(target, float(thrown.get("angle", 0.0)))
 					_hitlag_left = HITLAG * 2.0
 	elif _throw_time >= duration + float(_throw.get("recovery", THROW_RECOVERY)):
 		state = State.NORMAL
+
+
+## An aimed toss: send them flying the way the stick pointed (just as hard).
+func _aim_launch(target: Wrestler, angle_deg: float) -> void:
+	var ahead := signf(cos(deg_to_rad(angle_deg)))
+	if absf(cos(deg_to_rad(angle_deg))) < 0.2:
+		return  # Straight up (the sky toss): nowhere to aim.
+	var speed := Vector2(target.velocity.x, target.depth_velocity).length()
+	var way := _throw_front * ahead
+	target.velocity.x = way.x * speed
+	target.depth_velocity = way.y * speed
 
 
 ## Where the held opponent is during a throw. t goes from 0 to 1.
@@ -3684,6 +4077,8 @@ func _update_timers(delta: float) -> void:
 		_combo_link = 0.0  # Hit, parried, grabbed...: the string is over.
 	_tap_left = maxf(_tap_left - delta, 0.0)
 	_fire_left = maxf(_fire_left - delta, 0.0)
+	if state != State.PINNED:
+		_finished_left = maxf(_finished_left - delta, 0.0)
 	_invincible_left = maxf(_invincible_left - delta, 0.0)
 	_taunt_cooldown = maxf(_taunt_cooldown - delta, 0.0)
 	_flash_left = maxf(_flash_left - delta, 0.0)
@@ -3732,6 +4127,7 @@ func _check_ropes(previous_x: float) -> void:
 
 	var speed := Vector3(velocity.x, velocity.y, depth_velocity).length()
 	if not cage:
+		_lean_on_ropes(Vector2(side, 0), _input_dir() * side > 0.0)
 		# Keep walking into the ropes to roll under them.
 		if _rolling_under(_input_dir() * side > 0.0):
 			return
@@ -3740,7 +4136,7 @@ func _check_ropes(previous_x: float) -> void:
 			return
 
 	global_position.x = (ring.rope_right() - half) if side == 1 else (ring.rope_left() + half)
-	ring.shake_ropes()
+	ring.shake_ropes(Vector2(side, 0), global_position.x, depth, speed / ROPE_RUN_SPEED)
 	if ring.barbed and _into_barbed_wire(Vector2(side, 0)):
 		return
 	if cage:
@@ -3753,11 +4149,25 @@ func _check_ropes(previous_x: float) -> void:
 			if _whipped and (depth > ring.rope_front() - CORNER_REACH or depth < ring.rope_back() + CORNER_REACH):
 				_hit_corner(side)  # Into the turnbuckle!
 				return
+			var whipped := _whipped
 			_start_running(-side, _whipped)
-			if _whipped:
+			if whipped:
 				_run_left = WHIP_RECOVER_TIME
+			else:
+				# Ran into them ourselves: they stretch and sling us back faster.
+				rebounding = true
+				velocity.x = -side * REBOUND_SPEED
+				ring.shake_ropes(Vector2(side, 0), global_position.x, depth, 1.6)
+				rebounded.emit()
 		_:
 			velocity.x = 0.0
+
+
+## Walking into the `side` ropes (`pushing` them): they give under us, more
+## the longer we lean (until we roll out under them).
+func _lean_on_ropes(side: Vector2, pushing: bool) -> void:
+	if pushing and state == State.NORMAL and is_on_floor():
+		ring.press_ropes(side, global_position.x, depth, 6.0 + 16.0 * clampf(_rope_push_time / ROLL_UNDER_TIME, 0.0, 1.0))
 
 
 ## Do the ropes (or the cage) keep us in right now? The ropes only reach up
@@ -3914,12 +4324,13 @@ func _check_depth_ropes(before: float) -> void:
 		return
 	var speed := Vector3(velocity.x, velocity.y, depth_velocity).length()
 	if not cage:
+		_lean_on_ropes(Vector2(0, side), _depth_dir() * side > 0.0)
 		if _rolling_under(_depth_dir() * side > 0.0):
 			return
 		if state == State.HITSTUN and speed > rope_break_speed:
 			return
 	depth = (ring.rope_front() - half) if side == 1 else (ring.rope_back() + half)
-	ring.shake_ropes()
+	ring.shake_ropes(Vector2(0, side), global_position.x, depth, speed / ROPE_RUN_SPEED)
 	if ring.barbed and _into_barbed_wire(Vector2(0, side)):
 		return
 	if cage:

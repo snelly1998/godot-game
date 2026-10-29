@@ -914,7 +914,7 @@ func _update_controls_label() -> void:
 		label.text = ("Strike [%s]: jab, side = big boot, up = headbutt, down = leg sweep      " +
 				"Heavy [%s]: lariat, side = spear, up = uppercut, down = stomp\n" +
 				"Up/Down walk around the ring      Jump [%s]      Shield [%s]      Grab [%s], then:  Strike suplex,  Heavy DDT,  Grab whip,  " +
-				"Finisher [%s] press,  Shield hip toss,  Jump to leap with them\n" +
+				"Finisher [%s] press,  Shield hip toss,  Jump to leap with them,  hold a direction to aim it\n" +
 				"In the air: Strike flying elbow, down = elbow drop      Heavy dropkick, up = rising knee, down = leg drop      " +
 				"Holding a chair: Strike swings it, Heavy throws it") % [
 				b.call("attack"), b.call("heavy"), b.call("jump"), b.call("shield"), b.call("grab"), b.call("finisher")]
@@ -999,6 +999,9 @@ func _connect_finisher(w: Wrestler, i: int) -> void:
 		var gs := get_node_or_null("/root/GameSettings")
 		if gs == null or w.brain != null:
 			return ""
+		var touch := get_node_or_null("TouchControls")
+		if touch and touch.visible and slot == 0:
+			return ""  # The Finisher button lights up instead.
 		var pad := not Input.get_connected_joypads().is_empty()
 		return " [%s]" % (gs.pad_names(slot, "finisher") if pad else gs.key_names(slot, "finisher"))
 	var refresh := func(_x = null) -> void:

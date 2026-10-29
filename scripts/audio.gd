@@ -297,9 +297,32 @@ func set_volume(bus: String, value: float) -> void:
 	_volumes[bus] = clampf(value, 0.0, 1.0)
 	_apply_volume(bus)
 	var cfg := ConfigFile.new()
+	cfg.load(SETTINGS_FILE)
 	for b in _volumes:
 		cfg.set_value("volume", b, _volumes[b])
 	cfg.save(SETTINGS_FILE)
+
+
+## Settings > Announcer: switch the ring announcer on or off, saved.
+func set_announcer(on: bool) -> void:
+	announcer_on = on
+	if not on:
+		_voice_queue.clear()
+		if _voice:
+			_voice.stop()
+	var cfg := ConfigFile.new()
+	cfg.load(SETTINGS_FILE)
+	cfg.set_value("announcer", "on", on)
+	cfg.save(SETTINGS_FILE)
+
+
+## Settings > Reset to defaults: every bus back to normal, announcer off.
+func reset_volumes() -> void:
+	for b in ["Master"] + BUSES.keys():
+		_volumes[b] = 1.0
+		_apply_volume(b)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SETTINGS_FILE))
+	set_announcer(false)
 
 
 func get_volume(bus: String) -> float:
@@ -318,8 +341,9 @@ func _apply_volume(bus: String) -> void:
 func _load_volumes() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS_FILE) == OK:
-		for b in cfg.get_section_keys("volume"):
+		for b in (cfg.get_section_keys("volume") if cfg.has_section("volume") else PackedStringArray()):
 			_volumes[b] = float(cfg.get_value("volume", b, 1.0))
+		announcer_on = bool(cfg.get_value("announcer", "on", announcer_on))
 	for b in ["Master"] + BUSES.keys():
 		_apply_volume(b)
 

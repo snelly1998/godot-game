@@ -13,11 +13,13 @@ const SETTINGS := {
 	#  recovers with knee, chance to jump with a grabbed opponent for an air throw,
 	#  chance to back off and catch a breath after an attack,
 	#  chance to take a grabbed opponent to a nearby table, chance to go and fetch a weapon,
-	#  chance to follow a jab with the rest of the combo (hook, then the finisher of the string)
-	"easy":   {"think": 34, "shield": 0.0,  "parry": 0.03, "reversal": 0.03, "mash": 0.04, "mistakes": 0.5,  "smart": false, "knee": false, "air_throw": 0.1,  "rest": 0.4, "tables": 0.35, "weapons": 0.3, "combo": 0.2},
-	"normal": {"think": 12, "shield": 0.25, "parry": 0.1, "reversal": 0.1, "mash": 0.08, "mistakes": 0.2,  "smart": false, "knee": true,  "air_throw": 0.25, "rest": 0.1, "tables": 0.8,  "weapons": 0.6, "combo": 0.5},
-	"hard":   {"think": 5,  "shield": 0.55, "parry": 0.25, "reversal": 0.2, "mash": 0.15, "mistakes": 0.05, "smart": true,  "knee": true,  "air_throw": 0.4,  "rest": 0.0, "tables": 0.95, "weapons": 0.8, "combo": 0.8},
-	"bag":    {"think": 9999, "shield": 0.0, "parry": 0.0, "reversal": 0.0, "mash": 0.0, "mistakes": 1.0,  "smart": false, "knee": false, "air_throw": 0.0, "rest": 0.0, "tables": 0.0, "weapons": 0.0, "combo": 0.0},
+	#  chance to follow a jab with the rest of the combo (hook, then the finisher of the string),
+	#  chance to run to the ropes behind us and springboard at them, and to dive over the top onto them outside
+	#  (both less for the big men: see _flyer())
+	"easy":   {"think": 34, "shield": 0.0,  "parry": 0.03, "reversal": 0.03, "mash": 0.04, "mistakes": 0.5,  "smart": false, "knee": false, "air_throw": 0.1,  "rest": 0.4, "tables": 0.35, "weapons": 0.3, "combo": 0.2, "springboard": 0.04, "dive_out": 0.15},
+	"normal": {"think": 12, "shield": 0.25, "parry": 0.1, "reversal": 0.1, "mash": 0.08, "mistakes": 0.2,  "smart": false, "knee": true,  "air_throw": 0.25, "rest": 0.1, "tables": 0.8,  "weapons": 0.6, "combo": 0.5, "springboard": 0.12, "dive_out": 0.35},
+	"hard":   {"think": 5,  "shield": 0.55, "parry": 0.25, "reversal": 0.2, "mash": 0.15, "mistakes": 0.05, "smart": true,  "knee": true,  "air_throw": 0.4,  "rest": 0.0, "tables": 0.95, "weapons": 0.8, "combo": 0.8, "springboard": 0.2, "dive_out": 0.5},
+	"bag":    {"think": 9999, "shield": 0.0, "parry": 0.0, "reversal": 0.0, "mash": 0.0, "mistakes": 1.0,  "smart": false, "knee": false, "air_throw": 0.0, "rest": 0.0, "tables": 0.0, "weapons": 0.0, "combo": 0.0, "springboard": 0.0, "dive_out": 0.0},
 }
 const ATTACK_RANGE := 70.0
 const COMBO_TAP := 7          ## Frames between strike presses in a jab combo (each lands mid-hit).
@@ -26,6 +28,7 @@ const LINE_UP := 22.0       ## Get within this much of their depth before swingi
 const TABLE_SEEK := 320.0  ## Grab someone this close to a table and we take them to it.
 const WEAPON_SEEK := 420.0 ## Go and fetch a weapon lying this close.
 const TAUNT_CHANCE := 0.012 ## Each frame a CPU could taunt over a downed foe.
+const THROW_AIM_CHANCE := 0.35 ## Aim a throw (8 ways) instead of throwing it the way we face.
 const PARRY_LEAD := 0.04    ## Tap shield this long before their strike comes out.
 const FULL_JUMP_FRAMES := 10 ## Hold jump this long for a full jump (past Wrestler.SHORT_HOP_WINDOW).
 const SHORT_HOP_CHANCE := 0.1 ## Now and then, short hop and swing in the air instead of a ground move.
@@ -59,6 +62,11 @@ var _break_up_seen: Wrestler = null  ## ...and the last cover we decided about (
 var _trip_in: int = randi_range(900, 1800)  ## No Holds Barred: frames until we think about taking it backstage (or back)...
 var _heading_out: int = 0         ## ...frames left on the way to the gate (or the door)...
 var _trip_exit := Vector2.INF     ## ...and where it is (a new one means we went through).
+var _spring_rope := Vector2.ZERO  ## Heading for these ropes to springboard off them at the foe...
+var _spring_frames: int = 0       ## ...giving up after this many frames.
+var _spring_think: int = 0        ## Frames until we next think about a springboard.
+var _foe_was_out: bool = false    ## They were outside the ring last frame.
+var _dive_out: bool = false       ## They went outside: we're diving over the top onto them.
 
 
 func _init(level: String = "normal") -> void:
@@ -235,11 +243,19 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 			_plan(14, "jump", 2)
 		return
 	# They went outside the ring: walk into the ropes after them to roll
-	# under. (Not in Over the Top: whoever's outside is out, or on their way in.)
+	# under, or springboard over the top onto them. (Not in Over the Top:
+	# whoever's outside is out, or on their way in.)
+	if not foe_in and not _foe_was_out:
+		_dive_out = randf() < float(_cfg.get("dive_out", 0.0)) * _flyer(me) / calm
+	_foe_was_out = not foe_in
 	if me_in and not foe_in and me.is_on_floor() and match_type != "rumble":
 		_hold(toward, 3)
 		if absf(dz) > 10.0:
 			_hold("down" if dz > 0.0 else "up", 3)
+		var rope := me._rope_behind_push()
+		if _dive_out and rope != Vector2.ZERO and me._outside_target(rope) and foe.is_on_floor():
+			_dive_out = false
+			_tap(["attack", "heavy"].pick_random())  # Over the top rope onto them!
 		return
 
 	if match_type == "tag" and _tag_plan(me):
@@ -331,6 +347,9 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 		_tap("heavy")
 		return
 
+	if _springboard_plan(me, foe, dx, dz):
+		return
+
 	# 4. Get in range, and lined up in depth.
 	if absf(dz) > LINE_UP:
 		_line_up(dz)
@@ -406,6 +425,45 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 		else:
 			_hold("up", 3)
 			_tap("heavy")  # Uppercut
+
+
+## Light, quick wrestlers fly off the ropes a lot more than the big men.
+func _flyer(me: Wrestler) -> float:
+	return clampf(1.7 - me.weight, 0.25, 1.0)
+
+
+## Now and then, with them a little way off: back up to the ropes behind us
+## and springboard off them at them (a moonsault, a crossbody, a cutter, a
+## 450 if they're down). Returns true while busy with it.
+func _springboard_plan(me: Wrestler, foe: Wrestler, dx: float, dz: float) -> bool:
+	var ring := me.ring
+	if ring == null or me.state != Wrestler.State.NORMAL or not me.is_on_floor() or me.item \
+			or not _on_ring(me) or not _on_ring(foe) or me.cage or match_type == "rumble":
+		_spring_rope = Vector2.ZERO
+		return false
+	if _spring_rope == Vector2.ZERO:
+		_spring_think -= 1
+		if _cooldown > 0 or _spring_think > 0 or absf(dx) < 130.0 or absf(dx) > 420.0 or absf(dz) > 120.0:
+			return false
+		_spring_think = 30
+		var back_gap := (me.global_position.x - ring.rope_left()) if dx > 0.0 else (ring.rope_right() - me.global_position.x)
+		if back_gap > 170.0 or randf() >= float(_cfg.get("springboard", 0.0)) * _flyer(me) / calm:
+			return false
+		_spring_rope = Vector2(-signf(dx), 0)
+		_spring_frames = 70
+	_spring_frames -= 1
+	if _spring_frames <= 0 or absf(dx) < 70.0 or signf(dx) == _spring_rope.x:
+		_spring_rope = Vector2.ZERO  # They closed in (or got round us): forget it.
+		return false
+	_hold("right" if _spring_rope.x > 0.0 else "left", 3)
+	if me._rope_behind_push() == _spring_rope:
+		_spring_rope = Vector2.ZERO
+		_cooldown = int(float(_cfg["think"]) * calm)
+		if foe.is_lying():
+			_tap("heavy")  # 450 splash
+		else:
+			_tap(["attack", "heavy", "grab"].pick_random())  # Crossbody, moonsault or cutter.
+	return true
 
 
 ## Casket Match: the casket (a prop by the ring), or null.
@@ -691,14 +749,42 @@ func _on_ring(w: Wrestler) -> bool:
 ## whip, finisher gorilla press, shield hip toss.
 func _pick_throw(me: Wrestler, foe: Wrestler) -> String:
 	if match_type == "rumble" and foe.toll() >= 25.0 and randf() > float(_cfg["mistakes"]):
-		# Toss them toward the nearest ropes: the hip toss throws forward,
-		# the German suplex behind us.
-		return "shield" if _rope_ahead(me) else "attack"
+		_aim(_nearest_ropes(me))  # Hip toss them at the nearest ropes, and over.
+		return "shield"
 	if _cfg["smart"] and foe.toll() >= 110.0:
+		_aim(_nearest_ropes(me))
 		return "shield"  # Hip toss: the throw that can win a ring-out.
+	var pick: String = ["attack", "heavy", "grab", "finisher", "shield"].pick_random()
 	if me.favorites.get("german_suplex", 1.0) >= 1.4 and randf() < 0.6:
-		return "attack"  # A German suplex fan: one more trip to Suplex City.
-	return ["attack", "heavy", "grab", "finisher", "shield"].pick_random()
+		pick = "attack"  # A German suplex fan: one more trip to Suplex City.
+	if pick != "grab" and randf() < THROW_AIM_CHANCE:
+		# Aim it somewhere (any of 8 ways): turn round with them first if we have to.
+		_aim(Vector2(randi_range(-1, 1), randi_range(-1, 1)))
+	return pick
+
+
+## Hold the stick this way (x: left/right, y: up/down the ring) as we pick
+## a throw, so it lands that way. See Wrestler._aim_throw().
+func _aim(way: Vector2) -> void:
+	if way.x != 0.0:
+		_hold("right" if way.x > 0.0 else "left", 3)
+	if way.y != 0.0:
+		_hold("down" if way.y > 0.0 else "up", 3)
+
+
+## Which ropes are nearest: left/right (x) or back/front (y).
+func _nearest_ropes(me: Wrestler) -> Vector2:
+	var r := me.ring
+	if r == null:
+		return Vector2.ZERO
+	var x := me.global_position.x
+	var options := {Vector2.LEFT: x - r.rope_left(), Vector2.RIGHT: r.rope_right() - x,
+			Vector2.UP: me.depth - r.rope_back(), Vector2.DOWN: r.rope_front() - me.depth}
+	var best := Vector2.LEFT
+	for k in options:
+		if options[k] < options[best]:
+			best = k
+	return best
 
 
 ## Air throws: strike air suplex, heavy powerbomb, grab air toss, finisher sky toss.
