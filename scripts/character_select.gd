@@ -328,6 +328,7 @@ func _fill_info(i: int) -> void:
 	ui["belt"].visible = false
 	ui["best"].visible = not random
 	ui["align"].visible = not random
+	ui["team"].visible = not random
 	ui["outfit"].visible = not random
 	for stat in ui["bars"]:
 		ui["bars"][stat].visible = not random
@@ -343,6 +344,7 @@ func _fill_info(i: int) -> void:
 	align.text = Roster.alignment(id).to_upper()
 	align.add_theme_color_override("font_color", ALIGN_COLORS[Roster.alignment(id)])
 	align.position.x = ui["who"].position.x + ui["who"].get_minimum_size().x + 14.0
+	_fill_team(ui, id, align.position.x + align.get_minimum_size().x + 12.0)
 	ui["name"].text = d["name"]
 	var belt := _belt_of(id)
 	var icon: TextureRect = ui["belt"]
@@ -360,6 +362,32 @@ func _fill_info(i: int) -> void:
 	var outfit := _worn(i)
 	(portrait.texture as AtlasTexture).atlas = Roster.outfit_portrait(id, outfit)
 	ui["outfit"].text = "Outfit %d/%d: %s" % [outfit + 1, Roster.outfit_count(id), Roster.outfit_name(id, outfit)]
+
+
+## Their affiliations, after FACE / HEEL: tag teams (with who) then stables,
+## in the first one's color. Tag teams and stables are scripts/tag_teams.gd.
+func _fill_team(ui: Dictionary, id: String, x: float) -> void:
+	var label: Label = ui["team"]
+	var parts: Array[String] = []
+	var keys: Array[String] = TagTeams.teams_with(id)
+	for key in keys:
+		var with: Array[String] = []
+		for m in TagTeams.TEAMS[key]["members"]:
+			if m != id and Roster.has(m):
+				with.append(_card_name(m))
+		parts.append("%s (w/ %s)" % [TagTeams.TEAMS[key]["short"], " & ".join(with)])
+	for key in TagTeams.stables_with(id):
+		if not TagTeams.TEAMS.has(key) or not keys.has(key):  # (The New Day is both: once is enough.)
+			parts.append(String(TagTeams.STABLES[key]["short"]))
+			keys.append(key)
+	label.visible = not parts.is_empty()
+	if parts.is_empty():
+		return
+	label.text = "  ".join(parts)
+	label.tooltip_text = label.text
+	label.add_theme_color_override("font_color", TagTeams.group_color(keys[0]).lerp(Color.WHITE, 0.25))
+	label.position.x = x
+	label.size.x = maxf(float(ui["team_right"]) - x, 40.0)
 
 
 ## The outfit slot `i` will wear. Mirror matches: if someone before them has
@@ -573,6 +601,10 @@ func _add_info_panel(i: int, k: int, pos: Vector2, is_bag: bool) -> Dictionary:
 	ui["who"] = _left_label(box, Vector2(x, 0), 20 if _compact else 22)
 	ui["who"].add_theme_color_override("font_color", PLAYER_COLORS[i])
 	ui["align"] = _left_label(box, Vector2(x, 2), 16 if _compact else 18)  # FACE / HEEL, after "P1".
+	ui["team"] = _left_label(box, Vector2(x, 2), 14 if _compact else 16)  # Their tag teams and stables, after that.
+	ui["team"].clip_text = true
+	ui["team"].text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	ui["team_right"] = (back_panel.position.x + back_panel.size.x - 12.0)
 	ui["name"] = _left_label(box, Vector2(x, 24 if _compact else 28), 24 if _compact else 32)
 	ui["bio"] = _left_label(box, Vector2(x, 72), 16)
 	ui["bio"].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

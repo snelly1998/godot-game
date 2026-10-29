@@ -2345,7 +2345,706 @@ const TIMELINES := {
 			[2.05, Vector2(72, 0), "lie_down", 0.0, true],
 		],
 	},
+	# --- Tag team finishers (scripts/tag_teams.gd) ---
+	# These have a third track, "partner": the tag partner, who comes in off
+	# the apron (or over from across the ring) to help. TagTeams' first member
+	# plays the "attacker" part and their partner the "partner" part,
+	# whichever of them lands it (Finishers.team_show).
+	#
+	# The Mega Powers: Hank's big boot lays them out, Duke goes up top, the
+	# elbow from the sky, then Hank drops the leg.
+	"mega_powers_drop": {
+		"name": "THE MEGA POWERS DROP", "duration": 5.6, "impact": 3.7, "damage": 30.0,
+		"rope": -150.0, "corner": true,
+		"beats": [[0.3, 12.0], [0.55, 8.0, "slam"], [0.95, 2.0, "ropes"], [2.65, 10.0], [2.7, 6.0, "slam"]],
+		"calls": [[0.8, "TO THE TOP!"], [1.65, "OH YEAH!"], [2.7, "THE ELBOW!"], [3.2, "AND THE LEG DROP!"],
+				[4.4, "THE MEGA POWERS!"]],
+		"slow": [[2.4, 2.6, 0.3], [3.5, 3.7, 0.3]],
+		"shots": [[1.0, 1.9, "low"], [1.9, 2.65, "high"], [3.1, 3.7, "low"]],
+		"pops": [[1.65, 0.5], [2.7, 0.6]],
+		"attacker": [
+			[0.0, Vector2(0, 0), "clinch"],
+			[0.1, Vector2(2, 0), "boot_wind"],
+			[0.3, Vector2(14, 0), "big_boot"],       # Big boot...
+			[0.55, Vector2(14, 0), "boot_recover"],
+			[0.75, Vector2(14, 0), "point", 0.0, true],  # ..."go on, up you go"...
+			[1.2, Vector2(14, 0), "point_up", 0.0, true],
+			[1.5, Vector2(14, 0), "hulk"],           # ...powers up while he climbs...
+			[2.3, Vector2(14, 0), "hulk"],
+			[2.45, Vector2(14, 0), "flex"],
+			[2.9, Vector2(20, 0), "idle"],
+			[3.1, Vector2(60, 0), "crouch"],
+			[3.2, Vector2(75, -40), "rise"],         # ...jump...
+			[3.4, Vector2(100, -110), "apex"],
+			[3.55, Vector2(108, -60), "leg_drop"],   # ...and the leg drop on top of the elbow.
+			[3.7, Vector2(110, 0), "leg_drop"],
+			[4.2, Vector2(110, 0), "leg_drop"],
+			[4.35, Vector2(96, 0), "getup"],
+			[4.6, Vector2(95, 0), "flex"],
+			[5.2, Vector2(95, 0), "point_up"],
+		],
+		"partner": [
+			[0.0, Vector2(-30, 0), "run", 0.0, true],
+			[0.6, Vector2(-30, 0), "run", 0.0, true],
+			[0.9, Vector2(-126, 0), "run", 0.0, true],   # Over to the corner...
+			[0.95, Vector2(-130, -25), "climb", 0.0, true],
+			[1.15, Vector2(-134, -55), "climb", 0.0, true],
+			[1.3, Vector2(-138, -82), "perch", 0.0, true],
+			[1.5, Vector2(-138, -82), "perch"],
+			[1.65, Vector2(-138, -82), "point_up"],      # ...to the sky...
+			[1.95, Vector2(-100, -160), "rise"],
+			[2.2, Vector2(-10, -230), "apex"],
+			[2.4, Vector2(60, -200), "elbow_wind"],
+			[2.55, Vector2(98, -80), "elbow_drop"],
+			[2.65, Vector2(106, -5), "elbow_drop"],      # ...ELBOW.
+			[2.95, Vector2(106, 0), "elbow_drop"],
+			[3.05, Vector2(118, 0), "getup"],
+			[3.3, Vector2(145, 0), "point", 0.0, true],  # Out of the way: "do it, brother."
+			[3.8, Vector2(145, 0), "point", 0.0, true],
+			[4.1, Vector2(145, 0), "sign", 0.0, true],
+			[4.8, Vector2(145, 0), "point_up", 0.0, true],
+		],
+		"victim": [
+			[0.0, Vector2(60, 0), "dizzy"],
+			[0.3, Vector2(62, 0), "hurt"],
+			[0.38, Vector2(85, -35), "bounce", -0.15, true],
+			[0.55, Vector2(110, 0), "lie_up", 0.0, true],
+			[2.65, Vector2(110, 0), "lie_up", 0.0, true],
+			[2.7, Vector2(110, -22), "bounce", 0.0, true],
+			[2.85, Vector2(110, 0), "lie_up", 0.0, true],
+			[3.7, Vector2(110, 0), "lie_up", 0.0, true],
+			[3.75, Vector2(110, -24), "bounce", 0.0, true],
+			[3.9, Vector2(110, 0), "lie_up", 0.0, true],
+		],
+	},
+	# The Rock 'n' Sock Connection: the Boulder rocks them, the Mangler comes
+	# round behind with the sock and the claw takes them down, and while he
+	# holds it on, the Boulder runs the ropes for his elbow.
+	"socko_elbow": {
+		"name": "THE ROCK 'N' SOCK", "duration": 4.8, "impact": 3.05, "damage": 30.0, "rope": 175.0,
+		"beats": [[0.18, 6.0], [0.43, 7.0], [1.3, 3.0], [1.95, 3.0, "ropes"], [3.05, 6.0, "slam"]],
+		"calls": [[0.9, "SAY HELLO TO THE SOCK!"], [1.4, "THE CLAW!"], [2.0, "THE ELBOW!"], [3.5, "ROCK 'N' SOCK!"]],
+		"tremble": [[1.3, 3.05, "victim"], [1.3, 3.05, "partner"]],
+		"slow": [[2.95, 3.05, 0.3]],
+		"shots": [[1.1, 1.7, "tight"], [2.7, 3.05, "high"]],
+		"pops": [[1.4, 0.5], [3.1, 0.6]],
+		"attacker": [
+			[0.0, Vector2(0, 0), "clinch"],
+			[0.1, Vector2(4, 0), "jab_wind"],
+			[0.18, Vector2(14, 0), "jab"],           # Jab...
+			[0.35, Vector2(14, 0), "jab_wind"],
+			[0.43, Vector2(20, 0), "jab"],           # ...jab...
+			[0.6, Vector2(20, 0), "idle"],
+			[0.7, Vector2(20, 0), "point"],
+			[1.1, Vector2(20, 0), "taunt"],          # ...play to them...
+			[1.45, Vector2(20, 0), "toss"],          # ...elbow pad into the crowd...
+			[1.6, Vector2(26, 0), "run", 0.0, false, 32.0],
+			[1.95, Vector2(160, 0), "run", 0.0, false, 32.0],   # ...off the ropes...
+			[2.0, Vector2(160, 0), "run", 0.0, true, 32.0],
+			[2.35, Vector2(-20, 0), "run", 0.0, true, 32.0],
+			[2.4, Vector2(-20, 0), "run", 0.0, false, 0.0],
+			[2.6, Vector2(52, 0), "run"],
+			[2.65, Vector2(58, 0), "boot_wind"],
+			[2.75, Vector2(58, 0), "kick"],
+			[2.85, Vector2(58, 0), "boot_wind", 0.0, true],
+			[2.93, Vector2(60, 0), "kick", 0.0, true],
+			[3.0, Vector2(62, 0), "crouch"],
+			[3.05, Vector2(68, 0), "elbow_drop"],    # ...and the elbow.
+			[3.35, Vector2(68, 0), "elbow_drop"],
+			[3.5, Vector2(64, 0), "getup"],
+			[3.7, Vector2(60, 0), "point"],
+			[4.2, Vector2(60, 0), "flex"],
+		],
+		"partner": [
+			[0.0, Vector2(-40, 0), "run", 0.0, false, 30.0],
+			[0.6, Vector2(-40, 0), "run", 0.0, false, 30.0],
+			[0.9, Vector2(104, 0), "run", 0.0, false, 30.0],    # Round behind them...
+			[1.0, Vector2(104, 0), "idle", 0.0, true],
+			[1.1, Vector2(98, 0), "claw", 0.0, true],
+			[1.3, Vector2(86, 0), "claw", 0.0, true],            # ...the sock, in the mouth...
+			[1.8, Vector2(88, 0), "claw", 0.0, true],
+			[2.1, Vector2(92, 0), "kneel_over", 0.0, true],      # ...all the way down, and he holds it on.
+			[3.1, Vector2(92, 0), "kneel_over", 0.0, true],
+			[3.3, Vector2(96, 0), "getup", 0.0, true],
+			[3.6, Vector2(100, 0), "claw", 0.0, true],
+			[4.2, Vector2(100, 0), "taunt", 0.0, true],
+		],
+		"victim": [
+			[0.0, Vector2(60, 0), "dizzy"],
+			[0.18, Vector2(62, 0), "hurt"],
+			[0.43, Vector2(66, 0), "hurt"],
+			[0.6, Vector2(66, 0), "dizzy"],
+			[1.25, Vector2(68, 0), "dizzy"],
+			[1.3, Vector2(70, 0), "hurt"],          # Clawed...
+			[1.8, Vector2(70, 0), "hurt"],
+			[2.0, Vector2(70, 0), "kneel_both"],    # ...sinking...
+			[2.2, Vector2(70, 0), "lie_up", 0.0, true],
+			[3.05, Vector2(70, 0), "lie_up", 0.0, true],
+			[3.1, Vector2(70, -16), "bounce", 0.0, true],
+			[3.25, Vector2(70, 0), "lie_up", 0.0, true],
+		],
+	},
+	# The Rockers: side by side, they tune up the band together, then two
+	# superkicks at once.
+	"stereo_superkicks": {
+		"name": "STEREO SUPERKICKS", "duration": 3.9, "impact": 2.0, "damage": 28.0,
+		"beats": [[0.05, 3.0, "slam"]],
+		"calls": [[0.9, "THEY'RE TUNING UP THE BAND!"], [2.05, "STEREO SUPERKICKS!"], [2.9, "THE ROCKERS!"]],
+		"slow": [[1.88, 2.05, 0.25]],
+		"impact_slow": [0.25, 0.8],
+		"shots": [[0.6, 1.6, "tight"], [1.65, 2.0, "reverse"]],
+		"pops": [[0.6, 0.4], [1.2, 0.3], [2.05, 0.8]],
+		"attacker": [
+			[0.0, Vector2(0, 0), "clinch"],
+			[0.3, Vector2(-4, 0), "idle", 0.0, false, -18.0],
+			[0.6, Vector2(-4, 0), "point_up", 0.0, false, -18.0],
+			[0.9, Vector2(-4, 0), "stomp_wind", 0.0, false, -18.0],  # Stomp...
+			[1.05, Vector2(-4, 0), "stomp", 0.0, false, -18.0],
+			[1.2, Vector2(-4, 0), "stomp_wind", 0.0, false, -18.0],  # ...stomp...
+			[1.32, Vector2(-4, 0), "stomp", 0.0, false, -18.0],
+			[1.44, Vector2(-4, 0), "stomp_wind", 0.0, false, -18.0], # ...faster...
+			[1.54, Vector2(-4, 0), "stomp", 0.0, false, -18.0],
+			[1.65, Vector2(-4, 0), "crouch", 0.0, false, -18.0],
+			[1.8, Vector2(-2, 0), "superkick_wind", 0.0, false, -18.0],
+			[2.0, Vector2(12, 0), "superkick", 0.0, false, -18.0],   # SUPERKICK.
+			[2.3, Vector2(12, 0), "superkick", 0.0, false, -18.0],
+			[2.45, Vector2(8, 0), "idle", 0.0, false, -18.0],
+			[2.7, Vector2(8, 0), "point_up", 0.0, false, -18.0],
+			[3.2, Vector2(8, 0), "jig", 0.0, false, -18.0],
+		],
+		"partner": [
+			[0.0, Vector2(-40, 0), "run", 0.0, false, 18.0],
+			[0.6, Vector2(-6, 0), "point_up", 0.0, false, 18.0],
+			[0.95, Vector2(-6, 0), "stomp_wind", 0.0, false, 18.0],
+			[1.1, Vector2(-6, 0), "stomp", 0.0, false, 18.0],
+			[1.25, Vector2(-6, 0), "stomp_wind", 0.0, false, 18.0],
+			[1.36, Vector2(-6, 0), "stomp", 0.0, false, 18.0],
+			[1.47, Vector2(-6, 0), "stomp_wind", 0.0, false, 18.0],
+			[1.57, Vector2(-6, 0), "stomp", 0.0, false, 18.0],
+			[1.65, Vector2(-6, 0), "crouch", 0.0, false, 18.0],
+			[1.8, Vector2(-4, 0), "superkick_wind", 0.0, false, 18.0],
+			[2.0, Vector2(10, 0), "superkick", 0.0, false, 18.0],
+			[2.3, Vector2(10, 0), "superkick", 0.0, false, 18.0],
+			[2.45, Vector2(6, 0), "idle", 0.0, false, 18.0],
+			[2.7, Vector2(6, 0), "point_up", 0.0, false, 18.0],
+			[3.2, Vector2(6, 0), "jig", 0.0, false, 18.0],
+		],
+		"victim": [
+			[0.0, Vector2(60, 0), "dizzy"],
+			[0.6, Vector2(66, 0), "stagger"],
+			[1.0, Vector2(64, 0), "dizzy"],
+			[1.95, Vector2(62, 0), "dizzy"],
+			[2.0, Vector2(62, 0), "hurt"],
+			[2.04, Vector2(64, -8), "hurt", -0.05],
+			[2.15, Vector2(100, -60), "bounce", -0.2, true],
+			[2.3, Vector2(125, 0), "lie_up", 0.0, true],
+			[2.35, Vector2(125, -22), "bounce", 0.0, true],
+			[2.5, Vector2(125, 0), "lie_up", 0.0, true],
+		],
+	},
+	# The Hart Foundation: the Anvil comes round behind them and hoists them
+	# up, and Brent comes off the ropes with the clothesline. The Hart Attack.
+	"hart_attack": {
+		"name": "THE HART ATTACK", "duration": 3.9, "impact": 1.95, "damage": 28.0, "rope": -150.0,
+		"beats": [[0.18, 6.0], [1.2, 3.0, "ropes"], [2.1, 8.0, "slam"]],
+		"calls": [[1.25, "THE ANVIL'S GOT HIM UP!"], [2.0, "HART ATTACK!"], [3.0, "THE HART FOUNDATION!"]],
+		"tremble": [[1.3, 1.9, "partner"]],
+		"slow": [[1.8, 1.95, 0.3]],
+		"shots": [[1.25, 1.75, "low"], [1.75, 1.95, "reverse"]],
+		"pops": [[1.25, 0.4], [1.98, 0.7]],
+		"attacker": [
+			[0.0, Vector2(0, 0), "clinch"],
+			[0.1, Vector2(4, 0), "jab_wind"],
+			[0.18, Vector2(14, 0), "jab"],           # Rock them...
+			[0.4, Vector2(14, 0), "idle"],
+			[0.6, Vector2(14, 0), "point"],          # ..."get him up"...
+			[0.85, Vector2(4, 0), "run", 0.0, true],
+			[1.2, Vector2(-135, 0), "run", 0.0, true],   # ...off the ropes...
+			[1.25, Vector2(-135, 0), "run"],
+			[1.75, Vector2(40, 0), "run"],
+			[1.82, Vector2(50, 0), "lariat_wind"],
+			[1.95, Vector2(64, 0), "lariat"],        # ...CLOTHESLINE.
+			[2.15, Vector2(66, 0), "lariat_follow"],
+			[2.35, Vector2(64, 0), "idle"],
+			[2.6, Vector2(64, 0), "point"],
+			[3.0, Vector2(64, 0), "flex"],
+		],
+		"partner": [
+			[0.0, Vector2(-40, 0), "run", 0.0, false, 30.0],
+			[0.6, Vector2(-40, 0), "run", 0.0, false, 30.0],
+			[0.9, Vector2(112, 0), "run", 0.0, false, 30.0],   # Round behind them...
+			[1.0, Vector2(110, 0), "idle", 0.0, true],
+			[1.1, Vector2(98, 0), "grab", 0.0, true],
+			[1.25, Vector2(96, 0), "suplex_lift", 0.0, true],  # ...up they go...
+			[1.95, Vector2(96, 0), "suplex_lift", 0.0, true],
+			[2.05, Vector2(96, 0), "idle", 0.0, true],
+			[2.3, Vector2(96, 0), "hulk", 0.0, true],
+			[2.9, Vector2(96, 0), "flex", 0.0, true],
+		],
+		"victim": [
+			[0.0, Vector2(60, 0), "dizzy"],
+			[0.18, Vector2(62, 0), "hurt"],
+			[0.4, Vector2(66, 0), "dizzy"],
+			[1.05, Vector2(74, 0), "dizzy"],
+			[1.15, Vector2(78, 0), "hurt"],
+			[1.3, Vector2(80, -42), "carried", 0.22],    # ...held up for him...
+			[1.95, Vector2(80, -44), "carried", 0.22],
+			[2.0, Vector2(84, -60), "bounce", -0.5, true],
+			[2.1, Vector2(86, 0), "lie_up", 0.0, true],
+			[2.15, Vector2(86, -22), "bounce", 0.0, true],
+			[2.3, Vector2(86, 0), "lie_up", 0.0, true],
+		],
+	},
+	# D-Generation: Hunter's sledgehammer to the gut, Hayden's superkick
+	# rocks them, and Hunter catches them and plants them with the Pedigree.
+	"degeneration_pedigree": {
+		"name": "SUPERKICK... PEDIGREE!", "duration": 4.9, "impact": 3.0, "damage": 30.0,
+		"beats": [[0.3, 8.0], [1.4, 10.0]],
+		"calls": [[0.7, "ARE YOU READY?"], [1.45, "SUPERKICK!"], [2.3, "PEDIGREE!"], [3.6, "SUCK IT!"]],
+		"tremble": [[0.3, 0.8, "victim"]],
+		"slow": [[1.3, 1.45, 0.3], [2.78, 3.0, 0.25]],
+		"impact_slow": [0.25, 0.8],
+		"shots": [[0.6, 1.3, "tight"], [1.3, 1.5, "reverse"], [2.55, 3.0, "low"]],
+		"pops": [[0.7, 0.4], [1.45, 0.6], [3.6, 0.5]],
+		"attacker": [
+			[0.0, Vector2(0, 0), "clinch"],
+			[0.1, Vector2(-2, 0), "sledge_up"],      # The sledgehammer...
+			[0.3, Vector2(8, 0), "sledge_swing"],
+			[0.6, Vector2(8, 0), "idle"],
+			[0.75, Vector2(-10, 0), "walk_a", 0.0, false, -26.0],
+			[1.0, Vector2(-16, 0), "point", 0.0, false, -26.0],   # ..."all yours"...
+			[1.6, Vector2(-16, 0), "idle", 0.0, false, -26.0],
+			[1.8, Vector2(40, 0), "grab"],
+			[2.0, Vector2(44, 0), "clinch"],         # ...hooks the arms...
+			[2.48, Vector2(44, 0), "clinch"],
+			[2.58, Vector2(46, -30), "rise"],
+			[2.78, Vector2(50, -22), "crouch"],
+			[3.0, Vector2(52, 0), "kneel_both"],     # ...Pedigree.
+			[3.55, Vector2(52, 0), "kneel_both"],
+			[3.75, Vector2(50, 0), "getup_rise"],
+			[3.9, Vector2(50, 0), "point"],
+			[4.4, Vector2(50, 0), "flex"],
+		],
+		"partner": [
+			[0.0, Vector2(-50, 0), "run", 0.0, false, 26.0],
+			[0.6, Vector2(-20, 0), "idle", 0.0, false, 26.0],
+			[0.75, Vector2(-20, 0), "stomp_wind", 0.0, false, 26.0],  # Tuning up the band...
+			[0.9, Vector2(-20, 0), "stomp", 0.0, false, 26.0],
+			[1.0, Vector2(-20, 0), "stomp_wind", 0.0, false, 26.0],
+			[1.1, Vector2(-20, 0), "stomp", 0.0, false, 26.0],
+			[1.2, Vector2(-14, 0), "superkick_wind", 0.0, false, 10.0],
+			[1.4, Vector2(4, 0), "superkick", 0.0, false, 0.0],       # ...SUPERKICK.
+			[1.65, Vector2(4, 0), "superkick", 0.0, false, 0.0],
+			[1.8, Vector2(-20, 0), "idle", 0.0, false, 28.0],
+			[2.2, Vector2(-24, 0), "point_up", 0.0, false, 28.0],
+			[3.6, Vector2(-24, 0), "sign", 0.0, false, 28.0],
+			[4.2, Vector2(-24, 0), "taunt", 0.0, false, 28.0],
+		],
+		"victim": [
+			[0.0, Vector2(60, 0), "dizzy"],
+			[0.3, Vector2(58, 0), "hurt_gut"],
+			[0.36, Vector2(60, 0), "doubled"],
+			[1.0, Vector2(54, 0), "doubled"],
+			[1.15, Vector2(52, 0), "getup"],        # Straightens up... into the superkick.
+			[1.4, Vector2(52, 0), "hurt"],
+			[1.5, Vector2(64, -10), "hurt", -0.08],
+			[1.7, Vector2(70, 0), "stagger"],
+			[1.95, Vector2(68, 0), "doubled"],
+			[2.48, Vector2(66, 0), "doubled"],
+			[2.58, Vector2(66, -36), "carried", -0.2],
+			[2.78, Vector2(70, -26), "carried", -0.32],
+			[3.0, Vector2(72, 0), "lie_down"],
+			[3.05, Vector2(72, -18), "lie_down"],
+			[3.2, Vector2(72, 0), "lie_down"],
+		],
+	},
+	# The New Day: Big E hoists them up on his shoulders, and his partner
+	# comes off the top rope to take them down with him: the Midnight Hour.
+	"midnight_hour": {
+		"name": "THE MIDNIGHT HOUR", "duration": 4.8, "impact": 2.75, "damage": 30.0,
+		"rope": -150.0, "corner": true,
+		"beats": [[0.2, 8.0], [0.95, 2.0, "ropes"]],
+		"calls": [[0.5, "NEW DAY!"], [1.6, "THE MIDNIGHT HOUR!"], [3.3, "NEW DAY ROCKS!"]],
+		"tremble": [[0.7, 1.2, "attacker"]],
+		"slow": [[2.45, 2.75, 0.3]],
+		"impact_slow": [0.3, 0.7],
+		"shots": [[0.6, 1.3, "low"], [1.5, 2.3, "high"], [2.3, 2.75, "low"]],
+		"pops": [[0.5, 0.4], [1.6, 0.4], [2.8, 0.7]],
+		"attacker": [
+			[0.0, Vector2(0, 0), "clinch"],
+			[0.1, Vector2(4, 0), "spear_wind"],
+			[0.2, Vector2(18, 0), "lariat"],         # A big belly-to-belly-sized shove...
+			[0.35, Vector2(18, 0), "idle"],
+			[0.5, Vector2(18, 0), "flex"],           # ...the straps come down...
+			[0.7, Vector2(30, 0), "grab"],
+			[0.85, Vector2(34, 0), "clinch"],
+			[1.2, Vector2(34, 0), "press_up"],       # ...up on his shoulders...
+			[2.6, Vector2(34, 0), "press_up"],
+			[2.75, Vector2(40, 0), "slam_kneel"],    # ...and down with them.
+			[3.3, Vector2(40, 0), "slam_kneel"],
+			[3.5, Vector2(36, 0), "getup"],
+			[3.7, Vector2(36, 0), "flex"],
+			[4.3, Vector2(36, 0), "point_up"],
+		],
+		"partner": [
+			[0.0, Vector2(-30, 0), "run", 0.0, true],
+			[0.6, Vector2(-30, 0), "run", 0.0, true],
+			[0.9, Vector2(-126, 0), "run", 0.0, true],   # To the corner...
+			[0.95, Vector2(-130, -25), "climb", 0.0, true],
+			[1.1, Vector2(-134, -55), "climb", 0.0, true],
+			[1.25, Vector2(-138, -82), "perch", 0.0, true],
+			[1.45, Vector2(-138, -82), "perch"],
+			[1.6, Vector2(-138, -82), "point_up"],
+			[1.9, Vector2(-100, -150), "rise"],          # ...off the top...
+			[2.2, Vector2(-20, -180), "apex"],
+			[2.45, Vector2(30, -130), "tuck", 0.5],
+			[2.6, Vector2(52, -70), "tuck", 0.9],        # ...flipping round them...
+			[2.75, Vector2(70, 0), "lie_up", 1.0],       # ...and down.
+			[3.2, Vector2(70, 0), "lie_up", 1.0],
+			[3.4, Vector2(70, 0), "getup", 1.0],
+			[3.6, Vector2(72, 0), "getup_rise", 1.0],
+			[3.75, Vector2(72, 0), "jig", 1.0],
+			[4.3, Vector2(72, 0), "point_up", 1.0],
+		],
+		"victim": [
+			[0.0, Vector2(60, 0), "dizzy"],
+			[0.2, Vector2(62, 0), "hurt"],
+			[0.3, Vector2(70, 0), "stagger"],
+			[0.6, Vector2(64, 0), "dizzy"],
+			[0.85, Vector2(50, -10), "hurt", 0.1],
+			[1.2, Vector2(36, -96), "carried", 0.25],   # Up on his shoulders...
+			[2.6, Vector2(36, -100), "carried", 0.25],
+			[2.7, Vector2(52, -60), "carried", 0.5],
+			[2.75, Vector2(60, 0), "lie_up"],            # ...down on their head.
+			[2.8, Vector2(60, -24), "bounce"],
+			[2.95, Vector2(60, 0), "lie_up"],
+		],
+	},
+	# --- The tag partners' own finishers ---
+	# Marty Jett: kick to the gut, then he leaps up, hooks their head with
+	# his leg, and sits out: the Rocker Dropper.
+	"rocker_dropper": {
+		"name": "THE ROCKER DROPPER", "duration": 3.4, "impact": 1.25, "damage": 24.0,
+		"beats": [[0.2, 8.0]],
+		"calls": [[1.3, "ROCKER DROPPER!"]],
+		"slow": [[1.05, 1.25, 0.3]],
+		"shots": [[0.5, 1.2, "low"]],
+		"pops": [[0.55, 0.3], [1.3, 0.5]],
+		"attacker": [
+			[0.0, Vector2(0, 0), "clinch"],
+			[0.1, Vector2(4, 0), "boot_wind"],
+			[0.2, Vector2(14, 0), "big_boot"],       # Kick to the gut...
+			[0.35, Vector2(14, 0), "boot_recover"],
+			[0.55, Vector2(14, 0), "point_up"],
+			[0.85, Vector2(16, 0), "crouch"],
+			[1.0, Vector2(30, -40), "rise"],         # ...up, a leg over their head...
+			[1.15, Vector2(46, -26), "tuck"],
+			[1.25, Vector2(52, 0), "sit_drop"],      # ...and sits out. Face first.
+			[1.8, Vector2(52, 0), "sit_drop"],
+			[2.0, Vector2(48, 0), "getup"],
+			[2.25, Vector2(46, 0), "point_up"],
+			[2.8, Vector2(46, 0), "jig"],
+		],
+		"victim": [
+			[0.0, Vector2(60, 0), "hurt"],
+			[0.2, Vector2(58, 0), "hurt_gut"],
+			[0.25, Vector2(56, 0), "doubled"],
+			[1.15, Vector2(56, 0), "doubled"],
+			[1.2, Vector2(56, -10), "carried", -0.15],
+			[1.25, Vector2(56, 0), "lie_down"],
+			[1.35, Vector2(56, -14), "lie_down"],
+			[1.5, Vector2(56, 0), "lie_down"],
+			[2.4, Vector2(60, 0), "lie_up", 0.0, true],
+		],
+	},
+	# The Anvil: wraps them in a bearhug and squeezes, then swings them round
+	# and drops them across his knee: the Anvil Crush.
+	"anvil_crush": {
+		"name": "THE ANVIL CRUSH", "duration": 4.2, "impact": 2.5, "damage": 25.0,
+		"beats": [[0.15, 6.0], [0.35, 7.0], [1.0, 3.0], [1.5, 3.0]],
+		"calls": [[0.9, "BEARHUG!"], [2.55, "THE ANVIL CRUSH!"]],
+		"tremble": [[0.75, 2.0, "attacker"], [0.75, 2.0, "victim"]],
+		"slow": [[2.35, 2.5, 0.3]],
+		"shots": [[0.75, 1.9, "tight"], [2.1, 2.5, "low"]],
+		"pops": [[1.6, 0.3], [2.55, 0.5]],
+		"attacker": [
+			[0.0, Vector2(0, 0), "clinch"],
+			[0.08, Vector2(4, 0), "hammer_wind"],
+			[0.15, Vector2(12, 0), "hammer"],        # Clubbing blows...
+			[0.28, Vector2(14, 0), "hammer_wind"],
+			[0.35, Vector2(18, 0), "hammer"],
+			[0.55, Vector2(22, 0), "grab"],
+			[0.75, Vector2(30, 0), "clinch"],        # ...a bearhug, and he squeezes...
+			[2.0, Vector2(30, 0), "clinch"],
+			[2.15, Vector2(30, 0), "suplex_lift"],   # ...lifts them...
+			[2.5, Vector2(34, 0), "slam_kneel"],     # ...and across the knee.
+			[3.0, Vector2(34, 0), "slam_kneel"],
+			[3.2, Vector2(32, 0), "getup"],
+			[3.4, Vector2(30, 0), "hulk"],
+			[3.9, Vector2(30, 0), "flex"],
+		],
+		"victim": [
+			[0.0, Vector2(60, 0), "hurt"],
+			[0.15, Vector2(62, 0), "hurt"],
+			[0.35, Vector2(64, 0), "hurt"],
+			[0.55, Vector2(60, 0), "dizzy"],
+			[0.75, Vector2(48, -6), "carried", 0.05],  # Off their feet...
+			[2.0, Vector2(48, -8), "carried", 0.05],
+			[2.15, Vector2(40, -50), "carried", 0.3],
+			[2.5, Vector2(46, -14), "lie_up"],         # ...bent across his knee...
+			[3.0, Vector2(46, -14), "lie_up"],
+			[3.15, Vector2(60, 0), "lie_up"],          # ...and off.
+			[3.2, Vector2(62, -14), "bounce"],
+			[3.35, Vector2(62, 0), "lie_up"],
+		],
+	},
+	# Owen Hartley: a missile dropkick off the top rope, then up he springs
+	# with a spinning heel kick.
+	"owen_heel_kick": {
+		"name": "THE SPINNING HEEL KICK", "duration": 4.6, "impact": 3.2, "damage": 24.0,
+		"rope": -140.0, "corner": true, "outside": "ladder",
+		"beats": [[0.2, 6.0], [0.9, 2.0, "ropes"], [1.85, 9.0], [2.0, 5.0, "slam"]],
+		"calls": [[1.35, "TO THE TOP!"], [1.9, "MISSILE DROPKICK!"], [3.25, "SPINNING HEEL KICK!"]],
+		"slow": [[1.7, 1.85, 0.3], [3.05, 3.2, 0.3]],
+		"shots": [[1.0, 1.7, "low"], [1.7, 1.9, "high"], [2.9, 3.2, "tight"]],
+		"pops": [[1.9, 0.5], [3.25, 0.5]],
+		"attacker": [
+			[0.0, Vector2(0, 0), "clinch"],
+			[0.1, Vector2(4, 0), "jab_wind"],
+			[0.2, Vector2(14, 0), "jab"],            # Rocks them...
+			[0.4, Vector2(12, 0), "idle"],
+			[0.5, Vector2(0, 0), "run", 0.0, true],  # ...to the corner...
+			[0.85, Vector2(-112, 0), "run", 0.0, true],
+			[0.9, Vector2(-120, -25), "climb", 0.0, true],
+			[1.05, Vector2(-124, -55), "climb", 0.0, true],
+			[1.2, Vector2(-128, -82), "perch", 0.0, true],
+			[1.35, Vector2(-128, -82), "perch"],
+			[1.55, Vector2(-80, -120), "rise"],      # ...off the top, feet first...
+			[1.7, Vector2(-20, -90), "kick"],
+			[1.85, Vector2(30, -40), "kick"],        # ...dropkick!
+			[2.0, Vector2(30, 0), "lie_up", 0.0, true],
+			[2.3, Vector2(30, 0), "lie_up", 0.0, true],
+			[2.4, Vector2(32, -26), "kip_tuck"],     # Kips up...
+			[2.55, Vector2(34, 0), "kip_spring"],
+			[2.7, Vector2(36, 0), "crouch"],
+			[2.95, Vector2(40, 0), "kick_wind", 0.5],  # ...spins...
+			[3.2, Vector2(56, -6), "kick", 1.0],       # ...and the heel kick.
+			[3.45, Vector2(56, 0), "idle", 1.0],
+			[3.7, Vector2(56, 0), "point_up", 1.0],
+			[4.2, Vector2(56, 0), "flex", 1.0],
+		],
+		"victim": [
+			[0.0, Vector2(60, 0), "hurt"],
+			[0.2, Vector2(62, 0), "hurt"],
+			[0.3, Vector2(66, 0), "stagger"],
+			[0.6, Vector2(60, 0), "dizzy"],
+			[1.85, Vector2(58, 0), "dizzy"],
+			[1.9, Vector2(64, -10), "hurt", -0.05],
+			[2.0, Vector2(80, -30), "bounce", -0.1, true],
+			[2.15, Vector2(90, 0), "lie_up", 0.0, true],
+			[2.5, Vector2(90, 0), "lie_up", 0.0, true],
+			[2.6, Vector2(88, 0), "getup"],
+			[2.9, Vector2(86, 0), "dizzy"],          # Up... into it.
+			[3.2, Vector2(84, 0), "dizzy"],
+			[3.24, Vector2(88, -6), "hurt", -0.05],
+			[3.35, Vector2(110, -50), "bounce", -0.2, true],
+			[3.5, Vector2(126, 0), "lie_up", 0.0, true],
+			[3.55, Vector2(126, -20), "bounce", 0.0, true],
+			[3.7, Vector2(126, 0), "lie_up", 0.0, true],
+		],
+	},
+	# Bulldog Davies: hoists them up for a long delayed suplex, then catches
+	# them on the way back up and runs them into the running powerslam.
+	"bulldog_powerslam": {
+		"name": "THE RUNNING POWERSLAM", "duration": 4.7, "impact": 3.1, "damage": 25.0,
+		"beats": [[1.45, 8.0, "slam"]],
+		"calls": [[0.6, "HE'S HOLDING HIM UP THERE!"], [3.15, "RUNNING POWERSLAM!"]],
+		"tremble": [[0.5, 1.3, "attacker"]],
+		"slow": [[2.95, 3.1, 0.3]],
+		"shots": [[0.4, 1.3, "low"], [2.6, 3.1, "low"]],
+		"pops": [[1.45, 0.5], [3.15, 0.6]],
+		"attacker": [
+			[0.0, Vector2(0, 0), "clinch"],
+			[0.15, Vector2(14, 0), "clinch"],
+			[0.4, Vector2(16, 0), "suplex_lift"],    # Up for the suplex... and he holds it...
+			[1.3, Vector2(16, 0), "suplex_lift"],
+			[1.45, Vector2(10, 0), "bridge"],        # ...over.
+			[1.8, Vector2(10, 0), "bridge"],
+			[2.0, Vector2(12, 0), "getup"],
+			[2.25, Vector2(20, 0), "idle"],
+			[2.4, Vector2(34, 0), "cradle"],         # Scoops them up...
+			[2.55, Vector2(40, 0), "run"],           # ...runs...
+			[2.9, Vector2(100, 0), "run"],
+			[3.1, Vector2(112, 0), "slam_kneel"],    # ...POWERSLAM.
+			[3.6, Vector2(112, 0), "slam_kneel"],
+			[3.8, Vector2(108, 0), "getup"],
+			[4.0, Vector2(106, 0), "point_up"],
+			[4.4, Vector2(106, 0), "flex"],
+		],
+		"victim": [
+			[0.0, Vector2(60, 0), "hurt"],
+			[0.15, Vector2(34, 0), "hurt"],
+			[0.4, Vector2(22, -70), "carried", -0.5],    # Upside down up there...
+			[1.3, Vector2(22, -74), "carried", -0.5],
+			[1.45, Vector2(-22, 0), "lie_up", 0.0, true], # ...over onto their back.
+			[1.5, Vector2(-22, -18), "bounce", 0.0, true],
+			[1.65, Vector2(-22, 0), "lie_up", 0.0, true],
+			[1.9, Vector2(-10, 0), "getup", 0.0, true],
+			[2.2, Vector2(20, 0), "dizzy", 0.0, true],
+			[2.3, Vector2(56, 0), "dizzy"],
+			[2.45, Vector2(44, -40), "carried", 0.25],
+			[2.9, Vector2(104, -45), "carried", 0.25],
+			[3.0, Vector2(124, -25), "carried", 0.25],
+			[3.1, Vector2(132, 0), "lie_up"],
+			[3.15, Vector2(132, -26), "bounce"],
+			[3.3, Vector2(132, 0), "lie_up"],
+		],
+	},
+	# Kojo Kingstown: dances on the spot, hops up, and spins into a kick to
+	# the side of the head: Trouble in Paradise.
+	"trouble_in_paradise": {
+		"name": "TROUBLE IN PARADISE", "duration": 3.6, "impact": 1.55, "damage": 24.0,
+		"beats": [[0.2, 6.0]],
+		"calls": [[0.55, "BOOM!"], [1.6, "TROUBLE IN PARADISE!"]],
+		"slow": [[1.35, 1.55, 0.3]],
+		"impact_slow": [0.25, 0.8],
+		"shots": [[0.4, 1.2, "tight"], [1.2, 1.55, "reverse"]],
+		"pops": [[0.55, 0.4], [1.6, 0.6]],
+		"attacker": [
+			[0.0, Vector2(0, 0), "clinch"],
+			[0.1, Vector2(4, 0), "jab_wind"],
+			[0.2, Vector2(14, 0), "jab"],
+			[0.4, Vector2(10, 0), "jig"],            # Dancing...
+			[0.6, Vector2(10, 0), "point_up"],
+			[0.8, Vector2(10, 0), "jig"],
+			[1.0, Vector2(8, 0), "crouch"],
+			[1.15, Vector2(16, -30), "kick_wind", 0.3],  # ...up and round...
+			[1.4, Vector2(30, -36), "kick", 0.8],
+			[1.55, Vector2(36, -20), "kick", 1.0],   # ...TROUBLE IN PARADISE.
+			[1.75, Vector2(36, 0), "crouch", 1.0],
+			[2.0, Vector2(36, 0), "point_up", 1.0],
+			[2.6, Vector2(36, 0), "jig", 1.0],
+		],
+		"victim": [
+			[0.0, Vector2(60, 0), "hurt"],
+			[0.2, Vector2(64, 0), "hurt"],
+			[0.3, Vector2(68, 0), "stagger"],
+			[0.7, Vector2(62, 0), "dizzy"],
+			[1.55, Vector2(62, 0), "dizzy"],
+			[1.58, Vector2(66, -8), "hurt", -0.05],
+			[1.7, Vector2(96, -50), "bounce", -0.25, true],
+			[1.85, Vector2(112, 0), "lie_up", 0.0, true],
+			[1.9, Vector2(112, -22), "bounce", 0.0, true],
+			[2.05, Vector2(112, 0), "lie_up", 0.0, true],
+		],
+	},
+	# Big Eli: the straps down, onto his shoulders, and a sit-out
+	# side slam: the Big Ending.
+	"big_ending": {
+		"name": "THE BIG ENDING", "duration": 4.2, "impact": 2.2, "damage": 26.0,
+		"beats": [[0.2, 7.0]],
+		"calls": [[0.6, "STRAPS DOWN!"], [2.25, "THE BIG ENDING!"]],
+		"tremble": [[1.0, 1.6, "attacker"]],
+		"slow": [[2.0, 2.2, 0.3]],
+		"shots": [[0.5, 1.0, "tight"], [1.0, 2.2, "low"]],
+		"pops": [[0.6, 0.4], [2.25, 0.6]],
+		"attacker": [
+			[0.0, Vector2(0, 0), "clinch"],
+			[0.1, Vector2(4, 0), "spear_wind"],
+			[0.2, Vector2(16, 0), "lariat"],
+			[0.4, Vector2(16, 0), "idle"],
+			[0.55, Vector2(16, 0), "flex"],          # Straps down...
+			[0.9, Vector2(26, 0), "grab"],
+			[1.0, Vector2(30, 0), "clinch"],
+			[1.3, Vector2(30, 0), "press_up"],       # ...up on the shoulders...
+			[1.95, Vector2(30, 0), "press_up"],
+			[2.2, Vector2(38, 0), "sit_drop"],       # ...and down.
+			[2.8, Vector2(38, 0), "sit_drop"],
+			[3.0, Vector2(36, 0), "getup"],
+			[3.2, Vector2(34, 0), "flex"],
+			[3.8, Vector2(34, 0), "point_up"],
+		],
+		"victim": [
+			[0.0, Vector2(60, 0), "hurt"],
+			[0.2, Vector2(64, 0), "hurt"],
+			[0.3, Vector2(72, 0), "stagger"],
+			[0.7, Vector2(64, 0), "dizzy"],
+			[1.0, Vector2(48, -10), "hurt", 0.1],
+			[1.3, Vector2(32, -96), "carried", 0.25],
+			[1.95, Vector2(32, -100), "carried", 0.25],
+			[2.1, Vector2(56, -40), "carried", 0.4],
+			[2.2, Vector2(66, 0), "lie_up"],
+			[2.25, Vector2(66, -24), "bounce"],
+			[2.4, Vector2(66, 0), "lie_up"],
+		],
+	},
+	# Xander Woodley: a facelock, a run up the turnbuckle and round, and
+	# a tornado DDT on the way down: Lost in the Woods.
+	"lost_in_the_woods": {
+		"name": "LOST IN THE WOODS", "duration": 3.9, "impact": 1.9, "damage": 24.0,
+		"beats": [[0.2, 6.0], [0.95, 2.0, "ropes"]],
+		"calls": [[0.5, "UP UP DOWN DOWN!"], [1.95, "TORNADO DDT!"]],
+		"slow": [[1.6, 1.9, 0.3]],
+		"shots": [[0.6, 1.6, "low"], [1.6, 1.9, "tight"]],
+		"pops": [[1.0, 0.4], [1.95, 0.6]],
+		"attacker": [
+			[0.0, Vector2(0, 0), "clinch"],
+			[0.1, Vector2(4, 0), "jab_wind"],
+			[0.2, Vector2(14, 0), "jab"],
+			[0.4, Vector2(18, 0), "point_up"],
+			[0.7, Vector2(26, 0), "headlock"],       # Facelock...
+			[0.9, Vector2(26, 0), "headlock"],
+			[1.1, Vector2(10, -60), "rise", -0.3],   # ...up and round...
+			[1.35, Vector2(0, -80), "apex", -0.6],
+			[1.6, Vector2(16, -50), "headlock", -0.85],
+			[1.9, Vector2(26, 0), "ddt_fall", -1.0],   # ...DDT.
+			[2.3, Vector2(26, 0), "ddt_fall", -1.0],
+			[2.5, Vector2(26, 0), "getup", -1.0],
+			[2.8, Vector2(26, 0), "point_up", -1.0],
+			[3.3, Vector2(26, 0), "jig", -1.0],
+		],
+		"victim": [
+			[0.0, Vector2(60, 0), "hurt"],
+			[0.2, Vector2(62, 0), "hurt"],
+			[0.4, Vector2(58, 0), "dizzy"],
+			[0.7, Vector2(40, 0), "doubled"],
+			[1.6, Vector2(38, 0), "doubled"],
+			[1.75, Vector2(36, -16), "carried", -0.25],
+			[1.9, Vector2(34, 0), "lie_down"],
+			[2.0, Vector2(34, -14), "lie_down"],
+			[2.15, Vector2(34, 0), "lie_down"],
+			[2.7, Vector2(38, 0), "lie_up", 0.0, true],
+		],
+	},
 }
+
+
+## A team finisher (one with a "partner" track) from the partner's side:
+## whoever lands it plays their own part (TagTeams members[1] plays the
+## "partner" track), so the attacker and partner tracks swap, and it all
+## shifts so the one doing it starts where they stand.
+static func team_show(id: String, swap: bool) -> Dictionary:
+	var show: Dictionary = TIMELINES[id]
+	if not swap:
+		return show
+	show = show.duplicate(true)
+	var lead: Array = show["partner"]
+	show["partner"] = show["attacker"]
+	show["attacker"] = lead
+	var dx: float = (lead[0][1] as Vector2).x
+	for track in ["attacker", "victim", "partner"]:
+		for key in show[track]:
+			key[1] = (key[1] as Vector2) - Vector2(dx, 0)
+	var who := {"attacker": "partner", "partner": "attacker"}
+	for beat in show.get("beats", []):
+		if beat.size() > 2 and who.has(beat[2]):
+			beat[2] = who[beat[2]]
+	for tr in show.get("tremble", []):
+		if who.has(tr[2]):
+			tr[2] = who[tr[2]]
+	if show.has("rope"):
+		show["rope"] = float(show["rope"]) - dx
+	return show
 
 
 ## Where a finisher's cast are at time `t`: [offset, pose, spin, flip, depth].

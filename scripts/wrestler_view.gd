@@ -100,6 +100,16 @@ const STYLES := {
 	"yokohama": {"stance": "giant", "walk": "lumber", "walk_time": 1.4, "sell": 0.5, "combo": "combo_hammer",
 			"strikes": {"jab": "hammer", "hook": "chop"}},
 	"sheik": {"stance": "brawler", "walk": "lumber", "walk_time": 1.1, "strikes": {"jab": "hammer"}},
+	"marty": {"stance": "boxer", "kip_up": true, "sell": 1.4, "combo": "combo_kick",
+			"strikes": {"big_boot": "superkick", "combo_kick": "superkick"}},
+	"anvil": {"stance": "brawler", "run": "charge", "walk_time": 1.05, "sell": 0.8, "combo": "combo_hammer",
+			"strikes": {"jab": "hammer"}},
+	"owen": {"stance": "boxer", "kip_up": true, "sell": 1.3, "combo": "combo_kick", "strikes": {"combo_kick": "superkick"}},
+	"bulldog": {"stance": "brawler", "run": "charge", "sell": 0.9, "strikes": {"jab": "haymaker"}},
+	"kojo": {"stance": "low", "kip_up": true, "walk_time": 0.95, "sell": 1.3, "combo": "combo_kick",
+			"strikes": {"combo_kick": "superkick"}},
+	"bigeli": {"stance": "brawler", "run": "charge", "sell": 0.8, "combo": "combo_hammer", "strikes": {"jab": "haymaker"}},
+	"xander": {"stance": "boxer", "kip_up": true, "strikes": {"hook": "chop"}},
 }
 const NO_STYLE := {}
 const STANCES := {

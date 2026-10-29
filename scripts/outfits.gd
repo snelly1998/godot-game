@@ -161,6 +161,34 @@ const EXTRA := {
 		{"name": "White", "trunks": WHITE, "boots": RED},
 		{"name": "Blue", "trunks": [40, 90, 210, 255], "boots": WHITE},
 	],
+	"marty": [
+		{"name": "Rockers pink", "trunks": [230, 90, 160, 255], "boots": WHITE},
+		{"name": "Leather", "trunks": BLACK, "boots": BLACK, "look": {"jacket": BLACK, "tie": BLACK}},
+	],
+	"anvil": [
+		{"name": "Black and pink", "trunks": BLACK, "boots": [240, 110, 180, 255]},
+		{"name": "Red", "trunks": RED, "boots": BLACK},
+	],
+	"owen": [
+		{"name": "Black", "trunks": BLACK, "boots": BLACK},
+		{"name": "Silver", "trunks": [190, 195, 205, 255], "boots": [40, 90, 210, 255]},
+	],
+	"bulldog": [
+		{"name": "Red", "trunks": RED, "boots": [30, 60, 160, 255]},
+		{"name": "Black", "trunks": BLACK, "boots": BLACK},
+	],
+	"kojo": [
+		{"name": "Gold", "trunks": GOLD, "boots": [40, 150, 70, 255]},
+		{"name": "Pink", "trunks": [235, 100, 175, 255], "boots": WHITE},
+	],
+	"bigeli": [
+		{"name": "Pink", "trunks": [235, 100, 175, 255], "boots": WHITE},
+		{"name": "Green", "trunks": [40, 150, 70, 255], "boots": GOLD},
+	],
+	"xander": [
+		{"name": "Gold", "trunks": GOLD, "boots": [150, 60, 200, 255]},
+		{"name": "Blue", "trunks": [70, 170, 240, 255], "boots": WHITE},
+	],
 }
 
 ## For anyone not in EXTRA (and made-up wrestlers who haven't saved any).

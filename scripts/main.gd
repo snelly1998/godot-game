@@ -79,6 +79,7 @@ var referee: Referee = null  ## The ref in the ring (only when pins count).
 var commentators: Commentators = null  ## At the front announce table (when there is one).
 var story: StoryMode = null  ## Story mode: the chapter being played (scripts/story.gd).
 var rules: MatchRules = null  ## Ten Count, Iron Man, Tap Out, TLC, Gauntlet, Triple Threat, Fatal 4-Way and the rest (scripts/match_rules.gd).
+var tag_team_of := {}  ## Team (0, 1) -> their TagTeams.TEAMS (or STABLES) key, when the partners are a real team (or stablemates).
 var entrance: Entrance = null  ## The ring entrances, while they're on (scripts/entrance.gd).
 var rating: MatchRating = null  ## The match's star rating (none in Training).
 var tournament: Tournament = null  ## Tournament mode: the bracket this bout is in (scripts/tournament.gd).
@@ -188,6 +189,8 @@ func _ready() -> void:
 		"cash", "tlc": _setup_cash()
 		"cage": _setup_cage()
 		"shed": _setup_shed()
+	if _teams():
+		_setup_tag_teams()
 	if MatchRules.TYPES.has(match_type) and not _training:
 		rules = MatchRules.new()
 		rules.setup(self)
@@ -615,7 +618,32 @@ func _teams() -> bool:
 	return match_type == "tag" or match_type == "tornado"
 
 
+## Real tag teams (scripts/tag_teams.gd): partners who are a team on the
+## same side get the team's name and their double-team finisher.
+func _setup_tag_teams() -> void:
+	tag_team_of = {}
+	for team in [0, 1]:
+		var side: Array[Wrestler] = []
+		for w in wrestlers:
+			if w.team == team and not w.run_in:
+				side.append(w)
+		if side.size() != 2:
+			continue
+		var key := TagTeams.team_of(side[0].character, side[1].character)
+		for i in 2:
+			var fin := TagTeams.finisher_for(key, side[i].character, side[1 - i].character) if key != "" else ["", false]
+			side[i].team_partner = side[1 - i] if fin[0] != "" else null
+			side[i].team_finisher = fin[0]
+			side[i].team_swap = fin[1]
+		if key == "":
+			key = TagTeams.stable_of(side[0].character, side[1].character)  # Stablemates: the stable's name.
+		if key != "":
+			tag_team_of[team] = key
+
+
 func _team_name(team: int) -> String:
+	if tag_team_of.has(team):
+		return String(TagTeams.group(tag_team_of[team])["name"]).to_upper()
 	var names: Array[String] = []
 	for w in wrestlers:
 		if w.team == team:
@@ -1071,7 +1099,7 @@ func _connect_finisher(w: Wrestler, i: int) -> void:
 		arena.camera.punch(0.6)
 		arena.camera.add_shake(0.3)
 		arena.spotlight_on(Arena.to_3d(w.global_position, w.depth), 99.0)
-		_play_cinematic(move_name, float(Finishers.TIMELINES[w.finisher]["duration"])))
+		_play_cinematic(move_name, float(w.cinematic()["duration"])))
 	w.finisher_call.connect(_callout)
 	w.ladder_needed.connect(func(spot: Vector3): _bring_ladder(w, spot))
 	w.finisher_missed.connect(func(): _show_message("MISSED!", 0.6))
@@ -1089,7 +1117,7 @@ func _connect_finisher(w: Wrestler, i: int) -> void:
 			arena.fx.finisher(Arena.to_3d(victim.global_position, victim.depth))
 		_shake_banner()
 		# Freeze on the impact for a heartbeat, then slow motion.
-		var after: Array = Finishers.TIMELINES[w.finisher].get("impact_slow", [0.3, 0.6])
+		var after: Array = w.cinematic().get("impact_slow", [0.3, 0.6])
 		_slow_motion(0.02, 0.14)
 		_slow_motion(after[0], after[1]))
 

@@ -864,6 +864,34 @@ sheet("yokohama_b", (200, 30, 40, 255), (200, 150, 110, 255), look=YOKOHAMA)
 SHEIK = {"skin": (210, 150, 106, 255), "skin_d": (166, 112, 76, 255), "hair": "none", "mustache": (30, 24, 22, 255), "torso": 13}
 sheet("sheik_a", (200, 30, 40, 255), (240, 240, 240, 255), look=SHEIK)
 sheet("sheik_b", (240, 240, 240, 255), (200, 30, 40, 255), look=SHEIK)
+# Tag partners and stablemates, by request.
+MARTY = {"skin": (236, 180, 138, 255), "skin_d": (190, 134, 98, 255), "hair": "long", "hair_color": (70, 46, 30, 255),
+         "cuffs": (240, 240, 240, 255), "torso": 10}
+sheet("marty_a", (40, 150, 160, 255), (240, 240, 240, 255), look=MARTY)
+sheet("marty_b", (30, 30, 36, 255), (230, 90, 160, 255), look=dict(MARTY, cuffs=(230, 90, 160, 255)))
+ANVIL = {"skin": (232, 172, 130, 255), "skin_d": (186, 128, 92, 255), "hair": "top", "hair_color": (24, 20, 22, 255),
+         "beard": (24, 20, 22, 255), "torso": 14}
+sheet("anvil_a", (240, 110, 180, 255), (30, 30, 36, 255), look=ANVIL)
+sheet("anvil_b", (30, 30, 36, 255), (240, 110, 180, 255), look=ANVIL)
+OWEN = {"skin": (236, 180, 138, 255), "skin_d": (190, 134, 98, 255), "hair": "top", "hair_color": (150, 105, 60, 255),
+        "torso": 10}
+sheet("owen_a", (40, 90, 210, 255), (200, 205, 215, 255), look=OWEN)
+sheet("owen_b", (240, 110, 180, 255), (30, 30, 36, 255), look=OWEN)
+BULLDOG = {"skin": (232, 172, 130, 255), "skin_d": (186, 128, 92, 255), "hair": "top", "hair_color": (110, 76, 46, 255),
+           "cuffs": (200, 30, 40, 255), "torso": 13}
+sheet("bulldog_a", (30, 60, 160, 255), (200, 30, 40, 255), look=BULLDOG)
+sheet("bulldog_b", (240, 110, 180, 255), (30, 30, 36, 255), look=dict(BULLDOG, cuffs=(30, 30, 36, 255)))
+KOJO = {"skin": (124, 82, 56, 255), "skin_d": (94, 60, 40, 255), "hair": "long", "hair_color": (24, 20, 22, 255),
+        "cuffs": (240, 200, 60, 255), "torso": 10}
+sheet("kojo_a", (40, 150, 70, 255), (240, 200, 60, 255), look=KOJO)
+sheet("kojo_b", (70, 170, 240, 255), (240, 240, 240, 255), look=dict(KOJO, cuffs=(70, 170, 240, 255)))
+BIGELI = {"skin": (112, 74, 52, 255), "skin_d": (84, 54, 36, 255), "hair": "none", "beard": (24, 20, 22, 255), "torso": 15}
+sheet("bigeli_a", (70, 170, 240, 255), (240, 240, 240, 255), look=BIGELI)
+sheet("bigeli_b", (240, 200, 60, 255), (30, 30, 36, 255), look=BIGELI)
+XANDER = {"skin": (122, 80, 56, 255), "skin_d": (92, 58, 40, 255), "hair": "top", "hair_color": (24, 20, 22, 255),
+          "beard": (24, 20, 22, 255), "cuffs": (150, 60, 200, 255), "torso": 11}
+sheet("xander_a", (150, 60, 200, 255), (240, 240, 240, 255), look=XANDER)
+sheet("xander_b", (240, 120, 40, 255), (30, 30, 36, 255), look=dict(XANDER, cuffs=(240, 120, 40, 255)))
 print("poses:", ", ".join(f"{i}={n}" for i, (n, _) in enumerate(POSES)))
 # The poses and looks as data: scripts/sprite_maker.gd draws sheets in the game
 # from these (Create a Wrestler), with the same drawing code as above.

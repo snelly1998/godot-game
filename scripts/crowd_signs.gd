@@ -42,6 +42,13 @@ const CATCHPHRASES := {
 	"billion": ["EVERYBODY'S GOT A PRICE"],
 	"flawless": ["ABSOLUTELY FLAWLESS"],
 	"yokohama": ["BANZAI!"],
+	"marty": ["THE ROCKERS"],
+	"anvil": ["HART FOUNDATION"],
+	"owen": ["KING OF HARTS"],
+	"bulldog": ["HART FOUNDATION"],
+	"kojo": ["NEW DAY ROCKS!", "BOOM!"],
+	"bigeli": ["NEW DAY ROCKS!", "FEEL THE POWER"],
+	"xander": ["NEW DAY ROCKS!", "UP UP DOWN DOWN"],
 	"sheik": ["HUMBLE!"],
 }
 const CHEERS := ["THIS IS AWESOME!", "LET'S GO!", "1... 2... 3!", "HI MOM!"]
