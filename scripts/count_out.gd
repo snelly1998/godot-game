@@ -7,8 +7,10 @@ extends Node
 ## fall in an Iron Man). Everyone back inside stops the count, and the next
 ## time someone goes out he starts again from 1. If everyone's still out at
 ## 10 the ref won't have a double count-out: he orders them back in and
-## starts again. The count waits while a finisher plays out or he's off
-## fetching a ladder.
+## starts again. The count waits while a finisher plays out, he's off
+## fetching a ladder, or he's distracted (Referee.distracted()).
+##
+## A distracted ref doesn't see weapon shots either: no DQ.
 ##
 ## Disqualification: hit someone with a weapon (swing it, throw it, spray
 ## the extinguisher in their face) and you lose by DQ (in an Iron Man, a
@@ -69,6 +71,8 @@ func _process(delta: float) -> void:
 		_stop()
 		return
 	if _waiting():
+		if _ref_distracted() and count > 0.0:
+			_label.text = "COUNT-OUT: %d  (THE REF IS DISTRACTED!)" % number_now()
 		return
 	var before := count
 	count += delta
@@ -96,6 +100,9 @@ func _warn_players() -> void:
 ## `attacker` hit `victim` with a weapon: disqualified.
 func _disqualify(victim: Wrestler, attacker: Wrestler) -> void:
 	if _dq_pending or main._game_over or not is_counted(attacker) or not attacker.is_foe(victim):
+		return
+	if _ref_distracted():
+		main._show_message("THE REF DIDN'T SEE IT!", 0.9)
 		return
 	_dq_pending = true
 	main.arena.camera.add_shake(0.3)
@@ -148,7 +155,11 @@ func _waiting() -> bool:
 	for w: Wrestler in main.wrestlers:
 		if w.state in [Wrestler.State.FINISHER, Wrestler.State.FINISHED]:
 			return true
-	return main.referee != null and main.referee._mode == "ladder"
+	return main.referee != null and (main.referee._mode == "ladder" or main.referee.distracted())
+
+
+func _ref_distracted() -> bool:
+	return main.referee != null and main.referee.distracted()
 
 
 func _stop() -> void:

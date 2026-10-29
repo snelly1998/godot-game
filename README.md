@@ -833,6 +833,22 @@ and right.
 - **Brawl outside:** when the fight spills out of the ring, both partners hop
   off the apron and brawl too. They can't pin or be pinned. Once the legal men are
   back in the ring, they walk back to their corners.
+- **Climbing in when you're not legal:** on the apron, press **Jump** to hop
+  over the ropes into the ring anyway. You can fight (and break up a pin), but you
+  can't pin anyone, and the ref goes straight over to scold you (finger wagging,
+  "GET OUT OF THE RING!") and then sends you back to your corner. Sometimes the
+  other team's partner climbs in after you. A CPU on the apron does it too,
+  mostly to save their partner from a pin.
+
+## The ref gets distracted
+Anyone who isn't in the match takes the ref's eye off it: a tag partner who's
+climbed in, a run-in or stablemate in the ring, a manager yelling from the apron.
+He walks over and argues with them (finger wagging, yelling over his head, up on
+his toes), and while he's busy **nothing counts**: no pin count, no tap out, no
+count-out (the count pauses), no DQ ("THE REF DIDN'T SEE IT!"), no corner count.
+Once he turns back round, it all picks up again. Someone cutting across the ring
+in a brawl outside gets a second before he notices; climbing in off the apron he
+sees right away.
 
 ## The ring and the ropes
 - The ring sits on a **ringside floor**, so you can fight outside the ring too.
