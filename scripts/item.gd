@@ -38,7 +38,7 @@ extends Node2D
 
 enum Kind { CHAIR, TABLE, LADDER, TURNBUCKLE, PIPE, KENDO, TRASH_CAN, EXTINGUISHER, GUN, GUITAR,
 		STAPLE_GUN, BARBED_BAT, BARBED_BOARD }  ## Turnbuckles are the ring's corners: always there, never drawn.
-enum Mode { FALLING, RESTING, CARRIED, THROWN, BROKEN, TOPPLING }
+enum Mode { FALLING, RESTING, CARRIED, THROWN, BROKEN, TOPPLING, HAULED }  ## HAULED: a ladder being fetched for a finisher (LadderRun moves it).
 
 signal toppled                         ## A ladder hit the mat.
 

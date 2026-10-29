@@ -30,8 +30,12 @@ extends RefCounted
 ## "rope": this finisher needs a rope this far in front of the attacker (or
 ## behind, if negative); it plays toward whichever side of the ring is
 ## nearer. "corner": play it by the back turnbuckle.
+## Hit outside the ring (see Wrestler._start_finisher), a finisher with a
+## "rope" throws them into the ring first, and one with "outside": "ladder"
+## (a dive off the top rope) has a ladder brought over to dive off instead.
 
 const IMPACT_CRASH := 0.4  ## The camera stays slammed in on the impact this long.
+const TOP_ROPE := 82.0     ## How high up a "perch" on the top turnbuckle is, above the mat.
 
 const TIMELINES := {
 	# Hank: shrugs off their punches, powers up, three big right hands, whips
@@ -118,7 +122,7 @@ const TIMELINES := {
 	# by the turnbuckle, points to the sky, and comes down from way up there.
 	"diamond_elbow": {
 		"name": "DIAMOND ELBOW FROM THE SKY", "duration": 5.6, "impact": 3.9, "damage": 25.0,
-		"rope": -140.0, "corner": true,
+		"rope": -140.0, "corner": true, "outside": "ladder",
 		"beats": [[0.2, 11.0], [0.5, 9.0, "slam"], [1.8, 2.0, "ropes"]],
 		"calls": [[2.2, "TO THE TOP!"], [5.0, "DAZZLIN'!"]],
 		"slow": [[3.2, 3.55, 0.3]],
@@ -343,7 +347,7 @@ const TIMELINES := {
 	# the top with a frog splash. Then another jig.
 	"clover_splash": {
 		"name": "SHAMROCK SPLASH", "duration": 6.0, "impact": 4.4, "damage": 21.0,
-		"rope": -140.0, "corner": true,
+		"rope": -140.0, "corner": true, "outside": "ladder",
 		"beats": [[0.2, 8.0], [1.48, 8.0], [1.7, 6.0, "slam"], [2.6, 2.0, "ropes"]],
 		"calls": [[0.3, "RIGHT IN THE SHIN!"], [0.75, "HE'S DANCING!"], [3.0, "THE LUCK OF THE IRISH!"]],
 		"slow": [[3.75, 4.05, 0.3]],
@@ -921,7 +925,7 @@ const TIMELINES := {
 	# tunes up the band (stomp, stomp, stomp...), and superkicks them.
 	"sweet_chin_serenade": {
 		"name": "SWEET CHIN SERENADE", "duration": 7.4, "impact": 6.3, "damage": 25.0,
-		"rope": -140.0, "corner": true,
+		"rope": -140.0, "corner": true, "outside": "ladder",
 		"beats": [[0.2, 7.0], [0.45, 5.0, "slam"], [1.2, 2.0, "ropes"], [2.65, 10.0]],
 		"calls": [[1.5, "TO THE TOP!"], [3.7, "HE'S TUNING UP THE BAND!"], [6.35, "SWEET CHIN SERENADE!"]],
 		"slow": [[6.2, 6.45, 0.25]],
@@ -1109,7 +1113,7 @@ const TIMELINES := {
 	# legs, turns them over and sits back in the Sharpshooter.
 	"brent_sharpshooter": {
 		"name": "THE SHARPSHOOTER", "duration": 7.4, "impact": 4.7, "damage": 25.0,
-		"rope": -140.0, "corner": true,
+		"rope": -140.0, "corner": true, "outside": "ladder",
 		"beats": [[0.45, 9.0], [2.45, 9.0], [5.6, 2.0, "slam"], [6.1, 2.0, "slam"]],
 		"calls": [[0.5, "BACKBREAKER!"], [1.7, "OFF THE SECOND ROPE!"], [4.5, "SHARPSHOOTER!"],
 				[6.9, "THE BEST THERE IS!"]],
@@ -1707,3 +1711,37 @@ static func _flip(key: Array) -> bool:
 
 static func _depth(key: Array) -> float:
 	return key[5] if key.size() > 5 else 0.0
+
+
+## What a finisher needs when it's hit outside the ring: "ring" (thrown in
+## first, it works the ropes), "ladder" (something to dive off) or "".
+static func outside_need(timeline: Dictionary) -> String:
+	return timeline.get("outside", "ring" if timeline.has("rope") else "")
+
+
+## A top-rope finisher done off a ladder `height` tall on the floor: the
+## climb goes all the way up, and the dive starts that much higher (the
+## extra fades away by the time they come down). Everyone else is the same.
+static func on_ladder(timeline: Dictionary, height: float) -> Dictionary:
+	var out := timeline.duplicate(true)
+	var track: Array = out["attacker"]
+	var scale := height / TOP_ROPE
+	var last := -1  # The last key up on top.
+	for i in track.size():
+		if track[i][2] in ["climb", "perch"]:
+			track[i][1] = Vector2(track[i][1].x, track[i][1].y * scale)
+			last = i
+	if last < 0:
+		return out
+	var lift: float = track[last][1].y - timeline["attacker"][last][1].y
+	var from: float = track[last][0]
+	var land := track.size() - 1  # The first key back down on the ground.
+	for i in range(last + 1, track.size()):
+		if timeline["attacker"][i][1].y > -10.0:
+			land = i
+			break
+	var to: float = track[land][0]
+	for i in range(last + 1, land):
+		var fade := 1.0 - clampf((track[i][0] - from) / maxf(to - from, 0.01), 0.0, 1.0)
+		track[i][1] = Vector2(track[i][1].x, track[i][1].y + lift * fade)
+	return out

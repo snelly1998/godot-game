@@ -3,7 +3,9 @@ extends Node
 ## The referee in the ring. Never fights, never gets hit: hangs back behind
 ## the action, slides in to count pins (slapping the mat on 1, 2 and 3),
 ## kneels by submissions to ask if they give up, and walks over to break
-## up a pin or hold when someone gets a foot on the ropes.
+## up a pin or hold when someone gets a foot on the ropes. And when someone
+## sets up a top-rope finisher out on the floor, he fetches them a ladder
+## from under the ring (bring_ladder(), see LadderRun).
 ##
 ## Gameplay is 2D like everything else (feet position + depth); the sprite
 ## is a StoryPuppet in the 3D arena. Wrestlers ask ready_for() before the
@@ -27,11 +29,12 @@ var facing := 1
 var puppet: StoryPuppet
 
 var _call: Wrestler = null       ## Who we're officiating right now (the one on top).
-var _mode := ""                  ## "", "pin", "sub" or "rope".
+var _mode := ""                  ## "", "pin", "sub", "rope" or "ladder".
 var _break_left := 0.0
 var _signal_left := 0.0
 var _signal_pose := ""
 var _present_left := 0.0         ## Holding the title up in the middle of the ring, before the bell.
+var _run: LadderRun = null       ## Fetching a ladder.
 
 
 func _init(match_node: Node = null) -> void:
@@ -59,6 +62,8 @@ func watch(w: Wrestler) -> void:
 
 ## The pinner asks every frame: is the ref down there counting yet?
 func ready_for(pinner: Wrestler) -> bool:
+	if _mode == "ladder":
+		return false  # Back in a moment.
 	if _mode != "rope" or _call != pinner:
 		_call = pinner
 		_mode = "pin"
@@ -68,7 +73,7 @@ func ready_for(pinner: Wrestler) -> bool:
 ## Someone on the bottom of a pin or hold has a foot on the ropes: go and
 ## break it up. Calling it again while we're on our way does nothing.
 func call_rope_break(holder: Wrestler) -> void:
-	if _mode == "rope" and _call == holder:
+	if (_mode == "rope" and _call == holder) or _mode == "ladder":
 		return
 	_call = holder
 	_mode = "rope"
@@ -78,6 +83,13 @@ func call_rope_break(holder: Wrestler) -> void:
 ## Is the ref on the way to (or breaking up) a rope break on `holder`?
 func breaking(holder: Wrestler) -> bool:
 	return _mode == "rope" and _call == holder
+
+
+## Go and get a ladder (and bring it where `run` says).
+func bring_ladder(run: LadderRun) -> void:
+	_run = run
+	_mode = "ladder"
+	_call = null
 
 
 func _call_for_bell(pose: String) -> void:
@@ -101,6 +113,9 @@ func present_belt(seconds: float) -> void:
 func _physics_process(delta: float) -> void:
 	_present_left -= delta
 	puppet.visible = (main._started or _present_left > 0.0) and main.ring != null
+	if _run:
+		_fetch_ladder(delta)
+		return
 	_check_call()
 	var to := _spot()
 	var speed := HURRY_SPEED if _mode != "" else WALK_SPEED
@@ -112,9 +127,29 @@ func _physics_process(delta: float) -> void:
 		depth += d.y
 		if absf(d.x) > 0.1:
 			facing = 1 if d.x > 0.0 else -1
-	position.y = to.y
+	# Hop up onto the ring (or down off it) at the apron.
+	var floor_y: float = main.get_node("Gameplay/Floor").global_position.y
+	position.y = move_toward(position.y, LadderRun.ground_y(main.ring, floor_y, position.x, depth), LadderRun.HOP_SPEED * delta) \
+			if main.ring.width > 0.0 else to.y
 	_signal_left -= delta
 	_pose(delta, step > 0.5 and gap.length() > 3.0)
+	_place()
+
+
+func _fetch_ladder(delta: float) -> void:
+	var before := Vector3(position.x, position.y, depth)
+	var p := _run.step(before, delta)
+	position = Vector2(p.x, p.y)
+	depth = p.z
+	facing = _run.facing
+	if _run.pose == "run" and Vector2(p.x - before.x, p.z - before.z).length() > 0.5:
+		puppet.step_toward(Arena.to_3d(position + Vector2(p.x - before.x, 0.0) * 10.0, depth + (p.z - before.z) * 10.0), 0.0, delta)
+	else:
+		puppet.stop()
+		puppet.pose(_run.pose)
+	if _run.done():
+		_run = null
+		_mode = ""
 	_place()
 
 
