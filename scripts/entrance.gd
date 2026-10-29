@@ -114,6 +114,12 @@ const BUILTIN := {
 	"goldbrick": {"style": "giant", "pyro": "Fire", "poses": [["hulk", 1.4], ["flex", 0.9]]},
 	"stingray": {"style": "dark", "pyro": "White", "poses": [["point_up", 1.4], ["taunt", 0.8]]},
 	"shin": {"style": "showman", "pyro": "Red", "poses": [["jig", 1.2], ["taunt", 0.9], ["point", 0.6]]},
+	"rusty": {"style": "showman", "pyro": "Gold", "poses": [["jig", 1.2], ["point", 0.9]]},
+	"ricky": {"style": "pyro", "pyro": "Fire", "poses": [["hulk", 1.0], ["point_up", 0.9]]},
+	"billion": {"style": "boss", "pyro": "Gold", "poses": [["taunt", 1.2], ["point", 0.9]]},
+	"flawless": {"style": "glass", "pyro": "White", "poses": [["point", 0.8], ["flex", 1.0]]},
+	"yokohama": {"style": "giant", "pyro": "Red", "poses": [["hulk", 1.2], ["point_up", 0.8]]},
+	"sheik": {"style": "boss", "pyro": "Red", "poses": [["flex", 1.0], ["point", 0.9]]},
 }
 
 const WALK_CYCLE_TIME := 0.9      ## Seconds per walk cycle (8 frames)...

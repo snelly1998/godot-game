@@ -152,12 +152,12 @@ func _run() -> void:
 	select.queue_free()
 	await wait(2)
 
-	# A big roster: lots of made-up wrestlers with long names and no short
-	# name still fit, in more rows.
+	# A big roster: made-up wrestlers with long names and no short name
+	# still fit (on top of the 42 built-ins), in more rows.
 	Roster.use_save_file("user://test_select_wrestlers.json")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Roster.save_path))
 	Roster.reload_saves()
-	for k in 14:
+	for k in 4:
 		var entry: Dictionary = Roster.info("hank").duplicate(true)
 		entry["name"] = "The Extremely Long Named Wrestler %d" % k
 		entry["tag"] = ""

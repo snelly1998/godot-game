@@ -400,11 +400,12 @@ func _lay_out_cards() -> void:
 	var sections := [["face", faces], ["heel", heels]]
 	if faces.is_empty():
 		sections.pop_front()
-	# How many cards to a row: whichever gives the biggest cards.
+	# How many cards to a row: whichever gives the biggest cards, but fewer
+	# rows if that costs only a little (one card left alone on a row looks odd).
 	var longest := 1
 	for s in sections:
 		longest = maxi(longest, s[1].size())
-	var per_row := longest
+	var fits: Array = []  # [cards to a row, rows, card size]
 	var best := 0.0
 	for n in range(1, longest + 1):
 		var lines := 0
@@ -413,14 +414,22 @@ func _lay_out_cards() -> void:
 		var gap := 30.0 if n * CARD_MAX.x + (n - 1) * 30.0 <= ROW_WIDTH else 8.0
 		var fit := minf(minf(CARD_MAX.x, (ROW_WIDTH - (n - 1) * gap) / n),
 				(CARDS_BOTTOM - CARDS_TOP - (lines - 1) * ROW_GAP) / lines - NAME_HEIGHT)
-		if fit > best + 0.5:
-			best = fit
-			per_row = n
+		fits.append([n, lines, fit])
+		best = maxf(best, fit)
+	var per_row := longest
+	var fewest := 999
+	for f in fits:
+		if f[2] >= best * 0.9 - 0.5 and f[1] < fewest:
+			fewest = f[1]
+			per_row = f[0]
+	# A section that needs more than one row shares its cards out evenly.
 	_rows.clear()
 	for s in sections:
 		var cards: Array = s[1]
-		for start in range(0, cards.size(), per_row):
-			_rows.append(cards.slice(start, start + per_row))
+		var lines := ceili(float(cards.size()) / per_row)
+		var each := ceili(float(cards.size()) / lines)
+		for start in range(0, cards.size(), each):
+			_rows.append(cards.slice(start, start + each))
 	_card_gap = 30.0
 	if per_row * CARD_MAX.x + (per_row - 1) * _card_gap > ROW_WIDTH:
 		_card_gap = 8.0

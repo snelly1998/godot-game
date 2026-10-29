@@ -37,6 +37,12 @@ const CATCHPHRASES := {
 	"goldbrick": ["WHO'S NEXT?", "GOLDBRICK!"],
 	"stingray": ["IT'S SHOWTIME!", "STINGRAY!"],
 	"shin": ["COME ON!", "STRONG STYLE"],
+	"rusty": ["THE AMERICAN DREAM"],
+	"ricky": ["THE DRAGON"],
+	"billion": ["EVERYBODY'S GOT A PRICE"],
+	"flawless": ["ABSOLUTELY FLAWLESS"],
+	"yokohama": ["BANZAI!"],
+	"sheik": ["HUMBLE!"],
 }
 const CHEERS := ["THIS IS AWESOME!", "LET'S GO!", "1... 2... 3!", "HI MOM!"]
 ## Board color, text color.

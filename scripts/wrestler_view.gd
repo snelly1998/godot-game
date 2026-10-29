@@ -93,6 +93,13 @@ const STYLES := {
 	"stingray": {"stance": "low", "walk_time": 1.1, "strikes": {"jab": "haymaker", "hook": "hammer"}},
 	"shin": {"stance": "showman", "walk": "strut", "sell": 1.2, "combo": "combo_kick",
 			"strikes": {"combo_kick": "superkick", "signature_good_vibrations": "superkick"}},
+	"rusty": {"stance": "showman", "walk": "strut", "walk_time": 1.05, "sell": 1.2, "strikes": {"jab": "hammer", "signature_bionic_elbow": "hammer"}},
+	"ricky": {"stance": "boxer", "kip_up": true, "strikes": {"jab": "chop", "hook": "chop", "signature_dragon_chops": "chop"}},
+	"billion": {"stance": "showman", "walk": "strut", "strikes": {"jab": "haymaker"}},
+	"flawless": {"stance": "boxer", "sell": 1.8, "strikes": {"jab": "chop"}},
+	"yokohama": {"stance": "giant", "walk": "lumber", "walk_time": 1.4, "sell": 0.5, "combo": "combo_hammer",
+			"strikes": {"jab": "hammer", "hook": "chop"}},
+	"sheik": {"stance": "brawler", "walk": "lumber", "walk_time": 1.1, "strikes": {"jab": "hammer"}},
 }
 const NO_STYLE := {}
 const STANCES := {
@@ -161,7 +168,9 @@ const MOVE_FRAMES := {
 	"signature_wild_clothesline": Frame.LARIAT, "signature_spinebuster": Frame.SLAM_KNEEL, "signature_bulldog": Frame.DDT_FALL,
 	"signature_flying_clothesline": Frame.UPPERCUT, "signature_rolling_germans": Frame.CLINCH, "signature_whisper": Frame.KICK,
 	"signature_side_effect": Frame.LARIAT, "signature_brick_spear": Frame.RUN, "signature_stinger_splash": Frame.SPLASH,
-	"signature_good_vibrations": Frame.BIG_BOOT,
+	"signature_good_vibrations": Frame.BIG_BOOT, "signature_bionic_elbow": Frame.HAMMER, "signature_dragon_chops": Frame.CHOP,
+	"signature_fist_drop": Frame.JAB, "signature_neck_snap": Frame.STUNNER_GRAB, "signature_samoan_drop": Frame.CLINCH,
+	"signature_gutwrench": Frame.CLINCH,
 }
 ## The pose held during each move's startup, before it can hit.
 const WINDUP_FRAMES := {
@@ -186,6 +195,8 @@ const WINDUP_FRAMES := {
 	"signature_flying_clothesline": Frame.UPPERCUT_WIND, "signature_rolling_germans": Frame.GRAB_WIND,
 	"signature_whisper": Frame.KICK_WIND, "signature_side_effect": Frame.LARIAT_WIND, "signature_brick_spear": Frame.SPEAR_WIND,
 	"signature_stinger_splash": Frame.LARIAT_WIND, "signature_good_vibrations": Frame.BOOT_WIND,
+	"signature_bionic_elbow": Frame.HAMMER_WIND, "signature_dragon_chops": Frame.CHOP_WIND, "signature_fist_drop": Frame.JAB_WIND,
+	"signature_neck_snap": Frame.GRAB_WIND, "signature_samoan_drop": Frame.GRAB_WIND, "signature_gutwrench": Frame.GRAB_WIND,
 }
 ## The limb swinging through at the end of a strike's startup, from PASS_FROM
 ## of the way through it, so the windup doesn't jump straight to the hit.

@@ -480,6 +480,12 @@ the bottom, and all the human players pick at once.
 | Goldbrick | Big, strong and fast, shrugs things off | Spear, every throw |
 | Stingray | All-rounder, bat in hand | DDT, Chair Shot, Running Lariat |
 | Shin Nakamachi | Showman striker | Rising Knee, Big Boot |
+| Rusty Rhoades | Heavy and slow, all heart | Elbow Drop, Jab, Flying Elbow |
+| Ricky Riverboat | Quick technician | Lariat (the chop), Hip Toss (the arm drag), Flying Elbow |
+| The Billion Dollar Man | All-rounder | Jab, Elbow Drop, every throw |
+| Mr. Flawless | Technician who sells everything | Every throw, Rising Knee, Jab |
+| Yokohama | A sumo giant: slowest, heaviest, one jump | Headbutt, Leg Drop, every throw |
+| The Steel Sheik | Strong and slow | Stomp, German Suplex, every throw |
 
 All original parody characters, loosely inspired by wrestling legends.
 Their "best at" moves do extra damage. The stats live in `scripts/roster.gd`.
@@ -912,6 +918,12 @@ Each player has a **meter** under their stocks. It fills as you deal damage
 | Goldbrick | **The Jackhammer**: a clothesline, a snort, held upside down up there, and dropped forward. Who's next? (27%). Signature: the spear |
 | Stingray | **Scorpion Death Drop**: a right hand, "It's showtime!", the inverted DDT, then the Scorpion Deathlock (25%). Signature: the Stinger Splash in the corner. His own hold is the Scorpion Deathlock |
 | Shin Nakamachi | **Boma Ye**: a kick, the wobbly "come on!", on his knees across the ring, then a running knee to the head (25%). Signature: Good Vibrations in the corner |
+| Rusty Rhoades | **The Cosmic Elbow**: shakes it, three bionic elbows, then up the corner and an elbow off the top (24%). Signature: the Bionic Elbow |
+| Ricky Riverboat | **Dragon Crossbody**: two chops, up the corner, flying crossbody off the top (24%). Signature: three chops and an arm drag |
+| The Billion Dollar Man | **Billion Dollar Dream**: "Everybody's got a price!", the laugh, two right hands, then the sleeper from behind until they fade (25%). Signature: the fist drop. His own hold is the Billion Dollar Dream |
+| Mr. Flawless | **The Perfect-plex**: "Absolutely flawless!", a slap, then the fisherman suplex, bridged (25%). Signature: the neck snap |
+| Yokohama | **The Banzai Drop**: a clothesline, a slow climb to the second rope, and he sits on them (27%). Signature: the Samoan drop |
+| The Steel Sheik | **The Camel Clutch**: "Make him humble!", a boot to the gut, stomps, then the Camel Clutch (25%). Signature: the gutwrench suplex |
 
 Each finisher is a timeline of poses and positions in `scripts/finishers.gd`,
 with "beats" (smaller hits, rope rattles, bumps on the canvas), on-screen

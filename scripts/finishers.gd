@@ -2063,6 +2063,288 @@ const TIMELINES := {
 			[3.5, Vector2(105, 0), "lie_down", 0.0, true],
 		],
 	},
+	# Rusty Rhoades: shakes it, three bionic elbows, then up the corner and
+	# the Cosmic Elbow off the top.
+	"cosmic_elbow": {
+		"name": "THE COSMIC ELBOW", "duration": 6.0, "impact": 4.1, "damage": 24.0,
+		"rope": -140.0, "corner": true, "outside": "ladder",
+		"beats": [[0.75, 6.0], [1.0, 6.0], [1.25, 7.0], [1.45, 4.0, "slam"], [2.55, 2.0, "ropes"]],
+		"calls": [[0.75, "BIONIC ELBOW!"], [2.9, "HE'S GOING UP!"], [4.2, "THE COSMIC ELBOW!"]],
+		"tremble": [[0.1, 0.65, "attacker"]],
+		"slow": [[3.6, 3.95, 0.3]],
+		"shots": [[0.6, 1.3, "tight"], [2.55, 3.45, "low"], [3.45, 4.1, "high"]],
+		"pops": [[0.75, 0.4], [2.9, 0.4], [4.2, 0.6]],
+		"attacker": [
+			[0.0, Vector2(0, 0), "clinch"],
+			[0.1, Vector2(0, 0), "jig"],             # Shake it...
+			[0.3, Vector2(0, 0), "jig", 0.0, true],
+			[0.5, Vector2(0, 0), "jig"],
+			[0.65, Vector2(4, 0), "hammer_wind"],
+			[0.75, Vector2(14, 0), "hammer"],        # ...elbow...
+			[0.9, Vector2(14, 0), "hammer_wind"],
+			[1.0, Vector2(20, 0), "hammer"],         # ...elbow...
+			[1.15, Vector2(20, 0), "hammer_wind"],
+			[1.25, Vector2(26, 0), "hammer"],        # ...ELBOW.
+			[1.45, Vector2(26, 0), "point"],
+			[1.75, Vector2(20, 0), "run", 0.0, true],
+			[2.25, Vector2(-112, 0), "run", 0.0, true],
+			[2.31, Vector2(-120, -25), "climb", 0.0, true],
+			[2.45, Vector2(-124, -55), "climb", 0.0, true],
+			[2.55, Vector2(-128, -82), "perch", 0.0, true],
+			[2.75, Vector2(-128, -82), "perch"],
+			[2.9, Vector2(-128, -82), "point_up"],
+			[3.3, Vector2(-128, -82), "perch"],
+			[3.45, Vector2(-95, -150), "rise"],      # Off the top...
+			[3.7, Vector2(-10, -200), "elbow_wind"],
+			[3.95, Vector2(60, -120), "elbow_drop"],
+			[4.1, Vector2(80, -10), "elbow_drop"],   # ...elbow first.
+			[4.5, Vector2(80, 0), "elbow_drop"],
+			[4.7, Vector2(78, 0), "getup"],
+			[4.9, Vector2(76, 0), "getup_rise"],
+			[5.05, Vector2(76, 0), "jig"],
+			[5.5, Vector2(76, 0), "point"],
+			[5.8, Vector2(76, 0), "idle"],
+		],
+		"victim": [
+			[0.0, Vector2(60, 0), "hurt"],
+			[0.75, Vector2(62, 0), "hurt"],
+			[0.85, Vector2(66, 0), "stagger"],
+			[1.0, Vector2(66, 0), "hurt"],
+			[1.1, Vector2(70, 0), "stagger"],
+			[1.25, Vector2(70, 0), "hurt"],
+			[1.32, Vector2(84, -30), "bounce", -0.1, true],
+			[1.45, Vector2(96, 0), "lie_up", 0.0, true],
+			[4.1, Vector2(96, 0), "lie_up", 0.0, true],
+			[4.15, Vector2(96, -20), "bounce", 0.0, true],
+			[4.3, Vector2(96, 0), "lie_up", 0.0, true],
+		],
+	},
+	# Ricky Riverboat: two chops, up the corner, and a flying crossbody off
+	# the top onto them.
+	"dragon_crossbody": {
+		"name": "DRAGON CROSSBODY", "duration": 5.7, "impact": 3.55, "damage": 24.0,
+		"rope": -140.0, "corner": true, "outside": "ladder",
+		"beats": [[0.2, 6.0], [0.5, 7.0], [1.95, 2.0, "ropes"]],
+		"calls": [[0.2, "CHOP!"], [0.5, "CHOP!"], [2.3, "THE DRAGON'S UP TOP!"], [3.7, "FLYING CROSSBODY!"]],
+		"slow": [[3.0, 3.5, 0.35]],
+		"shots": [[0.1, 0.7, "tight"], [1.95, 2.8, "low"], [2.8, 3.55, "high"]],
+		"pops": [[0.5, 0.3], [2.3, 0.4], [3.65, 0.6]],
+		"attacker": [
+			[0.0, Vector2(0, 0), "clinch"],
+			[0.1, Vector2(2, 0), "chop_wind"],
+			[0.2, Vector2(12, 0), "chop"],
+			[0.4, Vector2(12, 0), "chop_wind"],
+			[0.5, Vector2(20, 0), "chop"],
+			[0.7, Vector2(20, 0), "idle"],
+			[0.85, Vector2(20, 0), "point_up"],
+			[1.15, Vector2(10, 0), "run", 0.0, true],
+			[1.65, Vector2(-112, 0), "run", 0.0, true],
+			[1.71, Vector2(-120, -25), "climb", 0.0, true],
+			[1.85, Vector2(-124, -55), "climb", 0.0, true],
+			[1.95, Vector2(-128, -82), "perch", 0.0, true],
+			[2.15, Vector2(-128, -82), "perch"],
+			[2.3, Vector2(-128, -82), "point"],
+			[2.65, Vector2(-128, -82), "perch"],
+			[2.8, Vector2(-95, -150), "rise"],       # Off the top...
+			[3.1, Vector2(-10, -170), "splash"],
+			[3.35, Vector2(50, -70), "splash"],
+			[3.5, Vector2(64, -20), "splash"],       # ...body first.
+			[3.6, Vector2(70, -4), "lie_down"],
+			[4.3, Vector2(70, -4), "lie_down"],
+			[4.5, Vector2(64, 0), "getup"],
+			[4.7, Vector2(62, 0), "getup_rise"],
+			[4.85, Vector2(62, 0), "point_up"],
+			[5.4, Vector2(62, 0), "idle"],
+		],
+		"victim": [
+			[0.0, Vector2(60, 0), "hurt"],
+			[0.2, Vector2(64, 0), "hurt"],
+			[0.5, Vector2(72, 0), "hurt"],
+			[0.7, Vector2(76, 0), "stagger"],
+			[1.2, Vector2(70, 0), "dizzy"],
+			[3.5, Vector2(70, 0), "dizzy"],
+			[3.52, Vector2(72, 0), "hurt"],
+			[3.6, Vector2(80, -20), "bounce", -0.15, true],
+			[3.7, Vector2(90, 0), "lie_up", 0.0, true],
+			[3.75, Vector2(90, -14), "bounce", 0.0, true],
+			[3.85, Vector2(90, 0), "lie_up", 0.0, true],
+		],
+	},
+	# The Billion Dollar Man: laughs in their face, two right hands, and the
+	# Billion Dollar Dream from behind until they fade out.
+	"billion_dollar_dream": {
+		"name": "BILLION DOLLAR DREAM", "duration": 5.8, "impact": 4.2, "damage": 25.0,
+		"beats": [[1.4, 6.0], [1.65, 7.0]],
+		"calls": [[0.3, "EVERYBODY'S GOT A PRICE!"], [0.9, "HA HA HA HA!"], [2.7, "THE BILLION DOLLAR DREAM!"]],
+		"tremble": [[2.65, 4.2, "victim"]],
+		"slow": [[3.8, 4.2, 0.4]],
+		"shots": [[0.15, 1.0, "tight"], [2.65, 4.2, "tight"]],
+		"pops": [[0.9, 0.3], [2.7, 0.5], [4.3, 0.4]],
+		"attacker": [
+			[0.0, Vector2(0, 0), "clinch"],
+			[0.15, Vector2(-2, 0), "taunt"],         # The laugh...
+			[0.9, Vector2(-2, 0), "point"],
+			[1.2, Vector2(-2, 0), "idle"],
+			[1.3, Vector2(2, 0), "jab_wind"],
+			[1.4, Vector2(10, 0), "jab"],
+			[1.55, Vector2(12, 0), "jab_wind"],
+			[1.65, Vector2(20, 0), "jab"],
+			[1.85, Vector2(20, 0), "idle"],
+			[2.2, Vector2(30, 0), "walk_a"],
+			[2.45, Vector2(44, 0), "grab"],
+			[2.65, Vector2(46, 0), "headlock"],      # ...and the Dream, from behind.
+			[3.4, Vector2(46, 2), "headlock"],
+			[4.2, Vector2(46, 6), "headlock"],
+			[4.5, Vector2(42, 0), "idle"],
+			[4.7, Vector2(42, 0), "taunt"],
+			[5.2, Vector2(42, 0), "point"],
+			[5.5, Vector2(42, 0), "idle"],
+		],
+		"victim": [
+			[0.0, Vector2(60, 0), "hurt"],
+			[0.15, Vector2(62, 0), "idle"],
+			[1.4, Vector2(62, 0), "hurt"],
+			[1.5, Vector2(66, 0), "hurt"],
+			[1.65, Vector2(70, 0), "hurt"],
+			[1.75, Vector2(72, 0), "stagger"],
+			[2.0, Vector2(70, 0), "dizzy", 0.0, true],   # Back turned...
+			[2.65, Vector2(62, 0), "hurt", 0.0, true],   # ...caught...
+			[3.4, Vector2(62, 0), "hurt", 0.0, true],
+			[3.7, Vector2(62, 0), "kneel_both", 0.0, true],  # ...fading...
+			[4.2, Vector2(68, 0), "lie_down", 0.0, true],    # ...out.
+		],
+	},
+	# Mr. Flawless: "absolutely flawless", a slap, a leg hooked, and the
+	# fisherman suplex, bridged all the way: the Perfect-plex.
+	"flawless_plex": {
+		"name": "THE PERFECT-PLEX", "duration": 4.7, "impact": 1.92, "damage": 25.0,
+		"beats": [[0.7, 6.0]],
+		"calls": [[0.3, "ABSOLUTELY FLAWLESS!"], [2.0, "THE PERFECT-PLEX!"]],
+		"tremble": [[2.1, 3.0, "attacker"]],
+		"slow": [[1.78, 1.92, 0.3]],
+		"shots": [[0.1, 1.0, "tight"], [1.4, 2.4, "low"]],
+		"pops": [[0.7, 0.3], [1.95, 0.6]],
+		"attacker": [
+			[0.0, Vector2(0, 0), "clinch"],
+			[0.15, Vector2(0, 0), "point"],          # Absolutely flawless...
+			[0.6, Vector2(2, 0), "jab_wind"],
+			[0.7, Vector2(12, 0), "jab"],            # ...slap.
+			[0.9, Vector2(12, 0), "idle"],
+			[1.05, Vector2(20, 0), "headlock"],      # Head and a leg hooked...
+			[1.4, Vector2(22, 0), "clinch"],
+			[1.6, Vector2(22, 0), "suplex_lift"],
+			[1.85, Vector2(18, 0), "bridge"],        # ...over, and bridge.
+			[3.0, Vector2(18, 0), "bridge"],
+			[3.15, Vector2(18, 0), "getup", 0.0, true],
+			[3.35, Vector2(18, 0), "getup_rise", 0.0, true],
+			[3.5, Vector2(18, 0), "point", 0.0, true],
+			[4.0, Vector2(18, 0), "flex", 0.0, true],
+			[4.4, Vector2(18, 0), "idle", 0.0, true],
+		],
+		"victim": [
+			[0.0, Vector2(60, 0), "hurt"],
+			[0.7, Vector2(62, 0), "hurt"],
+			[0.8, Vector2(70, 0), "stagger"],
+			[0.95, Vector2(66, 0), "dizzy"],
+			[1.05, Vector2(50, 0), "doubled"],
+			[1.4, Vector2(46, 0), "doubled"],
+			[1.6, Vector2(36, -50), "carried", -0.25],
+			[1.78, Vector2(10, -80), "carried", -0.5],
+			[1.92, Vector2(-20, 0), "lie_up", 0.0, true],
+			[1.97, Vector2(-20, -18), "bounce", 0.0, true],
+			[2.1, Vector2(-20, 0), "lie_up", 0.0, true],
+		],
+	},
+	# Yokohama: a clothesline, an arm up to the crowd, a slow climb to the
+	# second rope, and he sits down on them: the Banzai Drop.
+	"banzai_drop": {
+		"name": "THE BANZAI DROP", "duration": 6.0, "impact": 4.05, "damage": 27.0,
+		"rope": -130.0, "corner": true, "outside": "ladder",
+		"beats": [[0.22, 8.0], [0.45, 6.0, "slam"], [2.6, 2.0, "ropes"]],
+		"calls": [[0.7, "BANZAI!"], [3.0, "HE'S GOING UP!"], [4.15, "BANZAI DROP!"]],
+		"tremble": [[4.05, 4.4, "victim"]],
+		"slow": [[3.6, 3.95, 0.35]],
+		"shots": [[2.4, 3.5, "low"], [3.5, 4.05, "high"]],
+		"pops": [[1.0, 0.4], [3.0, 0.5], [4.15, 0.7]],
+		"attacker": [
+			[0.0, Vector2(0, 0), "clinch"],
+			[0.1, Vector2(4, 0), "lariat_wind"],
+			[0.22, Vector2(16, 0), "lariat"],
+			[0.45, Vector2(16, 0), "idle"],
+			[0.6, Vector2(16, 0), "point_up"],
+			[1.0, Vector2(16, 0), "hulk"],
+			[1.4, Vector2(4, 0), "walk_a", 0.0, true],   # A slow walk to the corner...
+			[1.8, Vector2(-60, 0), "walk_b", 0.0, true],
+			[2.1, Vector2(-100, 0), "walk_a", 0.0, true],
+			[2.2, Vector2(-108, -20), "climb", 0.0, true],
+			[2.45, Vector2(-112, -45), "climb", 0.0, true],
+			[2.6, Vector2(-114, -50), "perch", 0.0, true],  # ...up to the second rope...
+			[2.8, Vector2(-114, -50), "perch"],
+			[2.95, Vector2(-114, -50), "point"],
+			[3.35, Vector2(-114, -50), "perch"],
+			[3.5, Vector2(-80, -110), "rise"],
+			[3.75, Vector2(-10, -120), "sit_drop"],
+			[3.95, Vector2(56, -30), "sit_drop"],
+			[4.05, Vector2(64, -6), "sit_drop"],     # ...and sits on them.
+			[4.6, Vector2(64, -6), "sit_drop"],
+			[4.8, Vector2(60, 0), "getup"],
+			[5.0, Vector2(58, 0), "getup_rise"],
+			[5.15, Vector2(58, 0), "hulk"],
+			[5.7, Vector2(58, 0), "idle"],
+		],
+		"victim": [
+			[0.0, Vector2(60, 0), "hurt"],
+			[0.22, Vector2(62, 0), "hurt"],
+			[0.3, Vector2(76, -30), "bounce", -0.1, true],
+			[0.45, Vector2(84, 0), "lie_up", 0.0, true],
+			[4.05, Vector2(84, 0), "lie_up", 0.0, true],
+			[4.1, Vector2(84, -14), "bounce", 0.0, true],
+			[4.25, Vector2(84, 0), "lie_up", 0.0, true],
+		],
+	},
+	# The Steel Sheik: a flex, a boot to the gut, stomps, then sat on their
+	# back with the chin pulled up: the Camel Clutch.
+	"steel_camel_clutch": {
+		"name": "THE CAMEL CLUTCH", "duration": 5.8, "impact": 4.0, "damage": 25.0,
+		"beats": [[1.0, 6.0], [1.65, 4.0], [1.95, 4.0]],
+		"calls": [[0.3, "MAKE HIM HUMBLE!"], [2.5, "THE CAMEL CLUTCH!"]],
+		"tremble": [[2.4, 4.0, "victim"]],
+		"slow": [[3.6, 4.0, 0.4]],
+		"shots": [[0.1, 0.9, "tight"], [2.4, 4.0, "tight"]],
+		"pops": [[0.6, 0.3], [2.5, 0.5], [4.0, 0.5]],
+		"attacker": [
+			[0.0, Vector2(0, 0), "clinch"],
+			[0.1, Vector2(0, 0), "flex"],
+			[0.6, Vector2(0, 0), "point"],
+			[0.9, Vector2(4, 0), "boot_wind"],
+			[1.0, Vector2(16, 0), "big_boot"],       # Boot to the gut...
+			[1.2, Vector2(16, 0), "boot_recover"],
+			[1.35, Vector2(20, 0), "idle"],
+			[1.55, Vector2(30, 0), "stomp_wind"],
+			[1.65, Vector2(36, 0), "stomp"],         # ...stomp...
+			[1.85, Vector2(36, 0), "stomp_wind"],
+			[1.95, Vector2(40, 0), "stomp"],         # ...stomp...
+			[2.2, Vector2(46, 0), "idle"],
+			[2.4, Vector2(60, -14), "headlock"],     # ...sat on the back, chin pulled up.
+			[3.3, Vector2(60, -14), "headlock"],
+			[4.3, Vector2(60, -16), "headlock"],
+			[4.5, Vector2(56, 0), "getup_rise"],
+			[4.7, Vector2(56, 0), "flex"],
+			[5.2, Vector2(56, 0), "point_up"],
+			[5.5, Vector2(56, 0), "idle"],
+		],
+		"victim": [
+			[0.0, Vector2(60, 0), "hurt"],
+			[1.0, Vector2(62, 0), "hurt_gut"],
+			[1.1, Vector2(64, 0), "doubled"],
+			[1.3, Vector2(70, 0), "doubled"],
+			[1.4, Vector2(72, 0), "lie_down", 0.0, true],
+			[1.65, Vector2(72, -6), "lie_down", 0.0, true],
+			[1.75, Vector2(72, 0), "lie_down", 0.0, true],
+			[1.95, Vector2(72, -6), "lie_down", 0.0, true],
+			[2.05, Vector2(72, 0), "lie_down", 0.0, true],
+		],
+	},
 }
 
 

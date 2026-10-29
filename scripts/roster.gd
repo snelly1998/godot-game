@@ -314,7 +314,7 @@ const WRESTLERS := {
 	# By request: eight more.
 	"inferno": {
 		"name": "Inferno", "tag": "INFERNO",
-		"align": "heel",
+		"align": "heel", "archetype": "giant",
 		"bio": "The Gravedigger's masked brother. Seven feet of fire: raises his arms and the ring posts burn.",
 		"sheets": ["res://art/inferno_a.png", "res://art/inferno_b.png"],
 		"weight": 1.38, "speed": 0.86, "jump": 0.92, "jumps": 2, "power": 1.16,
@@ -325,7 +325,7 @@ const WRESTLERS := {
 	},
 	"bastion": {
 		"name": "Bastion the Animal", "tag": "BASTION",
-		"align": "face",
+		"align": "face", "archetype": "powerhouse",
 		"bio": "Built like a gorilla. Crouches in the fireworks, then spinebuster, thumbs down, and the Animal Bomb.",
 		"sheets": ["res://art/bastion_a.png", "res://art/bastion_b.png"],
 		"weight": 1.3, "speed": 0.98, "jump": 0.95, "jumps": 2, "power": 1.14,
@@ -335,7 +335,7 @@ const WRESTLERS := {
 	},
 	"kirk": {
 		"name": "Kirk Angler", "tag": "KIRK",
-		"align": "heel",
+		"align": "heel", "archetype": "technician",
 		"bio": "An Olympic gold medalist with a broken neck. Suplexes forever, the Olympic Slam, and the Ankle Lock. It's true!",
 		"sheets": ["res://art/kirk_a.png", "res://art/kirk_b.png"],
 		"weight": 1.05, "speed": 1.04, "jump": 1.0, "jumps": 2, "power": 1.06,
@@ -346,7 +346,7 @@ const WRESTLERS := {
 	},
 	"jace": {
 		"name": "Jace Harding", "tag": "JACE",
-		"align": "face",
+		"align": "face", "archetype": "flyer",
 		"bio": "Face paint, a mess of colored hair and no fear at all. Jumps off anything for the Swanton Bomb.",
 		"sheets": ["res://art/jace_a.png", "res://art/jace_b.png"],
 		"weight": 0.88, "speed": 1.1, "jump": 1.12, "jumps": 3, "power": 0.94,
@@ -356,7 +356,7 @@ const WRESTLERS := {
 	},
 	"mack": {
 		"name": "Mack Harding", "tag": "MACK",
-		"align": "heel",
+		"align": "face", "archetype": "technician",
 		"bio": "Jace's big brother. Sick of being second. The Side Effect, the Twist of Fate, and DELETE!",
 		"sheets": ["res://art/mack_a.png", "res://art/mack_b.png"],
 		"weight": 1.02, "speed": 1.02, "jump": 1.04, "jumps": 2, "power": 1.02,
@@ -366,7 +366,7 @@ const WRESTLERS := {
 	},
 	"goldbrick": {
 		"name": "Goldbrick", "tag": "BRICK",
-		"align": "face",
+		"align": "face", "archetype": "powerhouse",
 		"bio": "Bald, goateed and undefeated. Walks out through the sparks, then spear, Jackhammer. Who's next?",
 		"sheets": ["res://art/goldbrick_a.png", "res://art/goldbrick_b.png"],
 		"weight": 1.3, "speed": 1.06, "jump": 0.94, "jumps": 2, "power": 1.16,
@@ -377,7 +377,7 @@ const WRESTLERS := {
 	},
 	"stingray": {
 		"name": "Stingray", "tag": "STINGRAY",
-		"align": "face",
+		"align": "face", "archetype": "bruiser",
 		"bio": "White face paint, black trenchcoat, drops in from the rafters. The Stinger Splash and the Scorpion Death Drop.",
 		"sheets": ["res://art/stingray_a.png", "res://art/stingray_b.png"],
 		"weight": 1.06, "speed": 1.04, "jump": 1.02, "jumps": 2, "power": 1.06,
@@ -388,7 +388,7 @@ const WRESTLERS := {
 	},
 	"shin": {
 		"name": "Shin Nakamachi", "tag": "SHIN",
-		"align": "heel",
+		"align": "heel", "archetype": "bruiser",
 		"bio": "The king of strong style. Wobbles, shakes, says come on, then a knee to the head: Boma Ye.",
 		"sheets": ["res://art/shin_a.png", "res://art/shin_b.png"],
 		"weight": 1.0, "speed": 1.04, "jump": 1.02, "jumps": 2, "power": 1.05,
@@ -396,11 +396,75 @@ const WRESTLERS := {
 		"best": "Rising Knee, Big Boot", "scale": 1.02,
 		"signature": "signature_good_vibrations", "signature_name": "GOOD VIBRATIONS", "finisher": "boma_ye",
 	},
+	# ...and six from the old days.
+	"rusty": {
+		"name": "Rusty Rhoades", "tag": "RUSTY",
+		"align": "face", "archetype": "bruiser",
+		"bio": "The American Dreamer. A little round in the middle, all heart, and the bionic elbow.",
+		"sheets": ["res://art/rusty_a.png", "res://art/rusty_b.png"],
+		"weight": 1.18, "speed": 0.92, "jump": 0.94, "jumps": 2, "power": 1.08,
+		"favorites": {"elbow_drop": 1.4, "jab": 1.3, "flying_elbow": 1.25},
+		"best": "Elbow Drop, Jab, Flying Elbow", "scale": 1.06,
+		"signature": "signature_bionic_elbow", "signature_name": "BIONIC ELBOW", "finisher": "cosmic_elbow",
+	},
+	"ricky": {
+		"name": "Ricky Riverboat", "tag": "RICKY",
+		"align": "face", "archetype": "technician",
+		"bio": "The Dragon. Crisp chops, arm drags, and a crossbody off the top rope.",
+		"sheets": ["res://art/ricky_a.png", "res://art/ricky_b.png"],
+		"weight": 0.96, "speed": 1.08, "jump": 1.06, "jumps": 2, "power": 1.0,
+		"favorites": {"lariat": 1.3, "hip_toss": 1.35, "flying_elbow": 1.2},
+		"best": "Lariat (the chop), Hip Toss (the arm drag), Flying Elbow", "scale": 1.0,
+		"signature": "signature_dragon_chops", "signature_name": "DRAGON CHOPS", "finisher": "dragon_crossbody",
+	},
+	"billion": {
+		"name": "The Billion Dollar Man", "tag": "BILLION",
+		"align": "heel", "archetype": "technician",
+		"bio": "Everybody's got a price. Laughs at you, then puts you to sleep with the Billion Dollar Dream.",
+		"sheets": ["res://art/billion_a.png", "res://art/billion_b.png"],
+		"weight": 1.05, "speed": 0.98, "jump": 0.98, "jumps": 2, "power": 1.04,
+		"favorites": {"jab": 1.3, "elbow_drop": 1.3, "throws": 1.15},
+		"best": "Jab, Elbow Drop, every throw", "scale": 1.02,
+		"signature": "signature_fist_drop", "signature_name": "FIST DROP", "finisher": "billion_dollar_dream",
+		"hold": "billion_dream",
+	},
+	"flawless": {
+		"name": "Mr. Flawless", "tag": "FLAWLESS",
+		"align": "heel", "archetype": "technician",
+		"bio": "Absolutely flawless at everything. Slaps the gum away, then the Perfect-plex.",
+		"sheets": ["res://art/flawless_a.png", "res://art/flawless_b.png"],
+		"weight": 1.0, "speed": 1.04, "jump": 1.02, "jumps": 2, "power": 1.04,
+		"favorites": {"throws": 1.3, "rising_knee": 1.2, "jab": 1.15},
+		"best": "Every throw, Rising Knee, Jab", "scale": 1.0,
+		"signature": "signature_neck_snap", "signature_name": "NECK SNAP", "finisher": "flawless_plex",
+	},
+	"yokohama": {
+		"name": "Yokohama", "tag": "YOKOHAMA",
+		"align": "heel", "archetype": "giant",
+		"bio": "A sumo giant the size of a car. Barely jumps, barely moves, and sits on you from the second rope.",
+		"sheets": ["res://art/yokohama_a.png", "res://art/yokohama_b.png"],
+		"weight": 1.55, "speed": 0.74, "jump": 0.84, "jumps": 1, "power": 1.22,
+		"favorites": {"headbutt": 1.3, "leg_drop": 1.35, "throws": 1.2},
+		"best": "Headbutt, Leg Drop, every throw", "scale": 1.3, "body": 1.18,
+		"signature": "signature_samoan_drop", "signature_name": "SAMOAN DROP", "finisher": "banzai_drop",
+		"no_sell": 0.1,
+	},
+	"sheik": {
+		"name": "The Steel Sheik", "tag": "SHEIK",
+		"align": "heel", "archetype": "powerhouse",
+		"bio": "Curled boots, a big mustache and the Camel Clutch. He will make you humble.",
+		"sheets": ["res://art/sheik_a.png", "res://art/sheik_b.png"],
+		"weight": 1.12, "speed": 0.92, "jump": 0.94, "jumps": 2, "power": 1.06,
+		"favorites": {"stomp": 1.3, "german_suplex": 1.25, "throws": 1.2},
+		"best": "Stomp, German Suplex, every throw", "scale": 1.04,
+		"signature": "signature_gutwrench", "signature_name": "GUTWRENCH SUPLEX", "finisher": "steel_camel_clutch",
+	},
 }
 const ORDER := ["hank", "duke", "rayo", "boulder", "colossus", "jacques", "clover", "silas", "clint", "digger",
 		"rex", "mangler", "santos", "hayden", "brent", "hustle", "ronan", "mcmann", "shay", "johnny",
 		"spike", "bjorn", "creeper", "sarge", "vance", "wildfire", "hunter", "glitter",
-		"inferno", "bastion", "kirk", "jace", "mack", "goldbrick", "stingray", "shin"]
+		"inferno", "bastion", "kirk", "jace", "mack", "goldbrick", "stingray", "shin",
+		"rusty", "ricky", "billion", "flawless", "yokohama", "sheik"]
 
 
 ## Make `w` into wrestler `id`. `alt` picks the alternate colors.

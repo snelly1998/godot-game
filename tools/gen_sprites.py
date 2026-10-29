@@ -842,6 +842,28 @@ SHIN = {"skin": (230, 184, 140, 255), "skin_d": (184, 138, 100, 255), "hair": "t
         "beard": (30, 24, 24, 255), "cuffs": (240, 200, 60, 255), "torso": 10}
 sheet("shin_a", (190, 30, 40, 255), (240, 200, 60, 255), look=SHIN)
 sheet("shin_b", (30, 30, 36, 255), (240, 240, 240, 255), look=dict(SHIN, cuffs=(240, 240, 240, 255)))
+# ...and six from the old days.
+RUSTY = {"skin": (236, 180, 140, 255), "skin_d": (190, 134, 98, 255), "hair": "top", "hair_color": (235, 205, 130, 255),
+         "cuffs": (25, 25, 28, 255), "torso": 14}
+sheet("rusty_a", (25, 25, 28, 255), (25, 25, 28, 255), look=RUSTY)
+sheet("rusty_b", (240, 200, 60, 255), (25, 25, 28, 255), look=dict(RUSTY, cuffs=(240, 200, 60, 255)))
+RICKY = {"skin": (214, 160, 120, 255), "skin_d": (170, 118, 84, 255), "hair": "top", "hair_color": (30, 24, 22, 255), "torso": 10}
+sheet("ricky_a", (200, 30, 40, 255), (200, 30, 40, 255), look=RICKY)
+sheet("ricky_b", (40, 90, 210, 255), (40, 90, 210, 255), look=RICKY)
+BILLION = {"skin": (232, 176, 136, 255), "skin_d": (186, 130, 96, 255), "hair": "top", "hair_color": (60, 44, 32, 255),
+           "cuffs": (240, 200, 60, 255), "torso": 11}
+sheet("billion_a", (25, 25, 28, 255), (240, 200, 60, 255), look=BILLION)
+sheet("billion_b", (240, 200, 60, 255), (25, 25, 28, 255), look=dict(BILLION, cuffs=(25, 25, 28, 255)))
+FLAWLESS = {"skin": (238, 182, 140, 255), "skin_d": (192, 136, 100, 255), "hair": "long", "hair_color": (240, 215, 140, 255),
+            "torso": 11}
+sheet("flawless_a", (130, 50, 170, 255), (25, 25, 28, 255), look=FLAWLESS)
+sheet("flawless_b", (25, 25, 28, 255), (235, 100, 175, 255), look=FLAWLESS)
+YOKOHAMA = {"skin": (200, 150, 110, 255), "skin_d": (158, 110, 78, 255), "hair": "top", "hair_color": (22, 18, 20, 255), "torso": 15}
+sheet("yokohama_a", (25, 25, 28, 255), (200, 150, 110, 255), look=YOKOHAMA)
+sheet("yokohama_b", (200, 30, 40, 255), (200, 150, 110, 255), look=YOKOHAMA)
+SHEIK = {"skin": (210, 150, 106, 255), "skin_d": (166, 112, 76, 255), "hair": "none", "mustache": (30, 24, 22, 255), "torso": 13}
+sheet("sheik_a", (200, 30, 40, 255), (240, 240, 240, 255), look=SHEIK)
+sheet("sheik_b", (240, 240, 240, 255), (200, 30, 40, 255), look=SHEIK)
 print("poses:", ", ".join(f"{i}={n}" for i, (n, _) in enumerate(POSES)))
 # The poses and looks as data: scripts/sprite_maker.gd draws sheets in the game
 # from these (Create a Wrestler), with the same drawing code as above.

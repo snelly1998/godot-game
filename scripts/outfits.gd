@@ -137,6 +137,30 @@ const EXTRA := {
 		{"name": "Purple and gold", "trunks": [130, 50, 170, 255], "boots": GOLD},
 		{"name": "White", "trunks": WHITE, "boots": RED},
 	],
+	"rusty": [
+		{"name": "Polka dots", "trunks": [240, 200, 60, 255], "boots": BLACK, "look": {"jacket": [240, 200, 60, 255], "tie": BLACK}},
+		{"name": "Red", "trunks": RED, "boots": WHITE},
+	],
+	"ricky": [
+		{"name": "Blue", "trunks": [40, 90, 210, 255], "boots": [40, 90, 210, 255]},
+		{"name": "White", "trunks": WHITE, "boots": WHITE},
+	],
+	"billion": [
+		{"name": "Tuxedo", "trunks": BLACK, "boots": BLACK, "look": {"jacket": BLACK, "tie": GOLD, "pants": true}},
+		{"name": "Green", "trunks": [40, 150, 70, 255], "boots": GOLD},
+	],
+	"flawless": [
+		{"name": "Pink", "trunks": [235, 100, 175, 255], "boots": BLACK},
+		{"name": "Black and gold", "trunks": BLACK, "boots": GOLD},
+	],
+	"yokohama": [
+		{"name": "Red", "trunks": RED},
+		{"name": "White", "trunks": WHITE},
+	],
+	"sheik": [
+		{"name": "White", "trunks": WHITE, "boots": RED},
+		{"name": "Blue", "trunks": [40, 90, 210, 255], "boots": WHITE},
+	],
 }
 
 ## For anyone not in EXTRA (and made-up wrestlers who haven't saved any).

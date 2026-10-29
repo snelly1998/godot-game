@@ -2463,6 +2463,36 @@ const SIGNATURES := {
 		"damage": 13.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 35.0,
 		"hitbox_offset": Vector2(34, -36), "hitbox_size": Vector2(56, 48), "lunge": 280.0,
 	},
+	"signature_bionic_elbow": {  # A shimmy, then the elbow, right on top of the head.
+		"type": "strike", "startup": 0.18, "active": 0.12, "recovery": 0.4,
+		"damage": 13.0, "base_knockback": 360.0, "knockback_growth": 6.0, "angle": 20.0,
+		"hitbox_offset": Vector2(32, -52), "hitbox_size": Vector2(54, 44), "lunge": 160.0,
+	},
+	"signature_dragon_chops": {  # Chop, chop, chop, then an arm drag.
+		"type": "strike", "startup": 0.12, "active": 0.12, "recovery": 0.36,
+		"damage": 12.0, "base_knockback": 360.0, "knockback_growth": 6.0, "angle": 35.0,
+		"hitbox_offset": Vector2(32, -48), "hitbox_size": Vector2(52, 44), "lunge": 200.0,
+	},
+	"signature_fist_drop": {  # A right hand puts them down, then a fist drop.
+		"type": "strike", "startup": 0.14, "active": 0.12, "recovery": 0.38,
+		"damage": 12.0, "base_knockback": 360.0, "knockback_growth": 6.0, "angle": 40.0,
+		"hitbox_offset": Vector2(32, -48), "hitbox_size": Vector2(52, 44), "lunge": 200.0,
+	},
+	"signature_neck_snap": {  # The head over his shoulder, and he drops to the mat with it.
+		"type": "strike", "startup": 0.14, "active": 0.14, "recovery": 0.38,
+		"damage": 13.0, "base_knockback": 380.0, "knockback_growth": 6.0, "angle": 70.0,
+		"hitbox_offset": Vector2(32, -46), "hitbox_size": Vector2(52, 48), "lunge": 240.0,
+	},
+	"signature_samoan_drop": {  # Up across the shoulders, and he falls back with all that weight.
+		"type": "strike", "startup": 0.2, "active": 0.14, "recovery": 0.42,
+		"damage": 15.0, "base_knockback": 420.0, "knockback_growth": 6.0, "angle": 75.0,
+		"hitbox_offset": Vector2(30, -40), "hitbox_size": Vector2(56, 56), "lunge": 200.0,
+	},
+	"signature_gutwrench": {  # Bent over, round the waist, and up and over: a gutwrench suplex.
+		"type": "strike", "startup": 0.16, "active": 0.14, "recovery": 0.4,
+		"damage": 14.0, "base_knockback": 420.0, "knockback_growth": 6.0, "angle": 75.0,
+		"hitbox_offset": Vector2(30, -40), "hitbox_size": Vector2(52, 56), "lunge": 240.0,
+	},
 }
 const METER_MAX := 100.0
 const METER_PER_DAMAGE_DEALT := 1.0
@@ -2546,6 +2576,8 @@ const SUBMISSIONS := {
 		"time": 3.8, "damage": 2.2, "escape": 1.1},
 	"scorpion_deathlock": {"name": "Scorpion Deathlock", "pose": "sharpshoot", "victim": "lie_down", "at": Vector2(-24, 0),
 		"time": 4.0, "damage": 2.2, "escape": 1.1},
+	"billion_dream": {"name": "Billion Dollar Dream", "pose": "headlock", "victim": "kneel_both", "at": Vector2(-16, 0),
+		"time": 4.0, "damage": 2.1, "escape": 1.1},
 }
 const SIGNATURE_HOLD_BONUS := 1.3     ## Your own hold: more damage and they tap sooner.
 
