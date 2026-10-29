@@ -2043,7 +2043,7 @@ const SIGNATURES := {
 	"signature_rope_ddt": {  # Hung up in the ropes and dropped with a DDT, then he pounds the mat.
 		"type": "strike", "startup": 0.14, "active": 0.14, "recovery": 0.38,
 		"damage": 14.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 40.0,
-		"hitbox_offset": Vector2(40, -56), "hitbox_size": Vector2(58, 44), "lunge": 260.0,
+		"hitbox_offset": Vector2(40, -56), "hitbox_size": Vector2(58, 44), "lunge": 400.0,
 	},
 	"signature_wild_clothesline": {  # Flat out off the ropes, arm first.
 		"type": "strike", "startup": 0.12, "active": 0.2, "recovery": 0.38,
