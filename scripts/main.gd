@@ -1073,6 +1073,7 @@ func _connect_finisher(w: Wrestler, i: int) -> void:
 		arena.spotlight_on(Arena.to_3d(w.global_position, w.depth), 99.0)
 		_play_cinematic(move_name, float(Finishers.TIMELINES[w.finisher]["duration"])))
 	w.finisher_call.connect(_callout)
+	w.ladder_needed.connect(func(spot: Vector3): _bring_ladder(w, spot))
 	w.finisher_missed.connect(func(): _show_message("MISSED!", 0.6))
 	w.finisher_beat.connect(func(power: float):
 		arena.camera.add_shake(power * 0.03)
@@ -1180,6 +1181,16 @@ func _update_time_scale(delta: float) -> void:
 	elif _slowed:
 		Engine.time_scale = 1.0
 		_slowed = false
+
+
+## A top-rope finisher out on the floor: the ref fetches a ladder from under
+## the ring to dive off (with no ref, whoever's doing it goes and gets it).
+func _bring_ladder(w: Wrestler, spot: Vector3) -> void:
+	var it := spawn_item(Item.Kind.LADDER, Vector2(spot.x, spot.y), spot.z)
+	var run := LadderRun.new(it, spot, null if _no_ring() else ring, $Gameplay/Floor.global_position.y, walls)
+	if referee:
+		referee.bring_ladder(run)
+	w.ladder_coming(run, referee == null)
 
 
 ## The finisher's camera angles ("shots") and the crowd popping on its big

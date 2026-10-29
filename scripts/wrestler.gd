@@ -66,6 +66,9 @@ signal finisher_started(move_name: String)
 signal finisher_impact(move_name: String)   ## The moment it lands.
 signal finisher_beat(power: float)           ## A smaller hit along the way (finishers.gd "beats").
 signal finisher_call(text: String)           ## Something to shout on screen ("UNO!").
+## A top-rope finisher out on the floor: get a ladder over to `spot` (x, feet
+## y, depth) to dive off. main.gd answers with ladder_coming().
+signal ladder_needed(spot: Vector3)
 # Pins and submissions. The attacker emits these:
 signal pin_started
 signal pin_count(count: int)                ## The referee's 1, 2 (and 3).
@@ -737,6 +740,20 @@ var _cinematic_hit: bool = false
 var _cinematic_from: Array = [Vector2.ZERO, Vector2.ZERO]  ## Where we both were when it started.
 var _cinematic_from_depth: Array = [0.0, 0.0]
 var _cinematic_depth: float = 0.0     ## The line the finisher plays out on.
+var _cinematic_floor_y: float = 0.0   ## The floor (or mat) it's played from.
+## Setting up a finisher hit outside the ring (see _state_prelude): "drag"
+## them over, "throw_in" to the ring, "wait" for the ref's ladder, "fetch"
+## it ourselves, then "return" to them. "" once the show's on.
+var _prelude := ""
+var _prelude_time: float = 0.0
+var _prelude_len: float = 0.0
+var _prelude_from: Array = []         ## [us, them] as (x, feet y, depth), where this bit started...
+var _prelude_to: Array = []           ## ...and where it ends...
+var _prelude_in: Array = []           ## ...and for a throw-in, where we both end up inside the ring.
+var _ladder_run: LadderRun = null     ## The ladder on its way.
+var _fetch_ladder: bool = false       ## No ref, so we're getting it ourselves.
+var _finisher_ladder: Item = null     ## The ladder this finisher's done off.
+var _ladder_show: Array = []          ## [anchor, facing, depth] for the show on the floor.
 var _hold_target: Wrestler = null      ## Who we're pinning or submitting.
 var last_victim: Wrestler = null       ## Who we just pinned (or made tap), for main.gd.
 var _hold_timer: float = 0.0
@@ -2416,6 +2433,11 @@ const METER_MAX := 100.0
 const METER_PER_DAMAGE_DEALT := 1.0
 const METER_PER_DAMAGE_TAKEN := 0.6
 const FINISHER_RANGE := 90.0          ## The finisher strike's reach (it has to connect).
+## A finisher hit outside the ring that needs the ropes (or a turnbuckle to
+## dive off) gets set up first, see _start_finisher():
+const PRELUDE_DRAG_SPEED := 300.0     ## Hauling them over by the head...
+const THROW_IN_TIME := 1.65           ## ...rolling them in and climbing in after them...
+const LADDER_WAIT := 9.0              ## ...or waiting for the ladder (after this long it's just there).
 ## Finisher button with a finisher banked: a quick, telegraphed strike. Only
 ## if it connects does the finisher play; whiff it or get blocked and it's gone.
 const FINISHER_STRIKE := {
@@ -2531,14 +2553,12 @@ func _start_finisher(target: Wrestler) -> void:
 		finisher_ready_changed.emit(false)
 	_cinematic_signature = false
 	_start_cinematic(target, Finishers.TIMELINES[finisher], global_position.y)
-	finisher_started.emit(_cinematic["name"])
 
 
 ## Our signature connected: play it out (signatures.gd). The meter's already spent.
 func _start_signature(target: Wrestler) -> void:
 	_cinematic_signature = true
 	_start_cinematic(target, Signatures.TIMELINES[current_move], _move_floor_y)
-	signature_started.emit(signature_name)
 
 
 ## Lock both of us into a timeline (finishers.gd), played from `floor_y`.
@@ -2549,7 +2569,45 @@ func _start_cinematic(target: Wrestler, timeline: Dictionary, floor_y: float) ->
 	_cinematic_time = 0.0
 	_cinematic_hit = false
 	_cinematic_partner = target
+	_cinematic_floor_y = floor_y
+	_finisher_ladder = null
+	_prelude = ""
+	for w in [self, target]:
+		w.velocity = Vector2.ZERO
+		w.depth_velocity = 0.0
+		w.lose_item()
+		w.ladder = null
+		w._set_lying(false)
+		w._clear_buttons()
+	target.state = State.FINISHED
+	target._holder = null
+	state = State.FINISHER
+	# A finisher out on the floor: one that works the ropes throws them in
+	# first, and a dive off the top gets a ladder brought over.
+	if not _cinematic_signature and not (_in_ring(self) and _in_ring(target)):
+		match Finishers.outside_need(_cinematic):
+			"ring":
+				if _has_ring():
+					_begin_throw_in(target)
+					return
+			"ladder":
+				if _begin_ladder(target):
+					return
+	_begin_show()
+
+
+## Lights, camera: the timeline starts playing.
+func _begin_show() -> void:
+	var target := _cinematic_partner
+	var floor_y := _cinematic_floor_y if _prelude == "" else global_position.y  # (After a throw-in we're on the mat.)
+	_prelude = ""
+	_cinematic_time = 0.0
+	if _finisher_ladder and not (is_instance_valid(_finisher_ladder) and _finisher_ladder.is_standing()):
+		_finisher_ladder = null  # Knocked over (or gone): do it the usual way.
 	facing = 1 if target.global_position.x >= global_position.x else -1
+	if _finisher_ladder:
+		_cinematic = Finishers.on_ladder(Finishers.TIMELINES[finisher], _finisher_ladder.size().y)
+		facing = _ladder_show[1]
 	var in_ring := ring != null and absf(floor_y - ring.global_position.y) < 5.0 \
 			and ring.inside_ropes(global_position.x, depth)
 	var rope_at := float(_cinematic.get("rope", 0.0))
@@ -2563,7 +2621,10 @@ func _start_cinematic(target: Wrestler, timeline: Dictionary, floor_y: float) ->
 	# Keep the whole show inside the ring: leave room in front (and behind,
 	# for run-ups off the ropes).
 	_cinematic_anchor = Vector2(global_position.x, floor_y)
-	if in_ring and rope_at != 0.0:
+	if _finisher_ladder:
+		_cinematic_anchor = _ladder_show[0]  # Picked so it all fits on the floor (see _ladder_show_spot()).
+		depth = _ladder_show[2]
+	elif in_ring and rope_at != 0.0:
 		var rope_x := ring.rope_right() if facing * signf(rope_at) > 0.0 else ring.rope_left()
 		_cinematic_anchor.x = rope_x - rope_at * facing
 	elif ring and absf(floor_y - ring.global_position.y) < 5.0:
@@ -2583,23 +2644,259 @@ func _start_cinematic(target: Wrestler, timeline: Dictionary, floor_y: float) ->
 	_cinematic_from_depth = [depth, target.depth]
 	_cinematic_depth = depth
 	target.depth = depth  # The whole show happens on our line.
-	for w in [self, target]:
-		w.velocity = Vector2.ZERO
-		w.depth_velocity = 0.0
-		w.lose_item()
-		w.ladder = null
-		w._set_lying(false)
-		w._clear_buttons()
-	target.state = State.FINISHED
-	target._holder = null
-	state = State.FINISHER
 	_place_cinematic()
+	if _cinematic_signature:
+		signature_started.emit(signature_name)
+	else:
+		finisher_started.emit(_cinematic["name"])
+
+
+## Standing on the mat, inside the ropes (or in the air above it)?
+func _in_ring(w: Wrestler) -> bool:
+	return _has_ring() and w.global_position.y <= ring.global_position.y + 5.0 \
+			and ring.inside_ropes(w.global_position.x, w.depth)
+
+
+## Backstage (and out in the street) there's no ring.
+func _has_ring() -> bool:
+	return ring != null and ring.width > 0.0
+
+
+func _floor_y() -> float:
+	return ringside.global_position.y if ringside else global_position.y
+
+
+static func _at(w: Wrestler) -> Vector3:
+	return Vector3(w.global_position.x, w.global_position.y, w.depth)
+
+
+static func _put(w: Wrestler, p: Vector3) -> void:
+	w.global_position = Vector2(p.x, p.y)
+	w.depth = p.z
+
+
+## Haul them over to the nearest side of the ring, roll them in under the
+## ropes and climb in after them. Then the finisher.
+func _begin_throw_in(target: Wrestler) -> void:
+	var floor_y := _floor_y()
+	var half := Vector2(ring.width / 2.0, ring.depth / 2.0)
+	var mid := Vector2(ring.global_position.x, ring.depth_center)
+	var rel := Vector2(target.global_position.x, target.depth) - mid
+	var out: Vector2  # Out of the ring, through the side we use.
+	var edge: Vector2
+	if absf(rel.x) - half.x > absf(rel.y) - half.y:
+		out = Vector2(signf(rel.x) if rel.x != 0.0 else 1.0, 0.0)
+		edge = mid + Vector2(out.x * half.x, clampf(rel.y, -half.y + 110.0, half.y - 110.0))
+	else:
+		out = Vector2(0.0, signf(rel.y) if rel.y != 0.0 else 1.0)
+		edge = mid + Vector2(clampf(rel.x, -half.x + 120.0, half.x - 120.0), out.y * half.y)
+	var them_out := edge + out * 45.0
+	var us_out := them_out + out * 55.0
+	var them_in := edge - out * 150.0
+	var us_in := them_in + (out * 60.0 if out.x != 0.0 else Vector2(60.0 * (1.0 if them_in.x > mid.x else -1.0), 0.0))
+	var mat := ring.global_position.y
+	_prelude_from = [_at(self), _at(target)]
+	_prelude_to = [Vector3(us_out.x, floor_y, us_out.y), Vector3(them_out.x, floor_y, them_out.y)]
+	_prelude_in = [Vector3(us_in.x, mat, us_in.y), Vector3(them_in.x, mat, them_in.y),
+			Vector3(edge.x + out.x * 15.0, mat, edge.y + out.y * 15.0)]  # (Where we step up onto the apron.)
+	_start_prelude("drag")
+
+
+## A dive off the top, out on the floor: find room for it, haul them over
+## there and get a ladder brought over (main.gd sends the ref). False if
+## there's nowhere it fits (or nobody to bring one): do it the usual way.
+func _begin_ladder(target: Wrestler) -> bool:
+	var show := Finishers.on_ladder(Finishers.TIMELINES[finisher], Item.SIZES[Item.Kind.LADDER].y)
+	var perch_x := 0.0
+	for key in show["attacker"]:
+		if key[2] == "perch":
+			perch_x = key[1].x
+	var pick := _ladder_show_spot(show, perch_x)
+	if pick.is_empty():
+		return false
+	var floor_y := _floor_y()
+	var f: int = pick[1]
+	_ladder_show = [Vector2(pick[0], floor_y), f, pick[2]]
+	var us: Vector2 = show["attacker"][0][1]
+	var them: Vector2 = show["victim"][0][1]
+	_prelude_from = [_at(self), _at(target)]
+	_prelude_to = [Vector3(pick[0] + us.x * f, floor_y, pick[2]), Vector3(pick[0] + them.x * f, floor_y, pick[2])]
+	_prelude_in = []
+	_ladder_run = null
+	ladder_needed.emit(Vector3(pick[0] + perch_x * f, floor_y, pick[2]))
+	if _ladder_run == null:
+		return false
+	_finisher_ladder = _ladder_run.item
+	finisher_call.emit("GET A LADDER!")
+	_start_prelude("drag")
+	return true
+
+
+## main.gd: the ladder's on its way (`fetch_it`: no ref, we go and get it).
+func ladder_coming(run: LadderRun, fetch_it: bool) -> void:
+	_ladder_run = run
+	_fetch_ladder = fetch_it
+
+
+## Where on the floor a ladder finisher fits: [anchor x, facing, depth], the
+## nearest spot with room for the whole thing (the ladder too) clear of the
+## ring, the barricades and anything standing about. [] if nowhere does.
+func _ladder_show_spot(show: Dictionary, perch_x: float) -> Array:
+	var w := walls.abs()
+	var behind := -perch_x + Item.LADDER_FOOT + 10.0  # (For facing right.)
+	var ahead := perch_x + Item.LADDER_FOOT + 10.0
+	for track in [show["attacker"], show["victim"]]:
+		for key in track:
+			behind = maxf(behind, -key[1].x + 35.0)
+			ahead = maxf(ahead, key[1].x + 35.0)
+	var lines := [clampf(depth, w.position.y + 40.0, w.end.y - 40.0)]
+	if _has_ring():
+		# Or the strip of floor in front of the ring (or behind it).
+		lines.append((ring.depth_center + ring.depth / 2.0 + w.end.y) / 2.0)
+		lines.append((ring.depth_center - ring.depth / 2.0 + w.position.y) / 2.0)
+	var blocks: Array = []
+	for b in _props():
+		if b.kind != "roof" and b.global_position.y > _floor_y() - 250.0:
+			blocks.append(b)
+	if _has_ring():
+		blocks.append(ring)
+	var best := []
+	var best_cost := INF
+	for f in [facing, -facing]:
+		for z in lines:
+			for k in range(-60, 61):
+				var x := global_position.x + k * 20.0
+				var cost := absf(x - global_position.x) + absf(z - depth) * 1.5 + (0.0 if f == facing else 40.0)
+				if cost >= best_cost:
+					continue
+				var lo := x - (behind if f == 1 else ahead)
+				var hi := x + (ahead if f == 1 else behind)
+				if _floor_clear(lo, hi, z, w, blocks):
+					best = [x, f, z]
+					best_cost = cost
+	return best
+
+
+func _floor_clear(lo: float, hi: float, z: float, w: Rect2, blocks: Array) -> bool:
+	if lo < w.position.x + 20.0 or hi > w.end.x - 20.0:
+		return false
+	var x := lo
+	while x <= hi + 0.1:
+		for b: StageBlock in blocks:
+			if b.covers(x, z) or b.covers(x, z - 35.0) or b.covers(x, z + 35.0):
+				return false
+		x += 15.0
+	return true
+
+
+func _start_prelude(kind: String) -> void:
+	_prelude = kind
+	_prelude_time = 0.0
+	var far := 0.0
+	for i in mini(_prelude_from.size(), _prelude_to.size()):
+		far = maxf(far, (_prelude_from[i] as Vector3).distance_to(_prelude_to[i]))
+	_prelude_len = clampf(far / PRELUDE_DRAG_SPEED, 0.25, 3.0)
+
+
+## Before the show, for a finisher hit outside (see _start_finisher()).
+func _state_prelude(target: Wrestler, delta: float) -> void:
+	_prelude_time += delta
+	var t := _prelude_time
+	match _prelude:
+		"drag":
+			# By the head, over to where it'll happen.
+			var u := clampf(t / _prelude_len, 0.0, 1.0)
+			_put(self, _prelude_from[0].lerp(_prelude_to[0], u))
+			_put(target, _prelude_from[1].lerp(_prelude_to[1], u))
+			pose_override = "headlock"
+			target.pose_override = "doubled"
+			_face(target)
+			if u >= 1.0:
+				_prelude = "throw_in" if not _prelude_in.is_empty() else ("fetch" if _fetch_ladder else "wait")
+				_prelude_time = 0.0
+				if _prelude == "fetch":
+					target.pose_override = "lie_up"  # Stay down there.
+		"throw_in":
+			_throw_in(target, t)
+		"wait":
+			# Hold on to them while the ref gets it.
+			pose_override = "headlock" if fmod(t, 1.6) < 1.1 else "point"
+			if t > LADDER_WAIT:
+				_ladder_run.finish()
+			if _ladder_run.done():
+				_begin_show()
+		"fetch":
+			var before := _at(self)
+			_put(self, _ladder_run.step(before, delta))
+			facing = _ladder_run.facing
+			pose_override = _ladder_run.pose
+			if t > LADDER_WAIT:
+				_ladder_run.finish()
+			if _ladder_run.done():
+				_prelude_from = [_at(self), _at(target)]
+				_prelude_to[1] = _at(target)
+				_start_prelude("return")
+		"return":
+			# Back over to them; up they get.
+			var u := clampf(t / _prelude_len, 0.0, 1.0)
+			_put(self, _prelude_from[0].lerp(_prelude_to[0], u))
+			pose_override = "run" if u < 1.0 else "idle"
+			target.pose_override = "lie_up" if t < _prelude_len - 0.4 else "getup"
+			if u >= 1.0 and t >= 0.45:
+				_face(target)
+				_begin_show()
+
+
+## Up onto the apron, under the ropes and in; we climb in after them; they get up.
+func _throw_in(target: Wrestler, t: float) -> void:
+	var mat := ring.global_position.y
+	var lift := clampf(t / 0.3, 0.0, 1.0)
+	var roll := clampf((t - 0.3) / 0.3, 0.0, 1.0)
+	var them: Vector3 = _prelude_to[1]
+	if roll <= 0.0:
+		them.y = lerpf(them.y, mat - 25.0, sin(lift * PI / 2.0))
+		target.pose_override = "carried"
+	else:
+		them = Vector3(them.x, mat, them.z).lerp(_prelude_in[1], roll)
+		them.y = mat - 25.0 * (1.0 - roll)
+		target.pose_override = "lie_down" if roll < 1.0 else ("lie_up" if t < 1.25 else ("getup" if t < 1.55 else "hurt"))
+	_put(target, them)
+	var up := clampf((t - 0.6) / 0.25, 0.0, 1.0)
+	var over := clampf((t - 0.85) / 0.35, 0.0, 1.0)
+	var us: Vector3 = _prelude_to[0]
+	if t < 0.6:
+		pose_override = "press_up" if t < 0.3 else "toss"
+	elif over <= 0.0:
+		us = us.lerp(_prelude_in[2], up)  # Onto the apron...
+		us.y = lerpf(_prelude_to[0].y, mat, up)
+		pose_override = "climb"
+	else:
+		us = _prelude_in[2].lerp(_prelude_in[0], over)  # ...and over the top rope.
+		us.y -= sin(over * PI) * 105.0
+		pose_override = ("rise" if over < 0.5 else "fall") if over < 1.0 else "idle"
+	_put(self, us)
+	if t >= 0.6:
+		_face(target)
+	else:
+		target.facing = -facing
+	if t >= THROW_IN_TIME:
+		pose_override = ""
+		_begin_show()
+
+
+func _face(target: Wrestler) -> void:
+	if absf(target.global_position.x - global_position.x) > 2.0:
+		facing = 1 if target.global_position.x > global_position.x else -1
+	target.facing = -facing
 
 
 func _state_finisher(delta: float) -> void:
 	var target := _cinematic_partner
 	if target == null or not is_instance_valid(target):
 		_end_finisher()
+		return
+	if _prelude != "":
+		_state_prelude(target, delta)
 		return
 	var before := _cinematic_time
 	_cinematic_time += delta
@@ -2660,7 +2957,9 @@ func _finisher_beat(target: Wrestler, power: float, kind: String) -> void:
 		"slam":
 			target.slammed.emit(power * 40.0)  # Hit the canvas.
 		"ropes":
-			if ring:
+			if _finisher_ladder and is_instance_valid(_finisher_ladder):
+				_finisher_ladder.shake = 0.3  # Up on the ladder, not the ropes: it wobbles.
+			elif ring:
 				ring.shake_ropes()
 	finisher_beat.emit(power if kind != "ropes" else power * 0.3)
 
@@ -2677,7 +2976,7 @@ func in_signature() -> bool:
 
 ## How far into our finisher we are (seconds), or -1 when not doing one.
 func finisher_time() -> float:
-	return _cinematic_time if state == State.FINISHER else -1.0
+	return _cinematic_time if state == State.FINISHER and _prelude == "" else -1.0
 
 
 ## Who's on the receiving end of our finisher.
@@ -2707,6 +3006,7 @@ func _place_cinematic() -> void:
 func _end_finisher() -> void:
 	var target := _cinematic_partner
 	_cinematic_partner = null
+	_prelude = ""
 	for w in [self, target]:
 		if w == null or not is_instance_valid(w):
 			continue
