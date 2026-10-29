@@ -3,6 +3,11 @@ recordings (no pitching, layering or added reverb):
 
   slam, slam_small, land  kyles: "thud impact wrestling ring heavy wrestler
                           fall on mat +breath exhale" (freesound 454221, CC0)
+  mat, tune_up            kyles again: the last 4 falls of the same recording
+                          (Jared's pick). mat = the whole fall, as loud as the
+                          slams (every slam uses them); tune_up = just the
+                          thud, softer, for stomping/slapping the mat before
+                          a finisher.
   bell_start, bell_end    Demon1696: "Ring the Bell! Wrestling.wav"
                           (freesound 531061, CC-BY 3.0)
 
@@ -65,6 +70,12 @@ def save(name, x):
     write_wav("sfx/%s.wav" % name, x, peak_db)
 
 
+def save_like(name, x, like, db=0.0):
+    """Write x as audio/sfx/<name>.wav at the peak level of sfx/<like>.wav (+ db)."""
+    old, _ = sf.read(os.path.join(OUT, "sfx", like + ".wav"))
+    write_wav("sfx/%s.wav" % name, x, 20 * np.log10(np.abs(old).max()) + db)
+
+
 def main():
     takes = falls(load("kyles_454221.flac"))
     # Biggest, deepest falls for slams; the rest for smaller bumps and landings.
@@ -74,6 +85,11 @@ def main():
         save("slam_small_%d" % (i + 1), takes[n])
     for i, n in enumerate((4, 9, 3)):
         save("land_%d" % (i + 1), takes[n])
+
+    # The mat: the last 4 falls, loud for slams, and a short soft thud for tune-ups.
+    for i, take in enumerate(takes[-4:]):
+        save_like("mat_%d" % (i + 1), take, "slam_1")
+        save_like("tune_up_%d" % (i + 1), fade(take[:secs(0.45)].copy(), 0, 0.2), "slam_small_1", -6.0)
 
     bell = load("demon1696_531061.wav")
     start = int(np.argmax(np.abs(bell) > np.abs(bell).max() * 0.1)) - secs(0.01)
