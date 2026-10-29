@@ -72,6 +72,7 @@ func _run() -> void:
 	settings.stocks = 1
 	settings.entrances = false
 	settings.interference = 0
+	settings.managers_on = false  # (Managers distracting the ref would hold up the pins.)
 
 	# --- The menu ---
 	var menu = load("res://scenes/menu.tscn").instantiate()
