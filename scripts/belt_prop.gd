@@ -52,7 +52,7 @@ func _follow() -> void:
 	elif holder is StoryPuppet:
 		var p := holder as StoryPuppet
 		feet = p.global_position
-		size = p.pixel_size / 0.025
+		size = p.pixel_size / WrestlerView.px_scale(p.texture) / 0.025
 		p.pose("press_up")
 	# The hands are near the top of the 48-pixel frame (0.025 m a pixel).
 	global_position = feet + Vector3(0, 1.2 * size, 0.06)

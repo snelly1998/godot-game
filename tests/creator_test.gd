@@ -74,7 +74,7 @@ func _run() -> void:
 	var d := Roster.info(id)
 	check(d["tag"] == "TORNADO" and d["finisher"] == "tombstone_drop" and d["jumps"] is int, "name, finisher and stats saved")
 	var sheet := Roster.sheet(id)
-	check(sheet != null and sheet.get_width() == SpriteMaker.poses().size() * 48, "their sprite sheet is drawn")
+	check(sheet != null and Vector2i(sheet.get_size()) == SpriteMaker.sheet_size(), "their sprite sheet is drawn")
 	check(Roster.sheet(id, true) != sheet, "mirror matches get other colors")
 
 	# Character select shows them, and the match uses them.

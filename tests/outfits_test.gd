@@ -84,7 +84,7 @@ func _run() -> void:
 	var p2: Wrestler = main.get_node("Gameplay/Player2")
 	check(p1.sprite_sheet == Roster.outfit_sheet("hank", 2), "P1 wears outfit 3")
 	check(p2.get_meta("outfit") == 3 and p2.sprite_sheet == Roster.outfit_sheet("hank", 3), "P2 wears outfit 4")
-	check(p1.sprite_sheet.get_width() == SpriteMaker.poses().size() * 48, "the whole sheet is drawn")
+	check(Vector2i(p1.sprite_sheet.get_size()) == SpriteMaker.sheet_size(), "the whole sheet is drawn")
 	main.queue_free()
 	await wait(2)
 	settings.outfits.assign([0, 0, 0, 0])

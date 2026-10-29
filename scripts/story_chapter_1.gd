@@ -291,15 +291,13 @@ func _beat(w: Wrestler) -> void:
 	w.global_position.x = clampf(w.global_position.x, walls.position.x, walls.end.x)
 	w.depth = clampf(w.depth, walls.position.y, walls.end.y)
 	var body := Sprite3D.new()
-	body.texture = w.sprite_sheet
-	body.hframes = WrestlerView.Frame.size()
+	WrestlerView.use_sheet(body, w.sprite_sheet, 0.025 * w.sprite_scale)
 	body.frame = WrestlerView.Frame.LIE_UP if face_up else WrestlerView.Frame.LIE_DOWN
-	body.pixel_size = 0.025 * w.sprite_scale
 	body.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	body.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	body.flip_h = w.facing < 0
 	body.modulate = Color(0.85, 0.85, 0.85)
-	body.position = Arena.to_3d(w.global_position, w.depth) + Vector3(0, 24.0 * body.pixel_size, 0)
+	body.position = Arena.to_3d(w.global_position, w.depth) + Vector3(0, 0.6 * w.sprite_scale, 0)
 	_main.arena.add_child(body)
 	_bodies[w] = body
 	_main._show_message("%s IS DOWN!" % w.tag, 0.8)

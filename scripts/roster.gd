@@ -2,7 +2,7 @@ class_name Roster
 extends RefCounted
 ## The wrestlers you can pick on the character select screen. Each one is
 ## plain data: the sprite sheets, a few stats, and the moves they're best at.
-## To add a wrestler, draw a sheet (same 164-frame layout as art/wrestler_p1.png)
+## To add a wrestler, draw a sheet (same layout as art/wrestler_p1.png)
 ## and add an entry here.
 ##
 ##  sheets      - main look, then an alternate color used in mirror matches
@@ -23,11 +23,14 @@ extends RefCounted
 ##                from WrestlerView.STYLES; a built-in wrestler's own by default
 ##  align       - "face" (a good guy) or "heel" (a bad guy). Run-ins side with
 ##                their own kind (scripts/interference.gd)
+##  archetype   - cruiser, flyer, technician, bruiser, powerhouse or giant
+##                (Archetypes.ARCHETYPES): their own versions of some moves, and
+##                how they move. Guessed from the stats if left out.
 
 const WRESTLERS := {
 	"hank": {
 		"name": "Hurricane Hank", "tag": "HANK",
-		"align": "face",
+		"align": "face", "archetype": "powerhouse",
 		"bio": "Big, blond and unstoppable. Slow, but he hits like a truck.",
 		"sheets": ["res://art/hank_a.png", "res://art/hank_b.png"],
 		"weight": 1.25, "speed": 0.88, "jump": 0.94, "jumps": 2, "power": 1.12,
@@ -37,7 +40,7 @@ const WRESTLERS := {
 	},
 	"duke": {
 		"name": "Dazzlin' Duke", "tag": "DUKE",
-		"align": "face",
+		"align": "face", "archetype": "flyer",
 		"bio": "Shades, hat, attitude. Flies off anything for his elbow drop.",
 		"sheets": ["res://art/duke_a.png", "res://art/duke_b.png"],
 		"weight": 1.0, "speed": 1.05, "jump": 1.03, "jumps": 2, "power": 1.0,
@@ -47,7 +50,7 @@ const WRESTLERS := {
 	},
 	"rayo": {
 		"name": "El Rayo", "tag": "RAYO",
-		"align": "face",
+		"align": "face", "archetype": "cruiser",
 		"bio": "Masked high-flyer. Light and fast, with a triple jump.",
 		"sheets": ["res://art/rayo_a.png", "res://art/rayo_b.png"],
 		"weight": 0.8, "speed": 1.15, "jump": 1.08, "jumps": 3, "power": 0.9,
@@ -57,7 +60,7 @@ const WRESTLERS := {
 	},
 	"boulder": {
 		"name": "The Boulder", "tag": "BOULDER",
-		"align": "face",
+		"align": "face", "archetype": "bruiser",
 		"bio": "Raises one eyebrow, then slams you. Best throws in the game.",
 		"sheets": ["res://art/boulder_a.png", "res://art/boulder_b.png"],
 		"weight": 1.1, "speed": 1.0, "jump": 1.0, "jumps": 2, "power": 1.05,
@@ -68,7 +71,7 @@ const WRESTLERS := {
 	# The legends update. Loose parodies, original names.
 	"colossus": {
 		"name": "The Colossus", "tag": "COLOSSUS",
-		"align": "heel",
+		"align": "heel", "archetype": "giant",
 		"bio": "Seven feet of giant. Barely jumps, barely flies, hits like a wrecking ball.",
 		"sheets": ["res://art/colossus_a.png", "res://art/colossus_b.png"],
 		"weight": 1.5, "speed": 0.78, "jump": 0.86, "jumps": 2, "power": 1.2,
@@ -79,7 +82,7 @@ const WRESTLERS := {
 	},
 	"clover": {
 		"name": "Wee Clover", "tag": "CLOVER",
-		"align": "face",
+		"align": "face", "archetype": "cruiser",
 		"bio": "A tiny leprechaun with a mean shin kick. Hard to hit, easy to launch.",
 		"sheets": ["res://art/clover_a.png", "res://art/clover_b.png"],
 		"weight": 0.62, "speed": 1.2, "jump": 1.08, "jumps": 3, "power": 0.82,
@@ -89,7 +92,7 @@ const WRESTLERS := {
 	},
 	"silas": {
 		"name": "Silas the Serpent", "tag": "SILAS",
-		"align": "heel",
+		"align": "heel", "archetype": "technician",
 		"bio": "Quiet, cold, and always carrying a bag. You don't want to know what's in it.",
 		"sheets": ["res://art/silas_a.png", "res://art/silas_b.png"],
 		"weight": 1.05, "speed": 0.98, "jump": 0.98, "jumps": 2, "power": 1.05,
@@ -99,7 +102,7 @@ const WRESTLERS := {
 	},
 	"clint": {
 		"name": "Ice Cold Clint", "tag": "CLINT",
-		"align": "face",
+		"align": "face", "archetype": "bruiser",
 		"bio": "Bald, mean and thirsty. Kicks you in the gut, then drops you with the Stunner.",
 		"sheets": ["res://art/clint_a.png", "res://art/clint_b.png"],
 		"weight": 1.08, "speed": 1.05, "jump": 1.0, "jumps": 2, "power": 1.08,
@@ -109,7 +112,7 @@ const WRESTLERS := {
 	},
 	"digger": {
 		"name": "The Gravedigger", "tag": "DIGGER",
-		"align": "face",
+		"align": "face", "archetype": "giant",
 		"bio": "Sits straight up when you think he's done. Then it's lights out.",
 		"sheets": ["res://art/digger_a.png", "res://art/digger_b.png"],
 		"weight": 1.28, "speed": 0.92, "jump": 0.96, "jumps": 2, "power": 1.12,
@@ -120,7 +123,7 @@ const WRESTLERS := {
 	},
 	"rex": {
 		"name": "Dandy Rex Royal", "tag": "REX",
-		"align": "heel",
+		"align": "heel", "archetype": "technician",
 		"bio": "Sixteen-time champ (he says). Chops, struts, and the figure four. WOOO!",
 		"sheets": ["res://art/rex_a.png", "res://art/rex_b.png"],
 		"weight": 0.98, "speed": 1.02, "jump": 1.0, "jumps": 2, "power": 1.02,
@@ -130,7 +133,7 @@ const WRESTLERS := {
 	},
 	"jacques": {
 		"name": "Jacques the Giant", "tag": "JACQUES",
-		"align": "heel",
+		"align": "heel", "archetype": "giant",
 		"bio": "The biggest man in the game. One jump, all power. Just try to slam him.",
 		"sheets": ["res://art/jacques_a.png", "res://art/jacques_b.png"],
 		"weight": 1.6, "speed": 0.7, "jump": 0.82, "jumps": 1, "power": 1.25,
@@ -141,7 +144,7 @@ const WRESTLERS := {
 	},
 	"mangler": {
 		"name": "The Mangler", "tag": "MANGLER",
-		"align": "face",
+		"align": "face", "archetype": "bruiser",
 		"bio": "Masked, unhinged and impossible to keep down. Brings a sock to every fight.",
 		"sheets": ["res://art/mangler_a.png", "res://art/mangler_b.png"],
 		"weight": 1.15, "speed": 0.94, "jump": 0.98, "jumps": 2, "power": 1.08,
@@ -151,7 +154,7 @@ const WRESTLERS := {
 	},
 	"santos": {
 		"name": "Switchblade Santos", "tag": "SANTOS",
-		"align": "heel",
+		"align": "heel", "archetype": "powerhouse",
 		"bio": "Slick hair, gold chains, a toothpick, and the best crucifix powerbomb around.",
 		"sheets": ["res://art/santos_a.png", "res://art/santos_b.png"],
 		"weight": 1.1, "speed": 1.0, "jump": 0.98, "jumps": 2, "power": 1.06,
@@ -161,7 +164,7 @@ const WRESTLERS := {
 	},
 	"hustle": {
 		"name": "Big Jon Hustle", "tag": "HUSTLE",
-		"align": "face",
+		"align": "face", "archetype": "powerhouse",
 		"bio": "Never gives up. Shoulder blocks, the shuffle, and you can't see him coming.",
 		"sheets": ["res://art/hustle_a.png", "res://art/hustle_b.png"],
 		"weight": 1.12, "speed": 1.02, "jump": 1.0, "jumps": 2, "power": 1.06,
@@ -171,7 +174,7 @@ const WRESTLERS := {
 	},
 	"ronan": {
 		"name": "Ronan the Ruler", "tag": "RONAN",
-		"align": "heel",
+		"align": "heel", "archetype": "powerhouse",
 		"bio": "Head of the table. Superman punch, then a spear that folds you in half.",
 		"sheets": ["res://art/ronan_a.png", "res://art/ronan_b.png"],
 		"weight": 1.15, "speed": 1.06, "jump": 1.02, "jumps": 2, "power": 1.1,
@@ -181,7 +184,7 @@ const WRESTLERS := {
 	},
 	"hayden": {
 		"name": "Heartthrob Hayden", "tag": "HAYDEN",
-		"align": "face",
+		"align": "face", "archetype": "flyer",
 		"bio": "The showstopper. Kips up, flies off the top, and tunes up the band.",
 		"sheets": ["res://art/hayden_a.png", "res://art/hayden_b.png"],
 		"weight": 0.92, "speed": 1.1, "jump": 1.06, "jumps": 2, "power": 1.0,
@@ -191,7 +194,7 @@ const WRESTLERS := {
 	},
 	"mcmann": {
 		"name": "Mr. McMann", "tag": "McMANN",
-		"align": "heel",
+		"align": "heel", "archetype": "bruiser",
 		"bio": "The boss. Wrestles in a suit, power-walks everywhere, and fires people.",
 		"sheets": ["res://art/mcmann_a.png", "res://art/mcmann_b.png"],
 		"weight": 1.0, "speed": 0.9, "jump": 0.92, "jumps": 2, "power": 0.95,
@@ -201,7 +204,7 @@ const WRESTLERS := {
 	},
 	"shay": {
 		"name": "Shay McMann", "tag": "SHAY",
-		"align": "face",
+		"align": "face", "archetype": "flyer",
 		"bio": "The boss's kid. Can't punch, will jump off anything. Coast to coast!",
 		"sheets": ["res://art/shay_a.png", "res://art/shay_b.png"],
 		"weight": 0.95, "speed": 1.08, "jump": 1.1, "jumps": 2, "power": 0.95,
@@ -211,7 +214,7 @@ const WRESTLERS := {
 	},
 	"brent": {
 		"name": "Brent Hartley", "tag": "BRENT",
-		"align": "face",
+		"align": "face", "archetype": "technician",
 		"bio": "The excellence of execution. Pink shades, crisp technique, the Sharpshooter.",
 		"sheets": ["res://art/brent_a.png", "res://art/brent_b.png"],
 		"weight": 1.0, "speed": 1.0, "jump": 1.0, "jumps": 2, "power": 1.05,
@@ -221,7 +224,7 @@ const WRESTLERS := {
 	},
 	"johnny": {
 		"name": "Jukebox Johnny", "tag": "JOHNNY",
-		"align": "heel",
+		"align": "heel", "archetype": "bruiser",
 		"bio": "Sideburns, a white jumpsuit, a guitar, and a hip shake. Says he's the greatest ever.",
 		"sheets": ["res://art/johnny_a.png", "res://art/johnny_b.png"],
 		"weight": 1.02, "speed": 1.0, "jump": 0.98, "jumps": 2, "power": 0.98,
@@ -231,7 +234,7 @@ const WRESTLERS := {
 	},
 	"spike": {
 		"name": "Second City Spike", "tag": "SPIKE",
-		"align": "face",
+		"align": "face", "archetype": "technician",
 		"bio": "Straight edge, covered in ink, and the best in the world. Kicks, knees and the Go to Sleep.",
 		"sheets": ["res://art/spike_a.png", "res://art/spike_b.png"],
 		"weight": 0.98, "speed": 1.06, "jump": 1.02, "jumps": 2, "power": 1.03,
@@ -242,7 +245,7 @@ const WRESTLERS := {
 	},
 	"bjorn": {
 		"name": "Bjorn the Beast", "tag": "BJORN",
-		"align": "heel",
+		"align": "heel", "archetype": "powerhouse",
 		"bio": "A cage fighter built like a tank. German suplex after German suplex, then the F-5.",
 		"sheets": ["res://art/bjorn_a.png", "res://art/bjorn_b.png"],
 		"weight": 1.3, "speed": 1.04, "jump": 0.96, "jumps": 2, "power": 1.15,
@@ -252,7 +255,7 @@ const WRESTLERS := {
 	},
 	"creeper": {
 		"name": "The Creeper", "tag": "CREEPER",
-		"align": "face",
+		"align": "face", "archetype": "bruiser",
 		"bio": "Red and gold face paint, a fistful of worms, and he's coming to get ya.",
 		"sheets": ["res://art/creeper_a.png", "res://art/creeper_b.png"],
 		"weight": 1.12, "speed": 0.94, "jump": 0.96, "jumps": 2, "power": 1.08,
@@ -262,7 +265,7 @@ const WRESTLERS := {
 	},
 	"sarge": {
 		"name": "Sgt. Smash", "tag": "SARGE",
-		"align": "heel",
+		"align": "heel", "archetype": "bruiser",
 		"bio": "A drill sergeant in a campaign hat. Barks orders, lays in the Sarge Cannon, then the Cobra Clutch.",
 		"sheets": ["res://art/sarge_a.png", "res://art/sarge_b.png"],
 		"weight": 1.15, "speed": 0.9, "jump": 0.92, "jumps": 2, "power": 1.08,
@@ -273,7 +276,7 @@ const WRESTLERS := {
 	},
 	"vance": {
 		"name": "Vance the Viper", "tag": "VANCE",
-		"align": "heel",
+		"align": "heel", "archetype": "technician",
 		"bio": "The apex predator. Stalks you, coils, and strikes out of nowhere.",
 		"sheets": ["res://art/vance_a.png", "res://art/vance_b.png"],
 		"weight": 1.02, "speed": 1.04, "jump": 1.02, "jumps": 2, "power": 1.04,
@@ -283,7 +286,7 @@ const WRESTLERS := {
 	},
 	"wildfire": {
 		"name": "The Wildfire Warrior", "tag": "WILDFIRE",
-		"align": "face",
+		"align": "face", "archetype": "powerhouse",
 		"bio": "Face paint, tassels and pure intensity. Sprints to the ring and shakes the ropes.",
 		"sheets": ["res://art/wildfire_a.png", "res://art/wildfire_b.png"],
 		"weight": 1.12, "speed": 1.12, "jump": 1.0, "jumps": 2, "power": 1.1,
@@ -293,7 +296,7 @@ const WRESTLERS := {
 	},
 	"hunter": {
 		"name": "Hunter Kingsley", "tag": "HUNTER",
-		"align": "heel",
+		"align": "heel", "archetype": "bruiser",
 		"bio": "The king of kings. Spits water into the lights, carries a sledgehammer, and ends it with the Pedigree.",
 		"sheets": ["res://art/hunter_a.png", "res://art/hunter_b.png"],
 		"weight": 1.1, "speed": 1.0, "jump": 0.98, "jumps": 2, "power": 1.1,
@@ -303,7 +306,7 @@ const WRESTLERS := {
 	},
 	"glitter": {
 		"name": "Glitterdust", "tag": "GLITTER",
-		"align": "heel",
+		"align": "heel", "archetype": "technician",
 		"bio": "Gold from head to toe. Bizarre, theatrical, and the Curtain Call.",
 		"sheets": ["res://art/glitter_a.png", "res://art/glitter_b.png"],
 		"weight": 0.98, "speed": 1.0, "jump": 1.0, "jumps": 2, "power": 1.0,
@@ -339,6 +342,14 @@ static func apply(w: Wrestler, id: String, alt: bool) -> void:
 	w.no_sell_chance = d.get("no_sell", 0.0)
 	w.sits_up = d.get("sits_up", false)
 	w.move_style = d.get("style", id)
+	w.archetype = Archetypes.of(d)
+	var arch := Archetypes.info(w.archetype)
+	var feel: Dictionary = arch.get("feel", {})
+	w.ground_accel *= float(feel.get("ground_accel", 1.0))
+	w.air_accel *= float(feel.get("air_accel", 1.0))
+	w.gravity *= float(feel.get("gravity", 1.0))
+	w.max_fall_speed *= float(feel.get("max_fall_speed", 1.0))
+	w.max_jumps = maxi(w.max_jumps, int(arch.get("jumps", 0)))
 
 
 ## Career mode can turn your wrestler: id -> "face" / "heel" for this match.
@@ -549,7 +560,7 @@ static func look_texture(look: Dictionary) -> Texture2D:
 	var img: Image = null
 	if FileAccess.file_exists(path):
 		img = Image.load_from_file(path)
-	if img == null or img.get_width() != SpriteMaker.poses().size() * 48:
+	if img == null or img.get_size() != SpriteMaker.sheet_size():
 		img = SpriteMaker.sheet(look)
 		DirAccess.make_dir_recursive_absolute(SHEET_CACHE)
 		img.save_png(path)

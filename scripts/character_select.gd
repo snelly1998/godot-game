@@ -344,6 +344,8 @@ func _fill_info(i: int) -> void:
 	var align: Label = ui["align"]
 	align.visible = true
 	align.text = Roster.alignment(id).to_upper()
+	var arch := Archetypes.of(Roster.info(id))
+	align.text += "  ·  " + Archetypes.display_name(arch).to_upper()  # FACE · HIGH FLYER
 	align.add_theme_color_override("font_color", ALIGN_COLORS[Roster.alignment(id)])
 	align.position.x = ui["who"].position.x + ui["who"].get_minimum_size().x + 14.0
 	ui["name"].text = d["name"]
@@ -681,7 +683,9 @@ func _pill(color: Color) -> StyleBoxFlat:
 func _portrait(sheet: Texture2D, dims: Vector2, region := Rect2(0, 0, 48, 48)) -> TextureRect:
 	var frame := AtlasTexture.new()
 	frame.atlas = sheet
-	frame.region = region
+	var full := WrestlerView.frame_region(frame.atlas, 0)
+	var scale := full.size.x / 48.0  # Crop rects are in 48 px frame units.
+	frame.region = Rect2(full.position + region.position * scale, region.size * scale)
 	var rect := TextureRect.new()
 	rect.texture = frame
 	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

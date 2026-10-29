@@ -33,6 +33,7 @@ signal stocks_changed(stocks: int)
 signal stock_lost
 signal eliminated  ## Emitted when the last stock is gone.
 signal got_hit(damage: float)  ## The 3D camera shakes on this.
+signal lift_failed  ## Tried to lift a Giant (Archetypes "too_big"): they didn't budge.
 signal slammed(strength: float)  ## Hit the canvas: dust, rope rattle, camera shake.
 ## A strike connected with us at `contact` (2D, global): the hit flash goes
 ## there. `power` is about the damage; `dir` is which way it was going.
@@ -343,6 +344,105 @@ const MOVES := {
 		"hitbox_offset": Vector2(28, -40), "hitbox_size": Vector2(84, 70),
 		"until_landing": true, "flatten": true,
 	},
+	# --- Archetypes' own moves (Archetypes.ARCHETYPES "moves"): each one
+	# replaces the move named in its "like" on the same button. ---
+	# Cruiserweight
+	"spin_kick": {  # Side + Strike: a spinning heel kick, the back heel whipped round.
+		"like": "big_boot", "type": "strike", "startup": 0.10, "active": 0.08, "recovery": 0.24,
+		"damage": 7.5, "base_knockback": 270.0, "knockback_growth": 4.8, "angle": 28.0,
+		"hitbox_offset": Vector2(48, -70), "hitbox_size": Vector2(54, 30), "lunge": 60.0,
+	},
+	"flip_kick": {  # Up + Heavy: a backflip kick that catches them under the chin.
+		"like": "uppercut", "type": "strike", "startup": 0.08, "active": 1.0, "recovery": 0.3,
+		"damage": 9.5, "base_knockback": 320.0, "knockback_growth": 6.8, "angle": 85.0,
+		"hitbox_offset": Vector2(22, -96), "hitbox_size": Vector2(48, 70),
+		"vertical_boost": -460.0, "until_landing": true, "spin": -1.0, "flight": 0.6,
+	},
+	"running_knee": {  # Strike while running: a flying knee to the jaw.
+		"like": "running_spear", "type": "strike", "startup": 0.05, "active": 0.14, "recovery": 0.30,
+		"damage": 10.0, "base_knockback": 330.0, "knockback_growth": 5.5, "angle": 35.0,
+		"hitbox_offset": Vector2(40, -62), "hitbox_size": Vector2(46, 36), "lunge": 200.0,
+	},
+	# High Flyer
+	"flying_crossbody": {  # Strike in the air: fly in flat and land across them.
+		"like": "flying_elbow", "type": "strike", "startup": 0.10, "active": 1.2, "recovery": 0.25,
+		"damage": 8.0, "base_knockback": 220.0, "knockback_growth": 3.2, "angle": 20.0,
+		"hitbox_offset": Vector2(30, -50), "hitbox_size": Vector2(70, 52), "lunge": 140.0,
+		"until_landing": true, "flatten": true,
+	},
+	"shooting_star": {  # Down + Heavy in the air: a backflip, landing chest first on them.
+		"like": "leg_drop", "type": "strike", "startup": 0.12, "active": 1.4, "recovery": 0.4,
+		"damage": 13.0, "base_knockback": 280.0, "knockback_growth": 5.5, "angle": -70.0,
+		"hitbox_offset": Vector2(16, -14), "hitbox_size": Vector2(80, 40),
+		"vertical_boost": -250.0, "until_landing": true, "flatten": true, "spin": -1.0, "flight": 0.55,
+	},
+	"running_dive": {  # Heavy while running: a headfirst dive, flat out, into them.
+		"like": "running_lariat", "type": "strike", "startup": 0.10, "active": 1.2, "recovery": 0.4,
+		"damage": 13.0, "base_knockback": 300.0, "knockback_growth": 6.0, "angle": 25.0,
+		"hitbox_offset": Vector2(40, -44), "hitbox_size": Vector2(70, 44), "lunge": 120.0,
+		"vertical_boost": -380.0, "until_landing": true, "flatten": true,
+	},
+	"flying_forearm": {  # Side + Heavy: leap across the ring forearm first.
+		"like": "spear", "type": "strike", "startup": 0.14, "active": 1.0, "recovery": 0.35,
+		"damage": 10.0, "base_knockback": 320.0, "knockback_growth": 6.0, "angle": 30.0,
+		"hitbox_offset": Vector2(40, -70), "hitbox_size": Vector2(50, 36), "lunge": 420.0,
+		"vertical_boost": -300.0, "until_landing": true,
+	},
+	# Technician
+	"euro_uppercut": {  # Side + Strike: a forearm driven up under the chin. Starts combos.
+		"like": "big_boot", "type": "strike", "startup": 0.08, "active": 0.07, "recovery": 0.2,
+		"damage": 6.5, "base_knockback": 230.0, "knockback_growth": 4.0, "angle": 70.0,
+		"hitbox_offset": Vector2(34, -84), "hitbox_size": Vector2(40, 40),
+	},
+	"drop_toe_hold": {  # Down + Strike: drop and hook their ankles, so they fall flat.
+		"like": "leg_sweep", "type": "strike", "startup": 0.07, "active": 0.12, "recovery": 0.3,
+		"damage": 4.5, "base_knockback": 100.0, "knockback_growth": 1.0, "angle": 10.0,
+		"hitbox_offset": Vector2(44, -14), "hitbox_size": Vector2(64, 26), "lunge": 120.0,
+		"trip": true,
+	},
+	# Bruiser
+	"big_right": {  # Side + Strike: a big right hand, thrown from the hip.
+		"like": "big_boot", "type": "strike", "startup": 0.16, "active": 0.08, "recovery": 0.26,
+		"damage": 9.0, "base_knockback": 280.0, "knockback_growth": 5.0, "angle": 25.0,
+		"hitbox_offset": Vector2(46, -68), "hitbox_size": Vector2(50, 26), "lunge": 80.0,
+	},
+	"discus_lariat": {  # Heavy: spin all the way round and hit the lariat with all of it.
+		"like": "lariat", "type": "strike", "startup": 0.28, "active": 0.14, "recovery": 0.38,
+		"damage": 14.0, "base_knockback": 380.0, "knockback_growth": 8.5, "angle": 35.0,
+		"hitbox_offset": Vector2(46, -66), "hitbox_size": Vector2(66, 28), "lunge": 300.0,
+	},
+	"head_smash": {  # Up + Strike: grab them by the ears and headbutt them square.
+		"like": "headbutt", "type": "strike", "startup": 0.12, "active": 0.08, "recovery": 0.22,
+		"damage": 7.0, "base_knockback": 220.0, "knockback_growth": 3.0, "angle": 60.0,
+		"hitbox_offset": Vector2(30, -86), "hitbox_size": Vector2(40, 34),
+	},
+	# Powerhouse
+	"forearm_smash": {  # Side + Strike: a clubbing forearm across the jaw.
+		"like": "big_boot", "type": "strike", "startup": 0.12, "active": 0.08, "recovery": 0.24,
+		"damage": 8.0, "base_knockback": 270.0, "knockback_growth": 4.8, "angle": 30.0,
+		"hitbox_offset": Vector2(44, -70), "hitbox_size": Vector2(48, 30), "lunge": 60.0,
+	},
+	"shoulder_tackle": {  # Side + Heavy: shoulder down, straight through them.
+		"like": "spear", "type": "strike", "startup": 0.16, "active": 0.20, "recovery": 0.40,
+		"damage": 12.0, "base_knockback": 360.0, "knockback_growth": 7.0, "angle": 30.0,
+		"hitbox_offset": Vector2(40, -56), "hitbox_size": Vector2(54, 48), "lunge": 520.0,
+	},
+	# Giant
+	"giant_chop": {  # Side + Strike: an overhand chop down onto the chest.
+		"like": "big_boot", "type": "strike", "startup": 0.16, "active": 0.09, "recovery": 0.28,
+		"damage": 9.0, "base_knockback": 240.0, "knockback_growth": 4.0, "angle": 10.0,
+		"hitbox_offset": Vector2(46, -90), "hitbox_size": Vector2(56, 50),
+	},
+	"giant_boot": {  # Side + Heavy: a few long strides and a boot the size of their head.
+		"like": "spear", "type": "strike", "startup": 0.18, "active": 0.16, "recovery": 0.42,
+		"damage": 12.0, "base_knockback": 360.0, "knockback_growth": 7.0, "angle": 30.0,
+		"hitbox_offset": Vector2(50, -66), "hitbox_size": Vector2(64, 34), "lunge": 360.0,
+	},
+	"skull_crush": {  # Up + Heavy: both fists clubbed down on top of the head. Spikes them.
+		"like": "uppercut", "type": "strike", "startup": 0.22, "active": 0.10, "recovery": 0.40,
+		"damage": 12.0, "base_knockback": 200.0, "knockback_growth": 3.0, "angle": -40.0,
+		"hitbox_offset": Vector2(40, -86), "hitbox_size": Vector2(52, 50),
+	},
 }
 
 ## Throws work like strikes (damage, knockback, angle), plus:
@@ -407,6 +507,36 @@ const THROWS := {
 		"duration": 0.35, "arc": "over", "recovery": 0.25,
 		"damage": 9.0, "base_knockback": 560.0, "knockback_growth": 4.0, "angle": -135.0,
 	},
+	# --- Archetypes' own throws (Archetypes.ARCHETYPES "moves"): each one
+	# replaces the throw named in its "like" on the same button. ---
+	"tornado_ddt": {  # Cruiserweight's DDT: swing round them first, then spike them.
+		"like": "ddt", "duration": 1.6, "arc": "tornado", "knockdown": "face_down", "recovery": 0.4,
+		"damage": 13.5, "extra_down_time": 0.4,
+	},
+	"dragon_suplex": {  # Technician's German: full nelson, bridged all the way over.
+		"like": "german_suplex", "duration": 0.85, "arc": "nelson", "knockdown": "face_up", "recovery": 0.4,
+		"damage": 12.5, "extra_down_time": 0.2,
+	},
+	"brainbuster": {  # Technician's DDT: up upside down, dropped on the head.
+		"like": "ddt", "duration": 1.1, "arc": "brainbuster", "knockdown": "face_up", "recovery": 0.45,
+		"damage": 14.0, "extra_down_time": 0.4,
+	},
+	"piledriver": {  # Bruiser's DDT: upside down between the knees, sit out on it.
+		"like": "ddt", "duration": 1.0, "arc": "piledriver", "knockdown": "face_up", "recovery": 0.5,
+		"damage": 15.0, "extra_down_time": 0.5,
+	},
+	"military_press": {  # Powerhouse's press: held up there arms locked, then dropped.
+		"like": "gorilla_press", "duration": 1.3, "arc": "military", "knockdown": "face_down", "recovery": 0.25,
+		"damage": 12.0,
+	},
+	"powerbomb": {  # Powerhouse's DDT: up onto the shoulders and down on the back.
+		"like": "ddt", "duration": 1.0, "arc": "bomb", "knockdown": "face_up", "recovery": 0.45,
+		"damage": 14.5, "extra_down_time": 0.4,
+	},
+	"chokeslam": {  # Giant's press: by the throat, up high, and down.
+		"like": "gorilla_press", "duration": 1.0, "arc": "choke", "knockdown": "face_up", "recovery": 0.35,
+		"damage": 13.0, "extra_down_time": 0.3,
+	},
 }
 
 const BODY_SIZE := Vector2(44, 100)   ## Feet are at the origin (0, 0).
@@ -452,7 +582,7 @@ const THROW_TURN_TIME := 0.24         ## Aiming a throw the other way: a full tu
 const THROW_TURN_MIN := 0.1           ## ...and a small pivot (a quarter turn) at least this long.
 ## Throws that land behind us (they go over our head). Aim one and we turn
 ## our back that way first, so it still lands where the stick points.
-const BEHIND_ARCS := ["over", "superplex"]
+const BEHIND_ARCS := ["over", "superplex", "nelson", "brainbuster"]
 ## Throws the stick doesn't aim: the whip has its own 8 ways, the superplex
 ## comes off the corner, and the catches off the ropes use the stick to pick.
 const UNAIMED_THROWS := ["irish_whip", "superplex", "back_body_drop", "spinebuster"]
@@ -686,6 +816,7 @@ var loading_gun: bool = false           ## Holding grab to load the pistol right
 var _fire_left: float = 0.0             ## Arm out after a gunshot (the 3D view shows it).
 var character: String = ""              ## Roster id ("hank", ...), empty for the default look.
 var move_style: String = ""             ## Whose stance, walk and strikes we use (WrestlerView.STYLES). Set by Roster.apply().
+var archetype: String = ""              ## Cruiserweight, Giant... (Archetypes.ARCHETYPES): their own moves. Set by Roster.apply().
 var ladder: Item = null                 ## The ladder we're on (CLIMBING).
 var _ladder_side: int = -1              ## Which of its legs: -1 left, 1 right.
 var _air_peak_y: float = 0.0          ## Highest point of this trip into the air (smallest y).
@@ -2041,7 +2172,10 @@ func _start_running(dir: int, whipped: bool) -> void:
 
 
 func _start_move(move_name: String) -> void:
+	move_name = Archetypes.version(archetype, move_name)  # A Cruiserweight's big boot is a spinning heel kick...
 	_move = move_data(move_name)
+	if _move.has("flight"):
+		_spring_flight = float(_move["flight"])  # (Its flip is timed to this.)
 	if move_name == "chair_shot" and item and Item.WEAPONS.has(item.kind):
 		_move = _move.merged(Item.WEAPONS[item.kind]["swing"], true)  # A pipe hits harder than a chair...
 	elif move_name == "chair_shot" and item and item.kind == Item.Kind.TABLE:
@@ -2252,9 +2386,10 @@ func _check_hitbox() -> void:
 					_start_throw("spinebuster" if _pressed("down") else "back_body_drop")
 		else:
 			var bonus := _high_drop_bonus()
-			var splash := target.in_corner() and current_move in ["running_lariat", "running_spear"]
-			var rebound := _rebound_move and current_move in ["running_lariat", "running_spear"]
-			var move := _scaled(_move, float(favorites.get(current_move, 1.0)) * (1.0 + bonus)
+			var running := base_move(current_move) in ["running_lariat", "running_spear"]
+			var splash := target.in_corner() and running
+			var rebound := _rebound_move and running
+			var move := _scaled(_move, favorite(current_move) * (1.0 + bonus)
 					* (CORNER_SPLASH_BONUS if splash else 1.0) * (REBOUND_BONUS if rebound else 1.0))
 			if bonus > 0.0:
 				# Dove from way up high: hit much harder.
@@ -2547,6 +2682,32 @@ const SIGNATURE_HOLD_BONUS := 1.3     ## Your own hold: more damage and they tap
 # ------------------------------------------------------ meter and finisher
 
 ## A move's numbers, from MOVES or SIGNATURES.
+## The standard move (or throw) an archetype's own version replaces, or the move itself.
+static func base_move(move_name: String) -> String:
+	if MOVES.has(move_name):
+		return str(MOVES[move_name].get("like", move_name))
+	if THROWS.has(move_name):
+		return str(THROWS[move_name].get("like", move_name))
+	return move_name
+
+
+## Our extra damage for `move`: its own favorite, or the move it's our version of.
+func favorite(move: String) -> float:
+	return float(favorites.get(move, favorites.get(base_move(move), 1.0)))
+
+
+## One of our archetype's perks (Archetypes.ARCHETYPES "traits").
+func has_trait(perk: String) -> bool:
+	return bool(Archetypes.info(archetype).get("traits", {}).get(perk, false))
+
+
+## Mid heavy strike on the ground with armor (Giants): light hits don't stop it.
+const ARMORED_MOVES := ["lariat", "spear", "uppercut", "stomp", "running_lariat"]
+func _armored() -> bool:
+	return state == State.ATTACK and has_trait("armor") and is_on_floor() \
+			and base_move(current_move) in ARMORED_MOVES and _move_time < float(_move.get("startup", 0.0)) + float(_move.get("active", 0.0))
+
+
 static func move_data(move_name: String) -> Dictionary:
 	if move_name == "finisher_strike":
 		return FINISHER_STRIKE
@@ -3552,7 +3713,7 @@ func _scaled(move: Dictionary, extra: float) -> Dictionary:
 ## 0 for an ordinary hit, more the further we've fallen since the top of our
 ## jump (off a ladder, say) before an air attack lands.
 func _high_drop_bonus() -> float:
-	if is_on_floor() and current_move != "elbow_drop" and current_move != "leg_drop":
+	if is_on_floor() and not base_move(current_move) in ["elbow_drop", "leg_drop"]:
 		return 0.0
 	var drop := global_position.y - _air_peak_y
 	var bonus := clampf((drop - HIGH_DROP_START) / HIGH_DROP_FULL, 0.0, 1.0) * HIGH_DROP_MAX_BONUS
@@ -3716,7 +3877,10 @@ func _state_holding(delta: float) -> void:
 		elif _just_pressed("finisher"):
 			_start_throw("sky_toss")
 		return
-	if _just_pressed("jump") and not airborne:
+	if not airborne and _just_pressed("jump"):
+		if not can_lift(_held):
+			_lift_failed()  # Try to leap up with a Giant? They don't leave the ground.
+			return
 		# Leap into the air with them. Pick an air throw on the way up.
 		_hold_jumped = true
 		velocity = Vector2(facing * 120.0, jump_velocity * 0.9)
@@ -3750,6 +3914,8 @@ func _start_holding(target: Wrestler, extra := 0.0) -> void:
 	# The more hurt they are, the longer we can hang on (and drag them about).
 	# Dazed or dizzy, even longer.
 	_hold_left = HOLD_TIME + target.toll() * HOLD_TIME_PER_PERCENT + extra
+	if has_trait("strong_grip"):
+		_hold_left *= Archetypes.GRIP
 	if target.state == State.DIZZY:
 		_hold_left += HOLD_DIZZY_BONUS
 	_hold_total = _hold_left
@@ -3779,6 +3945,18 @@ func hold_left_ratio() -> float:
 	return clampf(_hold_left / maxf(_hold_total, 0.01), 0.0, 1.0) if state == State.HOLDING else 0.0
 
 
+## Can we pick `who` up off the mat? Not a Giant, unless we're one (or a Powerhouse).
+func can_lift(who: Wrestler) -> bool:
+	return who == null or not who.has_trait("too_big") or has_trait("lifts_anyone")
+
+
+## Tried to lift a Giant: they don't budge, and shove us off.
+func _lift_failed() -> void:
+	_break_hold()
+	_stun_left = Archetypes.LIFT_FAIL_STAGGER
+	lift_failed.emit()
+
+
 func _break_hold() -> void:
 	# Both wrestlers stumble apart.
 	if _held:
@@ -3790,6 +3968,10 @@ func _break_hold() -> void:
 
 
 func _start_throw(throw_name: String) -> void:
+	throw_name = Archetypes.version(archetype, throw_name)  # A Bruiser's DDT is a piledriver...
+	if not can_lift(_held) and throw_name in Archetypes.LIFTS:
+		_lift_failed()
+		return
 	_throw = THROWS[throw_name]
 	current_throw = throw_name
 	_throw_time = 0.0
@@ -3806,7 +3988,7 @@ func _start_throw(throw_name: String) -> void:
 		velocity.y = jump_velocity * 0.7  # Up onto the turnbuckle with them...
 	if _throw.has("until_landing"):
 		velocity.y = maxf(velocity.y, 150.0)  # Drive them down.
-	if _held and REVERSALS.has(throw_name):
+	if _held and REVERSALS.has(base_move(throw_name)):
 		_held.reversal_chance.emit()
 
 
@@ -3894,7 +4076,7 @@ func _state_throwing(delta: float) -> void:
 			var t := clampf(_throw_time / duration, 0.0, 1.0)
 			var spot := _aimed_spot(_carry_offset(t))
 			_held.global_position = spot[0]
-			_held.depth = spot[1]
+			_held.depth = spot[1] + carry_depth(_throw["arc"], t)
 		var done := _throw_time >= duration
 		if until_landing:
 			# Air slams land when we do (or after a while, if we never land).
@@ -3911,7 +4093,8 @@ func _state_throwing(delta: float) -> void:
 			if _held:
 				var target := _held
 				_held = null
-				var thrown := _scaled(_throw, float(favorites.get(current_throw, favorites.get("throws", 1.0))))
+				var thrown := _scaled(_throw, float(favorites.get(current_throw,
+						favorites.get(base_move(current_throw), favorites.get("throws", 1.0)))))
 				if _throw.has("whip"):
 					# 8 ways: the stick picks it. Diagonals go into that corner, straight
 					# up or down into the back or front ropes, and nothing is straight ahead.
@@ -3946,7 +4129,23 @@ func _aim_launch(target: Wrestler, angle_deg: float) -> void:
 func _carry_offset(t: float) -> Vector2:
 	var pose := carry_pose(_throw["arc"], t, facing)
 	_held.carry_rotation = pose[1]
+	if _throw["arc"] == "tornado":
+		# Swung round and round us: they turn as they go.
+		var spin := TORNADO_TURNS * TAU * _ease(clampf((t - 0.12) / 0.6, 0.0, 1.0))
+		_held.facing = -facing if cos(spin) >= 0.0 else facing
 	return pose[0]
+
+
+## How far in front of (+) or behind (-) us in depth the held opponent is,
+## for the throws that swing them round (the tornado DDT).
+static func carry_depth(arc: String, t: float) -> float:
+	if arc != "tornado":
+		return 0.0
+	var spin := TORNADO_TURNS * TAU * _ease(clampf((t - 0.12) / 0.6, 0.0, 1.0))
+	return sin(spin) * HOLD_DISTANCE * 0.8 if t < 0.72 else 0.0
+
+
+const TORNADO_TURNS := 2.0  ## Times the tornado DDT swings them round before the spike.
 
 
 ## The held opponent's [offset, rotation] at `t` through a throw with this
@@ -3987,6 +4186,65 @@ static func carry_pose(arc: String, t: float, facing: int) -> Array:
 			rot = -a * facing
 			var lift := _ease(clampf(t / 0.35, 0.0, 1.0)) * 40.0
 			return [Vector2(cos(a) * HOLD_DISTANCE * facing, -lift - sin(a) * 110.0), rot]
+		# The archetypes' own throws (Archetypes.ARCHETYPES).
+		"tornado":  # Tornado DDT: headlock, swing them round us twice, then spike them.
+			if t < 0.12:
+				return [Vector2(40.0 * facing, 0), _ease(t / 0.12) * PI * 0.15 * facing]
+			if t < 0.72:
+				var spin := TORNADO_TURNS * TAU * _ease((t - 0.12) / 0.6)
+				var lift := sin((t - 0.12) / 0.6 * PI) * 35.0  # Off their feet as they fly round.
+				# Feet swinging out as they go round, leaning into the turn.
+				return [Vector2(cos(spin) * 44.0 * facing, -lift), (0.15 + 0.25 * absf(sin(spin))) * PI * signf(cos(spin)) * facing]
+			var w := _ease((t - 0.72) / 0.28)
+			return [Vector2(lerpf(40.0, HOLD_DISTANCE, w) * facing, -sin(w * PI) * 50.0), lerpf(0.15, 1.0, w) * PI * facing]
+		"nelson":  # Dragon suplex: full nelson, straight up off the mat, then a tight bridge over.
+			if t < 0.35:
+				var r := _ease(t / 0.35)
+				return [Vector2(lerpf(HOLD_DISTANCE, 26.0, r) * facing, -40.0 * r), -0.15 * PI * r * facing]
+			var a := lerpf(0.15, 1.15, _ease((t - 0.35) / 0.65)) * PI
+			return [Vector2(cos(a) * 34.0 * facing, -40.0 - sin(a) * 60.0 + maxf(0.0, a - PI) * 90.0), -a * facing]
+		"brainbuster":  # Up upside down, held straight up a moment, then dropped back on the head.
+			if t < 0.35:
+				var r := _ease(t / 0.35)
+				return [Vector2(lerpf(HOLD_DISTANCE, 6.0, r) * facing, -105.0 * r), -PI * r * facing]
+			if t < 0.65:
+				var hang := sin((t - 0.35) / 0.3 * TAU) * 4.0  # Hold it... they wobble.
+				return [Vector2(6.0 * facing, -105.0 + hang), -PI * facing]
+			var d := _ease((t - 0.65) / 0.35)
+			return [Vector2(lerpf(6.0, -38.0, d) * facing, lerpf(-105.0, -20.0, d)), -lerpf(1.0, 1.05, d) * PI * facing]
+		"piledriver":  # Flipped upside down in front, head between our knees, then we sit out.
+			if t < 0.45:
+				var r := _ease(t / 0.45)
+				return [Vector2(lerpf(HOLD_DISTANCE, 24.0, r) * facing, -sin(r * PI) * 40.0 - 30.0 * r), PI * r * facing]
+			if t < 0.7:
+				return [Vector2(24.0 * facing, -30.0), PI * facing]
+			var d := _ease((t - 0.7) / 0.3)
+			return [Vector2(24.0 * facing, lerpf(-30.0, 0.0, d)), PI * facing]  # Head first into the mat.
+		"military":  # Military press: up at arm's length, pressed up and down twice, dropped.
+			if t < 0.25:
+				var r := _ease(t / 0.25)
+				return [Vector2(lerpf(HOLD_DISTANCE, 0.0, r) * facing, -100.0 * r), r * PI * 0.5 * facing]
+			if t < 0.8:
+				var pump := (1.0 - cos((t - 0.25) / 0.55 * TAU * 2.0)) * 0.5  # Two reps.
+				return [Vector2(0, -100.0 + pump * 30.0), PI * 0.5 * facing]
+			var v := (t - 0.8) / 0.2
+			return [Vector2(lerpf(0.0, HOLD_DISTANCE * 1.4, v) * facing, lerpf(-100.0, 0.0, v * v)), PI * 0.5 * facing]
+		"bomb":  # Powerbomb: up onto our shoulders, sat there a beat, then down flat on their back.
+			if t < 0.45:
+				var r := _ease(t / 0.45)
+				return [Vector2(lerpf(HOLD_DISTANCE, 10.0, r) * facing, -85.0 * r), lerpf(0.0, 0.85, r) * PI * facing]
+			if t < 0.65:
+				return [Vector2(10.0 * facing, -85.0), 0.85 * PI * facing]
+			var d := _ease((t - 0.65) / 0.35)
+			return [Vector2(lerpf(10.0, 52.0, d) * facing, lerpf(-85.0, 0.0, d * d)), lerpf(0.85, 0.5, d) * PI * facing]
+		"choke":  # Chokeslam: by the throat, lifted way up in front, legs dangling, then down.
+			if t < 0.4:
+				var r := _ease(t / 0.4)
+				return [Vector2(HOLD_DISTANCE * facing, -100.0 * r), 0.0]
+			if t < 0.6:
+				return [Vector2(HOLD_DISTANCE * facing, -100.0 + sin((t - 0.4) / 0.2 * PI) * -8.0), 0.0]
+			var d := (t - 0.6) / 0.4
+			return [Vector2(lerpf(HOLD_DISTANCE, 56.0, d) * facing, lerpf(-100.0, 0.0, d * d)), d * PI * 0.5 * -facing]
 		"whip":  # Irish whip: a quick spin to line them up with the ropes.
 			rot = 0.0
 			return [Vector2(HOLD_DISTANCE * facing * (1.0 + t * 0.4), 0), rot]
@@ -4044,11 +4302,13 @@ func reversal_button() -> String:
 	if state != State.GRABBED or _holder == null or _rev_spent:
 		return ""
 	var h := _holder
-	if h.state == State.HOLDING and h._fresh_grab and h._held_for <= GRAB_REVERSAL_WINDOW:
+	var wide := Archetypes.COUNTER_WINDOW if has_trait("counters") else 1.0  # Technicians see it coming.
+	if h.state == State.HOLDING and h._fresh_grab and h._held_for <= GRAB_REVERSAL_WINDOW * wide:
 		return "grab"
-	if h.state == State.THROWING and h.throw_reversible and not h._throw_released and REVERSALS.has(h.current_throw):
-		if h._throw_time <= minf(REVERSAL_WINDOW, float(h._throw["duration"]) * REVERSAL_WINDOW_SHARE):
-			return REVERSALS[h.current_throw][0]
+	var base := base_move(h.current_throw)
+	if h.state == State.THROWING and h.throw_reversible and not h._throw_released and REVERSALS.has(base):
+		if h._throw_time <= minf(REVERSAL_WINDOW * wide, float(h._throw["duration"]) * REVERSAL_WINDOW_SHARE):
+			return REVERSALS[base][0]
 	return ""
 
 
@@ -4057,7 +4317,7 @@ func reversal_button() -> String:
 func _reverse(h: Wrestler) -> void:
 	var counter := ""
 	if h.state == State.THROWING:
-		counter = REVERSALS[h.current_throw][1]
+		counter = REVERSALS[base_move(h.current_throw)][1]
 	h._held = null
 	h._fresh_grab = false
 	h.current_throw = ""
@@ -4117,6 +4377,17 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 			_break_shield()
 		return true
 
+	if not is_throw and attacker != self and _armored() and damage <= Archetypes.ARMOR_DAMAGE:
+		# A Giant mid-lariat: the jab bounces off and the lariat keeps coming.
+		damage *= Archetypes.ARMOR_TAKEN
+		percent += damage
+		percent_changed.emit(percent)
+		got_hit.emit(damage)
+		struck.emit(_contact_point(attacker), damage, attacker.facing, false)
+		attacker.move_landed.emit(attacker.current_move, damage)
+		_flash_left = 0.12
+		return true
+
 	if not is_throw and _try_no_sell(attacker):
 		damage *= NO_SELL_DAMAGE
 		percent += damage
@@ -4148,7 +4419,7 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 
 	# Laid out on a table: a leg drop, an elbow drop or a dive puts us through it.
 	if _laid_on and is_lying() and attacker != self and not (_laid_on is StageBlock and (_laid_on as StageBlock).kind == "casket") \
-			and (attacker.current_move in ["elbow_drop", "leg_drop"] or not attacker.is_on_floor()):
+			and (base_move(attacker.current_move) in ["elbow_drop", "leg_drop"] or not attacker.is_on_floor()):
 		_through_laid_table()
 		return true
 
@@ -4181,6 +4452,8 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 	_set_lying(false)
 	_tumbling = knockback >= TUMBLE_KNOCKBACK
 	_stun_left = 0.1 + knockback * 0.0005  # Bigger hits stun longer.
+	if has_trait("shake_off"):
+		_stun_left *= Archetypes.SHAKE_OFF  # Bruisers shake it off.
 	_hitlag_left = HITLAG + damage * HITLAG_PER_DAMAGE
 	_flash_left = 0.12
 	_fast_falling = false

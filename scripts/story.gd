@@ -225,7 +225,7 @@ func _show_gun(w: Wrestler) -> void:
 		_gun.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		view.sprite.add_child(_gun)
 	# The jab frame's fist is 18 px in front of the sprite's middle, 6 up.
-	var px := view.sprite.pixel_size
+	var px := view._old_px
 	_gun.position = Vector3(w.facing * (18.0 * px + 4.0 * PISTOL_PIXEL), 6.0 * px + 1.0 * PISTOL_PIXEL, 0.01)
 	_gun.flip_h = w.facing < 0
 	_gun.show()

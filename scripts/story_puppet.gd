@@ -15,13 +15,11 @@ var _cycle: float = 0.0
 
 
 func _init(sheet: Texture2D, size := 1.0) -> void:
-	texture = sheet
-	hframes = WrestlerView.Frame.size()
-	pixel_size = 0.025 * size
+	WrestlerView.use_sheet(self, sheet, 0.025 * size)
 	alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	shaded = true
-	offset = Vector2(0, 24)  # Feet at the bottom of the 48-pixel frame.
+	offset = Vector2(0, WrestlerView.frame_px(sheet) / 2.0)  # Feet at the bottom of the frame.
 	frame = _pose
 
 
