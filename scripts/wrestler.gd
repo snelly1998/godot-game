@@ -57,6 +57,7 @@ signal barbed_wire           ## Barbed Wire match: thrown (or whipped, or ran) i
 signal meter_changed(meter: float)          ## 0 to METER_MAX.
 signal taunted                               ## Started playing to the crowd.
 signal signature_landed(move_name: String)  ## We've earned a finisher (it stays until we use it).
+signal signature_started(move_name: String)  ## Our signature connected: its show starts (signatures.gd).
 signal finisher_missed                       ## Threw the finisher and didn't connect (or got blocked).
 signal finisher_ready_changed(ready: bool)
 signal finisher_started(move_name: String)
@@ -637,7 +638,9 @@ var finisher: String = "boulder_slam"            ## A key of Finishers.TIMELINES
 var pose_override: String = ""        ## Set during a finisher: the frame to show (WrestlerView).
 var _finisher_whiff_told: bool = false
 var has_finisher: bool = false        ## Landed our signature: the finisher button throws the finisher.
-var _cinematic: Dictionary = {}       ## The finisher we're doing (or getting).
+var _cinematic: Dictionary = {}       ## The finisher (or signature) we're doing (or getting).
+var _cinematic_signature: bool = false  ## It's our signature's show, not the finisher.
+var _move_floor_y: float = 0.0        ## Where the floor was when we started the move (a signature can connect in the air).
 var _cinematic_time: float = 0.0
 var _cinematic_anchor := Vector2.ZERO
 var _cinematic_facing: int = 1
@@ -1682,6 +1685,7 @@ func _start_move(move_name: String) -> void:
 	(hitbox_shape.shape as RectangleShape2D).size = _move["hitbox_size"]
 
 	velocity.x += facing * float(_move.get("lunge", 0.0))
+	_move_floor_y = global_position.y
 	if _move.has("vertical_boost"):
 		velocity.y = _move["vertical_boost"]
 		_fast_falling = false
@@ -1833,6 +1837,12 @@ func _check_hitbox() -> void:
 				_move_connected = true
 				_start_finisher(target)
 			return
+		if SIGNATURES.has(current_move) and Signatures.TIMELINES.has(current_move) and target.state != State.SHIELD \
+				and not target.is_parrying() and target.can_be_finished() and target.state != State.KNOCKDOWN:
+			# The signature connects: into its show, which leaves them set up for the finisher.
+			_move_connected = true
+			_start_signature(target)
+			return
 		if _move["type"] == "grab":
 			if target.can_be_grabbed():
 				var coming_back := target.state == State.RUNNING and target._whipped
@@ -1941,8 +1951,8 @@ const SIGNATURES := {
 	"signature_old_school": {  # Walk the top rope, leap, and bring both fists down.
 		"type": "strike", "startup": 0.20, "active": 0.20, "recovery": 0.40,
 		"damage": 15.0, "base_knockback": 420.0, "knockback_growth": 6.0, "angle": 45.0,
-		"hitbox_offset": Vector2(40, -56), "hitbox_size": Vector2(58, 48), "lunge": 300.0,
-		"vertical_boost": -560.0,
+		"hitbox_offset": Vector2(40, -30), "hitbox_size": Vector2(60, 64), "lunge": 300.0,
+		"vertical_boost": -300.0,  # (It used to jump clean over them.)
 	},
 	"signature_chop": {  # A knife-edge chop you hear in the back row. WOOO!
 		"type": "strike", "startup": 0.14, "active": 0.12, "recovery": 0.32,
@@ -2155,14 +2165,28 @@ func _start_finisher(target: Wrestler) -> void:
 	if has_finisher:
 		has_finisher = false
 		finisher_ready_changed.emit(false)
+	_cinematic_signature = false
+	_start_cinematic(target, Finishers.TIMELINES[finisher], global_position.y)
+	finisher_started.emit(_cinematic["name"])
+
+
+## Our signature connected: play it out (signatures.gd). The meter's already spent.
+func _start_signature(target: Wrestler) -> void:
+	_cinematic_signature = true
+	_start_cinematic(target, Signatures.TIMELINES[current_move], _move_floor_y)
+	signature_started.emit(signature_name)
+
+
+## Lock both of us into a timeline (finishers.gd), played from `floor_y`.
+func _start_cinematic(target: Wrestler, timeline: Dictionary, floor_y: float) -> void:
 	if _held:
 		_held = null
-	_cinematic = Finishers.TIMELINES[finisher]
+	_cinematic = timeline
 	_cinematic_time = 0.0
 	_cinematic_hit = false
 	_cinematic_partner = target
 	facing = 1 if target.global_position.x >= global_position.x else -1
-	var in_ring := ring != null and absf(global_position.y - ring.global_position.y) < 5.0 \
+	var in_ring := ring != null and absf(floor_y - ring.global_position.y) < 5.0 \
 			and ring.inside_ropes(global_position.x, depth)
 	var rope_at := float(_cinematic.get("rope", 0.0))
 	if in_ring and rope_at != 0.0:
@@ -2174,11 +2198,11 @@ func _start_finisher(target: Wrestler) -> void:
 	_cinematic_from = [global_position, target.global_position]
 	# Keep the whole show inside the ring: leave room in front (and behind,
 	# for run-ups off the ropes).
-	_cinematic_anchor = global_position
+	_cinematic_anchor = Vector2(global_position.x, floor_y)
 	if in_ring and rope_at != 0.0:
 		var rope_x := ring.rope_right() if facing * signf(rope_at) > 0.0 else ring.rope_left()
 		_cinematic_anchor.x = rope_x - rope_at * facing
-	elif ring and absf(global_position.y - ring.global_position.y) < 5.0:
+	elif ring and absf(floor_y - ring.global_position.y) < 5.0:
 		var front := 0.0
 		var back := 0.0
 		for track in [_cinematic["attacker"], _cinematic["victim"]]:
@@ -2206,7 +2230,6 @@ func _start_finisher(target: Wrestler) -> void:
 	target._holder = null
 	state = State.FINISHER
 	_place_cinematic()
-	finisher_started.emit(_cinematic["name"])
 
 
 func _state_finisher(delta: float) -> void:
@@ -2223,7 +2246,10 @@ func _state_finisher(delta: float) -> void:
 	for call in _cinematic.get("calls", []):
 		if before < float(call[0]) and _cinematic_time >= float(call[0]):
 			finisher_call.emit(call[1])
-	if not _cinematic_hit and _cinematic_time >= float(_cinematic["impact"]):
+	if not _cinematic_hit and _cinematic_time >= float(_cinematic["impact"]) and _cinematic_signature:
+		_cinematic_hit = true
+		_signature_impact(target)
+	elif not _cinematic_hit and _cinematic_time >= float(_cinematic["impact"]):
 		_cinematic_hit = true
 		var damage := float(_cinematic["damage"]) * power * DAMAGE_SCALE
 		target.percent += damage
@@ -2237,6 +2263,25 @@ func _state_finisher(delta: float) -> void:
 			ring.shake_ropes()
 	if _cinematic_time >= float(_cinematic["duration"]):
 		_end_finisher()
+
+
+## Our signature lands: its damage, and the finisher's ready.
+func _signature_impact(target: Wrestler) -> void:
+	var damage := float(SIGNATURES[current_move]["damage"]) * _power_now() \
+			* float(favorites.get(current_move, 1.0)) * DAMAGE_SCALE
+	target.percent += damage
+	target.percent_changed.emit(target.percent)
+	target.got_hit.emit(damage)
+	target.struck.emit(target._contact_point(self), damage, _cinematic_facing, false)
+	target.slammed.emit(500.0)
+	target._flash_left = 0.12
+	set_meter(meter + damage * METER_PER_DAMAGE_DEALT)
+	target.set_meter(target.meter + damage * METER_PER_DAMAGE_TAKEN)
+	has_finisher = true
+	signature_landed.emit(signature_name)
+	finisher_ready_changed.emit(true)
+	if ring:
+		ring.shake_ropes()
 
 
 ## Something happens along the way (finishers.gd "beats"): all show, no damage.
@@ -2254,6 +2299,16 @@ func _finisher_beat(target: Wrestler, power: float, kind: String) -> void:
 			if ring:
 				ring.shake_ropes()
 	finisher_beat.emit(power if kind != "ropes" else power * 0.3)
+
+
+## The timeline we're playing (finishers.gd or signatures.gd), or {} when not in one.
+func cinematic() -> Dictionary:
+	return _cinematic if state == State.FINISHER else {}
+
+
+## Doing our signature's show (not the finisher)?
+func in_signature() -> bool:
+	return state == State.FINISHER and _cinematic_signature
 
 
 ## How far into our finisher we are (seconds), or -1 when not doing one.
@@ -2295,7 +2350,15 @@ func _end_finisher() -> void:
 		w.carry_rotation = 0.0
 	state = State.NORMAL
 	facing = _cinematic_facing
-	if target and is_instance_valid(target) and target.state == State.FINISHED:
+	if target and is_instance_valid(target) and target.state == State.FINISHED and _cinematic_signature:
+		# Back on their feet, out on them, right in front of us: finish them.
+		_cinematic_signature = false
+		facing = 1 if target.global_position.x >= global_position.x else -1
+		target.facing = -facing
+		target.velocity = Vector2.ZERO
+		target.state = State.DIZZY
+		target._stun_left = Signatures.DAZE_TIME
+	elif target and is_instance_valid(target) and target.state == State.FINISHED:
 		# Left flat on the mat for a long count.
 		target.state = State.NORMAL
 		target._knock_down(true, Vector2(_cinematic_facing * 60.0, -120.0))

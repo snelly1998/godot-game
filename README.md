@@ -807,9 +807,15 @@ Each player has a **meter** under their stocks. It fills as you deal damage
 
 1. **Meter full:** **heavy** on the ground does your **signature** (Hurricane
    Boot, Dazzle Elbow, Rayo Rocket or Boulder Spear). That spends the meter.
-2. **Land the signature** (not blocked) and you've **earned a finisher**. It
-   stays until you use it (or lose a stock). The HUD says "FINISHER!" with
-   your button.
+2. **Land the signature** (not blocked) and it plays out as its own short
+   show, like a smaller finisher: thinner letterbox bars, the move's name,
+   camera angles, slow motion on the big moment and a crowd pop. Hank whips
+   them off the ropes and boots them on the way back, Hayden stomps his foot
+   while they stagger up, Bjorn throws them overhead, and so on, one for
+   every signature (`scripts/signatures.gd`). It always ends with them back
+   on their feet, **dazed, right in front of you**: set up for the finisher.
+   Landing it **earns a finisher**. It stays until you use it (or lose a
+   stock). The HUD says "FINISHER!" with your button.
 3. **Finisher button** (Y on a pad, R / Numpad 5 for the keyboards) throws a
    quick, telegraphed **finisher strike**. It's not an auto hit: they have to
    be in reach (about a lariat's range) and it has to connect. Whiff it, or
@@ -857,7 +863,8 @@ with "beats" (smaller hits, rope rattles, bumps on the canvas), on-screen
 "calls", slow-motion windows and a "rope" setting for ones that use the
 ropes. They're easy to tweak or add to. Signals for sound and the crowd (on
 each Wrestler): `meter_changed`, `signature_landed`, `finisher_ready_changed`,
-`finisher_started`, `finisher_beat`, `finisher_call` and `finisher_impact`.
+`signature_started`, `finisher_started`, `finisher_beat`, `finisher_call` and
+`finisher_impact`.
 
 ## Hit effects
 Every strike flashes where it connects (`scripts/impact_fx.gd`): a pixel

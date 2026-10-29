@@ -967,6 +967,7 @@ var _flash_fade: float = 1.0          ## How fast the white flash fades (alpha p
 var _call: Label                      ## Finisher callouts ("UNO...", "TO THE TOP!").
 var _call_left: float = 0.0
 var _slowed: bool = false             ## We set Engine.time_scale, so we put it back.
+var _cinematic_count: int = 0         ## Which cut-scene's bars are up (the latest one takes them down).
 
 
 ## A meter bar under each player's stocks, and a "FINISHER!" prompt when
@@ -1015,8 +1016,30 @@ func _connect_finisher(w: Wrestler, i: int) -> void:
 	w.meter_changed.connect(refresh)
 	w.finisher_ready_changed.connect(refresh)
 	refresh.call()
-	w.signature_landed.connect(func(move_name: String):
-		arena.cheer())
+	w.signature_landed.connect(func(_move_name: String):
+		arena.cheer()
+		if not w.in_signature():
+			return
+		# Its impact: like a finisher's, a size smaller.
+		arena.camera.add_shake(0.6)
+		arena.camera.punch(0.7)
+		arena.crowd_pop(0.6)
+		_screen_flash(0.45, 0.3)
+		var victim := w.finisher_target()
+		if victim:
+			arena.fx.slam(Arena.to_3d(victim.global_position, victim.depth), 1.0)
+		_shake_banner()
+		var after: Array = w.cinematic().get("impact_slow", [0.4, 0.35])
+		_slow_motion(0.04, 0.08)
+		_slow_motion(after[0], after[1]))
+	w.signature_started.connect(func(move_name: String):
+		_finishing = w
+		# A smaller version of the finisher's opening.
+		_slow_motion(0.08, 0.2)
+		_screen_flash(0.3, 0.2)
+		arena.camera.punch(0.4)
+		arena.camera.add_shake(0.15)
+		_play_cinematic(move_name, float(w.cinematic()["duration"]), true))
 	w.finisher_started.connect(func(move_name: String):
 		_finishing = w
 		# Freeze-frame on the setup, a flash, and the name slams in.
@@ -1107,7 +1130,7 @@ func _update_time_scale(delta: float) -> void:
 		if t < 0.0:
 			_finishing = null
 		else:
-			for window in Finishers.TIMELINES[_finishing.finisher].get("slow", []):
+			for window in _finishing.cinematic().get("slow", []):
 				if t >= window[0] and t < window[1]:
 					speed = window[2]
 	# Game Speed (GameSettings.game_speed) while the bell is live.
@@ -1133,7 +1156,7 @@ func _update_finisher_show() -> void:
 			arena.camera.cine_shot = ""
 		_show_time = -1.0
 		return
-	var fin: Dictionary = Finishers.TIMELINES[_finishing.finisher]
+	var fin := _finishing.cinematic()
 	arena.camera.cine_shot = Finishers.shot(fin, t)
 	for pop in fin.get("pops", []):
 		if _show_time < float(pop[0]) and t >= float(pop[0]):
@@ -1184,20 +1207,28 @@ func _update_flash(real: float) -> void:
 		_banner.modulate.a = minf(_banner.modulate.a + real * 7.0, 1.0)
 
 
-## Letterbox bars, the move's name and a close camera for the finisher.
-func _play_cinematic(move_name: String, duration: float) -> void:
+## Letterbox bars, the move's name and a close camera for the finisher
+## (thinner bars and a smaller name for a signature).
+func _play_cinematic(move_name: String, duration: float, signature := false) -> void:
+	_cinematic_count += 1
+	var mine := _cinematic_count
 	arena.camera.cinematic = true
 	_banner.text = move_name + "!"
+	_banner.add_theme_font_size_override("font_size", 34 if signature else 46)
+	_banner.position.y = 625.0 if signature else 600.0
 	_banner.show()
 	_slam_banner()
 	message.hide()
+	var bars := 60.0 if signature else 90.0
 	var tween := create_tween().set_parallel()
-	tween.tween_property(_bars_top, "size:y", 90.0, 0.25)
-	tween.tween_property(_bars_bottom, "size:y", 90.0, 0.25)
-	tween.tween_property(_bars_bottom, "position:y", 630.0, 0.25).from(720.0)
+	tween.tween_property(_bars_top, "size:y", bars, 0.25)
+	tween.tween_property(_bars_bottom, "size:y", bars, 0.25)
+	tween.tween_property(_bars_bottom, "position:y", 720.0 - bars, 0.25).from(720.0)
 	for node in [$HUD/P1Percent, $HUD/P2Percent, $HUD/Controls]:
 		node.modulate.a = 0.3
 	await get_tree().create_timer(duration, false).timeout
+	if mine != _cinematic_count:
+		return  # Another one started (the finisher, straight after the signature): it closes up.
 	arena.camera.cinematic = false
 	arena.lights_up()
 	_banner.hide()
