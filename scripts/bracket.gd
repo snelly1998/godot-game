@@ -264,7 +264,7 @@ func _show_champion() -> void:
 	if Roster.has(id):
 		var frame := AtlasTexture.new()
 		frame.atlas = Roster.sheet(id)
-		frame.region = Rect2(0, 0, 48, 48)
+		frame.region = WrestlerView.frame_region(frame.atlas, 0)
 		var portrait := TextureRect.new()
 		portrait.texture = frame
 		portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

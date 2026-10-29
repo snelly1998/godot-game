@@ -29,6 +29,51 @@ enum Frame { IDLE, WALK_A, WALK_B, RUN, AIR, JAB, LARIAT, UPPERCUT, KICK,
 		SUPERKICK_WIND, SUPERKICK, SHUFFLE_JAB, KIP_TUCK, KIP_SPRING, WORM_EAT, SPIT, SLEDGE_UP,
 		SLEDGE_SWING, SALUTE }
 
+## Sheets come two ways: the old one row of 48-pixel frames, or the realistic
+## art (tools/gen_sprites_hd.py), a grid of 96-pixel frames SHEET_COLS across
+## (one long row would be too wide for phone GPUs). Either works everywhere.
+const SHEET_COLS := 16
+const OLD_FRAME_PX := 48
+
+
+## Width of one frame in a sheet, in sheet pixels.
+static func frame_px(tex: Texture2D) -> int:
+	if tex == null or tex.get_height() <= OLD_FRAME_PX:
+		return OLD_FRAME_PX
+	return tex.get_width() / SHEET_COLS
+
+
+## Frames across and down a sheet.
+static func sheet_grid(tex: Texture2D) -> Vector2i:
+	if tex == null or tex.get_height() <= OLD_FRAME_PX:
+		return Vector2i(Frame.size(), 1)
+	return Vector2i(SHEET_COLS, tex.get_height() / frame_px(tex))
+
+
+## Old 48-pixel-frame pixels per sheet pixel (0.5 for the realistic art), so
+## offsets worked out in old pixels still land in the same place.
+static func px_scale(tex: Texture2D) -> float:
+	return float(OLD_FRAME_PX) / frame_px(tex)
+
+
+## Puts a sheet on a sprite. old_pixel_size is the size of a pixel of an
+## old 48-pixel frame (0.025 m for a normal-sized wrestler).
+static func use_sheet(s: Sprite3D, tex: Texture2D, old_pixel_size: float) -> void:
+	var g := sheet_grid(tex)
+	s.frame = 0
+	s.texture = tex
+	s.vframes = g.y
+	s.hframes = g.x
+	s.pixel_size = old_pixel_size * px_scale(tex)
+
+
+## Where a frame is in a sheet (for drawing it in menus).
+static func frame_region(tex: Texture2D, index: int) -> Rect2:
+	var px := frame_px(tex)
+	var g := sheet_grid(tex)
+	return Rect2((index % g.x) * px, (index / g.x) * px, px, px)
+
+
 const WALK_CYCLE := [Frame.WALK_0, Frame.WALK_1, Frame.WALK_2, Frame.WALK_3,
 		Frame.WALK_4, Frame.WALK_5, Frame.WALK_6, Frame.WALK_7]
 const RUN_CYCLE := [Frame.RUN_0, Frame.RUN_1, Frame.RUN_2, Frame.RUN_3, Frame.RUN_4, Frame.RUN_5]
@@ -230,6 +275,7 @@ var _was_on_floor: bool = true
 var _last_vy: float = 0.0
 var _last_facing: int = 1
 var _sprite_y: float = 0.0            ## Sprite height that keeps the feet on the mat.
+var _old_px: float = 0.025            ## Size of an old 48-pixel frame's pixel (see use_sheet).
 var _recoil: float = 0.0              ## Head snapped back by a hit (radians), springs back.
 var _shake: float = 0.0               ## How hard to rattle during hitlag (bigger hits, bigger rattle).
 var _lunge: float = 0.0               ## Thrown forward into a strike (meters), eases back.
@@ -253,12 +299,11 @@ var _hop: float = 0.0                 ## Sprite lifted off the mat this much (a 
 
 
 func _ready() -> void:
-	sprite.texture = wrestler.sprite_sheet
-	sprite.pixel_size *= wrestler.sprite_scale
-	_sprite_y = 24.0 * sprite.pixel_size
+	_old_px = sprite.pixel_size * wrestler.sprite_scale
+	use_sheet(sprite, wrestler.sprite_sheet, _old_px)
+	_sprite_y = 24.0 * _old_px
 	sprite.position.y = _sprite_y - pivot.position.y  # Keep the feet on the mat.
 	_last_facing = wrestler.facing
-	sprite.hframes = Frame.size()
 	tag.text = wrestler.tag
 	tag.modulate = wrestler.body_color.lightened(0.3)
 	# Each view needs its own debug material so the colors don't clash.
@@ -402,7 +447,9 @@ func _process(delta: float) -> void:
 	sprite.flip_h = wrestler.facing < 0
 	var sheet := wrestler.belt_sheet if wrestler.wearing_belt and wrestler.belt_sheet else wrestler.sprite_sheet
 	if sprite.texture != sheet:
-		sprite.texture = sheet  # A champion with the belt on, or off.
+		var at := sprite.frame
+		use_sheet(sprite, sheet, _old_px)  # A champion with the belt on, or off.
+		sprite.frame = at
 	sprite.frame = _pick_frame(delta)
 	# Squash and stretch ease back to normal, scaled from the feet.
 	sprite.scale = sprite.scale.lerp(Vector3.ONE, 1.0 - exp(-16.0 * delta))
@@ -699,6 +746,7 @@ func _update_ghosts(delta: float) -> void:
 	_ghost_left = GHOST_EVERY
 	var ghost := Sprite3D.new()
 	ghost.texture = sprite.texture
+	ghost.vframes = sprite.vframes
 	ghost.hframes = sprite.hframes
 	ghost.frame = sprite.frame
 	ghost.flip_h = sprite.flip_h

@@ -237,7 +237,7 @@ func _put(n: Node3D, s: Array, next: Variant = null, f: float = 0.0) -> void:
 
 
 func _ghost_look(g: Sprite3D) -> Dictionary:
-	return {"texture": g.texture, "hframes": g.hframes, "frame": g.frame, "flip_h": g.flip_h,
+	return {"texture": g.texture, "hframes": g.hframes, "vframes": g.vframes, "frame": g.frame, "flip_h": g.flip_h,
 			"pixel_size": g.pixel_size, "modulate": g.modulate, "xform": g.global_transform}
 
 
@@ -596,6 +596,7 @@ func _fire(e: Array) -> void:
 		var look: Dictionary = e[2]
 		var ghost := Sprite3D.new()
 		ghost.texture = look["texture"]
+		ghost.vframes = look.get("vframes", 1)
 		ghost.hframes = look["hframes"]
 		ghost.frame = look["frame"]
 		ghost.flip_h = look["flip_h"]

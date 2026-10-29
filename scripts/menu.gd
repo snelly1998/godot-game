@@ -425,7 +425,7 @@ func _add_portrait(sheet: Texture2D, pos: Vector2, flip: bool) -> void:
 		return
 	var frame := AtlasTexture.new()
 	frame.atlas = sheet
-	frame.region = Rect2(0, 0, 48, 48)
+	frame.region = WrestlerView.frame_region(frame.atlas, 0)
 	var rect := TextureRect.new()
 	rect.texture = frame
 	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

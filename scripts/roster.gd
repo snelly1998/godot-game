@@ -539,7 +539,7 @@ static func look_texture(look: Dictionary) -> Texture2D:
 	var img: Image = null
 	if FileAccess.file_exists(path):
 		img = Image.load_from_file(path)
-	if img == null or img.get_width() != SpriteMaker.poses().size() * 48:
+	if img == null or img.get_width() != SpriteMaker.sheet_width():
 		img = SpriteMaker.sheet(look)
 		DirAccess.make_dir_recursive_absolute(SHEET_CACHE)
 		img.save_png(path)

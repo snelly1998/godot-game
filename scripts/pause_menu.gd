@@ -635,7 +635,6 @@ func _label(text: String, font_size: int) -> Label:
 ## the move data in wrestler.gd, so it stays right when the numbers change.
 class MovePreview extends Control:
 	const SPRITE_PX := 2.5       ## Gameplay pixels per sprite pixel (see wrestler_view.tscn).
-	const FRAME_SIZE := 48
 	const DUMMY_GAP := 120.0     ## How far away the dummy stands.
 	const REST := 0.6            ## Pause at the end of each loop.
 	const AIR_HEIGHT := 70.0     ## Air moves start this high up.
@@ -919,14 +918,15 @@ class MovePreview extends Control:
 			tint: Color = Color.WHITE, rot: float = 0.0) -> void:
 		if w == null or w.sprite_sheet == null:
 			return
-		var px := SPRITE_PX * w.sprite_scale * _scale
+		var px := SPRITE_PX * w.sprite_scale * _scale * WrestlerView.px_scale(w.sprite_sheet)
+		var size := WrestlerView.frame_px(w.sprite_sheet)
 		var center := _to_screen(feet + Vector2(0, -Wrestler.BODY_SIZE.y / 2.0))
 		var feet_screen := _to_screen(feet)
-		var dest := Rect2(feet_screen.x - FRAME_SIZE * px / 2.0, feet_screen.y - FRAME_SIZE * px, FRAME_SIZE * px, FRAME_SIZE * px)
+		var dest := Rect2(feet_screen.x - size * px / 2.0, feet_screen.y - size * px, size * px, size * px)
 		# Turn around the middle of the body, and mirror there when facing left.
 		var mirror := Transform2D(0.0, Vector2(facing, 1), 0.0, Vector2.ZERO)
 		draw_set_transform_matrix(Transform2D(rot, center) * mirror * Transform2D(0.0, -center))
-		draw_texture_rect_region(w.sprite_sheet, dest, Rect2(frame * FRAME_SIZE, 0, FRAME_SIZE, FRAME_SIZE), tint)
+		draw_texture_rect_region(w.sprite_sheet, dest, WrestlerView.frame_region(w.sprite_sheet, frame), tint)
 		draw_set_transform_matrix(Transform2D.IDENTITY)
 
 	func _draw_box(r: Rect2, color: Color, filled: bool, width: float = -1.0) -> void:
