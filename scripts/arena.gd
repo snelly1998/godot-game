@@ -515,8 +515,16 @@ func _build_ring(ring: StageBlock) -> void:
 	var post_z := ring_depth / 2.0 - StageBlock.ROPE_INSET / PIXELS_PER_METER
 
 	_box(Vector3(width, 0.08, ring_depth), center + Vector3(0, -0.04, 0), Color(0.7, 0.7, 0.75))  # Mat.
+	var apron: Color = _venue.get("apron", Color(0.45, 0.12, 0.18))
 	_box(Vector3(width - 0.02, height - 0.08, ring_depth - 0.02),
-			center + Vector3(0, -0.08 - (height - 0.08) / 2.0, 0), _venue.get("apron", Color(0.45, 0.12, 0.18)))  # Apron skirt.
+			center + Vector3(0, -0.08 - (height - 0.08) / 2.0, 0), apron)  # Apron skirt.
+	# The canvas and the skirt's cloth, as pixel art (tools/gen_arena_hd.py).
+	_art_quad(MAT_ART, Vector2(width, ring_depth), center + Vector3(0, 0.002, 0), Vector3(-PI / 2.0, 0, 0), Color(0.86, 0.86, 0.9))
+	for side in [-1, 1]:
+		_art_quad(APRON_ART, Vector2(width - 0.02, height - 0.08), center + Vector3(0, -0.08 - (height - 0.08) / 2.0, side * (ring_depth / 2.0 - 0.005)),
+				Vector3(0, 0 if side > 0 else PI, 0), apron.lightened(0.15))
+		_art_quad(APRON_ART, Vector2(ring_depth - 0.02, height - 0.08), center + Vector3(side * (width / 2.0 - 0.005), -0.08 - (height - 0.08) / 2.0, 0),
+				Vector3(0, side * PI / 2.0, 0), apron.lightened(0.15))
 	if show_title != "" and ring.width > 0.0:  # The show's name on the front of the apron.
 		var title := Label3D.new()
 		title.name = "ApronTitle"
@@ -531,8 +539,15 @@ func _build_ring(ring: StageBlock) -> void:
 	var post_height := StageBlock.ROPE_HEIGHT / PIXELS_PER_METER + 0.1
 	for x in [-rope_x, rope_x]:
 		for z in [-post_z, post_z]:
-			_cylinder(0.06, post_height, center + Vector3(x, post_height / 2.0, z), Color(0.3, 0.3, 0.35))
-			_box(Vector3(0.14, 0.14, 0.14), center + Vector3(x, post_height - 0.05, z), Color(0.95, 0.75, 0.2))
+			var post := _cylinder(0.06, post_height, center + Vector3(x, post_height / 2.0, z), Color(0.42, 0.43, 0.48))
+			var steel := post.mesh.material as StandardMaterial3D
+			steel.metallic = 0.8
+			steel.roughness = 0.35
+			_box(Vector3(0.14, 0.06, 0.14), center + Vector3(x, post_height - 0.02, z), Color(0.25, 0.25, 0.28))  # Cap.
+			for i in StageBlock.ROPE_HEIGHTS.size():  # A padded turnbuckle cover at each rope.
+				var y: float = StageBlock.ROPE_HEIGHTS[i] / PIXELS_PER_METER
+				var pad := _box(Vector3(0.15, 0.2, 0.15), center + Vector3(x, y, z), _venue.get("pads", Color(0.95, 0.75, 0.2)))
+				(pad.mesh.material as StandardMaterial3D).roughness = 0.45
 
 	_rope_x = rope_x
 	_rope_z = post_z
@@ -874,8 +889,8 @@ func _build_crowd(ringside_floor: StageBlock) -> void:
 	var side_rows := int(_venue.get("side_rows", crowd_rows - 1))
 	var half_x: float = _venue.get("half_x", 9.0)
 	var fill: float = _venue.get("fill", 1.0)
-	var strip_width := crowd_texture.get_width() * 0.02
-	var piece := 64.0 * 0.02  # One bunch of fans from the strip (a quarter of it).
+	var strip_width := crowd_texture.get_width() * _crowd_px()
+	var piece := strip_width / 4.0  # One bunch of fans from the strip (a quarter of it).
 	for row in rows:
 		var z := _walls.position.y / PIXELS_PER_METER - 0.6 - row * 0.9
 		var y := top.y + 0.4 + row * 0.45
@@ -935,6 +950,11 @@ func _add_back_stand(half_x: float, y: float, z: float, row: int) -> void:
 		_stands.append({"center": Vector3((span.x + span.y) / 2.0, y, z), "size": Vector3(span.y - span.x, 0, 0.9), "row": row})
 
 
+## Size of a crowd pixel: the strip is 0.8 m tall however detailed it's drawn.
+func _crowd_px() -> float:
+	return 0.8 / crowd_texture.get_height()
+
+
 ## One bunch of fans (a Sprite3D of the crowd strip): `region` picks a
 ## quarter of it (-1 = the whole strip). Further back rows are darker.
 func _add_fans(pos: Vector3, region: int, row: int) -> Sprite3D:
@@ -942,8 +962,9 @@ func _add_fans(pos: Vector3, region: int, row: int) -> Sprite3D:
 	fans.texture = crowd_texture
 	if region >= 0:
 		fans.region_enabled = true
-		fans.region_rect = Rect2(region * 64, 0, 64, crowd_texture.get_height())
-	fans.pixel_size = 0.02
+		var quarter := crowd_texture.get_width() / 4.0
+		fans.region_rect = Rect2(region * quarter, 0, quarter, crowd_texture.get_height())
+	fans.pixel_size = _crowd_px()
 	fans.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	fans.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	fans.modulate = Color(1, 1, 1).darkened(minf(0.15 + row * 0.12, 0.8))  # Back rows in the dark.
@@ -1078,6 +1099,26 @@ func open_gate(open: bool, seconds := 0.4) -> void:
 			entrance_gate.position.x = x
 		else:
 			create_tween().tween_property(entrance_gate, "position:x", x, seconds)
+
+
+const MAT_ART := preload("res://art/ring_mat.png")
+const APRON_ART := preload("res://art/ring_apron.png")
+
+
+## A flat piece of pixel art (the canvas, the apron's cloth), tinted.
+func _art_quad(tex: Texture2D, size: Vector2, pos: Vector3, rot: Vector3, tint: Color) -> MeshInstance3D:
+	var quad := QuadMesh.new()
+	quad.size = size
+	var m := _material(tint)
+	m.albedo_texture = tex
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	quad.material = m
+	var node := MeshInstance3D.new()
+	node.mesh = quad
+	node.position = pos
+	node.rotation = rot
+	add_child(node)
+	return node
 
 
 func _material(color: Color) -> StandardMaterial3D:

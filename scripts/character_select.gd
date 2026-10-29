@@ -653,7 +653,7 @@ func _pill(color: Color) -> StyleBoxFlat:
 func _portrait(sheet: Texture2D, dims: Vector2) -> TextureRect:
 	var frame := AtlasTexture.new()
 	frame.atlas = sheet
-	frame.region = Rect2(0, 0, 48, 48)
+	frame.region = WrestlerView.frame_region(frame.atlas, 0)
 	var rect := TextureRect.new()
 	rect.texture = frame
 	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

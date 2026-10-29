@@ -229,9 +229,9 @@ func _refresh_view(w: Wrestler, old_scale: float) -> void:
 	var view := _view_of(w)
 	if view == null:
 		return
-	view.sprite.texture = w.sprite_sheet
-	view.sprite.pixel_size = view.sprite.pixel_size / old_scale * w.sprite_scale
-	view._sprite_y = 24.0 * view.sprite.pixel_size
+	view._old_px = view._old_px / old_scale * w.sprite_scale
+	WrestlerView.use_sheet(view.sprite, w.sprite_sheet, view._old_px)
+	view._sprite_y = 24.0 * view._old_px
 	view.sprite.position.y = view._sprite_y - view.pivot.position.y
 	view.tag.text = w.tag
 

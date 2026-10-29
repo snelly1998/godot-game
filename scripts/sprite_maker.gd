@@ -52,6 +52,11 @@ static func pose_index(pose_name: String) -> int:
 	return 0
 
 
+## How wide a sheet from sheet() is.
+static func sheet_width() -> int:
+	return poses().size() * int(_data["size"])
+
+
 ## The whole sheet: one row of frames, each 48x48.
 static func sheet(look: Dictionary) -> Image:
 	var list := poses()
