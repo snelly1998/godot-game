@@ -124,12 +124,17 @@ func add_wrestler(w: Wrestler) -> void:
 ## Cash Grab: a silver briefcase on a cable over the ring. It follows the 2D
 ## `briefcase` node, and the cable goes once someone pulls it down. With a
 ## `belt` (a Career title ladder match), that title belt hangs there instead.
-func add_briefcase(briefcase: Node2D, belt := "") -> void:
+func add_briefcase(briefcase: Node2D, belt := "", prize := "") -> void:
 	_briefcase = briefcase
 	_briefcase_view = Node3D.new()
 	add_child(_briefcase_view)
-	if belt != "":
-		_add_hanging_belt(belt)
+	if belt != "" or prize in ["mask", "contract"]:
+		if belt != "":
+			_add_hanging_belt(belt)
+		elif prize == "mask":
+			_add_hanging_mask()
+		else:
+			_add_hanging_contract()
 		_cable = _cylinder(0.012, 4.0, Vector3(0, 2.25, 0), Color(0.15, 0.15, 0.15), _briefcase_view)
 		return
 	var case := _box(Vector3(0.5, 0.36, 0.14), Vector3.ZERO, Color(0.75, 0.77, 0.8))
@@ -141,6 +146,30 @@ func add_briefcase(briefcase: Node2D, belt := "") -> void:
 	var handle := _box(Vector3(0.16, 0.06, 0.04), Vector3(0, 0.22, 0), Color(0.1, 0.1, 0.1))
 	handle.reparent(_briefcase_view, false)
 	_cable = _cylinder(0.012, 4.0, Vector3(0, 2.25, 0), Color(0.15, 0.15, 0.15), _briefcase_view)
+
+
+## A luchador's mask (El Rayo's, in his Career storyline): red with gold
+## trim round the eyes and a white flash down the middle.
+func _add_hanging_mask() -> void:
+	var head := _box(Vector3(0.3, 0.36, 0.2), Vector3.ZERO, Color(0.8, 0.12, 0.15))
+	head.reparent(_briefcase_view, false)
+	var flash := _box(Vector3(0.06, 0.3, 0.21), Vector3(0, 0.02, 0), Color(0.95, 0.95, 0.95))
+	flash.reparent(_briefcase_view, false)
+	for x in [-0.075, 0.075]:
+		var trim := _box(Vector3(0.11, 0.07, 0.205), Vector3(x, 0.04, 0), Color(0.95, 0.78, 0.2))
+		trim.reparent(_briefcase_view, false)
+		var eye := _box(Vector3(0.07, 0.035, 0.21), Vector3(x, 0.04, 0), Color(0.05, 0.05, 0.05))
+		eye.reparent(_briefcase_view, false)
+	var laces := _box(Vector3(0.02, 0.12, 0.02), Vector3(0, -0.22, -0.08), Color(0.95, 0.95, 0.95))
+	laces.reparent(_briefcase_view, false)
+
+
+## A contract: a rolled-up scroll tied with a red ribbon.
+func _add_hanging_contract() -> void:
+	var scroll := _cylinder(0.06, 0.42, Vector3.ZERO, Color(0.95, 0.92, 0.82), _briefcase_view)
+	scroll.rotation.z = PI / 2.0
+	var ribbon := _cylinder(0.065, 0.05, Vector3.ZERO, Color(0.75, 0.1, 0.1), _briefcase_view)
+	ribbon.rotation.z = PI / 2.0
 
 
 ## The belt's own art (scripts/titles.gd, once it's there), or a plain gold

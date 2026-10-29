@@ -771,7 +771,8 @@ func _setup_cash() -> void:
 	briefcase.position = Vector2(ring.global_position.x, ring.global_position.y - Item.SIZES[Item.Kind.LADDER].y - 120.0)
 	briefcase.set_meta("hanging", true)
 	gameplay.add_child(briefcase)
-	arena.add_briefcase(briefcase, String(career.card.get("title", "")) if career else "")  # A career title ladder match hangs the belt.
+	# A career title ladder match hangs the belt (or a storyline's prize: a contract, a mask).
+	arena.add_briefcase(briefcase, String(career.card.get("title", "")) if career else "", String(career.card.get("prize", "")) if career else "")
 	for w in wrestlers:
 		w.briefcase = briefcase
 		_panels[wrestlers.find(w)]["stocks"].hide()  # KOs just send you back in.
@@ -1580,7 +1581,12 @@ func _end_match(winner: Wrestler, how: String) -> void:
 func _win_words(how: String, team := true) -> String:
 	match how:
 		"OVER THE TOP": return "WINS OVER THE TOP"
-		"BRIEFCASE": return "GRABS THE TITLE" if career and String(career.card.get("title", "")) != "" else "GRABS THE BRIEFCASE"
+		"BRIEFCASE":
+			if career and String(career.card.get("title", "")) != "":
+				return "GRABS THE TITLE"
+			if career and String(career.card.get("prize", "")) != "":
+				return "GRABS THE %s" % String(Career.PRIZE_NAMES.get(career.card["prize"], "PRIZE")).to_upper()
+			return "GRABS THE BRIEFCASE"
 		"ESCAPE": return "ESCAPES THE CAGE"
 		"CASKET": return "SHUTS THE CASKET"
 		"SCREWJOB": return "WINS: %s CALLED FOR THE BELL" % Career.name_of(Career.BOSS).to_upper()
@@ -1635,6 +1641,7 @@ func _end_career_match(winner: Wrestler, how: String) -> void:
 	await get_tree().create_timer(wait, false).timeout
 	if not is_inside_tree():
 		return  # Left for the career screen (or restarted) from the pause menu.
+	career.card["winner"] = "" if won else winner.character  # (Who got the fall, in a Triple Threat.)
 	career.report(won, how, rating.final_stars() if rating else 0.0)
 	if career_scene != "":  # Empty in tests.
 		get_tree().change_scene_to_file(career_scene)
