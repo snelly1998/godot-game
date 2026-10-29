@@ -80,6 +80,7 @@ var tag_brawl: TagBrawl = null  ## Tag team: partners brawling outside (scripts/
 var commentators: Commentators = null  ## At the front announce table (when there is one).
 var story: StoryMode = null  ## Story mode: the chapter being played (scripts/story.gd).
 var rules: MatchRules = null  ## Ten Count, Iron Man, Tap Out, TLC, Gauntlet, Triple Threat, Fatal 4-Way and the rest (scripts/match_rules.gd).
+var count_out: CountOut = null  ## The ref's count-out when someone stays outside the ring (standard rules, scripts/count_out.gd).
 var entrance: Entrance = null  ## The ring entrances, while they're on (scripts/entrance.gd).
 var rating: MatchRating = null  ## The match's star rating (none in Training).
 var tournament: Tournament = null  ## Tournament mode: the bracket this bout is in (scripts/tournament.gd).
@@ -193,6 +194,10 @@ func _ready() -> void:
 		rules = MatchRules.new()
 		rules.setup(self)
 		add_child(rules)
+	if CountOut.TYPES.has(match_type) and not _training and not story and not _no_ring():
+		count_out = CountOut.new()
+		count_out.setup(self)
+		add_child(count_out)
 	var booked: Dictionary = career.run_in() if career else {}
 	if settings and not story and not _training and (settings.interference > 0 or not booked.is_empty()) \
 			and Interference.ALLOWED.has(match_type) and use_roster:
@@ -285,7 +290,8 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 	w.set_meta("entrant", info.get("entrant", -1))  # Tournament: who they are in the bracket.
 	var slot: int = info.get("slot", i)
 	w.body_color = TEAM_COLORS[w.team] if _teams() else PLAYER_COLORS[i % PLAYER_COLORS.size()]
-	w.pins_allowed = match_type in ["standard", "tag", "backstage", "shed", "iron", "gauntlet", "triple", "fatal4", "tornado", "nhb", "chamber", "staple", "barbed"]
+	w.pins_allowed = match_type in ["standard", "tag", "backstage", "shed", "iron", "gauntlet", "triple", "fatal4", "tornado", "nhb", "chamber", "staple", "barbed", "fca", "hardcore"]
+	w.pins_in_ring = not match_type in CountOut.PINS_ANYWHERE  # Out on the floor, roll them back in first.
 	w.rope_breaks = match_type in ["standard", "tag", "iron", "tapout", "gauntlet", "triple", "fatal4", "tornado"]  # No DQ anywhere else: the ropes don't save you.
 	if match_type == "shed":
 		w.shed = shed
@@ -1387,7 +1393,7 @@ func _update_item_spawns(delta: float) -> void:
 	var kinds := [Item.Kind.CHAIR, Item.Kind.CHAIR, Item.Kind.TABLE, Item.Kind.LADDER]
 	if match_type == "backstage":
 		kinds = [Item.Kind.CHAIR, Item.Kind.PIPE, Item.Kind.KENDO, Item.Kind.TRASH_CAN, Item.Kind.EXTINGUISHER, Item.Kind.TABLE]
-	if match_type == "shed" or match_type == "nhb":
+	if match_type in ["shed", "nhb", "hardcore"]:
 		kinds = [Item.Kind.CHAIR, Item.Kind.CHAIR, Item.Kind.PIPE, Item.Kind.KENDO, Item.Kind.TRASH_CAN, Item.Kind.TABLE]
 	if match_type == "staple":
 		kinds = [Item.Kind.STAPLE_GUN, Item.Kind.STAPLE_GUN, Item.Kind.CHAIR, Item.Kind.TABLE]
@@ -1600,6 +1606,7 @@ func _connect_pins(w: Wrestler) -> void:
 	w.submission_started.connect(func(): _show_message(w.hold_name().to_upper() + "!", 0.8))
 	w.ground_strike.connect(func(): arena.camera.add_shake(0.08))
 	w.rope_break.connect(func(): _show_message("ROPE BREAK!", 0.8))
+	w.pin_refused.connect(func(): _show_message("PINS ONLY COUNT IN THE RING!", 0.9))
 	w.corner_crash.connect(func():
 		arena.camera.add_shake(0.25))
 	w.corner_splash.connect(func():

@@ -56,7 +56,7 @@ starts in **May**, so Rasslemadness comes at the end of your first year.
 | April | Rasslemadness | Standard |
 | May | Blowback | Standard |
 | June | King of the Canvas | Gauntlet (3 opponents) |
-| July | Hardcore Rules | Backstage Brawl |
+| July | Hardcore Rules | Hardcore |
 | August | SummerSmash | Standard |
 | September | No Forgiveness | Ten Count |
 | October | Cash Grab | Cash Grab |
@@ -92,7 +92,7 @@ starts in **May**, so Rasslemadness comes at the end of your first year.
   runs in on your next TV match, then you face them at the big show. Beat
   them and it's over; lose and they run in again, then it ends in a gimmick
   match (Cage, Backstage Brawl, Ten Count, Hell in a Cell, Tap Out, No Holds
-  Barred, Casket, Staple Gun or Barbed Wire).
+  Barred, Casket, Staple Gun, Barbed Wire, Falls Count Anywhere or Hardcore).
 - **Manager:** an offer comes up once you're popular. They sometimes come
   out to help you. Brush them off too often and they run in against you.
 - **Partner:** someone offers to team up. They're with you in tag matches
@@ -421,6 +421,41 @@ Top they're **Off** or **Human**: a human Player 3 or 4 comes out as entrant
 - **Barbed Wire:** the ropes are barbed wire. Knocked into them, you're
   caught there and cut; whipped (or running) into them, you go down. Walking
   into them is safe. Barbed wire bats and boards are lying about.
+- **Falls Count Anywhere:** pins and submissions count anywhere: on the
+  floor, by the announce table, backstage. No count-outs and no rope breaks.
+  Like No Holds Barred, walk **Up** into the gate behind the ring to take it
+  out the back (and the **ARENA** door brings it back), but there are no
+  weapons laid out, just the usual chairs and tables dropping in.
+- **Hardcore:** the No DQ match. Chairs, a lead pipe, a kendo stick, a trash
+  can, a guitar and an extinguisher are in the ring and round ringside at the
+  bell, and more get thrown in. No rope breaks, no count-outs, and falls
+  count anywhere. The Career's Hardcore title is always defended in one.
+
+### Count-outs, DQs and pins outside
+In a **Standard**, **Tag Team**, **Iron Man** or **Gauntlet** match the
+referee counts anyone in the match who's out on the ringside floor
+(the apron counts as in). Get back in before he reaches **10** or you lose by
+**count-out** (in an Iron Man it's a fall for the other side). Everyone back
+in the ring stops the count, and it starts again from 1 the next time. If
+everyone's still out there at 10 he won't call a double count-out: he orders
+them back in and starts again. The count waits while a finisher plays out.
+A tag partner on the apron (or down brawling) isn't counted. CPUs get back in
+before it's too late (Easy by 8, Normal by 6, Hard by 5), and Normal and Hard
+CPUs stay in the ring once the count on you is high (from 7, or 4 on Hard).
+
+Those matches have **DQs** too: hit someone with a weapon (swing it, throw
+it, or spray the extinguisher at them) and you lose by **disqualification**
+(in an Iron Man it's a fall for them). Tables, ladders and the announce table
+are still fair game. The first time you pick up a weapon you're warned, and
+CPUs leave weapons alone in these matches. Run-ins don't get anyone DQ'd.
+Every other match type is No DQ.
+
+In those matches (and Triple Threat, Fatal 4-Way, Tornado Tag and the
+Gauntlet) a **pin only counts in the ring**: cover someone on the floor and
+nothing happens ("PINS ONLY COUNT IN THE RING!"), so throw them back in
+first. Submissions still work anywhere. Pins count anywhere in the hardcore
+matches: Backstage Brawl, Hell in a Cell, No Holds Barred, The Chamber,
+Staple Gun, Barbed Wire, Falls Count Anywhere and Hardcore.
 
 ## Character select
 After Training or **FIGHT!** comes the character select screen. The faces
@@ -1198,7 +1233,8 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `tools/gen_weapons.py` | Draws the backstage weapon sprites (pipe, kendo stick, trash can, extinguisher, staple gun, barbed wire bat and board). |
 | `scripts/audio.gd` | All the sound: effects, crowd, announcer, music and volume buses. It's an autoload called `Audio`. Menu buttons click on their own. |
 | `scripts/match_rating.gd` | The star rating: listens to the wrestlers' signals, draws the stars in the corner and the final card. `main.gd` adds one. |
-| `scripts/match_rules.gd` | The rules for Ten Count (the referee's count), Iron Man (the clock and the falls), Tap Out, Tables Ladders & Chairs (setting up the ring), the Gauntlet (bringing out the next opponent), the Triple Threat / Fatal 4-Way / Tornado Tag (first fall wins, break-ups), No Holds Barred (the trip backstage), the Casket Match (the lid), the Chamber (the pods) and the Staple Gun and Barbed Wire matches. `main.gd` adds one for those match types. |
+| `scripts/match_rules.gd` | The rules for Ten Count (the referee's count), Iron Man (the clock and the falls), Tap Out, Tables Ladders & Chairs (setting up the ring), the Gauntlet (bringing out the next opponent), the Triple Threat / Fatal 4-Way / Tornado Tag (first fall wins, break-ups), No Holds Barred (the trip backstage), the Casket Match (the lid), the Chamber (the pods), the Staple Gun and Barbed Wire matches, Falls Count Anywhere (the trip backstage) and Hardcore (the weapons). `main.gd` adds one for those match types. |
+| `scripts/count_out.gd` | The referee's count-out and weapon DQs in standard-rules matches (`CountOut.TYPES`), and which match types let you pin outside the ring (`CountOut.PINS_ANYWHERE`). `tests/count_out_test.gd` tests both, plus Falls Count Anywhere and Hardcore. |
 | `scripts/match_audio.gd` | Listens to a match (wrestler signals, plus watching their states) and decides what to play and how excited the crowd is. `main.gd` adds one. |
 | `audio/` + `tools/audio/` | The sound files, and the Python scripts that generated them. |
 | `tests/sim_test.gd` | An automated test that plays a few moves and checks the results (see below). |

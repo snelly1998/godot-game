@@ -46,6 +46,8 @@ func _initialize() -> void:
 
 func _run() -> void:
 	while not p1.can_act: await wait(1)
+	if main.count_out:
+		main.count_out.free()  # No DQs (or count-outs) while we try everything out.
 
 	# Chairs
 	await place(Vector2(560, 470), Vector2(700, 470))
