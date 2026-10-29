@@ -74,7 +74,7 @@ func _run() -> void:
 	await wait(1.2)
 	c._show_tab(3)
 	c.entry["finisher"] = "ice_cold_stunner"
-	c.entry["signature"] = "signature_superkick"
+	c.entry["signature"] = "signature_flying_forearm"
 	c.entry["signature_name"] = "MAD DOG KICK"
 	c._build_rows()
 	await wait(1.2)

@@ -43,7 +43,7 @@ const WRESTLERS := {
 		"weight": 1.0, "speed": 1.05, "jump": 1.03, "jumps": 2, "power": 1.0,
 		"favorites": {"elbow_drop": 1.5, "flying_elbow": 1.2},
 		"best": "Elbow Drop, Flying Elbow", "scale": 1.0,
-		"signature": "signature_elbow", "signature_name": "DAZZLE ELBOW", "finisher": "diamond_elbow",
+		"signature": "signature_axe_handle", "signature_name": "DAZZLE AXE HANDLE", "finisher": "diamond_elbow",
 	},
 	"rayo": {
 		"name": "El Rayo", "tag": "RAYO",
@@ -53,7 +53,7 @@ const WRESTLERS := {
 		"weight": 0.8, "speed": 1.15, "jump": 1.08, "jumps": 3, "power": 0.9,
 		"favorites": {"dropkick": 1.3, "rising_knee": 1.25},
 		"best": "Dropkick, Rising Knee", "scale": 0.9,
-		"signature": "signature_rocket", "signature_name": "RAYO ROCKET", "finisher": "relampago_swing",
+		"signature": "signature_headscissors", "signature_name": "RAYO HEADSCISSORS", "finisher": "relampago_swing",
 	},
 	"boulder": {
 		"name": "The Boulder", "tag": "BOULDER",
@@ -63,7 +63,7 @@ const WRESTLERS := {
 		"weight": 1.1, "speed": 1.0, "jump": 1.0, "jumps": 2, "power": 1.05,
 		"favorites": {"throws": 1.25, "spear": 1.2},
 		"best": "Every throw, Spear", "scale": 1.03,
-		"signature": "signature_spear", "signature_name": "BOULDER SPEAR", "finisher": "boulder_slam",
+		"signature": "signature_peoples_elbow", "signature_name": "BOULDER'S ELBOW", "finisher": "boulder_slam",
 	},
 	# The legends update. Loose parodies, original names.
 	"colossus": {
@@ -147,7 +147,7 @@ const WRESTLERS := {
 		"weight": 1.15, "speed": 0.94, "jump": 0.98, "jumps": 2, "power": 1.08,
 		"favorites": {"ddt": 1.35, "rising_knee": 1.25, "elbow_drop": 1.2},
 		"best": "DDT, Rising Knee, Elbow Drop", "scale": 1.06, "body": 1.04,
-		"signature": "signature_running_knee", "signature_name": "RUNNING KNEE", "finisher": "mangler_claw",
+		"signature": "signature_double_arm_ddt", "signature_name": "DOUBLE-ARM DDT", "finisher": "mangler_claw",
 	},
 	"santos": {
 		"name": "Switchblade Santos", "tag": "SANTOS",
@@ -157,7 +157,7 @@ const WRESTLERS := {
 		"weight": 1.1, "speed": 1.0, "jump": 0.98, "jumps": 2, "power": 1.06,
 		"favorites": {"falling_powerbomb": 1.4, "jab": 1.2},
 		"best": "Powerbomb, Jab", "scale": 1.06,
-		"signature": "signature_backhand", "signature_name": "BAD GUY BACKHAND", "finisher": "switchblade_edge", "hold": "crossface",
+		"signature": "signature_fallaway", "signature_name": "BAD GUY FALLAWAY", "finisher": "switchblade_edge", "hold": "crossface",
 	},
 	"hustle": {
 		"name": "Big Jon Hustle", "tag": "HUSTLE",
@@ -167,7 +167,7 @@ const WRESTLERS := {
 		"weight": 1.12, "speed": 1.02, "jump": 1.0, "jumps": 2, "power": 1.06,
 		"favorites": {"spear": 1.25, "elbow_drop": 1.25, "throws": 1.1},
 		"best": "Spear (the shoulder), Elbow Drop", "scale": 1.05,
-		"signature": "signature_shoulder", "signature_name": "SHOULDER BLOCK", "finisher": "hustle_adjustment", "hold": "crossface",
+		"signature": "signature_five_moves", "signature_name": "FIVE MOVES OF HUSTLE", "finisher": "hustle_adjustment", "hold": "crossface",
 	},
 	"ronan": {
 		"name": "Ronan the Ruler", "tag": "RONAN",
@@ -187,7 +187,7 @@ const WRESTLERS := {
 		"weight": 0.92, "speed": 1.1, "jump": 1.06, "jumps": 2, "power": 1.0,
 		"favorites": {"big_boot": 1.35, "flying_elbow": 1.25, "elbow_drop": 1.2},
 		"best": "Big Boot (the superkick), Flying Elbow", "scale": 0.98,
-		"signature": "signature_superkick", "signature_name": "SUPERKICK", "finisher": "sweet_chin_serenade",
+		"signature": "signature_flying_forearm", "signature_name": "FLYING FOREARM", "finisher": "sweet_chin_serenade",
 	},
 	"mcmann": {
 		"name": "Mr. McMann", "tag": "McMANN",
@@ -279,7 +279,7 @@ const WRESTLERS := {
 		"weight": 1.02, "speed": 1.04, "jump": 1.02, "jumps": 2, "power": 1.04,
 		"favorites": {"ddt": 1.4, "big_boot": 1.25, "stomp": 1.25},
 		"best": "DDT, Big Boot (the punt), Stomp", "scale": 1.02,
-		"signature": "signature_punt", "signature_name": "THE PUNT", "finisher": "viper_rko",
+		"signature": "signature_rope_ddt", "signature_name": "ROPE-HUNG DDT", "finisher": "viper_rko",
 	},
 	"wildfire": {
 		"name": "The Wildfire Warrior", "tag": "WILDFIRE",

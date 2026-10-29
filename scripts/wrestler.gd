@@ -632,7 +632,9 @@ var _hold_jumped: bool = false        ## Jumped while holding someone: air throw
 var _buffer := {}                      ## Buffered button -> seconds it's still good for.
 var carry_rotation: float = 0.0       ## Spins us while being suplexed.
 var meter: float = 0.0                 ## Fills as you deal and take damage.
-var signature: String = "signature_boot"         ## Set by Roster.apply().
+var signature: String = "signature_boot":        ## Set by Roster.apply().
+	set(v):
+		signature = SIGNATURE_RENAMED.get(v, v)  # (Saved wrestlers can still have the old names.)
 var signature_name: String = "SIGNATURE BOOT"
 var finisher: String = "boulder_slam"            ## A key of Finishers.TIMELINES.
 var pose_override: String = ""        ## Set during a finisher: the frame to show (WrestlerView).
@@ -1904,28 +1906,35 @@ func _check_ladder_hit() -> void:
 
 ## Full meter + heavy on the ground = our signature (each wrestler has one,
 ## see roster.gd). Landing it readies the finisher.
+## Signatures that were swapped for the real wrestler's move: old name, new one.
+const SIGNATURE_RENAMED := {
+	"signature_elbow": "signature_axe_handle", "signature_rocket": "signature_headscissors",
+	"signature_spear": "signature_peoples_elbow", "signature_running_knee": "signature_double_arm_ddt",
+	"signature_backhand": "signature_fallaway", "signature_shoulder": "signature_five_moves",
+	"signature_superkick": "signature_flying_forearm", "signature_punt": "signature_rope_ddt",
+}
 const SIGNATURES := {
 	"signature_boot": {  # A running big boot that takes their head off.
 		"type": "strike", "startup": 0.16, "active": 0.14, "recovery": 0.35,
 		"damage": 15.0, "base_knockback": 420.0, "knockback_growth": 6.0, "angle": 35.0,
 		"hitbox_offset": Vector2(48, -64), "hitbox_size": Vector2(64, 36), "lunge": 420.0,
 	},
-	"signature_elbow": {  # A leaping elbow from across the ring.
+	"signature_axe_handle": {  # Up top, then both fists clubbed down on them from way up there.
 		"type": "strike", "startup": 0.18, "active": 0.20, "recovery": 0.35,
 		"damage": 14.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 40.0,
 		"hitbox_offset": Vector2(36, -50), "hitbox_size": Vector2(58, 50), "lunge": 380.0,
 		"vertical_boost": -520.0,
 	},
-	"signature_rocket": {  # A flying dropkick, feet first, like a rocket.
+	"signature_headscissors": {  # Leaps on them, swings round and flips them over with his legs.
 		"type": "strike", "startup": 0.14, "active": 0.22, "recovery": 0.35,
 		"damage": 13.0, "base_knockback": 440.0, "knockback_growth": 6.5, "angle": 30.0,
 		"hitbox_offset": Vector2(40, -40), "hitbox_size": Vector2(62, 40), "lunge": 560.0,
 		"vertical_boost": -380.0,
 	},
-	"signature_spear": {  # A spear that goes clean through them.
-		"type": "strike", "startup": 0.14, "active": 0.24, "recovery": 0.40,
-		"damage": 15.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 25.0,
-		"hitbox_offset": Vector2(40, -40), "hitbox_size": Vector2(60, 46), "lunge": 700.0,
+	"signature_peoples_elbow": {  # Spinebuster, then off both ropes and the elbow, for the people.
+		"type": "strike", "startup": 0.16, "active": 0.14, "recovery": 0.4,
+		"damage": 15.0, "base_knockback": 380.0, "knockback_growth": 6.0, "angle": 80.0,
+		"hitbox_offset": Vector2(32, -40), "hitbox_size": Vector2(52, 56), "lunge": 260.0,
 	},
 	"signature_knockout": {  # The giant's right hand: a long windup, then lights out.
 		"type": "strike", "startup": 0.30, "active": 0.12, "recovery": 0.45,
@@ -1964,20 +1973,19 @@ const SIGNATURES := {
 		"damage": 18.0, "base_knockback": 460.0, "knockback_growth": 6.5, "angle": 40.0,
 		"hitbox_offset": Vector2(44, -72), "hitbox_size": Vector2(56, 42), "lunge": 160.0,
 	},
-	"signature_running_knee": {  # A running knee to the face.
-		"type": "strike", "startup": 0.14, "active": 0.18, "recovery": 0.38,
+	"signature_double_arm_ddt": {  # Both arms hooked, and dropped on their head.
+		"type": "strike", "startup": 0.14, "active": 0.16, "recovery": 0.38,
 		"damage": 14.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 45.0,
-		"hitbox_offset": Vector2(38, -50), "hitbox_size": Vector2(56, 44), "lunge": 520.0,
-		"vertical_boost": -220.0,
+		"hitbox_offset": Vector2(38, -46), "hitbox_size": Vector2(56, 46), "lunge": 300.0,
 	},
-	"signature_backhand": {  # A big swinging backhand.
+	"signature_fallaway": {  # A backhand, then scooped up and thrown back over him: fallaway slam.
 		"type": "strike", "startup": 0.14, "active": 0.14, "recovery": 0.34,
 		"damage": 14.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 35.0,
 		"hitbox_offset": Vector2(46, -66), "hitbox_size": Vector2(60, 34), "lunge": 300.0,
 	},
-	"signature_shoulder": {  # A running shoulder block.
+	"signature_five_moves": {  # Two shoulder blocks, a slam, "can't see me", and the fist drop.
 		"type": "strike", "startup": 0.14, "active": 0.22, "recovery": 0.38,
-		"damage": 13.0, "base_knockback": 420.0, "knockback_growth": 6.0, "angle": 30.0,
+		"damage": 14.0, "base_knockback": 420.0, "knockback_growth": 6.0, "angle": 30.0,
 		"hitbox_offset": Vector2(38, -54), "hitbox_size": Vector2(56, 50), "lunge": 620.0,
 	},
 	"signature_superman": {  # A leap off one foot into a punch.
@@ -1986,10 +1994,10 @@ const SIGNATURES := {
 		"hitbox_offset": Vector2(46, -64), "hitbox_size": Vector2(60, 40), "lunge": 480.0,
 		"vertical_boost": -340.0,
 	},
-	"signature_superkick": {  # A superkick, straight to the chin.
-		"type": "strike", "startup": 0.12, "active": 0.12, "recovery": 0.36,
-		"damage": 15.0, "base_knockback": 450.0, "knockback_growth": 6.5, "angle": 32.0,
-		"hitbox_offset": Vector2(48, -66), "hitbox_size": Vector2(60, 34), "lunge": 260.0,
+	"signature_flying_forearm": {  # A chop, off the ropes, the flying forearm, and a kip-up.
+		"type": "strike", "startup": 0.12, "active": 0.12, "recovery": 0.34,
+		"damage": 14.0, "base_knockback": 420.0, "knockback_growth": 6.2, "angle": 35.0,
+		"hitbox_offset": Vector2(44, -62), "hitbox_size": Vector2(56, 36), "lunge": 260.0,
 	},
 	"signature_slap": {  # The boss slaps you across the face. You're fired.
 		"type": "strike", "startup": 0.12, "active": 0.12, "recovery": 0.3,
@@ -2032,10 +2040,10 @@ const SIGNATURES := {
 		"damage": 13.0, "base_knockback": 410.0, "knockback_growth": 6.0, "angle": 50.0,
 		"hitbox_offset": Vector2(38, -54), "hitbox_size": Vector2(62, 40), "lunge": 420.0,
 	},
-	"signature_punt": {  # A running kick, low enough to catch someone getting up.
-		"type": "strike", "startup": 0.16, "active": 0.14, "recovery": 0.4,
-		"damage": 14.0, "base_knockback": 420.0, "knockback_growth": 6.0, "angle": 30.0,
-		"hitbox_offset": Vector2(36, -22), "hitbox_size": Vector2(58, 40), "lunge": 300.0,
+	"signature_rope_ddt": {  # Hung up in the ropes and dropped with a DDT, then he pounds the mat.
+		"type": "strike", "startup": 0.14, "active": 0.14, "recovery": 0.38,
+		"damage": 14.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 40.0,
+		"hitbox_offset": Vector2(40, -56), "hitbox_size": Vector2(58, 44), "lunge": 260.0,
 	},
 	"signature_wild_clothesline": {  # Flat out off the ropes, arm first.
 		"type": "strike", "startup": 0.12, "active": 0.2, "recovery": 0.38,

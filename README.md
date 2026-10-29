@@ -805,13 +805,16 @@ the ring pose picked on the Entrance tab.
 Each player has a **meter** under their stocks. It fills as you deal damage
 (and a bit when you take it).
 
-1. **Meter full:** **heavy** on the ground does your **signature** (Hurricane
-   Boot, Dazzle Elbow, Rayo Rocket or Boulder Spear). That spends the meter.
+1. **Meter full:** **heavy** on the ground does your **signature**, the real
+   move of the legend each wrestler is based on (Hurricane Boot, Old School,
+   Five Moves of Hustle, Flying Forearm, Rope-Hung DDT...). That spends the meter.
 2. **Land the signature** (not blocked) and it plays out as its own short
    show, like a smaller finisher: thinner letterbox bars, the move's name,
    camera angles, slow motion on the big moment and a crowd pop. Hank whips
-   them off the ropes and boots them on the way back, Hayden stomps his foot
-   while they stagger up, Bjorn throws them overhead, and so on, one for
+   them off the ropes and boots them on the way back, The Boulder hits a
+   spinebuster and then the elbow off both ropes, Hayden's flying forearm
+   ends in a kip-up, Vance hangs them in the ropes for a DDT and pounds the
+   mat, and so on, one for
    every signature (`scripts/signatures.gd`). It always ends with them back
    on their feet, **dazed, right in front of you**: set up for the finisher.
    Landing it **earns a finisher**. It stays until you use it (or lose a

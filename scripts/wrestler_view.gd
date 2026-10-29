@@ -64,7 +64,7 @@ const STYLES := {
 	"santos": {"stance": "showman", "strikes": {"jab": "haymaker", "hook": "chop", "combo_kick": "superkick"}},
 	"hayden": {"stance": "boxer", "kip_up": true, "sell": 1.6,
 			"combo": "combo_kick",
-			"strikes": {"jab": "chop", "big_boot": "superkick", "combo_kick": "superkick", "signature_superkick": "superkick"}},
+			"strikes": {"jab": "chop", "big_boot": "superkick", "combo_kick": "superkick"}},
 	"brent": {"stance": "boxer", "sell": 1.2},
 	"hustle": {"stance": "boxer", "run": "charge", "strikes": {"jab": "shuffle", "hook": "shuffle"}},
 	"ronan": {"stance": "brawler", "run": "charge", "combo": "combo_kick",
@@ -137,16 +137,16 @@ const MOVE_FRAMES := {
 	"rising_knee": Frame.KNEE, "spear": Frame.RUN, "running_spear": Frame.RUN,
 	"big_boot": Frame.BIG_BOOT, "headbutt": Frame.HEADBUTT, "leg_sweep": Frame.LEG_SWEEP,
 	"stomp": Frame.STOMP, "leg_drop": Frame.LEG_DROP, "chair_shot": Frame.CHAIR_SWING,
-	"signature_boot": Frame.BIG_BOOT, "signature_elbow": Frame.JAB, "signature_rocket": Frame.KICK,
+	"signature_boot": Frame.BIG_BOOT, "signature_axe_handle": Frame.JAB, "signature_headscissors": Frame.JAB,
 	"finisher_strike": Frame.LARIAT,
-	"signature_spear": Frame.RUN, "signature_knockout": Frame.JAB, "signature_shin": Frame.BIG_BOOT,
+	"signature_peoples_elbow": Frame.GRAB, "signature_knockout": Frame.JAB, "signature_shin": Frame.BIG_BOOT,
 	"signature_clothesline": Frame.LARIAT, "signature_press": Frame.SPLASH, "signature_old_school": Frame.CHAIR_FOLLOW,
-	"signature_chop": Frame.LARIAT, "signature_giant_headbutt": Frame.HEADBUTT, "signature_running_knee": Frame.KNEE,
-	"signature_backhand": Frame.LARIAT, "signature_shoulder": Frame.RUN, "signature_superman": Frame.JAB,
-	"signature_superkick": Frame.BIG_BOOT, "signature_slap": Frame.JAB, "signature_shuffle": Frame.JAB,
+	"signature_chop": Frame.LARIAT, "signature_giant_headbutt": Frame.HEADBUTT, "signature_double_arm_ddt": Frame.KICK,
+	"signature_fallaway": Frame.LARIAT, "signature_five_moves": Frame.RUN, "signature_superman": Frame.JAB,
+	"signature_flying_forearm": Frame.CHOP, "signature_slap": Frame.JAB, "signature_shuffle": Frame.JAB,
 	"signature_legsweep": Frame.LEG_SWEEP, "signature_hip_attack": Frame.STRUT,
 	"signature_roundhouse": Frame.BIG_BOOT, "signature_belly_to_belly": Frame.TOSS,
-	"signature_club": Frame.HAMMER, "signature_sarge_cannon": Frame.LARIAT, "signature_punt": Frame.BIG_BOOT,
+	"signature_club": Frame.HAMMER, "signature_sarge_cannon": Frame.LARIAT, "signature_rope_ddt": Frame.UPPERCUT,
 	"signature_wild_clothesline": Frame.LARIAT, "signature_spinebuster": Frame.SLAM_KNEEL, "signature_bulldog": Frame.DDT_FALL,
 }
 ## The pose held during each move's startup, before it can hit.
@@ -161,13 +161,13 @@ const WINDUP_FRAMES := {
 	"dropkick": Frame.KICK_WIND, "rising_knee": Frame.TUCK, "leg_drop": Frame.LEGDROP_WIND,
 	"signature_knockout": Frame.LARIAT_WIND, "signature_shin": Frame.BOOT_WIND,
 	"signature_clothesline": Frame.LARIAT_WIND, "signature_press": Frame.SPEAR_WIND,
-	"signature_old_school": Frame.PRESS_UP, "signature_chop": Frame.LARIAT_WIND,
-	"signature_giant_headbutt": Frame.HEADBUTT_WIND, "signature_running_knee": Frame.RUN,
-	"signature_backhand": Frame.LARIAT_WIND, "signature_shoulder": Frame.SPEAR_WIND,
-	"signature_superman": Frame.CROUCH, "signature_superkick": Frame.BOOT_WIND, "signature_slap": Frame.JAB_WIND,
+	"signature_old_school": Frame.PRESS_UP, "signature_peoples_elbow": Frame.GRAB_WIND, "signature_chop": Frame.LARIAT_WIND,
+	"signature_giant_headbutt": Frame.HEADBUTT_WIND, "signature_double_arm_ddt": Frame.KICK_WIND,
+	"signature_fallaway": Frame.LARIAT_WIND, "signature_five_moves": Frame.SPEAR_WIND,
+	"signature_superman": Frame.CROUCH, "signature_flying_forearm": Frame.CHOP_WIND, "signature_slap": Frame.JAB_WIND,
 	"signature_shuffle": Frame.JAB_WIND, "signature_legsweep": Frame.SWEEP_WIND,
 	"signature_hip_attack": Frame.JIG, "signature_roundhouse": Frame.BOOT_WIND, "signature_belly_to_belly": Frame.CLINCH,
-	"signature_club": Frame.HAMMER_WIND, "signature_sarge_cannon": Frame.LARIAT_WIND, "signature_punt": Frame.BOOT_WIND,
+	"signature_club": Frame.HAMMER_WIND, "signature_sarge_cannon": Frame.LARIAT_WIND, "signature_rope_ddt": Frame.UPPERCUT_WIND,
 	"signature_wild_clothesline": Frame.LARIAT_WIND, "signature_spinebuster": Frame.GRAB_WIND, "signature_bulldog": Frame.HEADLOCK,
 }
 ## The limb swinging through at the end of a strike's startup, from PASS_FROM
@@ -175,7 +175,7 @@ const WINDUP_FRAMES := {
 const PASS_FRAMES := {
 	"lariat": Frame.LARIAT_PASS, "running_lariat": Frame.LARIAT_PASS, "finisher_strike": Frame.LARIAT_PASS,
 	"signature_clothesline": Frame.LARIAT_PASS, "signature_chop": Frame.LARIAT_PASS,
-	"signature_backhand": Frame.LARIAT_PASS, "uppercut": Frame.UPPERCUT_PASS, "combo_uppercut": Frame.UPPERCUT_PASS,
+	"signature_fallaway": Frame.LARIAT_PASS, "uppercut": Frame.UPPERCUT_PASS, "combo_uppercut": Frame.UPPERCUT_PASS,
 }
 const PASS_FROM := 0.6
 ## After the hit: the follow-through and settling back, as [pose, until this
@@ -187,12 +187,12 @@ const HEADBUTT_AFTER := [[Frame.HEADBUTT, 0.4], [Frame.HEADBUTT_RECOVER, 1.0]]
 const FOLLOW_FRAMES := {
 	"jab": [[Frame.JAB, 0.3], [Frame.JAB_RECOVER, 1.0]],
 	"lariat": LARIAT_AFTER, "running_lariat": LARIAT_AFTER, "finisher_strike": LARIAT_AFTER,
-	"signature_clothesline": LARIAT_AFTER, "signature_chop": LARIAT_AFTER, "signature_backhand": LARIAT_AFTER,
+	"signature_clothesline": LARIAT_AFTER, "signature_chop": LARIAT_AFTER, "signature_fallaway": LARIAT_AFTER,
 	"uppercut": [[Frame.UPPERCUT, 0.35], [Frame.UPPERCUT_RECOVER, 1.0]],
 	"combo_uppercut": [[Frame.UPPERCUT, 0.35], [Frame.UPPERCUT_RECOVER, 1.0]],
 	"hook": [[Frame.HAYMAKER, 0.35], [Frame.JAB_RECOVER, 1.0]],
 	"combo_kick": BOOT_AFTER, "combo_hammer": [[Frame.HAMMER, 0.45], [Frame.JAB_RECOVER, 1.0]],
-	"big_boot": BOOT_AFTER, "signature_boot": BOOT_AFTER, "signature_shin": BOOT_AFTER, "signature_superkick": BOOT_AFTER,
+	"big_boot": BOOT_AFTER, "signature_boot": BOOT_AFTER, "signature_shin": BOOT_AFTER,
 	"headbutt": HEADBUTT_AFTER, "signature_giant_headbutt": HEADBUTT_AFTER,
 	"leg_sweep": SWEEP_AFTER, "signature_legsweep": SWEEP_AFTER,
 	"grab": [[Frame.GRAB, 0.15], [Frame.GRAB_MISS, 1.0]],  # Only a missed grab gets this far.
@@ -217,7 +217,7 @@ const GHOST_EVERY := 0.035             ## Seconds between afterimages.
 const GHOST_LIFE := 0.22
 ## Moves fast enough to leave afterimages behind.
 const BLUR_MOVES := ["running_lariat", "spear", "running_spear", "dropkick", "flying_elbow",
-		"finisher_strike", "signature_spear", "signature_rocket", "signature_elbow", "signature_press", "signature_old_school", "signature_running_knee", "signature_shoulder",
+		"finisher_strike", "signature_headscissors", "signature_axe_handle", "signature_press", "signature_old_school", "signature_five_moves",
 		"signature_superman", "rising_knee", "leg_drop", "elbow_drop"]
 
 var wrestler: Wrestler                ## Set by arena.gd.
