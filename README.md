@@ -431,9 +431,9 @@ Top they're **Off** or **Human**: a human Player 3 or 4 comes out as entrant
   bell, and more get thrown in. No rope breaks, no count-outs, and falls
   count anywhere. The Career's Hardcore title is always defended in one.
 
-### Count-outs and pins outside
-In a **Standard**, **Tag Team**, **Iron Man**, **Gauntlet** or **Tap Out**
-match the referee counts anyone in the match who's out on the ringside floor
+### Count-outs, DQs and pins outside
+In a **Standard**, **Tag Team**, **Iron Man** or **Gauntlet** match the
+referee counts anyone in the match who's out on the ringside floor
 (the apron counts as in). Get back in before he reaches **10** or you lose by
 **count-out** (in an Iron Man it's a fall for the other side). Everyone back
 in the ring stops the count, and it starts again from 1 the next time. If
@@ -442,6 +442,13 @@ them back in and starts again. The count waits while a finisher plays out.
 A tag partner on the apron (or down brawling) isn't counted. CPUs get back in
 before it's too late (Easy by 8, Normal by 6, Hard by 5), and Normal and Hard
 CPUs stay in the ring once the count on you is high (from 7, or 4 on Hard).
+
+Those matches have **DQs** too: hit someone with a weapon (swing it, throw
+it, or spray the extinguisher at them) and you lose by **disqualification**
+(in an Iron Man it's a fall for them). Tables, ladders and the announce table
+are still fair game. The first time you pick up a weapon you're warned, and
+CPUs leave weapons alone in these matches. Run-ins don't get anyone DQ'd.
+Every other match type is No DQ.
 
 In those matches (and Triple Threat, Fatal 4-Way, Tornado Tag and the
 Gauntlet) a **pin only counts in the ring**: cover someone on the floor and
@@ -1204,7 +1211,7 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `scripts/audio.gd` | All the sound: effects, crowd, announcer, music and volume buses. It's an autoload called `Audio`. Menu buttons click on their own. |
 | `scripts/match_rating.gd` | The star rating: listens to the wrestlers' signals, draws the stars in the corner and the final card. `main.gd` adds one. |
 | `scripts/match_rules.gd` | The rules for Ten Count (the referee's count), Iron Man (the clock and the falls), Tap Out, Tables Ladders & Chairs (setting up the ring), the Gauntlet (bringing out the next opponent), the Triple Threat / Fatal 4-Way / Tornado Tag (first fall wins, break-ups), No Holds Barred (the trip backstage), the Casket Match (the lid), the Chamber (the pods), the Staple Gun and Barbed Wire matches, Falls Count Anywhere (the trip backstage) and Hardcore (the weapons). `main.gd` adds one for those match types. |
-| `scripts/count_out.gd` | The referee's count-out in standard-rules matches (`CountOut.TYPES`), and which match types let you pin outside the ring (`CountOut.PINS_ANYWHERE`). `tests/count_out_test.gd` tests both, plus Falls Count Anywhere and Hardcore. |
+| `scripts/count_out.gd` | The referee's count-out and weapon DQs in standard-rules matches (`CountOut.TYPES`), and which match types let you pin outside the ring (`CountOut.PINS_ANYWHERE`). `tests/count_out_test.gd` tests both, plus Falls Count Anywhere and Hardcore. |
 | `scripts/match_audio.gd` | Listens to a match (wrestler signals, plus watching their states) and decides what to play and how excited the crowd is. `main.gd` adds one. |
 | `audio/` + `tools/audio/` | The sound files, and the Python scripts that generated them. |
 | `tests/sim_test.gd` | An automated test that plays a few moves and checks the results (see below). |

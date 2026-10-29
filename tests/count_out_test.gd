@@ -75,6 +75,25 @@ func cover(main, by: Wrestler, w: Wrestler) -> void:
 	await tap("p1_grab")
 	Input.action_release("p1_down")
 
+## Player 1 picks up a chair and swings it at `w`.
+func chair_shot(main, by: Wrestler, w: Wrestler) -> void:
+	for it in main.get_tree().get_nodes_in_group("items"):
+		it.queue_free()
+	put_inside(main, by, -60.0)
+	put_inside(main, w, 300.0)
+	by.facing = 1
+	await wait(5)
+	main.spawn_item(Item.Kind.CHAIR, by.global_position + Vector2(15.0, -1.0), 0.0)
+	await wait(30)
+	await tap("p1_grab")
+	await wait(30)
+	w.global_position = by.global_position + Vector2(55.0, 0.0)
+	w.depth = by.depth
+	w.facing = -1
+	await wait(3)
+	await tap("p1_attack")
+	await wait(40)
+
 func seconds(n: float) -> int:
 	return int(n * 60.0)
 
@@ -148,7 +167,7 @@ func _run() -> void:
 	for type in ["nhb", "staple", "barbed", "fca", "hardcore", "backstage", "shed", "chamber"]:
 		main = await start_match(type, ["Human", "Human", "Off", "Off"])
 		check(main.count_out == null and not main.wrestlers[0].pins_in_ring, "%s: no count-outs, pins anywhere" % type)
-	for type in ["triple", "tencount", "cage", "casket"]:
+	for type in ["triple", "tencount", "cage", "casket", "tapout"]:
 		main = await start_match(type, ["Human", "Human", "Human" if type == "triple" else "Off", "Off"])
 		check(main.count_out == null, "%s: no count-outs" % type)
 
@@ -196,6 +215,32 @@ func _run() -> void:
 	check(cpu_back, "the CPU gets back in the ring before 10")
 	check(main._game_over and p1.state == Wrestler.State.OUT and "COUNT-OUT" in main.message.text,
 			"and the player outside is counted out: %s" % main.message.text.split("\n")[0])
+
+	# --- DQs: a weapon shot under standard rules ---
+	main = await start_match("standard", ["Human", "Human", "Off", "Off"])
+	p1 = main.wrestlers[0]
+	p2 = main.wrestlers[1]
+	await chair_shot(main, p1, p2)
+	check("WEAPON" in main.message.text or "DQ" in main.message.text or "DISQUALIFIED" in main.message.text or main._game_over,
+			"picking up a chair warns you, then the shot lands")
+	await wait(seconds(1.5))
+	check(main._game_over and "DISQUALIFICATION" in main.message.text and p1.state == Wrestler.State.OUT,
+			"a chair shot in a standard match is a DQ: %s" % main.message.text.split("\n")[0])
+	main = await start_match("standard", ["Human", "CPU Normal", "Off", "Off"])
+	check(main.wrestlers[1].brain.no_weapons, "CPUs leave weapons alone where they're a DQ")
+	main = await start_match("iron", ["Human", "Human", "Off", "Off"])
+	p1 = main.wrestlers[0]
+	p2 = main.wrestlers[1]
+	await chair_shot(main, p1, p2)
+	await wait(seconds(1.5))
+	check(main.rules._falls[p2.team] == 1 and not main._game_over, "Iron Man: a DQ is a fall for the other side (%s)" % str(main.rules._falls))
+	for type in ["hardcore", "fca"]:
+		main = await start_match(type, ["Human", "Human", "Off", "Off"])
+		p1 = main.wrestlers[0]
+		p2 = main.wrestlers[1]
+		await chair_shot(main, p1, p2)
+		await wait(seconds(1.5))
+		check(not main._game_over and p2.percent > 0.0, "%s: no DQ for a chair shot (%.0f%%)" % [type, p2.percent])
 
 	print("count_out_test: %s (%d failed)" % ["ALL PASS" if fails == 0 else "FAILURES", fails])
 	quit(1 if fails else 0)

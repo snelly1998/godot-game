@@ -54,6 +54,7 @@ signal reached_shed_roof     ## Hell in a Cell: up and over, standing on the roo
 signal through_shed_door     ## Hell in a Cell: in or out of the door.
 signal fell_from_shed(thrown: bool, through_roof: bool)  ## Hell in a Cell: came down from the roof, the hard way (or not).
 signal stapled               ## Got a staple gun to the head: frozen in pain for a moment.
+signal weapon_hit(target: Wrestler)  ## We hit them with a weapon (swung, thrown or sprayed): a DQ under standard rules (CountOut).
 signal barbed_wire           ## Barbed Wire match: thrown (or whipped, or ran) into the wired ropes.
 # For the HUD, the crowd and sound effects:
 signal meter_changed(meter: float)          ## 0 to METER_MAX.
@@ -1114,7 +1115,7 @@ func _state_normal(delta: float) -> void:
 		else:
 			_start_move("dropkick")
 	elif _just_pressed("grab") and is_on_floor():
-		var chair := nearest_weapon(PICKUP_RANGE)
+		var chair := nearest_weapon(PICKUP_RANGE) if brain == null or not brain.no_weapons else null
 		# (CPUs only pick up a table or a ladder when they mean to: see CpuBrain._set_up_table().)
 		var table := carryable_near() if brain == null or brain.carrying else null
 		var downed := _pin_target()
@@ -1224,6 +1225,7 @@ func _spray() -> void:
 			w.velocity.x = facing * 60.0
 			w.lose_item()
 			w.got_hit.emit(0.0)
+			weapon_hit.emit(w)
 	item.sprays_left -= 1
 	if item.sprays_left <= 0:
 		var empty := item
@@ -2247,6 +2249,8 @@ func _check_hitbox() -> void:
 					signature_landed.emit(signature_name)
 					finisher_ready_changed.emit(true)
 				if current_move == "chair_shot" and item:
+					if item.is_weapon() and target.state != State.SHIELD:
+						weapon_hit.emit(target)
 					if item.kind == Item.Kind.STAPLE_GUN and target.state == State.HITSTUN:
 						# Frozen in pain: hardly moved, and a sitting duck.
 						target._stun(Item.STAPLE_STUN, Vector2(facing * 30.0, 0.0))

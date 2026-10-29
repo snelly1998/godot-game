@@ -1,6 +1,7 @@
 class_name CountOut
 extends Node
-## The referee's count-out. In the matches with normal rules (TYPES), once a
+## The referee's count-outs and DQs. In the matches with normal rules
+## (TYPES), once a
 ## wrestler in the match is out on the floor the ref starts counting, one
 ## number every COUNT_TIME. Get back in the ring before 10 or you lose (a
 ## fall in an Iron Man). Everyone back inside stops the count, and the next
@@ -9,6 +10,12 @@ extends Node
 ## starts again. The count waits while a finisher plays out or he's off
 ## fetching a ladder.
 ##
+## Disqualification: hit someone with a weapon (swing it, throw it, spray
+## the extinguisher in their face) and you lose by DQ (in an Iron Man, a
+## fall for them). Tables, ladders and the announce table are fine. The
+## first time a player picks a weapon up, they're warned. CPUs leave
+## weapons alone here (CpuBrain.no_weapons).
+##
 ## Tag teams: only the legal men count. A partner on the apron isn't
 ## counted, and nor is one who's come down to brawl (Wrestler "brawling").
 ##
@@ -16,7 +23,7 @@ extends Node
 ## Wrestler.pins_in_ring: pins only count in the ring, except in the
 ## hardcore matches (PINS_ANYWHERE).
 
-const TYPES := ["standard", "tag", "iron", "gauntlet", "tapout"]
+const TYPES := ["standard", "tag", "iron", "gauntlet"]  ## (Not Tap Out: only a submission ends that.)
 const PINS_ANYWHERE := ["backstage", "shed", "nhb", "chamber", "staple", "barbed", "fca", "hardcore"]
 const COUNT_TIME := 1.2   ## Seconds per number of the count.
 const COUNT_TO := 10
@@ -24,6 +31,8 @@ const COUNT_TO := 10
 var main: Node
 var count: float = 0.0    ## Seconds the ref's been counting (0: he isn't).
 var _label: Label
+var _dq_pending: bool = false
+var _warned := {}         ## Players told that weapons are a DQ in here.
 
 
 func setup(match_main: Node) -> void:
@@ -38,6 +47,15 @@ func setup(match_main: Node) -> void:
 	_label.add_theme_constant_override("outline_size", 6)
 	_label.hide()
 	main.get_node("HUD").add_child(_label)
+	for w: Wrestler in main.wrestlers:
+		_watch(w)
+	main.entrant_entered.connect(func(w: Wrestler, _n: int): _watch(w))
+
+
+func _watch(w: Wrestler) -> void:
+	w.weapon_hit.connect(_disqualify.bind(w))
+	if w.brain:
+		w.brain.no_weapons = true
 
 
 func _process(delta: float) -> void:
@@ -45,6 +63,7 @@ func _process(delta: float) -> void:
 		if count > 0.0:
 			_stop()
 		return
+	_warn_players()
 	var out := outside()
 	if out.is_empty():
 		_stop()
@@ -64,6 +83,33 @@ func _process(delta: float) -> void:
 			_ten(out)
 		elif number >= 7:
 			main._show_message("%d!" % number, 0.6)  # Getting close: big on screen.
+
+
+## A player's just picked up a weapon: tell them what it'll cost (once).
+func _warn_players() -> void:
+	for w: Wrestler in main.wrestlers:
+		if w.brain == null and w.item and w.item.is_weapon() and not _warned.has(w):
+			_warned[w] = true
+			main._show_message("HIT THEM WITH THAT AND IT'S A DQ!", 1.2)
+
+
+## `attacker` hit `victim` with a weapon: disqualified.
+func _disqualify(victim: Wrestler, attacker: Wrestler) -> void:
+	if _dq_pending or main._game_over or not is_counted(attacker) or not attacker.is_foe(victim):
+		return
+	_dq_pending = true
+	main.arena.camera.add_shake(0.3)
+	main._show_message("DING DING DING! %s IS DISQUALIFIED!" % main._display_name(attacker), 1.4)
+	if main.referee:
+		main.referee._call_for_bell("wave")
+	await get_tree().create_timer(1.0, false).timeout
+	_dq_pending = false
+	if main._game_over or not attacker.is_in_play():
+		return
+	if main.match_type == "iron" and main.rules:
+		main.rules._on_fall(victim)
+	main._last_fall = "DISQUALIFICATION"
+	attacker._lose_stock()
 
 
 ## How far the ref has counted.

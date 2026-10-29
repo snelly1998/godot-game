@@ -63,6 +63,7 @@ var _fetch_think: int = 0         ## Frames until we next think about fetching o
 var _set_up: Item = null          ## A folded-up table we're going to open up and stand somewhere...
 var _set_up_think: int = 0        ## ...frames until we next think about it...
 var carrying: bool = false        ## ...and this grab is for picking it up (Wrestler reads it).
+var no_weapons: bool = false      ## A weapon shot's a DQ in this match (CountOut): never pick one up.
 var _break_up: Wrestler = null    ## Triple Threat / Fatal 4-Way: the one covering someone else, who we're stopping...
 var _break_up_seen: Wrestler = null  ## ...and the last cover we decided about (once each).
 var _trip_in: int = randi_range(900, 1800)  ## No Holds Barred: frames until we think about taking it backstage (or back)...
@@ -239,6 +240,10 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	var foe_in := _on_ring(foe)
 	var counts: Array = COUNT_OUT.get(difficulty, [6, 99])
 	var beat_the_count := me.count_out >= int(counts[0])  # (Before the ref gets to 10.)
+	# Laid them out on the floor where a pin won't count: back in, and let
+	# the count do the work (they'll have to come back in to us).
+	var leave_them := me.pins_in_ring and not foe_in and foe.is_lying() and not foe._laid_on and match_type != "rumble"
+	beat_the_count = beat_the_count or leave_them
 	if not me_in and (foe_in or _wants_tag or beat_the_count) and (me.is_on_floor() or beat_the_count):
 		var out_x := absf(me.global_position.x - ring.global_position.x) - ring.width / 2.0
 		var out_z := absf(me.depth) - ring.depth / 2.0
@@ -256,7 +261,7 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	if not foe_in and not _foe_was_out:
 		_dive_out = randf() < float(_cfg.get("dive_out", 0.0)) * _flyer(me) / calm
 	_foe_was_out = not foe_in
-	if me_in and not foe_in and foe.count_out >= int(counts[1]):
+	if me_in and not foe_in and (foe.count_out >= int(counts[1]) or (leave_them and not _dive_out)):
 		if me.state == Wrestler.State.NORMAL and me.is_on_floor() and randf() < TAUNT_CHANCE:
 			_tap("taunt")
 		return  # Stay in here and let the ref count them out.
@@ -667,7 +672,7 @@ func _drop_through_table(me: Wrestler, dx: float, dz: float) -> void:
 ## Walk over and pick up a weapon lying nearby, when they're not right on
 ## top of us (or they're down). Returns true while on the way.
 func _fetch_weapon(me: Wrestler, foe: Wrestler) -> bool:
-	if me.item or not me.is_on_floor():
+	if me.item or not me.is_on_floor() or no_weapons:
 		_fetch = null
 		return false
 	var foe_down := foe.is_lying() or foe.state in [Wrestler.State.GETUP, Wrestler.State.DIZZY, Wrestler.State.RESPAWNING]

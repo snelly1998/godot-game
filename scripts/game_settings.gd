@@ -62,7 +62,7 @@ const PLAYERS := 4
 ##  hardcore - "Hardcore": the No DQ match. Weapons all over the ring and
 ##             ringside at the bell (and more thrown in), no rope breaks,
 ##             no count-outs, falls count anywhere.
-## In the rest (standard, tag, Iron Man, Gauntlet, Tap Out) the referee
+## In the rest (standard, tag, Iron Man, Gauntlet) the referee
 ## counts you out if you stay outside the ring for his 10 (scripts/count_out.gd),
 ## and pins only count in the ring. Only the hardcore matches (backstage, Hell
 ## in a Cell, No Holds Barred, The Chamber, Staple Gun, Barbed Wire, Falls
