@@ -5,7 +5,8 @@ extends Control
 ## wrestler's Roster.alignment). Each human player moves their cursor with
 ## left/right (and up/down between rows) and locks in with
 ## jump or strike. Heavy changes their outfit (or click their picture in your
-## panel). Grab un-picks (or, if you haven't picked, goes back to the
+## panel), and Taunt their manager (or click "Manager:" in the panel): their
+## wrestler's own by default (scripts/managers.gd), nobody, or anyone else. Grab un-picks (or, if you haven't picked, goes back to the
 ## menu). The last card is Random: you get someone at random when the match
 ## starts. Once the first human player has picked, they pick for each CPU in
 ## turn (the CPU's cursor starts on Random, so just lock in to keep it random).
@@ -34,6 +35,7 @@ const PLAYER_COLORS := [Color(1.0, 0.35, 0.3), Color(0.4, 0.65, 1.0), Color(0.35
 var _cursor: Array[int] = [0, 1, 2, 3]
 var _ready_flags: Array[bool] = [false, false, false, false]
 var _outfit: Array[int] = [0, 0, 0, 0]     ## The outfit each cursor's wrestler wears (Roster.outfit_sheet).
+var _manager: Array[String] = ["auto", "auto", "auto", "auto"]  ## Each slot's manager pick (Managers.AUTO, "" or an id).
 var _picking: Array[bool] = [true, true, true, true]   ## false for a CPU (or the training bag).
 var _cpu: Array[bool] = [false, false, false, false]   ## A CPU someone picks for (not the training bag).
 var _chooser := -1                         ## The human who picks for the CPUs (-1: no humans).
@@ -52,6 +54,8 @@ var _random := 0                           ## The Random card's index (after eve
 func _ready() -> void:
 	_ids = Roster.ids()
 	_random = _ids.size()
+	for i in 4:
+		_manager[i] = GameSettings.managers[i]
 	var training := GameSettings.mode == GameSettings.Mode.TRAINING
 	if training:
 		_players.assign([0, 1])
@@ -132,6 +136,8 @@ func _process(_delta: float) -> void:
 				_pick(i)
 			elif Input.is_action_just_pressed(p + "heavy"):
 				_next_outfit(i)
+			elif Input.is_action_just_pressed(p + "taunt"):
+				_next_manager(i)
 			elif Input.is_action_just_pressed(p + "grab"):
 				if i == h:
 					_back()
@@ -207,6 +213,14 @@ func _next_outfit(i: int) -> void:
 		_audio.play("ui_move")
 
 
+## Their next manager: their wrestler's own, nobody, then each one in turn.
+func _next_manager(i: int, step := 1) -> void:
+	_manager[i] = Managers.next_pick(_manager[i], step)
+	_refresh()
+	if _audio:
+		_audio.play("ui_move")
+
+
 func _pick(i: int) -> void:
 	_ready_flags[i] = true
 	GameSettings.rumble(_chooser if _cpu[i] else i, 0.3, 0.3, 0.1)
@@ -251,6 +265,7 @@ func _maybe_start() -> void:
 		GameSettings.characters[i] = _ids.pick_random() if on_random else _ids[_cursor[i]]
 		# Random wears anything.
 		GameSettings.outfits[i] = randi() % Roster.outfit_count(GameSettings.characters[i]) if on_random else _outfit[i]
+		GameSettings.managers[i] = _manager[i] if i in _players else Managers.AUTO
 	var tournament := GameSettings.mode == GameSettings.Mode.TOURNAMENT
 	if tournament:
 		GameSettings.tournament = Tournament.create(GameSettings)
@@ -307,7 +322,7 @@ func _refresh() -> void:
 	if waiting.is_empty() and cpu >= 0 and _cpu[cpu]:
 		waiting.append("P%d to pick for CPU %d" % [_chooser + 1, cpu + 1])
 	if not waiting.is_empty():
-		_status.text = ("Arrows" if _rows.size() > 1 else "Left / Right") + " to choose,  Heavy for outfits,  Jump or Strike to pick,  Grab to go back   (waiting on %s)" % ", ".join(waiting)
+		_status.text = ("Arrows" if _rows.size() > 1 else "Left / Right") + " to choose,  Heavy for outfits,  Taunt for managers,  Jump or Strike to pick,  Grab to go back   (waiting on %s)" % ", ".join(waiting)
 
 
 func _shows_cursor(i: int) -> bool:
@@ -330,6 +345,10 @@ func _fill_info(i: int) -> void:
 	ui["align"].visible = not random
 	ui["team"].visible = not random
 	ui["outfit"].visible = not random
+	ui["manager"].text = Managers.pick_label(_manager[i], "" if random else _ids[_cursor[i]]) \
+			+ (" (their own)" if _manager[i] == Managers.AUTO and not random and Managers.default_for(_ids[_cursor[i]]) != "" else "")
+	if random and _manager[i] == Managers.AUTO:
+		ui["manager"].text = "Manager: their own"
 	for stat in ui["bars"]:
 		ui["bars"][stat].visible = not random
 	if random:
@@ -644,6 +663,17 @@ func _add_info_panel(i: int, k: int, pos: Vector2, is_bag: bool) -> Dictionary:
 	ui["outfit"].size = Vector2(portrait.size.x + 40, 20)
 	ui["outfit"].add_theme_constant_override("outline_size", 5)
 	box.add_child(ui["outfit"])
+	# Who walks out with them (Taunt, or click it, for the next one).
+	ui["manager"] = _left_label(box, Vector2(0, 200) if _compact else Vector2(0 if right else 310, 0), 13 if _compact else 16)
+	ui["manager"].size = Vector2(285 if _compact else 250, 20)
+	ui["manager"].horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if _compact or right else HORIZONTAL_ALIGNMENT_RIGHT
+	if right:
+		ui["manager"].position.x = 120.0  # (After "P2 HEEL" on the mirrored panel.)
+	ui["manager"].add_theme_color_override("font_color", Color(0.85, 0.8, 1.0))
+	ui["manager"].mouse_filter = Control.MOUSE_FILTER_STOP
+	ui["manager"].gui_input.connect(func(event: InputEvent):
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			_next_manager(i))
 	return ui
 
 

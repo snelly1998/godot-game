@@ -77,6 +77,7 @@ var pause_menu: PauseMenu  ## Esc / Start: move list, hitboxes, training weapons
 var replay: Replay  ## The pause menu's instant replay of the last few seconds.
 var referee: Referee = null  ## The ref in the ring (only when pins count).
 var commentators: Commentators = null  ## At the front announce table (when there is one).
+var managers: Array[Manager] = []  ## At ringside with their wrestlers (scripts/manager.gd).
 var story: StoryMode = null  ## Story mode: the chapter being played (scripts/story.gd).
 var rules: MatchRules = null  ## Ten Count, Iron Man, Tap Out, TLC, Gauntlet, Triple Threat, Fatal 4-Way and the rest (scripts/match_rules.gd).
 var tag_team_of := {}  ## Team (0, 1) -> their TagTeams.TEAMS (or STABLES) key, when the partners are a real team (or stablemates).
@@ -171,6 +172,7 @@ func _ready() -> void:
 	if desk:
 		commentators = Commentators.new(self, desk)  # Two guys in headsets at the front announce table.
 		add_child(commentators)
+	_add_managers(settings)
 	_build_cinematic_overlay()
 	_build_struggle_bar()
 	# The ring's four corners: climb the turnbuckle and dive off the top.
@@ -248,7 +250,8 @@ func _lineup(settings: Node) -> Array[Dictionary]:
 		if match_type == "gauntlet":
 			team = 0 if list.is_empty() else 1  # Player 1 against everyone else.
 		list.append({"slot": slot, "level": settings.cpu_difficulty(slot),
-				"character": settings.characters[slot], "outfit": settings.outfits[slot], "team": team})
+				"character": settings.characters[slot], "outfit": settings.outfits[slot], "team": team,
+				"manager": settings.managers[slot]})
 	if match_type in ["rumble", "gauntlet", "chamber"]:
 		var level: String = settings.rumble_cpu.trim_prefix("CPU ").to_lower()
 		var total: int = settings.rumble_entrants
@@ -258,6 +261,37 @@ func _lineup(settings: Node) -> Array[Dictionary]:
 			list.append({"slot": list.size(), "level": level, "character": Roster.ids().pick_random(),
 					"team": 1 if match_type == "gauntlet" else list.size()})
 	return list
+
+
+## Managers at ringside, one with each wrestler who has one: the player's
+## pick in Vs (their wrestler's own by default), the career's booking, or
+## everyone's own in a tournament. Not in the Rumble, the Gauntlet or the
+## Chamber (too many people), and not where there's no ring.
+func _add_managers(settings: Node) -> void:
+	if settings == null or not use_roster or _no_ring() or story or _training or not settings.managers_on \
+			or match_type in ["rumble", "gauntlet", "chamber"]:
+		return
+	var used := {}
+	var per_side := {}
+	for w in wrestlers:
+		var id := Managers.resolve(str(w.get_meta("manager", Managers.AUTO)), w.character)
+		if id == "" or used.has(id):
+			continue  # (Nobody can be in both corners.)
+		used[id] = true
+		var side := w.global_position.x < ring.global_position.x
+		var m := Manager.new(self, id, w, int(per_side.get(side, 0)))
+		m.against = bool(w.get_meta("manager_against", false))
+		per_side[side] = int(per_side.get(side, 0)) + 1
+		managers.append(m)
+		add_child(m)
+
+
+## The manager who came out with `w`, or null.
+func manager_of(w: Wrestler) -> Manager:
+	for m in managers:
+		if m.client == w:
+			return m
+	return null
 
 
 ## Players 3 and up come from the same scene as Player 1 and 2.
@@ -285,6 +319,8 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 	w.team = info["team"]
 	w.set_meta("entry", i + 1)
 	w.set_meta("entrant", info.get("entrant", -1))  # Tournament: who they are in the bracket.
+	w.set_meta("manager", info.get("manager", Managers.AUTO))  # Who comes out with them (_add_managers).
+	w.set_meta("manager_against", info.get("manager_against", false))
 	var slot: int = info.get("slot", i)
 	w.body_color = TEAM_COLORS[w.team] if _teams() else PLAYER_COLORS[i % PLAYER_COLORS.size()]
 	w.pins_allowed = match_type in ["standard", "tag", "backstage", "shed", "iron", "gauntlet", "triple", "fatal4", "tornado", "nhb", "chamber", "staple", "barbed"]

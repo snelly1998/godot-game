@@ -22,9 +22,15 @@ const STORY_POP := 1           ## Popularity for every storyline match, win or l
 ## Each beat: kind ("tv"/"ppv"), match (a match type, "show" for the big
 ## show's own match if it's one-on-one, "gimmick" for one of
 ## Career.GIMMICKS), foes and partner (cast roles), run_in ({role, side}),
+## manager ({role, side}: a manager at ringside in your corner or theirs),
 ## title, note, scene (lines before it: [role, text]), after_win /
 ## after_loss (lines after), win / loss (what it does: pop, points, favor,
-## betray: the role stops being your partner), end_on_loss.
+## betray: the role stops being your partner, drop_manager: your manager
+## leaves you), end_on_loss.
+##
+## The managers' own arcs (scripts/managers.gd) have "manager": their id.
+## In those, a role that's a manager's id is that manager, and "client" is
+## one of theirs (from "clients", the first one free on the roster).
 const ARCS := {
 	"betrayal": {
 		"name": "The Betrayal",
@@ -184,6 +190,125 @@ const ARCS := {
 				"win": {"pop": 3, "favor": 20}, "loss": {"pop": 1}},
 		],
 	},
+	# The managers' storylines: one each.
+	"advocate": {
+		"name": "The Advocate", "manager": "heyman", "clients": ["bjorn", "spike"],
+		"start": {"manager": "heyman"},
+		"beats": [
+			{"kind": "tv", "match": "standard", "foes": ["goon"], "note": "Saul Hayman is in your corner",
+				"scene": [["heyman", "Ladies and gentlemen, my name is Saul Hayman."],
+						["heyman", "And I am the advocate for {you}."]]},
+			{"kind": "ppv", "match": "show", "foes": ["villain"], "note": "Saul Hayman is in your corner",
+				"scene": [["heyman", "{villain}, my client is going to beat you. Then I'm going to tell everybody about it."]],
+				"after_win": [["heyman", "I told you. Didn't I tell you?"]]},
+			{"kind": "tv", "match": "standard", "foes": ["goon2"], "run_in": {"role": "client", "side": "them"},
+				"scene": [["client", "Hayman. We used to do business, you and me."],
+						["heyman", "{you}, I've known {client} a long time. Don't worry about it."]]},
+			{"kind": "ppv", "match": "show", "foes": ["client"], "manager": {"role": "heyman", "side": "them"},
+				"note": "{you} vs {client}, with Saul Hayman in his corner",
+				"scene": [["heyman", "Nothing personal, {you}. {client} is my client now."]],
+				"win": {"pop": 3, "points": 2, "drop_manager": true}, "loss": {"pop": 1, "drop_manager": true}},
+		],
+	},
+	"urn": {
+		"name": "The Urn", "manager": "bearer", "clients": ["digger", "inferno"],
+		"beats": [
+			{"kind": "tv", "match": "standard", "foes": ["goon"], "run_in": {"role": "client", "side": "them"},
+				"note": "Percy Pallbearer is watching",
+				"scene": [["bearer", "{you}. The urn has chosen you."], ["bearer", "{client} is coming for you. Ohhh yesss."]]},
+			{"kind": "ppv", "match": "show", "foes": ["client"], "manager": {"role": "bearer", "side": "them"},
+				"note": "{you} vs {client}, with Percy Pallbearer at ringside",
+				"scene": [["bearer", "Tonight, {client} puts you to rest."]]},
+			{"kind": "tv", "match": "standard", "foes": ["goon2"], "manager": {"role": "bearer", "side": "them"},
+				"scene": [["you", "Pallbearer. I'm taking that urn off you."]]},
+			{"kind": "ppv", "match": "casket", "foes": ["client"], "manager": {"role": "bearer", "side": "them"},
+				"note": "Casket match: {you} vs {client}",
+				"scene": [["bearer", "Bring the casket. Ohhh yesss."]],
+				"win": {"pop": 3, "points": 2}, "loss": {"pop": 1}},
+		],
+	},
+	"authority": {
+		"name": "Best for Business", "manager": "steph", "clients": ["hunter"],
+		"beats": [
+			{"kind": "tv", "match": "standard", "foes": ["goon", "goon2"], "note": "Handicap match, booked by Steph McMann",
+				"scene": [["steph", "{you}, I run this show now."], ["steph", "Tonight it's two on one. It's best for business."]]},
+			{"kind": "ppv", "match": "show", "foes": ["client"], "manager": {"role": "steph", "side": "them"},
+				"note": "{you} vs {client}, with Steph McMann at ringside",
+				"scene": [["steph", "My husband is going to make an example of you."]]},
+			{"kind": "tv", "match": "tag", "partner": "ally", "foes": ["client", "goon"], "manager": {"role": "steph", "side": "them"},
+				"note": "Teaming with {ally}",
+				"scene": [["ally", "Two of them and Steph at ringside. You need a partner. I'm in."]]},
+			{"kind": "ppv", "match": "nhb", "foes": ["client"], "manager": {"role": "steph", "side": "them"},
+				"note": "No Holds Barred: {you} vs {client}",
+				"scene": [["steph", "No holds barred. Anything goes, {you}."]],
+				"win": {"pop": 3, "points": 2}, "loss": {"pop": 1}},
+		],
+	},
+	"first_lady": {
+		"name": "The First Lady", "manager": "liz", "clients": ["duke"],
+		"start": {"manager": "liz"},
+		"beats": [
+			{"kind": "tv", "match": "tag", "partner": "client", "foes": ["villain", "goon"], "note": "Teaming with {client}",
+				"scene": [["liz", "{you}, I'll be in your corner. Yours and {client}'s."],
+						["client", "Lizbeth says you're good. Let's see it."]]},
+			{"kind": "ppv", "match": "tag", "partner": "client", "foes": ["villain", "goon"], "note": "{you} & {client}",
+				"after_win": [["client", "We won. Now stay away from Lizbeth."]],
+				"after_loss": [["client", "We lost because you were watching her, not me."]]},
+			{"kind": "tv", "match": "standard", "foes": ["goon"], "run_in": {"role": "client", "side": "them"},
+				"scene": [["client", "You think I don't see how she looks at you?"], ["liz", "Please. Both of you. Stop this."]]},
+			{"kind": "ppv", "match": "show", "foes": ["client"], "note": "{you} vs {client}",
+				"scene": [["liz", "I'll be in {you}'s corner tonight."]],
+				"after_win": [["liz", "I'm proud of you."]],
+				"win": {"pop": 3, "points": 2}, "loss": {"pop": 1, "drop_manager": true}},
+		],
+	},
+	"banzai": {
+		"name": "Banzai", "manager": "fuji", "clients": ["yokohama", "jacques", "colossus"],
+		"beats": [
+			{"kind": "tv", "match": "standard", "foes": ["goon"], "run_in": {"role": "client", "side": "them"},
+				"note": "Mr. Fujiyama is watching",
+				"scene": [["fuji", "{client} is the biggest man in this company. You are next."]]},
+			{"kind": "ppv", "match": "show", "foes": ["client"], "manager": {"role": "fuji", "side": "them"},
+				"note": "{you} vs {client}, with Mr. Fujiyama at ringside"},
+			{"kind": "tv", "match": "standard", "foes": ["goon2"], "manager": {"role": "fuji", "side": "them"},
+				"scene": [["you", "Fujiyama. Next time, you stay out of it."]]},
+			{"kind": "ppv", "match": "gimmick", "foes": ["client"], "manager": {"role": "fuji", "side": "them"},
+				"note": "{you} vs {client}: the rematch",
+				"scene": [["fuji", "Banzai."]],
+				"win": {"pop": 3, "points": 2}, "loss": {"pop": 1}},
+		],
+	},
+	"mouth": {
+		"name": "The Mouth of the South", "manager": "jimmy", "clients": ["johnny", "brent"],
+		"start": {"manager": "jimmy"},
+		"beats": [
+			{"kind": "tv", "match": "standard", "foes": ["hero"], "note": "Jimmy Heart is in your corner",
+				"scene": [["jimmy", "Baby, with me in your corner, you're going all the way to the top."]]},
+			{"kind": "ppv", "match": "show", "foes": ["hero"], "note": "Jimmy Heart is in your corner",
+				"after_win": [["jimmy", "What did I tell you!"]]},
+			{"kind": "tv", "match": "tag", "partner": "client", "foes": ["hero", "hero2"], "note": "Teaming with {client}",
+				"scene": [["client", "Jimmy says we're on the same team now."]]},
+			{"kind": "ppv", "match": "show", "foes": ["hero2"], "note": "{you} vs {hero2}",
+				"scene": [["hero2", "Heart can yell all he wants. Tonight it's you and me."]],
+				"after_win": [["jimmy", "That's my guy!"]],
+				"win": {"pop": 3, "points": 2}, "loss": {"pop": 1}},
+		],
+	},
+	"family": {
+		"name": "The Family", "manager": "heenan", "clients": ["rex", "jacques", "flawless"],
+		"start": {"manager": "heenan"},
+		"beats": [
+			{"kind": "tv", "match": "standard", "foes": ["hero"], "note": "Bobby Keenan is in your corner",
+				"scene": [["heenan", "Welcome to the family, {you}."]]},
+			{"kind": "ppv", "match": "tag", "partner": "client", "foes": ["hero", "hero2"], "note": "The Keenan family: {you} & {client}",
+				"scene": [["client", "The Brain says you're one of us now."]]},
+			{"kind": "tv", "match": "standard", "foes": ["hero2"], "run_in": {"role": "client", "side": "you"},
+				"scene": [["hero2", "Keenan can't hide you forever."]]},
+			{"kind": "ppv", "match": "show", "foes": ["hero"], "note": "{you} vs {hero}",
+				"after_win": [["heenan", "That's my family."]],
+				"win": {"pop": 3, "points": 2}, "loss": {"pop": 1}},
+		],
+	},
 	"stable_war": {
 		"name": "Stable War",
 		"beats": [
@@ -215,6 +340,14 @@ static func fitting(c: Career) -> Array[String]:
 			"gold": ok = c.popularity >= 55 and not c.holds("world")
 			"stable_war": ok = not c.stable.is_empty()
 			"boss_offer", "boss_corner", "boss_feud": ok = false  # Only through champion_arc().
+			"advocate": ok = c.popularity >= 25 and not Managers.has(c.manager)
+			"urn": ok = c.popularity >= 20
+			"authority": ok = c.alignment == "face" and c.popularity >= 35
+			"first_lady": ok = c.alignment == "face" and not Managers.has(c.manager)
+			"banzai": ok = c.alignment == "face"
+			"mouth", "family": ok = c.alignment == "heel" and not Managers.has(c.manager)
+		if ok and ARCS[id].has("manager") and c.manager == ARCS[id]["manager"] and not ARCS[id].has("start"):
+			ok = false  # (They're your manager: they won't book a feud with you.)
 		if ok:
 			out.append(id)
 	return out
@@ -245,8 +378,18 @@ static func cast_for(c: Career, id: String) -> Dictionary:
 	for role in _roles(id):
 		if cast.has(role):
 			continue
+		if Managers.has(role):
+			cast[role] = role
+			continue
 		var pick := ""
 		match role:
+			"client":
+				for client in ARCS[id].get("clients", []):
+					if Roster.has(client) and client in c._free(taken):
+						pick = client
+						break
+				if pick == "":
+					pick = _find(c, taken, "heel" if Managers.alignment(ARCS[id]["manager"]) == "heel" else c.alignment, "")
 			"friend":
 				pick = c.partner if c.partner != "" else _find(c, taken, c.alignment, c.brand)
 			"mate":
@@ -340,6 +483,9 @@ static func book(c: Career, card: Dictionary) -> void:
 	card["partner"] = who(c, beat["partner"]) if beat.get("partner", "") != "" else ""
 	var r: Dictionary = beat.get("run_in", {})
 	card["run_in"] = {"id": who(c, r["role"]), "side": r["side"]} if not r.is_empty() and type in Career.RUN_IN_TYPES else {}
+	var m: Dictionary = beat.get("manager", {})
+	if not m.is_empty():
+		card["your_manager" if m["side"] == "you" else "foe_manager"] = who(c, m["role"])
 	var title: String = beat.get("title", "")
 	if title == "held":
 		card["title"] = held_belt(c)  # A defense (none if you've lost it since).
@@ -382,6 +528,9 @@ static func result(c: Career, won: bool) -> void:
 	if effect.has("betray") and c.partner == who(c, effect["betray"]):
 		c.partner = ""
 		c.shots.erase("tag")
+	if effect.get("drop_manager", false) and c.manager != "":
+		c.news.append("%s isn't your manager any more." % Career.name_of(c.manager))
+		c.manager = ""
 	c.scene.append_array(lines(c, beat.get("after_win" if won else "after_loss", [])))
 	c.arc["beat"] = int(c.arc["beat"]) + 1
 	if beat.has("choice"):

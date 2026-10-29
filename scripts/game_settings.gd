@@ -105,6 +105,11 @@ var entrance_pending: bool = false
 var characters: Array[String] = ["hank", "duke", "rayo", "boulder"]
 ## And which outfit each one wears (Roster.outfit_sheet).
 var outfits: Array[int] = [0, 0, 0, 0]
+## And who comes out with them (scripts/managers.gd): Managers.AUTO is their
+## wrestler's own manager, if they have one; "" is nobody.
+var managers: Array[String] = ["auto", "auto", "auto", "auto"]
+## Managers at ringside at all (Settings > Match Defaults).
+var managers_on: bool = true
 ## Which controller each human uses: pads[0] is the first human player's
 ## (usually Player 1), pads[1] the second human's, and so on. 0 means the
 ## first controller Godot sees, 1 the second, in the order they connected.
@@ -242,7 +247,7 @@ static func _under_test() -> bool:
 
 ## The match options the Settings screen saves as defaults. The Vs page can
 ## still change them for the session; only Settings saves them.
-const MATCH_DEFAULTS := ["items", "entrances", "venue", "interference", "iron_minutes"]
+const MATCH_DEFAULTS := ["items", "entrances", "venue", "interference", "iron_minutes", "managers_on"]
 
 
 func load_options() -> void:
@@ -320,6 +325,7 @@ func reset_options() -> void:
 	venue = "tv"
 	interference = 20
 	iron_minutes = 5
+	managers_on = true
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(OPTIONS_FILE))
 	save_options()
 	save_match_defaults()

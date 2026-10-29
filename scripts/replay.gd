@@ -98,6 +98,8 @@ func setup(match_node: Node) -> void:
 	if main.commentators:
 		for puppet in main.commentators.puppets():
 			_track_extra(puppet)
+	for m in main.managers:
+		_track_extra(m.puppet)
 	main.match_ended.connect(func(_w, _how): _ended_at = _clock)
 
 

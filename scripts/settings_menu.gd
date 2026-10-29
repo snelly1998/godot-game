@@ -152,6 +152,9 @@ func _ready() -> void:
 			var steps: Array = GameSettings.INTERFERENCE_STEPS
 			GameSettings.interference = steps[(steps.find(GameSettings.interference) + 1) % steps.size()]
 			GameSettings.save_match_defaults())
+	_toggle(p, "Managers", "Managers walk out with their wrestlers and get involved at ringside.",
+		func(): return GameSettings.managers_on,
+		func(on): GameSettings.managers_on = on; GameSettings.save_match_defaults())
 	_cycle(p, "Iron Man Time", "How long an Iron Man match lasts.",
 		func(): return "%d min" % GameSettings.iron_minutes,
 		func():
