@@ -36,7 +36,7 @@ func _run() -> void:
 	var menu = load("res://scenes/settings.tscn").instantiate()
 	root.add_child(menu)
 	await wait(2)
-	check(menu._tabs.size() == 5 and menu._pages[0].visible and not menu._pages[1].visible, "five tabs, Gameplay showing")
+	check(menu._tabs.size() == 6 and menu._pages[0].visible and not menu._pages[1].visible, "six tabs, Gameplay showing")
 	menu._tabs[1].grab_focus()
 	await wait(1)
 	check(menu._pages[1].visible and not menu._pages[0].visible, "moving onto a tab shows its page")
