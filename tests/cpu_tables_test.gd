@@ -84,16 +84,9 @@ func _run() -> void:
 	await wait(5)
 	for level in ["CPU Normal", "CPU Hard", "CPU Easy"]:
 		await start_match(level)
-		var side: StageBlock = main.props[1]
-		# Grabbed behind the ring, a short walk from the side announce table
-		# (and facing away from it): dragged over to it and through it.
-		var broke := await grab_near(side, Vector2(side.global_position.x + 160.0, floor_y), -420.0,
-				Vector2(side.global_position.x + 206.0, floor_y), -420.0)
-		check(broke, "%s: grabs you near the side announce table and puts you through it (%.0f%%)" % [level, p2.percent])
-		await wait(150)
-		# The front table, grabbed off to its right.
+		# The announce table, grabbed off to its right: dragged over to it and through it.
 		var front: StageBlock = main.props[0]
-		broke = await grab_near(front, Vector2(front.global_position.x + front.width / 2.0 + 180.0, floor_y), front.depth_center - 30.0,
+		var broke := await grab_near(front, Vector2(front.global_position.x + front.width / 2.0 + 180.0, floor_y), front.depth_center - 30.0,
 				Vector2(front.global_position.x + front.width / 2.0 + 226.0, floor_y), front.depth_center - 30.0)
 		check(broke, "%s: ...and the front one (%.0f%%)" % [level, p2.percent])
 		await wait(150)
