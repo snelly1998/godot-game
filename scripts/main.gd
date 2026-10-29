@@ -219,8 +219,10 @@ func _ready() -> void:
 	add_child(replay)  # After the pause menu, so it gets Esc first while it's playing.
 	if story:
 		add_child(story)  # Plays the opening cut-scene, then starts the fight.
-	elif not Online.is_copy():  # Online, the friend's copy just shows the host's.
-		_countdown()
+	else:
+		var online := get_node_or_null("/root/Online")
+		if online == null or not online.is_copy():  # Online, the friend's copy just shows the host's.
+			_countdown()
 
 
 ## One entry per wrestler: {slot, level ("" for a human), character, team}.

@@ -42,6 +42,7 @@ var _out: Array = []          ## Host: messages for the friend, in order.
 var _rids: Dictionary = {}    ## Host: resource instance id -> resource number.
 var _res: Dictionary = {}     ## Friend: resource number -> resource.
 var _standins: Dictionary = {} ## Friend: net ids of nodes built from a description.
+var _all_next := false        ## Host: send every node in full next frame.
 var focus_id := -1            ## The control with keyboard focus.
 var bound := 0                ## Friend: nodes matched with the host's.
 var built := 0                ## Friend: stand-ins made.
@@ -105,6 +106,16 @@ func describe(ids: Array) -> Array:
 	return _drain(msgs)
 
 
+## The friend has just matched up: what changed before that never reached
+## them, so the next frame has everything.
+func send_everything() -> void:
+	_all_next = true
+
+
+func sending_everything() -> bool:
+	return _all_next
+
+
 ## Messages queued since the last call (resources first, then the nodes that use them).
 func take_messages() -> Array:
 	var msgs := _out
@@ -135,7 +146,7 @@ func capture() -> Array:
 		if not is_instance_valid(n) or not n.is_inside_tree():
 			gone.append(id)
 			continue
-		var refresh := k >= start and k < start + slice
+		var refresh := _all_next or (k >= start and k < start + slice)
 		k += 1
 		var f: Array = _fields[id]
 		var last: Array = _last[id]
@@ -153,6 +164,7 @@ func capture() -> Array:
 					out.append(e)
 		if not out.is_empty():
 			entries[id] = out
+	_all_next = false
 	for id in gone:
 		_forget(id)
 		_out.append(["gone", id])

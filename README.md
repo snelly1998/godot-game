@@ -35,6 +35,7 @@ controller (stick/d-pad to move, **A** to pick, **B** to go back).
   - Normal CPUs shield sometimes, mash out of grabs and use the rising knee to get back.
   - Hard CPUs react fast, shield often, parry now and then, mash hard and save the hip toss for when you're at a high %.
 - **Tournament:** see "Tournament" below.
+- **Online:** see "Online" below.
 
 ## Career
 Make your own wrestler in **Create a Wrestler**, then pick them on the Career
@@ -156,6 +157,62 @@ replays the same card.
 The career is saved to `user://career.cfg` (scripts/career.gd), one section
 per part (career, record, popularity, titles, rivalry, manager, partner,
 mcmann, brand, stable, injury, training, awards, card, events, history), so new parts can get sections of their own.
+
+## Online
+Fight a friend on another computer. Both of you need the same version of the
+game. There are two ways to meet:
+
+**With a lobby code** (no router setup):
+1. The host picks **Online > Host with a Lobby Code**. A code shows up;
+   **Copy** it and send it to your friend.
+2. The friend picks **Online**, pastes the code and presses **Join**.
+
+This needs a lobby server running somewhere (see "Running the lobby server"
+below). Its address goes in `LOBBY_SERVER` at the top of scripts/online.gd, so
+everyone's copy of the game uses it, or in the **Lobby server** box on the
+Online screen.
+
+**Direct** (same Wi-Fi, or with port forwarding):
+1. The host picks **Online > Host Direct**. The screen shows their address on
+   the local network.
+2. The friend types that address and presses **Join**. Over the internet the
+   host forwards **UDP port 7777** on their router to their computer and the
+   friend types the host's *public* IP.
+
+Then the host sets up the match (one-on-one match types for now, venue,
+items, entrances, interference) and presses **Pick Wrestlers**. The host is
+Player 1, the friend is Player 2. After the match the host presses **R** for a
+rematch, or **Esc > Quit** to go back to the Online screen. The friend plays
+with their Player 1 keys or controller, and **Esc** twice leaves.
+
+How it works (scripts/online.gd, scripts/net_mirror.gd): only the host's
+computer runs the match. The friend's buttons go over the network and press
+the host's Player 2 buttons, and the host sends what its screen shows back each
+frame. The friend's computer builds the same scene from the same settings,
+freezes it, and copies the host's HUD, wrestler sprites, props, camera, hit
+flashes and sounds onto it (anything it hasn't got, like a weapon that drops in,
+it builds from the host's description). So the two can never get out of step,
+and every match type and feature works online without extra work. The cost is
+lag for the friend: a button press takes a round trip before it shows up (a
+frame or two on the same Wi-Fi, more over the internet; the bottom corner shows
+the ping).
+
+### Running the lobby server
+The lobby server is [noray](https://github.com/foxssake/noray), a free,
+open-source relay made for Godot games. It hands out the codes and passes the
+game's traffic between the two players, so nobody has to open ports. Any small
+Linux server works (a $4-6/month one from DigitalOcean, Hetzner, Vultr...):
+
+```
+# On the server, with Node.js 20 or newer installed:
+npm install -g @foxssake/noray
+NORAY_SOCKET_HOST=0.0.0.0 NORAY_HTTP_HOST=0.0.0.0 \
+NORAY_UDP_RELAY_MAX_INDIVIDUAL_TRAFFIC=512kb noray
+```
+
+Open these on the server's firewall: TCP 8890, UDP 8809 and UDP 49152-51200.
+(Run it as a service, with systemd or pm2, so it stays up.) Then put the
+server's address in `LOBBY_SERVER`.
 
 ## Tournament
 A one-on-one, single-elimination bracket. On the Tournament screen pick:
@@ -1225,6 +1282,8 @@ godot --headless --fixed-fps 60 -s tests/entrance_test.gd
 godot --headless --fixed-fps 60 -s tests/titles_test.gd
 godot --headless -s tests/entrance_custom_test.gd
 godot --headless --fixed-fps 60 -s tests/taunt_test.gd
+godot --headless -s tests/online_test.gd   # starts a second copy of the game that joins over the network
+godot --headless -s tests/online_test.gd -- lobby   # the same, with a lobby code
 ```
 
 It plays through walking, double jumps, a jab, a blocked lariat, a grab

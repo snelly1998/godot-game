@@ -1,5 +1,6 @@
 extends Control
-## The Online screen: host a match or join a friend's (scripts/online.gd).
+## The Online screen: host a match or join a friend's (scripts/online.gd),
+## with a lobby code or directly by address.
 ## The host sets up the match here, then both pick wrestlers on character
 ## select. The friend just waits here between matches.
 
@@ -9,13 +10,16 @@ extends Control
 ## One-on-one matches only, for now.
 const MATCH_TYPES := ["standard", "cage", "backstage", "shed", "tencount", "iron", "tapout", "cash",
 		"tlc", "nhb", "casket", "staple", "barbed"]
-const SAVE_FILE := "user://online.cfg"  ## The last address you joined.
+const SAVE_FILE := "user://online.cfg"  ## The last code or address you joined (and the lobby server).
 
 var _start_page: VBoxContainer
 var _host_page: VBoxContainer
 var _join_page: VBoxContainer
 var _status: Label
 var _address: LineEdit
+var _server: LineEdit
+var _code_row: HBoxContainer
+var _code_label: Label
 var _where: Label
 var _match_button: Button
 var _venue_button: Button
@@ -38,18 +42,43 @@ func _ready() -> void:
 	add_child(sub)
 
 	_start_page = _page()
-	_button(_start_page, "Host a Match", _on_host)
+	_start_page.position.y = 176
+	_button(_start_page, "Host with a Lobby Code", _on_host_lobby)
+	_button(_start_page, "Host Direct (IP / Wi-Fi)", _on_host)
 	_address = LineEdit.new()
-	_address.placeholder_text = "Host's address, like 192.168.1.20"
+	_address.placeholder_text = "Lobby code, or the host's address"
 	_address.custom_minimum_size = Vector2(400, 50)
-	_address.add_theme_font_size_override("font_size", 24)
+	_address.add_theme_font_size_override("font_size", 22)
 	_address.text = _saved_address()
 	_address.text_submitted.connect(func(_t): _on_join())
 	_start_page.add_child(_address)
 	_button(_start_page, "Join", _on_join)
 	_button(_start_page, "Back", _back)
+	var server_label := _label("Lobby server", 18)
+	_start_page.add_child(server_label)
+	_server = LineEdit.new()
+	_server.placeholder_text = Online.LOBBY_SERVER if Online.LOBBY_SERVER != "" else "e.g. lobby.example.com"
+	_server.text = Online.lobby_server if Online.lobby_server != Online.LOBBY_SERVER else ""
+	_server.custom_minimum_size = Vector2(400, 40)
+	_server.add_theme_font_size_override("font_size", 18)
+	_server.text_changed.connect(func(t: String): Online.set_lobby_server(t))
+	_start_page.add_child(_server)
 
 	_host_page = _page()
+	_code_row = HBoxContainer.new()
+	_code_row.add_theme_constant_override("separation", 10)
+	_code_label = _label("", 22)
+	_code_label.custom_minimum_size = Vector2(290, 50)
+	_code_label.add_theme_color_override("font_color", UiStyle.GOLD)
+	_code_label.clip_text = true
+	_code_row.add_child(_code_label)
+	var copy := Button.new()
+	copy.text = "Copy"
+	copy.custom_minimum_size = Vector2(100, 50)
+	copy.add_theme_font_size_override("font_size", 22)
+	copy.pressed.connect(func(): DisplayServer.clipboard_set(Online.lobby_code))
+	_code_row.add_child(copy)
+	_host_page.add_child(_code_row)
 	_where = _label("", 20)
 	_where.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_where.custom_minimum_size = Vector2(400, 0)
@@ -65,7 +94,11 @@ func _ready() -> void:
 	_interference_button = _button(_host_page, "", _cycle_interference)
 	_pick_button = _button(_host_page, "Pick Wrestlers", _on_pick)
 	_button(_host_page, "Stop Hosting", _on_leave)
-	_host_page.position.y = 160
+	_host_page.position.y = 172
+	_host_page.add_theme_constant_override("separation", 6)
+	for b in _host_page.get_children():
+		if b is Button:
+			b.custom_minimum_size.y = 42
 
 	_join_page = _page()
 	_button(_join_page, "Leave", _on_leave)
@@ -100,12 +133,25 @@ func _on_host() -> void:
 	_focus_page()
 
 
+func _on_host_lobby() -> void:
+	await Online.host_lobby()
+	if is_inside_tree():
+		_focus_page()
+
+
+## A lobby code has no dots in it; an address (192.168.1.20, my.house.net) does.
 func _on_join() -> void:
+	var text := _address.text.strip_edges()
 	var cfg := ConfigFile.new()
-	cfg.set_value("online", "address", _address.text.strip_edges())
+	cfg.load(SAVE_FILE)
+	cfg.set_value("online", "address", text)
 	cfg.save(SAVE_FILE)
-	Online.join_game(_address.text)
-	_focus_page()
+	if text.contains(".") or text == "localhost":
+		Online.join_game(text)
+	else:
+		await Online.join_lobby(text)
+	if is_inside_tree():
+		_focus_page()
 
 
 func _on_leave() -> void:
@@ -143,13 +189,24 @@ func _cycle_interference() -> void:
 func _refresh() -> void:
 	var role: int = Online.role
 	_start_page.visible = role == Online.Role.NONE
+	for c in _start_page.get_children():
+		if c is Button:
+			c.disabled = Online.busy and c.text != "Back"
+		elif c is LineEdit:
+			c.editable = not Online.busy
 	_host_page.visible = role == Online.Role.HOST
 	_join_page.visible = role == Online.Role.CLIENT
 	_status.text = Online.status
 	if role == Online.Role.HOST:
 		var lan := Online.local_addresses()
-		_where.text = "Your address: %s (port %d)\nOver the internet, forward UDP port %d on your router and give your friend your public IP." \
-				% [", ".join(lan) if not lan.is_empty() else "unknown", Online.PORT, Online.PORT]
+		_code_row.visible = Online.lobby_code != ""
+		_code_label.text = "Code: " + Online.lobby_code
+		_code_label.tooltip_text = Online.lobby_code
+		if Online.lobby_code != "":
+			_where.text = "Send your friend this code (Copy, then paste it in a message). They type it in and press Join."
+		else:
+			_where.text = "Your address: %s (port %d)\nOver the internet, forward UDP port %d on your router and give your friend your public IP." \
+					% [", ".join(lan) if not lan.is_empty() else "unknown", Online.PORT, Online.PORT]
 		var type := GameSettings.match_type
 		_match_button.text = "Match:  %s" % GameSettings.MATCH_NAMES.get(type, type)
 		_venue_button.text = "Venue:  %s" % Venue.display_name(GameSettings.venue)

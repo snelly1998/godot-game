@@ -151,7 +151,8 @@ func _process(_delta: float) -> void:
 				_next_outfit(i)
 			elif Input.is_action_just_pressed(p + "grab"):
 				if i == h:
-					if h == Online.remote_slot():
+					var online := get_node_or_null("/root/Online")
+					if online and h == online.remote_slot():
 						continue  # A friend playing online can't send the host back to the menu.
 					_back()
 					return

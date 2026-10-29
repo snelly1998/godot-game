@@ -9,8 +9,12 @@ extends Node
 ## select and in the match. So both see the same fight, the friend a moment
 ## later, and the two can never get out of step.
 ##
-## Over the internet the host forwards PORT (UDP) on their router to their
-## computer, and their friend joins with the host's public address.
+## Two ways to meet:
+##  - A lobby code: both connect to a lobby server (noray,
+##    github.com/foxssake/noray), the host gets a code, the friend types it in,
+##    and the server relays the traffic between them. No router setup.
+##  - Direct: on the same Wi-Fi, or over the internet with the host forwarding
+##    PORT (UDP) on their router, the friend types the host's address.
 
 signal changed  ## Connected, disconnected, or `status` has news (the Online screen listens).
 
@@ -30,12 +34,22 @@ const SETTINGS := ["mode", "match_type", "slots", "rumble_entrants", "rumble_cpu
 const AUDIO_CALLS := [&"play", &"announce", &"announce_sequence", &"play_music", &"stop_music",
 		&"crowd_start", &"crowd_stop", &"crowd"]
 const FX_CALLS := [&"hit", &"slam", &"finisher", &"camera_flash"]
+## The lobby server everyone uses unless they type in another on the Online
+## screen ("name" or "name:port"). Fill this in once there's one running
+## (see README "Online"), so friends don't need to type it.
+const LOBBY_SERVER := ""
+const NORAY_PORT := 8890            ## The lobby server's TCP port...
+const NORAY_REGISTRAR_PORT := 8809  ## ...and the UDP port that learns our address.
+const CONFIG_FILE := "user://online.cfg"
 const TAP_TICKS := 2  ## A quick tap is held down this many physics ticks, so the game sees it.
 const SEND_USEC := 16000  ## Send at most about 60 times a second (fast screens draw more often).
 
 var role := Role.NONE
 var friend_here := false  ## Host: the friend has joined. Friend: we're in the host's game.
 var status := ""          ## What's going on, for the Online screen.
+var busy := false         ## Getting a lobby code, or looking one up.
+var lobby_code := ""      ## Host: the code the friend types in.
+var lobby_server := ""    ## Where the lobby server is (saved; LOBBY_SERVER if never set).
 var _friend := 0          ## Host: the friend's peer id.
 var _scene: Node          ## The screen we last set up for.
 var _serial := 0          ## Which screen the messages are for (the host counts them).
@@ -56,6 +70,14 @@ var _pending: Dictionary = {}      ## The host's screen, while ours loads: {seri
 var _early: Array = []             ## Messages for it that came before it loaded.
 var _own: Dictionary = {}          ## Our own GameSettings, put back when we leave.
 var _leave_left := 0.0             ## Esc pressed once: press again within this long to leave.
+
+# The lobby server.
+var _noray: StreamPeerTCP
+var _noray_ip := ""
+var _noray_pid := ""
+var _noray_text := ""
+var _noray_lines: Array[String] = []
+var _attempt := 0                  ## Bumped by leave(), so a lookup still going gives up.
 
 var _overlay: CanvasLayer
 var _badge: Label
@@ -86,6 +108,9 @@ func _ready() -> void:
 			if role == Role.HOST and _mirror and friend_here:
 				_mirror.queue(["audio", method, args]))
 	_build_overlay()
+	var cfg := ConfigFile.new()
+	cfg.load(CONFIG_FILE)
+	lobby_server = str(cfg.get_value("online", "server", LOBBY_SERVER))
 
 
 # ------------------------------------------------------------ connecting
@@ -124,8 +149,98 @@ func join_game(address: String, port: int = PORT) -> Error:
 	return OK
 
 
+## Host a game with a lobby code from the lobby server. Returns OK once
+## there's a code (lobby_code), or why not (`status` says).
+func host_lobby() -> Error:
+	leave()
+	var attempt := _attempt
+	busy = true
+	_set_status("Getting a lobby code...")
+	var code := await _noray_register()
+	if attempt != _attempt:
+		return ERR_SKIP
+	if code == "":
+		_noray_close()
+		busy = false
+		changed.emit()
+		return FAILED
+	var port := await _noray_open_port()
+	if attempt != _attempt:
+		return ERR_SKIP
+	var peer := ENetMultiplayerPeer.new()
+	if port <= 0 or peer.create_server(port, 1) != OK:
+		_noray_close()
+		busy = false
+		_set_status("Couldn't get through to the lobby server. Try again?")
+		return FAILED
+	peer.host.compress(ENetConnection.COMPRESS_RANGE_CODER)
+	multiplayer.multiplayer_peer = peer
+	role = Role.HOST
+	lobby_code = code
+	busy = false
+	_set_status("Waiting for your friend to join...")
+	return OK
+
+
+## Join the game with this lobby code.
+func join_lobby(code: String) -> Error:
+	leave()
+	code = code.strip_edges()
+	var attempt := _attempt
+	busy = true
+	_set_status("Looking up the lobby...")
+	var mine := await _noray_register()
+	if attempt != _attempt:
+		return ERR_SKIP
+	var port := 0
+	if mine != "":
+		port = await _noray_open_port()
+	if attempt != _attempt:
+		return ERR_SKIP
+	if port <= 0:
+		_noray_close()
+		busy = false
+		if mine != "":
+			_set_status("Couldn't get through to the lobby server. Try again?")
+		return FAILED
+	_noray_send("connect-relay " + code)
+	var relay := await _noray_wait("connect-relay", 6.0)
+	if attempt != _attempt:
+		return ERR_SKIP
+	busy = false
+	if relay.to_int() <= 0:
+		_noray_close()
+		_set_status("There's no lobby with that code. Check it, and that your friend is still hosting.")
+		return FAILED
+	var peer := ENetMultiplayerPeer.new()
+	if peer.create_client(_noray_ip, relay.to_int(), 0, 0, 0, port) != OK:
+		_noray_close()
+		_set_status("Couldn't connect through the lobby server.")
+		return FAILED
+	peer.host.compress(ENetConnection.COMPRESS_RANGE_CODER)
+	multiplayer.multiplayer_peer = peer
+	role = Role.CLIENT
+	_set_status("Joining the lobby...")
+	return OK
+
+
+## Use another lobby server from now on ("" for the game's own).
+func set_lobby_server(server: String) -> void:
+	lobby_server = server.strip_edges()
+	var cfg := ConfigFile.new()
+	cfg.load(CONFIG_FILE)
+	cfg.set_value("online", "server", lobby_server)
+	cfg.save(CONFIG_FILE)
+
+
 ## Stop hosting, or leave the host's game.
 func leave() -> void:
+	_attempt += 1
+	_noray_close()
+	lobby_code = ""
+	if busy:
+		busy = false
+		_set_status("")
 	if role == Role.NONE:
 		return
 	var was := role
@@ -246,22 +361,158 @@ func _turned_away(why: String) -> void:
 	_set_status(why)
 
 
+# ----------------------------------------------------------- lobby server
+# noray's protocol: lines of "command data" over TCP. "register-host" gets
+# us a code (set-oid, the one friends type) and a private id (set-pid),
+# which we send over UDP from the port the game will use, so the server
+# learns our address. "connect-relay <code>" then gives each side a port on
+# the server that forwards to the other.
+
+## Connect and register. Returns our lobby code, or "" (`status` says why).
+func _noray_register() -> String:
+	var server := lobby_server if lobby_server != "" else LOBBY_SERVER
+	if server == "":
+		_set_status("No lobby server is set up yet. Type one in below, or use Direct.")
+		return ""
+	var host := server
+	var port := NORAY_PORT
+	if server.contains(":"):
+		host = server.get_slice(":", 0)
+		port = server.get_slice(":", 1).to_int()
+	_noray_ip = IP.resolve_hostname(host, IP.TYPE_IPV4)
+	if _noray_ip == "":
+		_set_status("Couldn't find the lobby server %s." % server)
+		return ""
+	_noray = StreamPeerTCP.new()
+	_noray_text = ""
+	_noray_lines.clear()
+	if _noray.connect_to_host(_noray_ip, port) != OK:
+		_set_status("Couldn't reach the lobby server.")
+		return ""
+	var until := Time.get_ticks_msec() + 5000
+	while _noray and _noray.get_status() == StreamPeerTCP.STATUS_CONNECTING and Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+		if _noray:
+			_noray.poll()
+	if _noray == null or _noray.get_status() != StreamPeerTCP.STATUS_CONNECTED:
+		_set_status("Couldn't reach the lobby server. Is it running?")
+		return ""
+	_noray_send("register-host")
+	var oid := await _noray_wait("set-oid", 5.0)
+	_noray_pid = await _noray_wait("set-pid", 5.0)
+	if oid == "" or _noray_pid == "":
+		_set_status("The lobby server didn't answer.")
+		return ""
+	return oid
+
+
+## Pick a UDP port for the game and tell the server its address from there.
+## Returns the port, or 0.
+func _noray_open_port() -> int:
+	var udp := PacketPeerUDP.new()
+	var port := 0
+	for i in 20:
+		port = randi_range(20000, 60000)
+		if udp.bind(port) == OK:
+			break
+		port = 0
+	if port == 0:
+		return 0
+	udp.set_dest_address(_noray_ip, NORAY_REGISTRAR_PORT)
+	var ok := false
+	var until := Time.get_ticks_msec() + 5000
+	var next_send := 0
+	while not ok and Time.get_ticks_msec() < until:
+		if Time.get_ticks_msec() >= next_send:
+			udp.put_packet(_noray_pid.to_utf8_buffer())
+			next_send = Time.get_ticks_msec() + 250
+		while udp.get_available_packet_count() > 0:
+			ok = ok or udp.get_packet().get_string_from_utf8() == "OK"
+		if not ok:
+			await get_tree().process_frame
+	udp.close()
+	return port if ok else 0
+
+
+func _noray_send(line: String) -> void:
+	if _noray and _noray.get_status() == StreamPeerTCP.STATUS_CONNECTED:
+		_noray.put_data((line + "\n").to_utf8_buffer())
+
+
+func _noray_poll() -> void:
+	if _noray == null:
+		return
+	_noray.poll()
+	if _noray.get_status() != StreamPeerTCP.STATUS_CONNECTED:
+		return
+	var n := _noray.get_available_bytes()
+	if n > 0:
+		var got := _noray.get_data(n)
+		if got[0] == OK:
+			_noray_text += (got[1] as PackedByteArray).get_string_from_utf8()
+	while _noray_text.contains("\n"):
+		var at := _noray_text.find("\n")
+		_noray_lines.append(_noray_text.substr(0, at).strip_edges())
+		_noray_text = _noray_text.substr(at + 1)
+
+
+## The data of the next "command data" line from the server, or "" if none comes in time.
+func _noray_wait(command: String, seconds: float) -> String:
+	var until := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while Time.get_ticks_msec() < until:
+		_noray_poll()
+		for i in _noray_lines.size():
+			if _noray_lines[i].get_slice(" ", 0) == command:
+				var line := _noray_lines[i]
+				_noray_lines.remove_at(i)
+				return line.substr(command.length() + 1)
+		if _noray == null:
+			return ""
+		await get_tree().process_frame
+	return ""
+
+
+## Host: a friend is coming through the relay. Send them a packet first, so
+## our router lets theirs in.
+func _noray_answer() -> void:
+	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	while not _noray_lines.is_empty():
+		var line: String = _noray_lines.pop_front()
+		if line.begins_with("connect-relay ") and peer and peer.host:
+			for i in 3:
+				peer.host.socket_send(_noray_ip, line.get_slice(" ", 1).to_int(), "hi".to_utf8_buffer())
+
+
+func _noray_close() -> void:
+	if _noray:
+		_noray.disconnect_from_host()
+	_noray = null
+	_noray_lines.clear()
+
+
 # --------------------------------------------------------------- frames
 
 func _process(delta: float) -> void:
 	_update_overlay(delta)
+	_noray_poll()
 	var scene := get_tree().current_scene
 	if role == Role.HOST:
+		_noray_answer()
 		if scene != _scene:
 			_scene = scene
 			_host_new_scene(scene)
 		if _mirror and friend_here and is_instance_valid(_mirror.root) and _time_to_send():
+			var full := _mirror.sending_everything()
 			var frame := _mirror.capture()
 			var msgs := _mirror.take_messages()
 			if not msgs.is_empty():
 				_mirror_msgs.rpc_id(_friend, _serial, msgs)
 			var audio := get_node_or_null("/root/Audio")
-			_mirror_frame.rpc_id(_friend, _serial, frame, Engine.time_scale, audio.heat if audio else 0.0)
+			var heat: float = audio.heat if audio else 0.0
+			if full:  # Everything at once, so it mustn't get lost.
+				_mirror_full_frame.rpc_id(_friend, _serial, frame, Engine.time_scale, heat)
+			else:
+				_mirror_frame.rpc_id(_friend, _serial, frame, Engine.time_scale, heat)
 	elif role == Role.CLIENT:
 		if scene != _scene and scene != null and not _pending.is_empty() \
 				and scene.scene_file_path == _pending["path"]:
@@ -325,6 +576,7 @@ func _roster_text() -> String:
 func _need(serial: int, ids: Array) -> void:
 	if role == Role.HOST and serial == _serial and _mirror and multiplayer.get_remote_sender_id() == _friend:
 		_mirror_msgs.rpc_id(_friend, _serial, _mirror.describe(ids))
+		_mirror.send_everything()
 
 
 # ---------------------------------------------------------- the friend
@@ -384,8 +636,7 @@ func _client_bind(scene: Node) -> void:
 		for n in _mirror.arena.find_children("*", "Node3D", true, false):
 			if n is Venue or n is CrowdSigns:
 				n.process_mode = Node.PROCESS_MODE_ALWAYS
-	if not need.is_empty():
-		_need.rpc_id(1, _serial, need)
+	_need.rpc_id(1, _serial, need)  # (Even with nothing missing: it says we're ready for everything.)
 	for m in _early:
 		_apply_messages(m)
 	_early.clear()
@@ -413,6 +664,11 @@ func _apply_messages(msgs: Array) -> void:
 					_mirror.arena.fx.callv(m[1], m[2])
 			_:
 				_mirror.apply_messages([m])
+
+
+@rpc("authority", "call_remote", "reliable")
+func _mirror_full_frame(serial: int, frame: Array, time_scale: float, heat: float) -> void:
+	_mirror_frame(serial, frame, time_scale, heat)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered", 1)
