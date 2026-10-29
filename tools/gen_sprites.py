@@ -463,6 +463,23 @@ POSES += [
     # A drill sergeant's salute, the other arm stiff at the side.
     ("salute",    P(head=(24, 10), fel=(31, 15), fha=(28, 7), bel=(22, 25), bha=(22, 31),
                     bkn=(21, 38), bft=(20, 45), fkn=(27, 38), fft=(28, 45))),
+    # Pins. Flat on the back for the count, the near leg hooked up toward the chest.
+    ("pinned",    P(head=(38, 41), neck=(31, 43), hip=(17, 43), bsh=(30, 42), bel=(25, 40), bha=(21, 40), fsh=(31, 43),
+                    fel=(34, 39), fha=(37, 36), bhip=(17, 43), bkn=(10, 42), bft=(3, 42), fhip=(17, 42), fkn=(16, 31),
+                    fft=(10, 22), eye=(0, -3), hair="right")),
+    # The cover: knees down beside their head, chest across their chest,
+    # facing their legs, the front arm hooking the leg (drawn facing it).
+    ("pin_cover", P(head=(38, 31), neck=(32, 35), hip=(18, 39), bsh=(31, 36), bel=(35, 41), bha=(39, 44), fsh=(32, 35),
+                    fel=(37, 36), fha=(41, 31), bhip=(17, 39), bkn=(21, 45), bft=(12, 46), fhip=(19, 40), fkn=(25, 45),
+                    fft=(17, 46), eye=(2, 0))),
+    # Rolled up in a cradle: shoulders down, hips up, legs folded back over the head.
+    ("cradled",   P(head=(39, 43), neck=(33, 42), hip=(23, 34), bsh=(32, 41), bel=(28, 44), bha=(22, 45), fsh=(33, 42),
+                    fel=(36, 45), fha=(31, 46), bhip=(22, 34), bkn=(28, 25), bft=(36, 19), fhip=(24, 34), fkn=(30, 26),
+                    fft=(38, 21), eye=(0, -3), hair="right")),
+    # ...and kneeling on them for it, leaning over the legs, arms wrapped round them.
+    ("pin_cradle", P(head=(33, 27), neck=(28, 30), hip=(16, 37), bsh=(27, 31), bel=(31, 35), bha=(34, 30), fsh=(28, 30),
+                    fel=(33, 34), fha=(35, 28), bhip=(15, 37), bkn=(15, 45), bft=(7, 46), fhip=(17, 38), fkn=(20, 45),
+                    fft=(12, 46))),
 ]
 
 def ink(img, a, b, col, ks=(0.25, 0.55, 0.85)):  # Tattoo ink: a few marks down a limb or the chest.

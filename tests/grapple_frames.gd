@@ -97,22 +97,26 @@ func capture_throw(throw_name: String) -> void:
 	if frames.size() > 0:
 		sheet(frames, throw_name)
 
-func capture_pin() -> void:
+## The pin: the dive, then the cover (or, with `cradle`, rolling them up
+## from their feet), then the ref down for the count.
+func capture_pin(cradle := false) -> void:
 	await reset()
+	p2.facing = 1 if cradle else -1  # Their head points away from us for a cradle, at us for a cover.
 	p2._knock_down(true, Vector2.ZERO)
 	await wait(40)
 	p1.global_position.x = p2.global_position.x - 60
 	p1._start_pin(p2)
+	p1._cradle = cradle
 	var frames := []
-	Engine.time_scale = 0.1
-	for i in 4:
+	for i in 3:
 		frames.append(await shot())
-		await wait(3)
-	Engine.time_scale = 1.0
-	await wait(20)
+		await wait(5)
+	await wait(60)
 	frames.append(await shot())
-	sheet(frames, "pin")
-	# A ground hold / submission too, for comparison.
+	sheet(frames, "cradle" if cradle else "pin")
+	p1._release_hold()
+
+func capture_submission() -> void:
 	await reset()
 	p2._knock_down(true, Vector2.ZERO)
 	await wait(40)
@@ -131,10 +135,12 @@ func _run() -> void:
 	var throws: Array = args.slice(1) if args.size() > 1 else ["german_suplex", "gorilla_press", "ddt", "hip_toss",
 			"back_body_drop", "spinebuster", "superplex", "falling_powerbomb", "sky_toss", "air_suplex"]
 	for t in throws:
-		if t == "pin":
-			await capture_pin()
+		if t == "pin" or t == "cradle":
+			await capture_pin(t == "cradle")
 		else:
 			await capture_throw(t)
 	if args.size() <= 1:
 		await capture_pin()
+		await capture_pin(true)
+		await capture_submission()
 	quit()

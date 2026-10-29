@@ -806,8 +806,12 @@ list in the pause menu uses the same grips. `tests/grapple_frames.gd` saves
 key frames of every throw and the pin to check them. To change a throw's
 timing, edit its `duration` and `recovery` in the `THROWS` table.
 
-On a pin the cover lies on top of them (`Wrestler.cover_spot()`: chest on
-their chest, up off the mat, drawn in front), just back from their head.
+On a pin the pinner dives on, then kneels by their head facing their legs,
+chest across their chest, hooking the near leg up (poses `pin_cover` and
+`pinned`). Coming in from their feet it's sometimes a cradle instead: rolled
+up, legs folded over their head, the pinner kneeling on them (`pin_cradle`,
+`cradled`; `Wrestler.CRADLE_CHANCE`). `Wrestler.cover_spot()` places them,
+the pinner is drawn in front, and the ref counts past their head.
 
 ### Fighting styles
 Every wrestler moves their own way. The moves hit exactly the same for
