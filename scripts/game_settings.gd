@@ -119,7 +119,6 @@ var show_hitboxes: bool = true  ## Hitbox outlines in the match (pause menu togg
 ## Show the button to press over your head when you can reverse a grab or a
 ## throw (pause menu toggle, saved to OPTIONS_FILE).
 var reversal_prompts: bool = false
-const OPTIONS_FILE := "user://options.cfg"
 ## Story mode (scripts/story.gd): which chapter, and whether to skip straight
 ## to the fight (after losing it, "try again" doesn't replay the cut-scene).
 var story_chapter: int = 1
@@ -173,11 +172,10 @@ static func _under_test() -> bool:
 
 
 func load_options() -> void:
-	if _under_test():
-		return
 	var cfg := ConfigFile.new()
 	if cfg.load(OPTIONS_FILE) == OK:
-		game_speed = clampf(float(cfg.get_value("options", "game_speed", game_speed)), 0.5, 1.0)
+		if not _under_test():
+			game_speed = clampf(float(cfg.get_value("options", "game_speed", game_speed)), 0.5, 1.0)
 		reversal_prompts = bool(cfg.get_value("options", "reversal_prompts", false))
 
 
