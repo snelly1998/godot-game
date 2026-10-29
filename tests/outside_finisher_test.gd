@@ -117,6 +117,21 @@ func _run() -> void:
 	for key in show["attacker"]:
 		if key[2] == "perch": top = key[1].y
 	check(absf(top + 240.0) < 1.0, "on a ladder the perch is up at the top of it (%.0f)" % top)
+	# Pointing to the sky (or a taunt) up there stays up there, right until the leap.
+	for id in ladder_ids:
+		var keys: Array = Finishers.on_ladder(Finishers.TIMELINES[id], 240.0)["attacker"]
+		var perched := false
+		var dips := []
+		var high := 0.0
+		for key in keys:
+			if key[2] == "rise":
+				break
+			if key[2] == "perch":
+				perched = true
+				high = key[1].y
+			elif perched and key[1].y > high + 1.0:
+				dips.append("%s %.0f" % [key[2], key[1].y])
+		check(perched and dips.is_empty(), "%s stays on top of the ladder before the leap %s" % [id, dips])
 
 	await start_match("standard")
 	var floor_y: float = main.get_node("Gameplay/Floor").global_position.y
