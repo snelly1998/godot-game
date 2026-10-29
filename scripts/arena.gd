@@ -844,6 +844,12 @@ func _build_street(ringside_floor: StageBlock) -> void:
 
 ## A puff of white from a fire extinguisher, in front of `w`.
 func spray_cloud(w: Wrestler) -> void:
+	puff_cloud(w.global_position + Vector2(w.facing * 30.0, -70.0), w.depth, w.facing)
+
+
+## A white cloud from `at` (2D, at that depth), blowing out toward `dir`
+## (a manager's handful of salt, an extinguisher).
+func puff_cloud(at: Vector2, at_depth: float, dir: int) -> void:
 	for i in 7:
 		var puff := MeshInstance3D.new()
 		var sphere := SphereMesh.new()
@@ -855,10 +861,10 @@ func spray_cloud(w: Wrestler) -> void:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		sphere.material = m
 		puff.mesh = sphere
-		var start := to_3d(w.global_position + Vector2(w.facing * 30.0, -70.0), w.depth)
+		var start := to_3d(at, at_depth)
 		puff.position = start
 		add_child(puff)
-		var end := start + Vector3(w.facing * (0.4 + i * 0.22), randf_range(-0.2, 0.3), randf_range(-0.3, 0.3))
+		var end := start + Vector3(dir * (0.4 + i * 0.22), randf_range(-0.2, 0.3), randf_range(-0.3, 0.3))
 		var tween := create_tween().set_parallel()
 		tween.tween_property(puff, "position", end, 0.5).set_ease(Tween.EASE_OUT)
 		tween.tween_property(puff, "scale", Vector3.ONE * (1.5 + i * 0.25), 0.9)

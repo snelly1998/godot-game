@@ -463,8 +463,8 @@ func _play_pending_scenes() -> void:
 func _show_line() -> void:
 	var line: Array = _scene_lines[0]
 	var id: String = line[0]
-	_scene_face.texture = _portrait(id) if Roster.has(id) else null
-	_scene_name.text = Career.name_of(id).to_upper() if Roster.has(id) else ""
+	_scene_face.texture = Managers.portrait(id) if Managers.has(id) else (_portrait(id) if Roster.has(id) else null)
+	_scene_name.text = Career.name_of(id).to_upper() if Roster.has(id) or Managers.has(id) else ""
 	_scene_text.text = "\"%s\"" % line[1]
 	_scene_next.text = "Next" if _scene_lines.size() > 1 else "Done"
 

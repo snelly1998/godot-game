@@ -23,8 +23,10 @@ extends RefCounted
 ##  - Rivalries: lose to someone (or get jumped) and it starts. They run in
 ##    on your weekly match, you face them at the next big show, and if they
 ##    beat you there it ends in a gimmick match.
-##  - A manager, who comes out to help you sometimes. Treat them badly and
-##    they turn on you.
+##  - A manager: one of the real ones (scripts/managers.gd) stands at
+##    ringside every match; a wrestler who manages you runs in sometimes.
+##    Treat them badly and they turn on you. Each real manager has their own
+##    storyline too (CareerStory).
 ##  - A tag partner, for tag matches and the Tag Team titles. They can turn
 ##    on you too.
 ##  - Mr. McMann runs the company. Popular faces he doesn't like get handicap
@@ -41,8 +43,10 @@ extends RefCounted
 ##  - Year-end awards (Match of the Year, Wrestler of the Year), and when you
 ##    retire, a career summary and maybe the Hall of Fame (saved in HALL_FILE).
 ##  - Storylines that run over a few months (scripts/career_story.gd), with
-##    short scenes before and after their matches. One ends, there's a break,
-##    and another starts.
+##    short scenes before and after their matches. Any week you're not in
+##    one, somebody makes you an offer (scripts/career_offers.gd), and yes or
+##    no, your answer starts the next one. Some wrestlers have a storyline
+##    from their own career (scripts/career_legends.gd).
 ##
 ## Popularity is balanced so that a decent record (winning more than you
 ## lose, on Normal) gets a World title shot in about a year to a year and a
@@ -187,7 +191,7 @@ var reigns: Array[Dictionary] = []
 var awards: Array[Dictionary] = []  ## {year, award, detail}: the ones you won.
 ## The storyline going on (scripts/career_story.gd): {id, beat, cast}, or empty.
 var arc: Dictionary = {}
-var arc_break: int = 1         ## Months until the next storyline starts.
+var arc_break: int = 0         ## Months with no storylines (0: an offer comes any week you're not in one).
 var arcs_done: Array[String] = []  ## Storylines you've had (they come round again once you've had them all).
 var scene: Array = []          ## Scene lines still to show ([speaker id, text]), after a storyline match.
 ## The Cash Grab briefcase: {holder (a Roster id, or yours), months (left)}, or empty.
@@ -204,6 +208,7 @@ static func create(id: String, cpu_level: String = "normal") -> Career:
 	c._split_brands()
 	for belt in BELTS:
 		c._crown(belt)
+	CareerStory.tick(c)  # The first offer, straight away.
 	c.pick_card()
 	return c
 
@@ -268,10 +273,10 @@ static func load_saved() -> Career:
 	for a in cfg.get_value("awards", "won", []):
 		c.awards.append(a)
 	c.arc = cfg.get_value("story", "arc", {})
-	c.arc_break = int(cfg.get_value("story", "break", 1))
+	c.arc_break = int(cfg.get_value("story", "break", 0))
 	c.arcs_done.assign(cfg.get_value("story", "done", []))
 	c.scene = cfg.get_value("story", "scene", [])
-	if not c.arc.is_empty() and not CareerStory.ARCS.has(c.arc.get("id", "")):
+	if not c.arc.is_empty() and not CareerStory.exists(c.arc.get("id", "")):
 		c.arc = {}
 	c._split_brands()  # Anyone new on the roster gets a brand.
 	if not c.stable.is_empty():
@@ -285,7 +290,7 @@ static func load_saved() -> Career:
 	if not Roster.has(c.rival):
 		c.rival = ""
 		c.heat = 0
-	if not Roster.has(c.manager):
+	if not Roster.has(c.manager) and not Managers.has(c.manager):
 		c.manager = ""
 	if not Roster.has(c.partner):
 		c.partner = ""
@@ -406,10 +411,14 @@ func champion_of(belt: String) -> Array:
 
 ## "HANK", from the roster.
 static func tag_of(id: String) -> String:
+	if Managers.has(id):
+		return Managers.tag_of(id)
 	return Roster.info(id)["tag"] if Roster.has(id) else id.to_upper()
 
 
 static func name_of(id: String) -> String:
+	if Managers.has(id):
+		return Managers.name_of(id)
 	return Roster.info(id)["name"] if Roster.has(id) else id
 
 
@@ -456,6 +465,8 @@ func _pick_foes(n: int, taken: Array = [], on_brand: String = "") -> Array:
 ## TV title is on the line on the weekly show, the others at the big shows.
 func _singles_title(big_show: bool) -> String:
 	for belt in (["world", "hardcore", "house"] if big_show else ["tv"]):
+		if belt == arc.get("belt", "") and not holds(belt):
+			continue  # (The storyline about it books that shot.)
 		if holds(belt) or belt in shots:
 			return belt
 	return ""
@@ -594,6 +605,10 @@ func _add_run_in(c: Dictionary) -> void:
 		if alignment == "heel" and boss_favor >= 30 and randf() < 0.5:
 			c["run_in"] = {"id": BOSS, "side": "you"}
 			return
+	if Managers.has(manager):
+		if manager_trust <= 0:
+			c["manager_against"] = true  # At ringside as usual... but not for you.
+		return  # (A real manager's at ringside anyway: see lineup().)
 	if manager != "" and not manager in in_match:
 		if manager_trust <= 0:
 			c["run_in"] = {"id": manager, "side": "them"}  # They've had enough of you.
@@ -628,14 +643,29 @@ func _crown(belt: String) -> void:
 ## The match's wrestlers, the way main.gd's _lineup() wants them. You're
 ## always first (Player 1); a tag match goes you, them, your partner, them.
 func lineup() -> Array[Dictionary]:
-	var list: Array[Dictionary] = [{"slot": 0, "level": "", "character": wrestler, "team": 0}]
+	var list: Array[Dictionary] = [{"slot": 0, "level": "", "character": wrestler, "team": 0,
+			"manager": your_manager(), "manager_against": bool(card.get("manager_against", false))}]
 	var type := match_type()
 	var f := foes()
+	var theirs: String = card.get("foe_manager", "")
 	for i in f.size():
-		list.append({"slot": i + 1, "level": level, "character": f[i], "team": i + 1 if type in ["rumble", "chamber"] else 1})
+		# A storyline can put a manager in their corner; otherwise their own.
+		list.append({"slot": i + 1, "level": level, "character": f[i], "team": i + 1 if type in ["rumble", "chamber"] else 1,
+				"manager": theirs if theirs != "" and i == 0 else Managers.AUTO})
 	if type == "tag":
 		list.insert(2, {"slot": 4, "level": level, "character": card["partner"], "team": 0})
 	return list
+
+
+## Who's at ringside with you this match: a storyline's booking, or your
+## manager if they're one of the real ones ("" for nobody).
+func your_manager() -> String:
+	var booked: String = card.get("your_manager", "")
+	if booked != "":
+		return booked
+	if not Managers.has(manager) or manager == card.get("foe_manager", ""):
+		return Managers.NONE  # (A storyline's put them in the other corner tonight.)
+	return manager
 
 
 ## Who runs in this match: {id, side ("you" or "them")}, or empty.
@@ -881,8 +911,12 @@ func _start_rivalry(id: String, at_heat: int) -> void:
 	news.append("%s has started a rivalry with you." % tag_of(id))
 
 
-func _manager_result(_c: Dictionary) -> void:
+func _manager_result(c: Dictionary) -> void:
 	if manager == "":
+		return
+	if c.get("manager_against", false) and Managers.has(manager):
+		news.append("%s turned on you at ringside, and isn't your manager any more." % tag_of(manager))
+		manager = ""
 		return
 	var r := run_in()
 	if r.get("id", "") == manager and r.get("side", "") == "them":
@@ -899,6 +933,8 @@ func _partner_result(won: bool, c: Dictionary) -> void:
 	partner_trust += 1 if won else -1
 	# After the match, a partner who's had enough (or of the other side) can turn.
 	var odds := 0.04 + (0.1 if Roster.alignment(partner) != alignment else 0.0)
+	if not arc.is_empty():
+		odds = 0.0  # (In a storyline, the storyline decides who turns.)
 	if partner_trust <= 0 or randf() < odds:
 		news.append("%s turned on you after the match!" % tag_of(partner))
 		var was := partner
@@ -1046,38 +1082,16 @@ func _roll_event() -> void:
 	if randf() > 0.4 and contract > 0:
 		return
 	var options: Array[Dictionary] = []
-	var same: Array = _free([rival]).filter(func(id): return Roster.alignment(id) == alignment)
-	if manager == "" and popularity >= 15 and not same.is_empty():
-		options.append({"id": "manager_offer", "who": same[0],
-				"text": "%s wants to be your manager." % name_of(same[0]), "choices": ["Accept", "No thanks"]})
-	if partner == "" and same.size() >= 2:
-		options.append({"id": "partner_offer", "who": same[1],
-				"text": "%s wants to team up with you." % name_of(same[1]), "choices": ["Team up", "No thanks"]})
+	# (Managers, partners, stables, the boss's backing and the other brand
+	# come as the weekly offers now: CareerOffers.)
 	if manager != "":
 		options.append({"id": "manager_talk", "who": manager,
 				"text": "%s wants to do the talking for you on TV." % name_of(manager), "choices": ["Let them", "Do it yourself"]})
-	if alignment == "face" and popularity >= 40:
+	if alignment == "face" and popularity >= 40 and arc.is_empty():
 		var pick: String = _pick_foes(1)[0]
 		options.append({"id": "boss_job", "who": pick,
 				"text": "Mr. McMann wants you to lose to %s." % name_of(pick), "choices": ["Do as he says", "Refuse"]})
-	if alignment == "heel" and boss_favor < 30:
-		options.append({"id": "boss_backing", "who": BOSS,
-				"text": "Mr. McMann offers to back you.", "choices": ["Shake his hand", "Turn him down"]})
-	if rival == "":
-		var jumper: String = _pick_foes(1)[0]
-		options.append({"id": "jumped", "who": jumper,
-				"text": "%s attacked you in the parking lot." % name_of(jumper), "choices": ["Go after them", "Let it go"]})
 	var other: String = BRANDS[1 - BRANDS.find(brand)]
-	if contract > 2 and popularity >= 50:
-		options.append({"id": "brand_offer", "who": other,
-				"text": "%s wants to sign you away from %s." % [other, brand], "choices": ["Jump ship", "Stay put"]})
-	var free_same: Array = same.filter(func(id): return id != rival)
-	if stable.is_empty() and popularity >= 30 and free_same.size() >= 2:
-		var group: Array = free_same.slice(0, 2)
-		var group_name: String = STABLE_NAMES.pick_random()
-		options.append({"id": "stable_invite", "who": group, "name": group_name,
-				"text": "%s and %s want you in %s." % [name_of(group[0]), name_of(group[1]), group_name],
-				"choices": ["Join", "No thanks"]})
 	if contract <= 0:
 		options = [{"id": "contract_up", "who": other,
 				"text": "Your %s contract is up. %s has made an offer too." % [brand, other],
@@ -1136,6 +1150,8 @@ func answer(choice: int) -> void:
 		"brand_offer":
 			if yes:
 				_switch_brand()
+		"offer":
+			CareerOffers.answer(self, e, yes)
 		"arc_turn_offer":
 			if yes:
 				turn()
@@ -1169,7 +1185,7 @@ func turn() -> void:
 	news.append("You turned %s." % alignment)
 	_add_popularity(-10)
 	boss_favor = clampi(boss_favor + (20 if alignment == "heel" else -20), -100, 100)
-	if manager != "" and Roster.alignment(manager) != alignment:
+	if manager != "" and (Managers.alignment(manager) if Managers.has(manager) else Roster.alignment(manager)) != alignment:
 		news.append("%s walked out on you." % tag_of(manager))
 		manager = ""
 	if not stable.is_empty() and stable["members"].any(func(id): return Roster.alignment(id) != alignment):

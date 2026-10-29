@@ -28,7 +28,12 @@ def draw(pose, look):
     """One frame: a person in pants, a top and shoes. `look` keys:
     skin, top, sleeves ("long"/"short"/"none"), pants, shoes, hair ("short",
     "slick", "none"), hair_color, hood (color), beanie (color), bandana (color),
-    stripe (color down the middle of an open jacket), torso (width)."""
+    stripe (color down the middle of an open jacket), torso (width).
+    For the managers: hair "long" (down past the shoulders) and "curly";
+    skirt (color: a skirt or dress over bare legs), checks (a second jacket
+    color in a check pattern), sparkle (sequins), glasses (shades), bowler
+    (a round hat), thin_mustache, and prop (held in the front hand: "urn",
+    "megaphone", "cane")."""
     skin = look.get("skin", g.SKIN)
     skin_d = dark(skin, 0.8)
     top, pants, shoes = look["top"], look["pants"], look.get("shoes", (30, 30, 34, 255))
@@ -67,6 +72,20 @@ def draw(pose, look):
     if look.get("tie"):
         g.seg(img, lerp(p["neck"], p["hip"], 0.15), lerp(p["neck"], p["hip"], 0.6), 1.5, look["tie"])
     leg(p["fhip"], p["fkn"], p["fft"], pants)
+    if look.get("skirt"):  # Over the tops of both legs, flaring out a little.
+        knee = lerp(p["bkn"], p["fkn"], 0.5)
+        g.seg(img, p["hip"], lerp(p["hip"], knee, 0.8), torso, look["skirt"])
+        g.seg(img, lerp(p["hip"], knee, 0.55), lerp(p["hip"], knee, 0.85), torso + 2, look["skirt"])
+    if look.get("checks") or look.get("sparkle"):  # A loud jacket: every other pixel of the top.
+        alt = look.get("checks") or look.get("sparkle")
+        top_px = img.load()
+        x0, y0 = int(min(p["neck"][0], p["hip"][0]) - torso), int(min(p["neck"][1], p["hip"][1]) - torso)
+        x1, y1 = int(max(p["neck"][0], p["hip"][0]) + torso), int(max(p["neck"][1], p["hip"][1]) + torso)
+        for y in range(max(0, y0), min(S, y1)):
+            for x in range(max(0, x0), min(S, x1)):
+                if top_px[x, y] == tuple(top):
+                    if (look.get("checks") and (x // 2 + y // 2) % 2 == 0) or (look.get("sparkle") and (x * 7 + y * 3) % 5 == 0):
+                        top_px[x, y] = alt
     g.disc(img, p["head"][0], p["head"][1], 4.6, skin)
 
     hx, hy = p["head"]
@@ -96,6 +115,21 @@ def draw(pose, look):
             cells = [(dx, dy) for dx in (-5, -4, -3) for dy in range(-1, 5)]
         elif pose_hair == "right":
             cells = [(dx, dy) for dx in range(-1, 6) for dy in (3, 4, 5)]
+        else:
+            cells = []
+        for dx, dy in cells:
+            px(dx, dy, hair_col, False)
+    elif hair in ("long", "curly"):
+        if upright:
+            cells = [(dx, dy) for dx in range(-4, 3) for dy in (-5, -4, -3)] + [(-5, dy) for dy in range(-3, 2)]
+            if hair == "long":  # Down the back, past the shoulders.
+                cells += [(dx, dy) for dx in (-6, -5, -4) for dy in range(-2, 8)] + [(-3, 6), (-3, 7)]
+            else:  # A big curly mop: wider, and uneven round the edge.
+                cells += [(dx, -6) for dx in range(-3, 2, 2)] + [(-6, -3), (-6, -1), (-5, 2), (-4, 3), (3, -4)]
+        elif pose_hair == "right":
+            cells = [(dx, dy) for dx in (3, 4) for dy in range(-3, 4)]
+            if hair == "long":
+                cells += [(dx, dy) for dx in range(5, 9) for dy in range(-3, 3)]
         else:
             cells = []
         for dx, dy in cells:
@@ -144,7 +178,43 @@ def draw(pose, look):
         for dx, dy in ((0, 2), (1, 2), (2, 3), (3, 3)):
             px(dx, dy, hs, False)
         px(4, 3, (150, 150, 160, 255), False)
+    if upright and look.get("glasses"):  # Shades.
+        for dx in range(0, 5):
+            px(dx, -1, look["glasses"], False)
+    if upright and look.get("thin_mustache"):
+        for dx in range(1, 5):
+            px(dx, 1, look["thin_mustache"])
+    if look.get("bowler") and upright:  # A round black hat with a brim.
+        for dx in range(-4, 3):
+            for dy in (-7, -6, -5):
+                px(dx, dy, look["bowler"], False)
+        for dx in range(-6, 5):
+            px(dx, -4, look["bowler"], False)
     arm(p["fsh"], p["fel"], p["fha"], top, skin)
+    prop = look.get("prop")
+    if prop:
+        hx, hy = p["fha"]
+        if prop == "urn":  # A small gold urn held up in the hand: wide body, lid on top.
+            GOLD, GOLD_D = (230, 190, 70, 255), (160, 120, 30, 255)
+            for dy in range(-6, 0):
+                w = 1 if dy in (-6, -1) else 2
+                for dx in range(-w, w + 1):
+                    x, y = int(hx + dx), int(hy + dy)
+                    if 0 <= x < S and 0 <= y < S:
+                        img.putpixel((x, y), GOLD_D if dx == w else GOLD)
+            x, y = int(hx), int(hy - 7)
+            if 0 <= y < S:
+                img.putpixel((x, y), GOLD_D)
+        elif prop == "megaphone":  # A white cone, mouthpiece in the hand, pointing forward.
+            WHITE, RED = (235, 235, 240, 255), (200, 40, 40, 255)
+            for k in range(0, 7):
+                for dy in range(-(k // 2) - 1, k // 2 + 2):
+                    x, y = int(hx + 1 + k), int(hy - 1 + dy)
+                    if 0 <= x < S and 0 <= y < S:
+                        img.putpixel((x, y), RED if k == 6 else WHITE)
+        elif prop == "cane":  # A black walking cane, from the hand to the floor.
+            g.seg(img, (hx + 1, hy), (hx + 3, min(hy + 15, S - 2)), 1.2, (30, 26, 24, 255))
+            g.seg(img, (hx - 1, hy - 1), (hx + 2, hy - 1), 1.2, (30, 26, 24, 255))
     if look.get("chain"):  # A gold chain on a bare neck.
         g.disc(img, p["neck"][0] + 1, p["neck"][1] + 2, 1.2, (240, 200, 60, 255))
     return g.outline(img)
@@ -214,6 +284,41 @@ commentator("commentator_a", {"top": (30, 40, 80, 255), "stripe": (235, 235, 235
 commentator("commentator_b", {"top": (80, 82, 88, 255), "stripe": (235, 235, 235, 255), "tie": (220, 175, 50, 255),
                               "pants": (60, 62, 68, 255), "hair": "sides", "hair_color": (175, 175, 180, 255),
                               "skin": (200, 140, 100, 255), "torso": 11, "headset": (25, 25, 28, 255)})
+
+# The managers at ringside (scripts/managers.gd): each in their own sheet,
+# and the three who carry something have a second sheet without it, for
+# when they've slid it into the ring.
+MANAGERS = {
+    # Percy Pallbearer: black suit, pale, slicked-back hair, the gold urn.
+    "bearer": {"top": (24, 22, 26, 255), "pants": (24, 22, 26, 255), "stripe": (200, 200, 205, 255),
+               "hair": "slick", "hair_color": (30, 28, 30, 255), "skin": (226, 214, 200, 255), "torso": 12, "prop": "urn"},
+    # Saul Hayman: bald, a dark suit, open collar.
+    "heyman": {"top": (40, 40, 46, 255), "pants": (40, 40, 46, 255), "stripe": (20, 20, 24, 255),
+               "hair": "none", "skin": (236, 186, 150, 255), "torso": 12},
+    # Steph McMann: navy jacket and skirt, long brown hair.
+    "steph": {"top": (30, 40, 80, 255), "skirt": (30, 40, 80, 255), "pants": (232, 176, 136, 255), "stripe": (235, 235, 240, 255),
+              "hair": "long", "hair_color": (110, 72, 40, 255), "skin": (236, 182, 142, 255), "torso": 9,
+              "shoes": (20, 20, 24, 255)},
+    # Lady Lizbeth: a purple dress, long dark hair.
+    "liz": {"top": (150, 60, 170, 255), "skirt": (150, 60, 170, 255), "pants": (238, 186, 150, 255), "sleeves": "short",
+            "hair": "long", "hair_color": (60, 36, 24, 255), "skin": (238, 186, 150, 255), "torso": 9,
+            "shoes": (150, 60, 170, 255)},
+    # Mr. Fujiyama: a black tuxedo, bowler hat, thin mustache and his cane.
+    "fuji": {"top": (24, 24, 28, 255), "pants": (24, 24, 28, 255), "stripe": (235, 235, 240, 255), "tie": (24, 24, 28, 255),
+             "hair": "short", "hair_color": (20, 18, 20, 255), "bowler": (18, 18, 20, 255), "thin_mustache": (30, 26, 24, 255),
+             "skin": (214, 168, 120, 255), "torso": 11, "prop": "cane"},
+    # Jimmy Heart: a loud checked jacket, shades, curly hair and the megaphone.
+    "jimmy": {"top": (240, 240, 240, 255), "checks": (230, 40, 120, 255), "pants": (30, 30, 34, 255),
+              "hair": "curly", "hair_color": (40, 28, 22, 255), "glasses": (20, 20, 26, 255),
+              "skin": (232, 176, 136, 255), "torso": 10, "prop": "megaphone"},
+    # Bobby Keenan: a sequinned jacket and curly blond hair.
+    "heenan": {"top": (40, 120, 150, 255), "sparkle": (240, 220, 120, 255), "pants": (30, 30, 34, 255), "stripe": (235, 235, 240, 255),
+               "hair": "curly", "hair_color": (236, 200, 110, 255), "skin": (234, 180, 140, 255), "torso": 11},
+}
+for name, look in MANAGERS.items():
+    sheet("manager_" + name, look)
+    if look.get("prop"):
+        sheet("manager_%s_empty" % name, {k: v for k, v in look.items() if k != "prop"})
 
 # Cole in his ring gear for the match: red trunks, white boots.
 out = g.blank_sheet()

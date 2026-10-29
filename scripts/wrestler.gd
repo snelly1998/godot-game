@@ -899,6 +899,15 @@ var _cinematic_from: Array = [Vector2.ZERO, Vector2.ZERO]  ## Where we both were
 var _cinematic_from_depth: Array = [0.0, 0.0]
 var _cinematic_depth: float = 0.0     ## The line the finisher plays out on.
 var _cinematic_floor_y: float = 0.0   ## The floor (or mat) it's played from.
+## Real tag teams (scripts/tag_teams.gd): main.gd sets these when both
+## partners are on our side of a Tag Team or Tornado Tag match.
+var team_partner: Wrestler = null      ## Our tag team partner.
+var team_finisher: String = ""         ## Our double-team finisher (Finishers.TIMELINES, with a "partner" track), or "".
+var team_swap: bool = false            ## We play the "partner" part of it (we're the team's second member).
+var _cinematic_helper: Wrestler = null ## Our partner, in on the team finisher we're doing.
+var _helper_from_apron: bool = false   ## ...who came in off the apron, so goes back out there after.
+var _helper_from := Vector2.ZERO       ## ...from here.
+var _assisting: Wrestler = null        ## We're helping with their team finisher (moved by them).
 ## Setting up a finisher hit outside the ring (see _state_prelude): "drag"
 ## them over, "throw_in" to the ring, "wait" for the ref's ladder, "fetch"
 ## it ourselves, then "return" to them. "" once the show's on.
@@ -1007,8 +1016,10 @@ func _physics_process(delta: float) -> void:
 	_read_buttons(delta)
 
 	if state == State.FINISHER or state == State.FINISHED:
-		if state == State.FINISHER:
-			_state_finisher(delta)  # Moves both of us.
+		if state == State.FINISHER and _assisting:
+			_check_assist()  # Our partner moves us.
+		elif state == State.FINISHER:
+			_state_finisher(delta)  # Moves both of us (and our partner, in a team finisher).
 		queue_redraw()
 		return
 	if state in [State.PINNING, State.PINNED, State.SUBMITTING, State.SUBMITTED, State.GROUND_HOLD, State.GROUND_HELD]:
@@ -1380,13 +1391,9 @@ func _spray() -> void:
 	for w in foes():
 		var dx := (w.global_position.x - global_position.x) * facing
 		if dx > -10.0 and dx < Item.SPRAY_RANGE and absf(w.depth - depth) < HIT_DEPTH * 1.5 \
-				and absf(w.global_position.y - global_position.y) < 90.0 and w.can_be_dazed():
-			w.state = State.DIZZY
-			w._stun_left = Item.SPRAY_DAZE
-			w.velocity.x = facing * 60.0
-			w.lose_item()
-			w.got_hit.emit(0.0)
-			weapon_hit.emit(w)
+				and absf(w.global_position.y - global_position.y) < 90.0:
+			if w.blind(Item.SPRAY_DAZE, facing * 60.0):
+				weapon_hit.emit(w)
 	item.sprays_left -= 1
 	if item.sprays_left <= 0:
 		var empty := item
@@ -2600,6 +2607,71 @@ const SIGNATURES := {
 		"damage": 13.0, "base_knockback": 360.0, "knockback_growth": 6.0, "angle": 70.0,
 		"hitbox_offset": Vector2(36, -50), "hitbox_size": Vector2(58, 44), "lunge": 380.0,
 	},
+	"signature_flying_clothesline": {  # An uppercut, then up top and a flying clothesline off it.
+		"type": "strike", "startup": 0.18, "active": 0.14, "recovery": 0.4,
+		"damage": 14.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 80.0,
+		"hitbox_offset": Vector2(30, -50), "hitbox_size": Vector2(50, 50), "lunge": 200.0,
+	},
+	"signature_rolling_germans": {  # Round the waist from behind: German, German, German.
+		"type": "strike", "startup": 0.16, "active": 0.14, "recovery": 0.4,
+		"damage": 14.0, "base_knockback": 420.0, "knockback_growth": 6.0, "angle": 75.0,
+		"hitbox_offset": Vector2(30, -40), "hitbox_size": Vector2(52, 56), "lunge": 260.0,
+	},
+	"signature_whisper": {  # Up the corner, and a spinning crossbody off the middle rope.
+		"type": "strike", "startup": 0.14, "active": 0.16, "recovery": 0.4,
+		"damage": 13.0, "base_knockback": 380.0, "knockback_growth": 6.0, "angle": 45.0,
+		"hitbox_offset": Vector2(34, -36), "hitbox_size": Vector2(56, 50), "lunge": 300.0,
+	},
+	"signature_side_effect": {  # An arm over the shoulder, a spin, and a side slam.
+		"type": "strike", "startup": 0.16, "active": 0.14, "recovery": 0.4,
+		"damage": 14.0, "base_knockback": 390.0, "knockback_growth": 6.0, "angle": 70.0,
+		"hitbox_offset": Vector2(32, -44), "hitbox_size": Vector2(54, 52), "lunge": 260.0,
+	},
+	"signature_brick_spear": {  # Crouched in the corner, then folded in half.
+		"type": "strike", "startup": 0.14, "active": 0.2, "recovery": 0.42,
+		"damage": 15.0, "base_knockback": 440.0, "knockback_growth": 6.0, "angle": 30.0,
+		"hitbox_offset": Vector2(36, -30), "hitbox_size": Vector2(60, 48), "lunge": 480.0,
+	},
+	"signature_stinger_splash": {  # Into the corner, and a running splash right into them.
+		"type": "strike", "startup": 0.14, "active": 0.18, "recovery": 0.4,
+		"damage": 13.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 40.0,
+		"hitbox_offset": Vector2(36, -46), "hitbox_size": Vector2(58, 50), "lunge": 420.0,
+	},
+	"signature_good_vibrations": {  # Sat down in the corner, and a boot to the face, shaking.
+		"type": "strike", "startup": 0.16, "active": 0.14, "recovery": 0.4,
+		"damage": 13.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 35.0,
+		"hitbox_offset": Vector2(34, -36), "hitbox_size": Vector2(56, 48), "lunge": 280.0,
+	},
+	"signature_bionic_elbow": {  # A shimmy, then the elbow, right on top of the head.
+		"type": "strike", "startup": 0.18, "active": 0.12, "recovery": 0.4,
+		"damage": 13.0, "base_knockback": 360.0, "knockback_growth": 6.0, "angle": 20.0,
+		"hitbox_offset": Vector2(32, -52), "hitbox_size": Vector2(54, 44), "lunge": 160.0,
+	},
+	"signature_dragon_chops": {  # Chop, chop, chop, then an arm drag.
+		"type": "strike", "startup": 0.12, "active": 0.12, "recovery": 0.36,
+		"damage": 12.0, "base_knockback": 360.0, "knockback_growth": 6.0, "angle": 35.0,
+		"hitbox_offset": Vector2(32, -48), "hitbox_size": Vector2(52, 44), "lunge": 200.0,
+	},
+	"signature_fist_drop": {  # A right hand puts them down, then a fist drop.
+		"type": "strike", "startup": 0.14, "active": 0.12, "recovery": 0.38,
+		"damage": 12.0, "base_knockback": 360.0, "knockback_growth": 6.0, "angle": 40.0,
+		"hitbox_offset": Vector2(32, -48), "hitbox_size": Vector2(52, 44), "lunge": 200.0,
+	},
+	"signature_neck_snap": {  # The head over his shoulder, and he drops to the mat with it.
+		"type": "strike", "startup": 0.14, "active": 0.14, "recovery": 0.38,
+		"damage": 13.0, "base_knockback": 380.0, "knockback_growth": 6.0, "angle": 70.0,
+		"hitbox_offset": Vector2(32, -46), "hitbox_size": Vector2(52, 48), "lunge": 240.0,
+	},
+	"signature_samoan_drop": {  # Up across the shoulders, and he falls back with all that weight.
+		"type": "strike", "startup": 0.2, "active": 0.14, "recovery": 0.42,
+		"damage": 15.0, "base_knockback": 420.0, "knockback_growth": 6.0, "angle": 75.0,
+		"hitbox_offset": Vector2(30, -40), "hitbox_size": Vector2(56, 56), "lunge": 200.0,
+	},
+	"signature_gutwrench": {  # Bent over, round the waist, and up and over: a gutwrench suplex.
+		"type": "strike", "startup": 0.16, "active": 0.14, "recovery": 0.4,
+		"damage": 14.0, "base_knockback": 420.0, "knockback_growth": 6.0, "angle": 75.0,
+		"hitbox_offset": Vector2(30, -40), "hitbox_size": Vector2(52, 56), "lunge": 240.0,
+	},
 }
 const METER_MAX := 100.0
 const METER_PER_DAMAGE_DEALT := 1.0
@@ -2679,6 +2751,12 @@ const SUBMISSIONS := {
 		"time": 3.8, "damage": 2.0, "escape": 1.05},
 	"cobra_clutch": {"name": "Cobra Clutch", "pose": "headlock", "victim": "kneel_both", "at": Vector2(-18, 0),
 		"time": 4.0, "damage": 2.1, "escape": 1.1},
+	"ankle_lock": {"name": "Ankle Lock", "pose": "sharpshoot", "victim": "lie_down", "at": Vector2(-28, 0),
+		"time": 3.8, "damage": 2.2, "escape": 1.1},
+	"scorpion_deathlock": {"name": "Scorpion Deathlock", "pose": "sharpshoot", "victim": "lie_down", "at": Vector2(-24, 0),
+		"time": 4.0, "damage": 2.2, "escape": 1.1},
+	"billion_dream": {"name": "Billion Dollar Dream", "pose": "headlock", "victim": "kneel_both", "at": Vector2(-16, 0),
+		"time": 4.0, "damage": 2.1, "escape": 1.1},
 }
 const SIGNATURE_HOLD_BONUS := 1.3     ## Your own hold: more damage and they tap sooner.
 
@@ -2750,12 +2828,15 @@ func _start_finisher(target: Wrestler) -> void:
 		has_finisher = false
 		finisher_ready_changed.emit(false)
 	_cinematic_signature = false
-	_start_cinematic(target, Finishers.TIMELINES[finisher], global_position.y)
+	_cinematic_helper = _team_helper(target)
+	var show: Dictionary = Finishers.team_show(team_finisher, team_swap) if _cinematic_helper else Finishers.TIMELINES[finisher]
+	_start_cinematic(target, show, global_position.y)
 
 
 ## Our signature connected: play it out (signatures.gd). The meter's already spent.
 func _start_signature(target: Wrestler) -> void:
 	_cinematic_signature = true
+	_cinematic_helper = null
 	_start_cinematic(target, Signatures.TIMELINES[current_move], _move_floor_y)
 
 
@@ -2780,6 +2861,8 @@ func _start_cinematic(target: Wrestler, timeline: Dictionary, floor_y: float) ->
 	target.state = State.FINISHED
 	target._holder = null
 	state = State.FINISHER
+	if _cinematic_helper:
+		_bring_in_helper(_cinematic_helper)
 	# A finisher out on the floor: one that works the ropes throws them in
 	# first, and a dive off the top gets a ladder brought over.
 	if not _cinematic_signature and not (_in_ring(self) and _in_ring(target)):
@@ -2828,7 +2911,7 @@ func _begin_show() -> void:
 	elif ring and absf(floor_y - ring.global_position.y) < 5.0:
 		var front := 0.0
 		var back := 0.0
-		for track in [_cinematic["attacker"], _cinematic["victim"]]:
+		for track in [_cinematic["attacker"], _cinematic["victim"], _cinematic.get("partner", [])]:
 			for key in track:
 				front = maxf(front, key[1].x + 35.0)
 				back = maxf(back, -key[1].x + 35.0)
@@ -2842,6 +2925,9 @@ func _begin_show() -> void:
 	_cinematic_from_depth = [depth, target.depth]
 	_cinematic_depth = depth
 	target.depth = depth  # The whole show happens on our line.
+	if _cinematic_helper:
+		_cinematic_from.append(_cinematic_helper.global_position)
+		_cinematic_from_depth.append(_cinematic_helper.depth)
 	_place_cinematic()
 	if _cinematic_signature:
 		signature_started.emit(signature_name)
@@ -3146,9 +3232,11 @@ func _signature_impact(target: Wrestler) -> void:
 ## Something happens along the way (finishers.gd "beats"): all show, no damage.
 func _finisher_beat(target: Wrestler, power: float, kind: String) -> void:
 	match kind:
-		"victim", "attacker":
+		"victim", "attacker", "partner":
 			# A strike: a flash on whoever got hit, at head height on the hitter's side.
 			var hit := target if kind == "victim" else self
+			if kind == "partner":
+				hit = _cinematic_helper if _cinematic_helper else self
 			var dir := _cinematic_facing if kind == "victim" else -_cinematic_facing
 			hit._flash_left = 0.1
 			hit.struck.emit(hit._contact_point(hit) + Vector2(-dir * 14.0, -18.0), power, dir, false)
@@ -3187,17 +3275,30 @@ func finisher_target() -> Wrestler:
 func _place_cinematic() -> void:
 	var t := _cinematic_time
 	var blend := smoothstep(0.0, float(_cinematic.get("blend", 0.3)), t)
-	for i in 2:
-		var pair: Array = [[self, "attacker"], [_cinematic_partner, "victim"]][i]
+	var pairs: Array = [[self, "attacker"], [_cinematic_partner, "victim"]]
+	if _cinematic_helper and _cinematic_from.size() > 2:
+		pairs.append([_cinematic_helper, "partner"])
+	for i in pairs.size():
+		var pair: Array = pairs[i]
 		var w: Wrestler = pair[0]
 		var k := Finishers.sample(_cinematic[pair[1]], t)
 		var offset: Vector2 = k[0] + Finishers.tremble(_cinematic, pair[1], t)
 		var spot := _cinematic_anchor + Vector2(offset.x * _cinematic_facing, offset.y)
-		w.global_position = _cinematic_from[i].lerp(spot, blend)
-		w.depth = lerpf(_cinematic_from_depth[i], _cinematic_depth + float(k[4]), blend)
+		if i == 2:
+			# Our partner takes longer to get here: in off the apron (a hop
+			# over the top rope), or from across the ring.
+			var come := smoothstep(0.0, float(_cinematic.get("partner_blend", 0.6)), t)
+			w.global_position = _cinematic_from[i].lerp(spot, come)
+			if _helper_from_apron and come < 1.0:
+				w.global_position.y -= sin(come * PI) * 70.0
+			w.depth = lerpf(_cinematic_from_depth[i], _cinematic_depth + float(k[4]), come)
+		else:
+			w.global_position = _cinematic_from[i].lerp(spot, blend)
+		if i < 2:
+			w.depth = lerpf(_cinematic_from_depth[i], _cinematic_depth + float(k[4]), blend)
 		w.pose_override = k[1]
 		w.carry_rotation = float(k[2]) * TAU * _cinematic_facing
-		var faces := _cinematic_facing if pair[1] == "attacker" else -_cinematic_facing
+		var faces := -_cinematic_facing if pair[1] == "victim" else _cinematic_facing
 		w.facing = -faces if k[3] else faces
 
 
@@ -3205,6 +3306,9 @@ func _end_finisher() -> void:
 	var target := _cinematic_partner
 	_cinematic_partner = null
 	_prelude = ""
+	if _cinematic_helper:
+		_send_back_helper(_cinematic_helper)
+		_cinematic_helper = null
 	for w in [self, target]:
 		if w == null or not is_instance_valid(w):
 			continue
@@ -3226,6 +3330,81 @@ func _end_finisher() -> void:
 		target._knock_down(true, Vector2(_cinematic_facing * 60.0, -120.0))
 		target._down_left += 1.0
 		target._finished_left = FINISHER_PIN_WINDOW
+
+
+# ------------------------------------------------------ team finishers
+
+## Our tag team partner, if they can come and help with the team finisher on
+## `target` right now: both of us in the ring, and them waiting on the apron
+## (a Tag Team match) or free and in the ring too (Tornado Tag). Else null.
+func _team_helper(target: Wrestler) -> Wrestler:
+	var p := team_partner
+	if team_finisher == "" or not Finishers.TIMELINES.has(team_finisher) or p == null or not is_instance_valid(p):
+		return null
+	if not (_in_ring(self) and _in_ring(target)):
+		return null
+	if p.state == State.APRON and p.partner == self:
+		return p
+	if p.state in [State.NORMAL, State.RUNNING, State.SHIELD] and p.is_on_floor() and _in_ring(p) and not p.run_in:
+		return p
+	return null
+
+
+## Lock our partner into the show with us (we move them, like the victim).
+func _bring_in_helper(p: Wrestler) -> void:
+	_helper_from_apron = p.state == State.APRON
+	p.velocity = Vector2.ZERO
+	p.depth_velocity = 0.0
+	p.lose_item()
+	p.ladder = null
+	p._set_lying(false)
+	p._clear_buttons()
+	p._held = null
+	p._cinematic = {}
+	p._cinematic_partner = null
+	p._cinematic_helper = null
+	p._assisting = self
+	p.state = State.FINISHER
+
+
+## The show's over: our partner's their own again. Back out to the apron if
+## that's where they came from (it's still our match), else on their feet.
+func _send_back_helper(p: Wrestler) -> void:
+	if not is_instance_valid(p) or p._assisting != self:
+		return
+	p._assisting = null
+	p.pose_override = ""
+	p.carry_rotation = 0.0
+	if _helper_from_apron and p.partner == self:
+		p.go_to_apron()
+	else:
+		p.state = State.NORMAL
+		p.velocity = Vector2.ZERO
+		p.facing = _cinematic_facing
+
+
+## Helping with a team finisher: if whoever's doing it has stopped (or
+## gone), we're free again.
+func _check_assist() -> void:
+	var leader := _assisting
+	if leader == null or not is_instance_valid(leader) or leader.state != State.FINISHER or leader._cinematic_helper != self:
+		_assisting = null
+		pose_override = ""
+		carry_rotation = 0.0
+		if partner and is_instance_valid(partner) and partner.state != State.APRON and ring:
+			go_to_apron()  # A Tag Team match: we're not the legal man.
+		else:
+			state = State.NORMAL
+
+
+## Helping with someone's team finisher right now?
+func is_assisting() -> bool:
+	return state == State.FINISHER and _assisting != null
+
+
+## Doing our team's double-team finisher right now?
+func in_team_finisher() -> bool:
+	return state == State.FINISHER and _cinematic_helper != null
 
 
 # ------------------------------------------------------ pins and submissions
@@ -3655,6 +3834,49 @@ func _check_comeback(_from: Wrestler) -> void:
 
 func is_fired_up() -> bool:
 	return _fired_up_left > 0.0
+
+
+## Someone at ringside (a manager, scripts/manager.gd) gets the crowd behind
+## us: fired up now, however hurt we are. False if we already are.
+func fire_up() -> bool:
+	if is_fired_up() or not is_in_play():
+		return false
+	_fired_up_left = COMEBACK_TIME
+	set_meter(meter + COMEBACK_METER)
+	comeback.emit()
+	return true
+
+
+## Hit by someone who isn't in the match (a manager's cheap shot from the
+## apron or the floor): the damage, and a stagger away from `from_x`, or
+## knocked flat with `down`. False if it can't land right now.
+func cheap_shot(damage: float, from_x: float, down := false) -> bool:
+	if not (can_be_dazed() or state == State.DIZZY):
+		return false
+	var dir := 1.0 if global_position.x >= from_x else -1.0
+	percent += damage * DAMAGE_SCALE
+	percent_changed.emit(percent)
+	got_hit.emit(damage)
+	struck.emit(global_position + Vector2(-dir * 12.0, -60.0), damage, int(dir), false)
+	lose_item()
+	if down:
+		_knock_down(true, Vector2(dir * 60.0, -120.0))
+	else:
+		_stun(0.55, Vector2(dir * 160.0, 0.0))
+	return true
+
+
+## Something in the eyes (an extinguisher's spray, a manager's salt): dazed,
+## a free shot for whoever's there.
+func blind(seconds: float, push := 0.0) -> bool:
+	if not can_be_dazed():
+		return false
+	state = State.DIZZY
+	_stun_left = seconds
+	velocity.x = push
+	lose_item()
+	got_hit.emit(0.0)
+	return true
 
 
 ## Shrug off `attacker`'s strike? Rare: fired up (once per comeback), or a
@@ -5400,10 +5622,17 @@ func foes() -> Array[Wrestler]:
 
 
 ## Point `opponent` at the closest foe. With nobody in play, keep the old one.
+## A CPU goes after its stablemates (scripts/tag_teams.gd) only once there's
+## nobody else left.
 func _update_target() -> void:
 	var best: Wrestler = null
 	var best_d := INF
-	for w in foes():
+	var list := foes()
+	if brain and list.size() > 1:
+		var others := list.filter(func(w: Wrestler): return not _is_stablemate(w))
+		if not others.is_empty():
+			list.assign(others)
+	for w in list:
 		var d := global_position.distance_squared_to(w.global_position) + pow(w.depth - depth, 2.0)
 		if partner and w.brawling != brawling and not (brawling and ring and not ring.covers(w.global_position.x, w.depth)):
 			d += 1.0e8  # Tag team: the legal men go after each other, the brawlers after whoever's outside.
@@ -5412,6 +5641,16 @@ func _update_target() -> void:
 			best_d = d
 	if best:
 		opponent = best
+
+
+var _mates := {}  ## Character -> whether they're in a stable (or tag team) with us.
+
+func _is_stablemate(w: Wrestler) -> bool:
+	if character == "" or w.character == "":
+		return false
+	if not _mates.has(w.character):
+		_mates[w.character] = TagTeams.stablemates(character, w.character) or TagTeams.team_of(character, w.character) != ""
+	return _mates[w.character]
 
 
 func _foe_within(reach: float) -> bool:

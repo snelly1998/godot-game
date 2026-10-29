@@ -5,7 +5,9 @@ extends Node
 ## kneels by submissions to ask if they give up, and walks over to break
 ## up a pin or hold when someone gets a foot on the ropes. And when someone
 ## sets up a top-rope finisher out on the floor, he fetches them a ladder
-## from under the ring (bring_ladder(), see LadderRun).
+## from under the ring (bring_ladder(), see LadderRun). A manager up on the
+## apron can distract him (distract()): he goes over to argue, and there's
+## no count until he's done.
 ##
 ## Gameplay is 2D like everything else (feet position + depth); the sprite
 ## is a StoryPuppet in the 3D arena. Wrestlers ask ready_for() before the
@@ -39,6 +41,9 @@ var _present_left := 0.0         ## Holding the title up in the middle of the ri
 var _run: LadderRun = null       ## Fetching a ladder.
 var _count_time := 0.0           ## Corner count: time since he got there.
 var _counted := 0
+var _distract_left := 0.0        ## Arguing with a manager on the apron...
+var _distract_spot := Vector3.ZERO  ## ...standing here (x, feet y, depth)...
+var _distract_face := 1          ## ...facing them.
 
 
 func _init(match_node: Node = null) -> void:
@@ -66,7 +71,7 @@ func watch(w: Wrestler) -> void:
 
 ## The pinner asks every frame: is the ref down there counting yet?
 func ready_for(pinner: Wrestler) -> bool:
-	if _mode == "ladder":
+	if _mode == "ladder" or distracted():
 		return false  # Back in a moment.
 	if _mode != "rope" or _call != pinner:
 		_call = pinner
@@ -98,7 +103,26 @@ func call_corner_count(holder: Wrestler) -> void:
 
 ## Is the ref on the way to (or breaking up) a rope break on `holder`?
 func breaking(holder: Wrestler) -> bool:
-	return _mode == "rope" and _call == holder
+	return _mode == "rope" and _call == holder and not distracted()
+
+
+## A manager on the apron at (x, depth) yells at him: he goes over and argues
+## for `seconds` (or until stop_distraction()), and counts nothing meanwhile.
+func distract(x: float, at_depth: float, seconds: float) -> void:
+	var ring: StageBlock = main.ring
+	var side := 1.0 if x > ring.global_position.x else -1.0  # Just inside the ropes, facing them.
+	_distract_spot = Vector3(clampf(x - side * 55.0, ring.rope_left() + 25.0, ring.rope_right() - 25.0), ring.global_position.y,
+			clampf(at_depth - 10.0, ring.rope_back() + 25.0, ring.rope_front() - 25.0))
+	_distract_face = 1 if x >= _distract_spot.x else -1
+	_distract_left = seconds
+
+
+func stop_distraction() -> void:
+	_distract_left = 0.0
+
+
+func distracted() -> bool:
+	return _distract_left > 0.0
 
 
 ## Go and get a ladder (and bring it where `run` says).
@@ -128,6 +152,7 @@ func present_belt(seconds: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	_present_left -= delta
+	_distract_left = maxf(_distract_left - delta, 0.0)
 	puppet.visible = (main._started or _present_left > 0.0) and main.ring != null
 	if _run:
 		_fetch_ladder(delta)
@@ -209,6 +234,8 @@ func _spot() -> Vector3:
 	var ring: StageBlock = main.ring
 	if _present_left > 0.0:
 		return Vector3(ring.global_position.x, ring.global_position.y, ring.rope_back() + 70.0)
+	if distracted():
+		return _distract_spot
 	if _call and _mode == "corner":
 		var post: Vector2 = _call.corner_grip_spot()
 		return Vector3(post.x - _call.corner * CORNER_SPOT.x, ring.global_position.y, post.y + CORNER_SPOT.y)
@@ -255,7 +282,11 @@ func _pose(delta: float, moving: bool) -> void:
 		puppet.step_toward(Arena.to_3d(Vector2(to.x, to.y), to.z), 0.0, delta)  # (Just the walk cycle: we move ourselves.)
 		return
 	puppet.stop()
-	if _call and _mode == "pin":
+	if distracted():
+		# "Get down off there!"
+		puppet.pose("point" if fmod(_distract_left, 1.0) < 0.6 else "wave")
+		facing = _distract_face
+	elif _call and _mode == "pin":
 		# Arm up, then down on the mat as each count lands.
 		var t: float = _call._hold_timer
 		var k := fmod(t, Wrestler.PIN_COUNT_TIME)

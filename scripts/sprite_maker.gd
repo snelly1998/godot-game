@@ -19,7 +19,8 @@ extends RefCounted
 ##                   mask_trim, cuffs, jacket, tie, pants (true), eyebrow (true),
 ##                   tattoos (sleeves of ink), chest_tattoo,
 ##                   and props shown in some finishers: cans, snake, snake_mark,
-##                   sock, guitar, worms, sledge. paint (face paint), eye_paint.
+##                   sock, guitar, worms, sledge. paint (face paint), eye_paint,
+##                   mask_hair (true: long hair out the back of a mask).
 ##                   And belt: a Titles belt worn round the waist.
 
 const POSES_FILE := "res://art/poses.json"
@@ -264,6 +265,10 @@ static func _draw(p: Dictionary, sheet_look: Dictionary) -> Image:
 				for dy in range(-4, 4):
 					px.call(-1, dy, trim, true)  # Stripe over the top.
 			px.call(ex, ey, white); px.call(ex + 1, ey, white)
+		if look.get("mask_hair") and pose_hair == "top":  # Long hair out the back of the mask.
+			for dx in [-5, -4]:
+				for dy in range(0, 6):
+					px.call(dx, dy, hair_col)
 	else:  # No mask: hair, eyes and the rest of the face.
 		var style: String = look.get("hair", "top")
 		if style != "none":

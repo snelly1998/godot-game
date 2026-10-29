@@ -78,13 +78,18 @@ var replay: Replay  ## The pause menu's instant replay of the last few seconds.
 var referee: Referee = null  ## The ref in the ring (only when pins count).
 var tag_brawl: TagBrawl = null  ## Tag team: partners brawling outside (scripts/tag_brawl.gd).
 var commentators: Commentators = null  ## At the front announce table (when there is one).
+var managers: Array[Manager] = []  ## At ringside with their wrestlers (scripts/manager.gd).
 var story: StoryMode = null  ## Story mode: the chapter being played (scripts/story.gd).
 var rules: MatchRules = null  ## Ten Count, Iron Man, Tap Out, TLC, Gauntlet, Triple Threat, Fatal 4-Way and the rest (scripts/match_rules.gd).
 var count_out: CountOut = null  ## The ref's count-out when someone stays outside the ring (standard rules, scripts/count_out.gd).
+var tag_team_of := {}  ## Team (0, 1) -> their TagTeams.TEAMS (or STABLES) key, when the partners are a real team (or stablemates).
 var entrance: Entrance = null  ## The ring entrances, while they're on (scripts/entrance.gd).
 var rating: MatchRating = null  ## The match's star rating (none in Training).
 var tournament: Tournament = null  ## Tournament mode: the bracket this bout is in (scripts/tournament.gd).
 var career: Career = null  ## Career mode: this month's show (scripts/career.gd).
+const CROWD_CHAIRS := 14         ## Career: chairs the crowd throws in after you beat The Mangler.
+const CROWD_CHAIRS_TIME := 2.5   ## ...over this long (the results wait for them).
+const SCREWJOB_DELAY := 1.2      ## Career: how long you hold Brent before the boss calls for the bell.
 var interference: Interference = null  ## Run-ins from the back (Vs and Tournament, scripts/interference.gd).
 ## The title on the line (a Titles belt), or "": the career's title match, or
 ## a Vs title match (GameSettings.title_match).
@@ -145,6 +150,8 @@ func _ready() -> void:
 		career.apply_to(wrestlers[0])  # Training, learned moves, wrestling hurt.
 		if wrestlers.size() > 1:
 			career.apply_to_foe(wrestlers[1])  # A cash-in: the champion's had a match already.
+		if career.card.get("screwjob", false) and wrestlers.size() > 1:
+			wrestlers[1].held_in_submission.connect(_on_screwjob_hold)  # The boss is at ringside.
 	_layout_hud(count)
 	if career:
 		for w in wrestlers.slice(0, 2):
@@ -172,6 +179,7 @@ func _ready() -> void:
 	if desk:
 		commentators = Commentators.new(self, desk)  # Two guys in headsets at the front announce table.
 		add_child(commentators)
+	_add_managers(settings)
 	_build_cinematic_overlay()
 	_build_struggle_bar()
 	# The ring's four corners: climb the turnbuckle and dive off the top.
@@ -190,6 +198,8 @@ func _ready() -> void:
 		"cash", "tlc": _setup_cash()
 		"cage": _setup_cage()
 		"shed": _setup_shed()
+	if _teams():
+		_setup_tag_teams()
 	if MatchRules.TYPES.has(match_type) and not _training:
 		rules = MatchRules.new()
 		rules.setup(self)
@@ -251,7 +261,8 @@ func _lineup(settings: Node) -> Array[Dictionary]:
 		if match_type == "gauntlet":
 			team = 0 if list.is_empty() else 1  # Player 1 against everyone else.
 		list.append({"slot": slot, "level": settings.cpu_difficulty(slot),
-				"character": settings.characters[slot], "outfit": settings.outfits[slot], "team": team})
+				"character": settings.characters[slot], "outfit": settings.outfits[slot], "team": team,
+				"manager": settings.managers[slot]})
 	if match_type in ["rumble", "gauntlet", "chamber"]:
 		var level: String = settings.rumble_cpu.trim_prefix("CPU ").to_lower()
 		var total: int = settings.rumble_entrants
@@ -261,6 +272,37 @@ func _lineup(settings: Node) -> Array[Dictionary]:
 			list.append({"slot": list.size(), "level": level, "character": Roster.ids().pick_random(),
 					"team": 1 if match_type == "gauntlet" else list.size()})
 	return list
+
+
+## Managers at ringside, one with each wrestler who has one: the player's
+## pick in Vs (their wrestler's own by default), the career's booking, or
+## everyone's own in a tournament. Not in the Rumble, the Gauntlet or the
+## Chamber (too many people), and not where there's no ring.
+func _add_managers(settings: Node) -> void:
+	if settings == null or not use_roster or _no_ring() or story or _training or not settings.managers_on \
+			or match_type in ["rumble", "gauntlet", "chamber"]:
+		return
+	var used := {}
+	var per_side := {}
+	for w in wrestlers:
+		var id := Managers.resolve(str(w.get_meta("manager", Managers.AUTO)), w.character)
+		if id == "" or used.has(id):
+			continue  # (Nobody can be in both corners.)
+		used[id] = true
+		var side := w.global_position.x < ring.global_position.x
+		var m := Manager.new(self, id, w, int(per_side.get(side, 0)))
+		m.against = bool(w.get_meta("manager_against", false))
+		per_side[side] = int(per_side.get(side, 0)) + 1
+		managers.append(m)
+		add_child(m)
+
+
+## The manager who came out with `w`, or null.
+func manager_of(w: Wrestler) -> Manager:
+	for m in managers:
+		if m.client == w:
+			return m
+	return null
 
 
 ## Players 3 and up come from the same scene as Player 1 and 2.
@@ -288,6 +330,8 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 	w.team = info["team"]
 	w.set_meta("entry", i + 1)
 	w.set_meta("entrant", info.get("entrant", -1))  # Tournament: who they are in the bracket.
+	w.set_meta("manager", info.get("manager", Managers.AUTO))  # Who comes out with them (_add_managers).
+	w.set_meta("manager_against", info.get("manager_against", false))
 	var slot: int = info.get("slot", i)
 	w.body_color = TEAM_COLORS[w.team] if _teams() else PLAYER_COLORS[i % PLAYER_COLORS.size()]
 	w.pins_allowed = match_type in ["standard", "tag", "backstage", "shed", "iron", "gauntlet", "triple", "fatal4", "tornado", "nhb", "chamber", "staple", "barbed", "fca", "hardcore"]
@@ -627,7 +671,32 @@ func _teams() -> bool:
 	return match_type == "tag" or match_type == "tornado"
 
 
+## Real tag teams (scripts/tag_teams.gd): partners who are a team on the
+## same side get the team's name and their double-team finisher.
+func _setup_tag_teams() -> void:
+	tag_team_of = {}
+	for team in [0, 1]:
+		var side: Array[Wrestler] = []
+		for w in wrestlers:
+			if w.team == team and not w.run_in:
+				side.append(w)
+		if side.size() != 2:
+			continue
+		var key := TagTeams.team_of(side[0].character, side[1].character)
+		for i in 2:
+			var fin := TagTeams.finisher_for(key, side[i].character, side[1 - i].character) if key != "" else ["", false]
+			side[i].team_partner = side[1 - i] if fin[0] != "" else null
+			side[i].team_finisher = fin[0]
+			side[i].team_swap = fin[1]
+		if key == "":
+			key = TagTeams.stable_of(side[0].character, side[1].character)  # Stablemates: the stable's name.
+		if key != "":
+			tag_team_of[team] = key
+
+
 func _team_name(team: int) -> String:
+	if tag_team_of.has(team):
+		return String(TagTeams.group(tag_team_of[team])["name"]).to_upper()
 	var names: Array[String] = []
 	for w in wrestlers:
 		if w.team == team:
@@ -1083,7 +1152,7 @@ func _connect_finisher(w: Wrestler, i: int) -> void:
 		arena.camera.punch(0.6)
 		arena.camera.add_shake(0.3)
 		arena.spotlight_on(Arena.to_3d(w.global_position, w.depth), 99.0)
-		_play_cinematic(move_name, float(Finishers.TIMELINES[w.finisher]["duration"])))
+		_play_cinematic(move_name, float(w.cinematic()["duration"])))
 	w.finisher_call.connect(_callout)
 	w.ladder_needed.connect(func(spot: Vector3): _bring_ladder(w, spot))
 	w.finisher_missed.connect(func(): _show_message("MISSED!", 0.6))
@@ -1101,7 +1170,7 @@ func _connect_finisher(w: Wrestler, i: int) -> void:
 			arena.fx.finisher(Arena.to_3d(victim.global_position, victim.depth))
 		_shake_banner()
 		# Freeze on the impact for a heartbeat, then slow motion.
-		var after: Array = Finishers.TIMELINES[w.finisher].get("impact_slow", [0.3, 0.6])
+		var after: Array = w.cinematic().get("impact_slow", [0.3, 0.6])
 		_slow_motion(0.02, 0.14)
 		_slow_motion(after[0], after[1]))
 
@@ -1526,6 +1595,7 @@ func _win_words(how: String, team := true) -> String:
 		"BRIEFCASE": return "GRABS THE TITLE" if career and String(career.card.get("title", "")) != "" else "GRABS THE BRIEFCASE"
 		"ESCAPE": return "ESCAPES THE CAGE"
 		"CASKET": return "SHUTS THE CASKET"
+		"SCREWJOB": return "WINS: %s CALLED FOR THE BELL" % Career.name_of(Career.BOSS).to_upper()
 	return ("WIN" if team and _teams() else "WINS") + ("" if how == "" else " BY " + how)
 
 
@@ -1570,12 +1640,45 @@ func _end_career_match(winner: Wrestler, how: String) -> void:
 	var title := _title_result(winner) if how != "ELIMINATED" else ""
 	_show_message("%s %s!\n%s%s" % [who, wins, "" if title == "" else title + "\n", record])
 	match_ended.emit(winner, how)
-	await get_tree().create_timer(4.0, false).timeout
+	var wait := 4.0
+	if won and career.card.get("crowd", "") == "chairs":
+		_crowd_throws_chairs()
+		wait += CROWD_CHAIRS_TIME
+	await get_tree().create_timer(wait, false).timeout
 	if not is_inside_tree():
 		return  # Left for the career screen (or restarted) from the pause menu.
 	career.report(won, how, rating.final_stars() if rating else 0.0)
 	if career_scene != "":  # Empty in tests.
 		get_tree().change_scene_to_file(career_scene)
+
+
+## Career, Brent Hartley's storyline: you've got him in a hold, and the
+## boss at ringside calls for the bell before he can tap (or not).
+func _on_screwjob_hold() -> void:
+	await get_tree().create_timer(SCREWJOB_DELAY, false).timeout
+	if not is_inside_tree() or _game_over or wrestlers.size() < 2:
+		return
+	var you: Wrestler = wrestlers[0]
+	if you.state != Wrestler.State.SUBMITTING or you._hold_target != wrestlers[1]:
+		return
+	_last_fall = "SUBMISSION"
+	_end_match(you, "SCREWJOB")
+
+
+## Career, The Mangler's storyline: you beat him, and the crowd throws
+## their chairs into the ring.
+func _crowd_throws_chairs() -> void:
+	arena.cheer()
+	arena.camera.add_shake(0.3)
+	for i in CROWD_CHAIRS:
+		var side: float = [-1.0, 1.0].pick_random()
+		var x := ring.global_position.x + side * (ring.width / 2.0 + randf_range(120.0, 260.0))
+		var z := randf_range(ring.rope_back() + 40.0, ring.rope_front() - 40.0)
+		var chair := spawn_item(Item.Kind.CHAIR, Vector2(x, -60.0), z)
+		chair.velocity = Vector2(-side * randf_range(200.0, 380.0), -randf_range(250.0, 420.0))  # Over the ropes.
+		await get_tree().create_timer(CROWD_CHAIRS_TIME / CROWD_CHAIRS, false).timeout
+		if not is_inside_tree():
+			return
 
 
 ## The briefcase hangs over the ring until someone pulls it down; then it's

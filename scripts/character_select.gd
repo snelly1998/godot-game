@@ -5,7 +5,8 @@ extends Control
 ## wrestler's Roster.alignment). Each human player moves their cursor with
 ## left/right (and up/down between rows) and locks in with
 ## jump or strike. Heavy changes their outfit (or click their picture in your
-## panel). Grab un-picks (or, if you haven't picked, goes back to the
+## panel), and Taunt their manager (or click "Manager:" in the panel): their
+## wrestler's own by default (scripts/managers.gd), nobody, or anyone else. Grab un-picks (or, if you haven't picked, goes back to the
 ## menu). The last card is Random: you get someone at random when the match
 ## starts. Once the first human player has picked, they pick for each CPU in
 ## turn (the CPU's cursor starts on Random, so just lock in to keep it random).
@@ -37,6 +38,7 @@ const PLAYER_COLORS := [Color(1.0, 0.35, 0.3), Color(0.4, 0.65, 1.0), Color(0.35
 var _cursor: Array[int] = [0, 1, 2, 3]
 var _ready_flags: Array[bool] = [false, false, false, false]
 var _outfit: Array[int] = [0, 0, 0, 0]     ## The outfit each cursor's wrestler wears (Roster.outfit_sheet).
+var _manager: Array[String] = ["auto", "auto", "auto", "auto"]  ## Each slot's manager pick (Managers.AUTO, "" or an id).
 var _picking: Array[bool] = [true, true, true, true]   ## false for a CPU (or the training bag).
 var _cpu: Array[bool] = [false, false, false, false]   ## A CPU someone picks for (not the training bag).
 var _chooser := -1                         ## The human who picks for the CPUs (-1: no humans).
@@ -55,6 +57,8 @@ var _random := 0                           ## The Random card's index (after eve
 func _ready() -> void:
 	_ids = Roster.ids()
 	_random = _ids.size()
+	for i in 4:
+		_manager[i] = GameSettings.managers[i]
 	var training := GameSettings.mode == GameSettings.Mode.TRAINING
 	if training:
 		_players.assign([0, 1])
@@ -135,6 +139,8 @@ func _process(_delta: float) -> void:
 				_pick(i)
 			elif Input.is_action_just_pressed(p + "heavy"):
 				_next_outfit(i)
+			elif Input.is_action_just_pressed(p + "taunt"):
+				_next_manager(i)
 			elif Input.is_action_just_pressed(p + "grab"):
 				if i == h:
 					_back()
@@ -210,6 +216,14 @@ func _next_outfit(i: int) -> void:
 		_audio.play("ui_move")
 
 
+## Their next manager: their wrestler's own, nobody, then each one in turn.
+func _next_manager(i: int, step := 1) -> void:
+	_manager[i] = Managers.next_pick(_manager[i], step)
+	_refresh()
+	if _audio:
+		_audio.play("ui_move")
+
+
 func _pick(i: int) -> void:
 	_ready_flags[i] = true
 	GameSettings.rumble(_chooser if _cpu[i] else i, 0.3, 0.3, 0.1)
@@ -254,6 +268,7 @@ func _maybe_start() -> void:
 		GameSettings.characters[i] = _ids.pick_random() if on_random else _ids[_cursor[i]]
 		# Random wears anything.
 		GameSettings.outfits[i] = randi() % Roster.outfit_count(GameSettings.characters[i]) if on_random else _outfit[i]
+		GameSettings.managers[i] = _manager[i] if i in _players else Managers.AUTO
 	var tournament := GameSettings.mode == GameSettings.Mode.TOURNAMENT
 	if tournament:
 		GameSettings.tournament = Tournament.create(GameSettings)
@@ -310,7 +325,7 @@ func _refresh() -> void:
 	if waiting.is_empty() and cpu >= 0 and _cpu[cpu]:
 		waiting.append("P%d to pick for CPU %d" % [_chooser + 1, cpu + 1])
 	if not waiting.is_empty():
-		_status.text = ("Arrows" if _rows.size() > 1 else "Left / Right") + " to choose,  Heavy for outfits,  Jump or Strike to pick,  Grab to go back   (waiting on %s)" % ", ".join(waiting)
+		_status.text = ("Arrows" if _rows.size() > 1 else "Left / Right") + " to choose,  Heavy for outfits,  Taunt for managers,  Jump or Strike to pick,  Grab to go back   (waiting on %s)" % ", ".join(waiting)
 
 
 func _shows_cursor(i: int) -> bool:
@@ -331,7 +346,12 @@ func _fill_info(i: int) -> void:
 	ui["belt"].visible = false
 	ui["best"].visible = not random
 	ui["align"].visible = not random
+	ui["team"].visible = not random
 	ui["outfit"].visible = not random
+	ui["manager"].text = Managers.pick_label(_manager[i], "" if random else _ids[_cursor[i]]) \
+			+ (" (their own)" if _manager[i] == Managers.AUTO and not random and Managers.default_for(_ids[_cursor[i]]) != "" else "")
+	if random and _manager[i] == Managers.AUTO:
+		ui["manager"].text = "Manager: their own"
 	for stat in ui["bars"]:
 		ui["bars"][stat].visible = not random
 	if random:
@@ -348,6 +368,7 @@ func _fill_info(i: int) -> void:
 	align.text += "  ·  " + Archetypes.display_name(arch).to_upper()  # FACE · HIGH FLYER
 	align.add_theme_color_override("font_color", ALIGN_COLORS[Roster.alignment(id)])
 	align.position.x = ui["who"].position.x + ui["who"].get_minimum_size().x + 14.0
+	_fill_team(ui, id, align.position.x + align.get_minimum_size().x + 12.0)
 	ui["name"].text = d["name"]
 	var belt := _belt_of(id)
 	var icon: TextureRect = ui["belt"]
@@ -365,6 +386,32 @@ func _fill_info(i: int) -> void:
 	var outfit := _worn(i)
 	(portrait.texture as AtlasTexture).atlas = Roster.outfit_portrait(id, outfit)
 	ui["outfit"].text = "Outfit %d/%d: %s" % [outfit + 1, Roster.outfit_count(id), Roster.outfit_name(id, outfit)]
+
+
+## Their affiliations, after FACE / HEEL: tag teams (with who) then stables,
+## in the first one's color. Tag teams and stables are scripts/tag_teams.gd.
+func _fill_team(ui: Dictionary, id: String, x: float) -> void:
+	var label: Label = ui["team"]
+	var parts: Array[String] = []
+	var keys: Array[String] = TagTeams.teams_with(id)
+	for key in keys:
+		var with: Array[String] = []
+		for m in TagTeams.TEAMS[key]["members"]:
+			if m != id and Roster.has(m):
+				with.append(_card_name(m))
+		parts.append("%s (w/ %s)" % [TagTeams.TEAMS[key]["short"], " & ".join(with)])
+	for key in TagTeams.stables_with(id):
+		if not TagTeams.TEAMS.has(key) or not keys.has(key):  # (The New Day is both: once is enough.)
+			parts.append(String(TagTeams.STABLES[key]["short"]))
+			keys.append(key)
+	label.visible = not parts.is_empty()
+	if parts.is_empty():
+		return
+	label.text = "  ".join(parts)
+	label.tooltip_text = label.text
+	label.add_theme_color_override("font_color", TagTeams.group_color(keys[0]).lerp(Color.WHITE, 0.25))
+	label.position.x = x
+	label.size.x = maxf(float(ui["team_right"]) - x, 40.0)
 
 
 ## The outfit slot `i` will wear. Mirror matches: if someone before them has
@@ -405,11 +452,12 @@ func _lay_out_cards() -> void:
 	var sections := [["face", faces], ["heel", heels]]
 	if faces.is_empty():
 		sections.pop_front()
-	# How many cards to a row: whichever gives the biggest cards.
+	# How many cards to a row: whichever gives the biggest cards, but fewer
+	# rows if that costs only a little (one card left alone on a row looks odd).
 	var longest := 1
 	for s in sections:
 		longest = maxi(longest, s[1].size())
-	var per_row := longest
+	var fits: Array = []  # [cards to a row, rows, card size]
 	var best := 0.0
 	for n in range(1, longest + 1):
 		var lines := 0
@@ -418,14 +466,22 @@ func _lay_out_cards() -> void:
 		var gap := 30.0 if n * CARD_MAX.x + (n - 1) * 30.0 <= ROW_WIDTH else 6.0
 		var tall := (CARDS_BOTTOM - CARDS_TOP - (lines - 1) * ROW_GAP) / lines
 		var fit := minf(minf(CARD_MAX.x, (ROW_WIDTH - (n - 1) * gap) / n), _card_width(tall))
-		if fit > best + 0.5:
-			best = fit
-			per_row = n
+		fits.append([n, lines, fit])
+		best = maxf(best, fit)
+	var per_row := longest
+	var fewest := 999
+	for f in fits:
+		if f[2] >= best * 0.9 - 0.5 and f[1] < fewest:
+			fewest = f[1]
+			per_row = f[0]
+	# A section that needs more than one row shares its cards out evenly.
 	_rows.clear()
 	for s in sections:
 		var cards: Array = s[1]
-		for start in range(0, cards.size(), per_row):
-			_rows.append(cards.slice(start, start + per_row))
+		var lines := ceili(float(cards.size()) / per_row)
+		var each := ceili(float(cards.size()) / lines)
+		for start in range(0, cards.size(), each):
+			_rows.append(cards.slice(start, start + each))
 	_card_gap = 30.0
 	if per_row * CARD_MAX.x + (per_row - 1) * _card_gap > ROW_WIDTH:
 		_card_gap = 6.0
@@ -593,6 +649,10 @@ func _add_info_panel(i: int, k: int, pos: Vector2, is_bag: bool) -> Dictionary:
 	ui["who"] = _left_label(box, Vector2(x, 0), 20 if _compact else 22)
 	ui["who"].add_theme_color_override("font_color", PLAYER_COLORS[i])
 	ui["align"] = _left_label(box, Vector2(x, 2), 16 if _compact else 18)  # FACE / HEEL, after "P1".
+	ui["team"] = _left_label(box, Vector2(x, 2), 14 if _compact else 16)  # Their tag teams and stables, after that.
+	ui["team"].clip_text = true
+	ui["team"].text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	ui["team_right"] = (back_panel.position.x + back_panel.size.x - 12.0)
 	ui["name"] = _left_label(box, Vector2(x, 24 if _compact else 28), 24 if _compact else 32)
 	ui["bio"] = _left_label(box, Vector2(x, 68), 16)
 	ui["bio"].add_theme_constant_override("line_spacing", -4)
@@ -633,6 +693,17 @@ func _add_info_panel(i: int, k: int, pos: Vector2, is_bag: bool) -> Dictionary:
 	ui["outfit"].size = Vector2(portrait.size.x + 40, 20)
 	ui["outfit"].add_theme_constant_override("outline_size", 5)
 	box.add_child(ui["outfit"])
+	# Who walks out with them (Taunt, or click it, for the next one).
+	ui["manager"] = _left_label(box, Vector2(0, 200) if _compact else Vector2(0 if right else 310, 0), 13 if _compact else 16)
+	ui["manager"].size = Vector2(285 if _compact else 250, 20)
+	ui["manager"].horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if _compact or right else HORIZONTAL_ALIGNMENT_RIGHT
+	if right:
+		ui["manager"].position.x = 120.0  # (After "P2 HEEL" on the mirrored panel.)
+	ui["manager"].add_theme_color_override("font_color", Color(0.85, 0.8, 1.0))
+	ui["manager"].mouse_filter = Control.MOUSE_FILTER_STOP
+	ui["manager"].gui_input.connect(func(event: InputEvent):
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			_next_manager(i))
 	return ui
 
 
