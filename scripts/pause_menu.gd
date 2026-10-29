@@ -40,8 +40,8 @@ const MOVE_LIST := [
 		["Reverse a Throw", "Press the same button as their throw, right as it starts", "", "", "You throw them instead. One guess, and mashing doesn't count. Finishers and air throws can't be reversed. Pause: Reversal Prompts shows the button."],
 	]],
 	["OFF THE ROPES", [
-		["Running Spear", "Double-tap to run off the ropes, then {attack}", "strike", "running_spear", "A low tackle as you come off the ropes."],
-		["Running Lariat", "Double-tap to run off the ropes, then {heavy}", "strike", "running_lariat", "Hits like a truck."],
+		["Running Spear", "Double-tap (or hold {run}) to run off the ropes, then {attack}", "strike", "running_spear", "A low tackle as you come off the ropes."],
+		["Running Lariat", "Double-tap (or hold {run}) to run off the ropes, then {heavy}", "strike", "running_lariat", "Hits like a truck."],
 		["Rebound", "Run into the ropes", "", "", "They sling you back faster, and a running lariat or spear off them hits harder."],
 		["Springboard", "Push into the ropes + {jump}", "", "", "The ropes stretch, then fling you off them, high enough for a dive. Tap {jump} for a lower one."],
 		["Springboard Crossbody", "Push into the ropes + {attack}", "", "", "Fly off the ropes and land across them: they go down."],
@@ -97,7 +97,7 @@ const MOVE_LIST := [
 		["Chair Throw", "Holding a chair: {heavy}", "", "", "Throw it at them."],
 	]],
 	["METER", [
-		["Signature", "Full meter: {heavy}", "signature", "", "Your signature move. Land it to unlock your finisher."],
+		["Signature", "Full meter: {heavy}", "signature", "", "Your signature move. Land it and it plays out, leaving them dazed in front of you: that unlocks your finisher."],
 		["Finisher", "After the signature, next to them: {finisher}", "finisher", "", "Landing your signature earns it. A quick strike that has to connect: miss it or hit a shield and it's gone."],
 		["Taunt", "{taunt}", "", "", "Play to the crowd with your own poses. You're wide open while you do it. Finish it for a little meter (once every 6 seconds)."],
 	]],
@@ -364,10 +364,12 @@ func _drop(kind: Item.Kind) -> void:
 		x = clampf(x, ring.rope_left() + 70.0, ring.rope_right() - 70.0)  # Keep it in the ring.
 	else:
 		x = clampf(x, 100.0, 1180.0)
-	_dropped.append(main.spawn_item(kind, Vector2(x, -80.0), p1.depth))
+	_dropped.append(main.spawn_item(kind, Vector2(x, -80.0), p1.depth, true))
 	var names := {Item.Kind.TABLE: "A table", Item.Kind.LADDER: "A ladder"}
 	var what: String = names[kind] if names.has(kind) else "A " + String(Item.WEAPONS[kind]["name"]).to_lower()
 	_status.text = "%s dropped in. Resume to use it." % what
+	if kind == Item.Kind.TABLE or kind == Item.Kind.LADDER:
+		_status.text = "%s dropped in, folded up. Grab it, then grab again to set it up." % what
 
 
 var _next_backstage := 0
@@ -552,10 +554,11 @@ func _fill_buttons(text: String) -> String:
 func _short_input(text: String) -> String:
 	var pad := not Input.get_connected_joypads().is_empty()
 	var gs := _settings()
+	text = text.replace("Double-tap (or hold {run}) to run off the ropes, then ", "Run: ")
 	for c in gs.CONTROLS:
 		var b: String = gs.pad_names(_slot, c) if pad else gs.key_names(_slot, c)
 		text = text.replace("{%s}" % c, b.get_slice(" / ", 0))
-	return text.replace("In the air: ", "Air: ").replace("Double-tap to run off the ropes, then ", "Run: ") \
+	return text.replace("In the air: ", "Air: ") \
 			.replace("Holding a chair: ", "Chair: ").replace("Next to them: ", "").replace("After the signature, next to them: ", "") \
 			.replace("Push into the ropes + ", "Ropes + ").replace(" next to a ladder or in a corner", " in a corner")
 

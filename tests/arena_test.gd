@@ -137,14 +137,17 @@ func _ringside() -> void:
 	check(table.broken and absf(p2.global_position.y - floor_y) < 3.0 and p2.percent > 14.0,
 			"a suplex on the announce table goes through it (broken %s, y %.0f, %.0f%%)" % [table.broken, p2.global_position.y, p2.percent])
 	check(not p1.is_on_floor() or absf(p1.global_position.y - floor_y) < 3.0, "...and nobody stands on the wreckage")
-	# Walking into the side of the other table from the floor stops you.
-	var side: StageBlock = main.props[1]
-	await place(Vector2(side.global_position.x + 150.0, floor_y), side.depth_center, Vector2(900, 470), 0.0)
+	check(main.props.filter(func(b): return b.kind == "announce_table").size() == 1, "just the one announce table (the commentators')")
+	# Walking into the end of the (fresh) table from the floor stops you.
+	await start_match("standard", ["Human", "Human", "Off", "Off"])
+	var side: StageBlock = main.props[0]
+	var end_x := side.global_position.x + side.width / 2.0
+	await place(Vector2(end_x + 110.0, floor_y), side.depth_center, Vector2(1100, 470), 0.0)
 	await hold("p1_left", 40)
-	check(p1.global_position.x > side.global_position.x + side.width / 2.0, "the side announce table is solid from the floor (x %.0f)" % p1.global_position.x)
+	check(p1.global_position.x > end_x, "the announce table is solid from the floor (x %.0f)" % p1.global_position.x)
 	# DDT them on the floor right beside it: onto the table and through it.
-	await place(Vector2(side.global_position.x + 150.0, floor_y), side.depth_center,
-			Vector2(side.global_position.x + 95.0, floor_y), side.depth_center)
+	await place(Vector2(end_x + 110.0, floor_y), side.depth_center,
+			Vector2(end_x + 55.0, floor_y), side.depth_center)
 	p2.percent = 30.0
 	await tap("p1_grab"); await wait(8)
 	await tap("p1_heavy"); await wait(90)

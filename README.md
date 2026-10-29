@@ -511,7 +511,7 @@ you've made, then the 20 built-ins), then go through the tabs:
 
 The wrestler on the left is drawn live from your choices. Every row is a
 button: press it, or **left/right** on it. **Shield/Grab** flip tabs (on a
-controller: LB/RB or the triggers), **Esc** or **B** goes back (it asks first if
+controller: LB / LT back a tab, RB / RT on one), **Esc** or **B** goes back (it asks first if
 you haven't saved). With a controller, press **A** on a name box for the
 on-screen keyboard (**X** deletes, **Y** is a space, **B** is done). **Save** puts them on the character select screen. Editing a
 built-in keeps only what you changed (untouched stats stay exactly the same,
@@ -625,7 +625,8 @@ saved straight away:
 - **Audio**: Master, Music, Sound Effects, Crowd and Announcer Voice volume.
 - **Display**: Window / Full Screen (PC), Graphics (High / Medium / Low, phones
   start on Medium), V-Sync, Frame Rate Cap.
-- **Controls**: rebind buttons and keys, Touch Controls Auto / On / Off, Touch Layout.
+- **Controls**: rebind buttons and keys, Button Prompts (Auto / Xbox / PlayStation /
+  Switch), Stick Dead Zone, Right Stick Strikes, Touch Controls Auto / On / Off, Touch Layout.
 - **Match Defaults**: what the Vs and Tournament pages start on (Items,
   Entrances, Venue, Interference, Iron Man time). Changing them on the Vs
   page only lasts until you quit.
@@ -634,19 +635,35 @@ saved straight away:
 | Action | Player 1 | Player 2 | Controller (Xbox / PlayStation) |
 |---|---|---|---|
 | Move left / right (double-tap to run) | A / D | ← / → | Left stick or d-pad |
+| Run (hold it and push left or right) | Q | Numpad 4 | RT / R2 |
 | Move back / forward around the ring (also aims moves) | W / S | ↑ / ↓ | Left stick or d-pad |
 | Jump (press again in the air to double jump) | Space | Numpad 0 or M | X / Square |
 | Strike | F | Numpad 1 or , | A / Cross |
 | Heavy | G | Numpad 2 or . | B / Circle |
 | Grab | H | Numpad 3 or / | RB / R1 |
-| Shield (hold to block, tap to parry) | Shift | Numpad - | LB / L1, LT / L2 or RT / R2 |
+| Shield (hold to block, tap to parry) | Shift | Numpad - | LB / L1 |
 | Finisher (when it's ready; see below) | R | Numpad 5 or L | Y / Triangle |
-| Taunt (your own poses; see below) | T | Numpad 7 | R3 (click the right stick) |
+| Taunt (your own poses; see below) | T | Numpad 7 | LT / L2 or R3 (click the right stick) |
+| Directional strike (up = headbutt, down = leg sweep, side = big boot) | - | - | Flick the right stick |
 | Play again (or reset the bag in Training) | R / Enter | R / Enter | Pause, then Restart Match (or Reset Bag) |
 | Pause (move list, hitboxes, quit) | Esc or P | Esc or P | Start / Options or Back / Share |
 
 Switch Pro and other controllers work too, using the same button positions
-(the bottom face button is strike, like Smash).
+(the bottom face button is strike, like Smash). Button names on screen match
+the pad: Cross / Circle / Square / Triangle on a PlayStation pad, the Switch
+letters on a Switch one (Settings > Controls > Button Prompts picks them by
+the controller's name on Auto, or you can set one).
+
+The stick has a round dead zone (Settings > Controls > Stick Dead Zone, 20% to
+start): a light push walks slowly, all the way walks at full speed. It goes 8
+ways, each one a 45-degree slice, so a stick that's a bit crooked still picks
+straight up (or a clean diagonal) for moves, aimed throws and whips.
+
+The Controls screen has a **Pad Layout** button for each player that swaps
+their whole controller layout: **Standard** (above), **Wrestling** (strike X,
+grab A, heavy B, jump RB, block RT, run LT or LB) or **Smash Classic** (the
+old one: shield on LB and both triggers, run on L3). Any button or trigger
+can be rebound there too.
 
 Up and down walk you around the ring, toward and away from the camera, so
 pushing up no longer jumps. The direction you're holding when you press strike
@@ -662,7 +679,10 @@ Player 3 is on the second controller. Players 3 and 4 have no keyboard keys
 wrong way round, press **Pads** on the Vs or Tournament screen: it passes
 them along one player. The
 menu also lists which controllers it can see. Controllers rumble when your
-wrestler gets hit (harder for slams).
+wrestler gets hit (harder for slams), with a long pulse when your finisher is
+ready, a light buzz when you've been grabbed or a throw starts on you (your
+chance to reverse), a thump on each count of a pin (yours, or a lighter one
+when you're the one pinning) and a growing shake while you're in a submission.
 Change any key or button on the **Controls** screen (title menu > **Settings** > Controls). Changes are
 saved (to `user://controls.cfg`); **Reset to defaults** puts them back. The
 defaults live in **Project > Project Settings > Input Map**. Training mode
@@ -690,14 +710,16 @@ and right.
 
 ## The ring and the ropes
 - The ring sits on a **ringside floor**, so you can fight outside the ring too.
-- Two **announce tables** sit at ringside: a long one in front of the ring and
-  one on the left. Jump up and stand on them. Slam someone onto one (or knock
+- The **announce table** sits at ringside in front of the ring, with the two
+  commentators behind it. Jump up and stand on it. Slam someone onto one (or knock
   them flat on it), or slam them on the floor right beside one, and they go
   **through the announce table**. **Irish whip** someone into an announce table
   (or a table standing on the floor) and they're laid out on top of it: hit
   them with a **leg drop** or an **elbow drop** (Down + Heavy or Down + Attack
   in the air), or dive on them, and they go through it. Big damage and
-  a long time in the wreckage, and the table's gone for the rest of the match.
+  a long time in the wreckage, and the table's gone for the rest of the match:
+  it caves in to the floor, the monitors fly off and the chairs go over, and
+  the bits stay where they land.
   Jump back up onto the apron to get back in.
 - **Double-tap left or right to run.** Run into the ropes and you bounce off at
   full speed. While running you can do a **Running Lariat** (heavy), a **Spear**
@@ -819,11 +841,20 @@ the ring pose picked on the Entrance tab.
 Each player has a **meter** under their stocks. It fills as you deal damage
 (and a bit when you take it).
 
-1. **Meter full:** **heavy** on the ground does your **signature** (Hurricane
-   Boot, Dazzle Elbow, Rayo Rocket or Boulder Spear). That spends the meter.
-2. **Land the signature** (not blocked) and you've **earned a finisher**. It
-   stays until you use it (or lose a stock). The HUD says "FINISHER!" with
-   your button.
+1. **Meter full:** **heavy** on the ground does your **signature**, the real
+   move of the legend each wrestler is based on (Hurricane Boot, Old School,
+   Five Moves of Hustle, Flying Forearm, Rope-Hung DDT...). That spends the meter.
+2. **Land the signature** (not blocked) and it plays out as its own short
+   show, like a smaller finisher: thinner letterbox bars, the move's name,
+   camera angles, slow motion on the big moment and a crowd pop. Hank whips
+   them off the ropes and boots them on the way back, The Boulder hits a
+   spinebuster and then the elbow off both ropes, Hayden's flying forearm
+   ends in a kip-up, Vance hangs them in the ropes for a DDT and pounds the
+   mat, and so on, one for
+   every signature (`scripts/signatures.gd`). It always ends with them back
+   on their feet, **dazed, right in front of you**: set up for the finisher.
+   Landing it **earns a finisher**. It stays until you use it (or lose a
+   stock). The HUD says "FINISHER!" with your button.
 3. **Finisher button** (Y on a pad, R / Numpad 5 for the keyboards) throws a
    quick, telegraphed **finisher strike**. It's not an auto hit: they have to
    be in reach (about a lariat's range) and it has to connect. Whiff it, or
@@ -871,7 +902,8 @@ with "beats" (smaller hits, rope rattles, bumps on the canvas), on-screen
 "calls", slow-motion windows and a "rope" setting for ones that use the
 ropes. They're easy to tweak or add to. Signals for sound and the crowd (on
 each Wrestler): `meter_changed`, `signature_landed`, `finisher_ready_changed`,
-`finisher_started`, `finisher_beat`, `finisher_call` and `finisher_impact`.
+`signature_started`, `finisher_started`, `finisher_beat`, `finisher_call` and
+`finisher_impact`.
 
 ## Hit effects
 Every strike flashes where it connects (`scripts/impact_fx.gd`): a pixel
@@ -891,10 +923,22 @@ Turn them off with **Items** on the Vs screen.
   big hit, wherever the chair actually lands), **heavy** throws it across the
   ring, **grab** drops it. It bends after a few shots and then breaks. You
   drop it if you get hit.
-- **Table:** stands where it lands. Slam someone onto it (suplex, press, DDT,
+- **Table:** drops in **folded up**. **Grab** next to it to pick it up and
+  **grab** again to set it up in front of you. Carrying it, **strike** is a
+  table shot and **heavy** throws it. Set it up in a **corner** and it stands
+  against the turnbuckle: **Irish whip** someone into that corner and they go
+  through it. Slam someone onto a standing table (suplex, press, DDT,
   powerbomb, leg sweep, or any hit that knocks them flat) and they go
-  **through the table**: extra damage and extra time on the mat.
-- **Ladder:** an A-frame that stands where it lands. Walk up to either side
+  **through the table**: extra damage, extra time on the mat, a beat of slow
+  motion and a big pop. Knock someone **flying** into it (a big strike, or
+  off a ladder or the top rope onto it) and they go through it too. Grab
+  someone who's down next to a table and press **Up + Grab** to lay them on
+  it, then leg drop them through it. Dive off the top onto it and **miss**,
+  and you go through it yourself. It snaps in two and the splinters stay on the floor.
+- **Ladder:** drops in **folded up** too. **Grab** to carry it (strike swings
+  it, heavy throws it), **grab** again to open it up into an A-frame. Set it
+  up by the **ropes** and it leans on them, or in a **corner**: **Irish whip**
+  someone into it and they smack into the steel. Open, walk up to either side
   and press **jump** to climb that leg, **up/down** to go up and down, **jump**
   to dive off the top. **Hit the ladder** (three jabs, or one dropkick) and it
   topples over: whoever's on it gets thrown off and hurt (worse the higher they
@@ -1101,7 +1145,8 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `scripts/highlight_store.gd` | Saved highlights on disk: writing, listing, deleting and loading them (`user://highlights/`). |
 | `scripts/highlights_screen.gd` | The menu's Highlights screen: the list, playing one back, deleting. |
 | `scripts/pause_menu.gd` | The pause menu: move list with animated hitbox previews (drawn straight from the move data in `wrestler.gd`), the hitbox toggle, and Training's weapon drops. |
-| `scripts/item.gd` + `scripts/item_view.gd` | Chairs, tables, ladders and the backstage weapons (`WEAPONS` holds each one's damage and how many shots it lasts): how they fall, get carried and thrown, and break, plus their 3D sprite. `main.gd` drops them in. |
+| `scripts/item.gd` + `scripts/item_view.gd` | Chairs, tables, ladders and the backstage weapons (`WEAPONS` holds each one's damage and how many shots it lasts): how they fall, get carried and thrown, set up (folded, open, in a corner, on the ropes) and break, plus the weapons' 3D sprites. `main.gd` drops them in. |
+| `scripts/table_view.gd` / `scripts/ladder_view.gd` / `scripts/splinters.gd` | The table and the ladder as 3D models (folding legs, leaning, snapping in two), and the wreckage that flies and stays on the floor. `tests/tables_test.gd` tests setting them up and the spots, `tests/tables_showcase.gd` records a clip. |
 | `scripts/cpu_brain.gd` | The computer player. It "presses buttons" for a wrestler, so CPUs use exactly the same moves as people. The `SETTINGS` table at the top holds each difficulty's reaction time, shield and mash chance and mistake rate. It also knows the match types: tagging out when tired, throwing people toward the nearest ropes in Over the Top, and going for the ladder in the Cash Grab. |
 | `scenes/wrestler.tscn` + `scripts/wrestler.gd` | One wrestler: movement, every move, grabs, throws, rope bounces, knockback, stocks and respawning. Both players use this scene. |
 | `scripts/stage_block.gd` | The 2D ring (with ropes) and ringside floor, plus the solid props you can stand on (announce tables; backstage, crates and road cases). `main.gd` places the props (`_build_venue()`), and breakable ones give way when someone's slammed on them. Each prop gets its own physics layer, so standing on one doesn't bump you into another behind it. |
@@ -1135,6 +1180,7 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `audio/` + `tools/audio/` | The sound files, and the Python scripts that generated them. |
 | `tests/sim_test.gd` | An automated test that plays a few moves and checks the results (see below). |
 | `tests/mode_test.gd` | Tests the menu, CPU vs CPU matches, CPUs getting back to the ring, controller mapping and Training mode. |
+| `tests/pad_controls_test.gd` | Tests the controller: the default pad layout, Xbox / PlayStation / Switch button names, the round dead zone and 8-way stick, Run, right-stick strikes, rebinding triggers and the Pad Layouts. |
 | `tests/throw_showcase.gd` | Every throw once, in slow motion. Record it the same way as the demo match. |
 | `tests/items_test.gd` | Tests chairs (pick up, swing, throw, drop when hit), tables (slammed through) and ladders (climb, dive, height bonus). |
 | `tests/items_showcase.gd` | Records a clip of the items. |

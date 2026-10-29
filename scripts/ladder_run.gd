@@ -60,7 +60,7 @@ func _init(ladder: Item, at: Vector3, ring: StageBlock, floor_y: float, walls: R
 		else:
 			pickup.z = w.position.y + 30.0 if i == 2 else w.end.y - 30.0
 	item.mode = Item.Mode.HAULED
-	item.spin = PI / 2.0
+	item.folded = true
 	_tuck(1.0)
 
 
@@ -75,6 +75,7 @@ func finish() -> void:
 	item.global_position = Vector2(spot.x, spot.y)
 	item.depth = spot.z
 	item.spin = 0.0
+	item.folded = false  # Opened up into an A-frame.
 	item.mode = Item.Mode.RESTING
 	phase = Phase.DONE
 
@@ -108,10 +109,11 @@ func step(at: Vector3, delta: float) -> Vector3:
 		Phase.SET:
 			_t += delta
 			pose = "press_up"
+			# Swing it up on end (folded, it stands from its middle).
 			var u := clampf(_t / SET_TIME, 0.0, 1.0)
-			item.global_position = Vector2(spot.x - 120.0 * (1.0 - u), lerpf(p.y - CARRY_HEIGHT, spot.y, u))
+			item.global_position = Vector2(spot.x, lerpf(p.y - CARRY_HEIGHT, spot.y - item.size().y / 2.0, u))
 			item.depth = spot.z
-			item.spin = PI / 2.0 * (1.0 - u)
+			item.spin = PI / 2.0 * u
 			if _t >= SET_TIME:
 				finish()
 		Phase.DONE:
@@ -139,19 +141,20 @@ func _face(dx: float) -> void:
 		facing = 1 if dx > 0.0 else -1
 
 
-## Lying flat, `amount` of the way under the ring (or by the wall).
+## Lying flat and folded (LadderView: `position` is its middle), `amount`
+## of the way under the ring (or by the wall).
 func _tuck(amount: float) -> void:
 	var under := -_out * TUCK * amount
-	item.global_position = Vector2(pickup.x + under.x - 120.0, _floor_y - 40.0)
+	item.global_position = Vector2(pickup.x + under.x, _floor_y)
 	item.depth = pickup.z + under.y
-	item.spin = PI / 2.0
+	item.spin = 0.0
 
 
 ## On the shoulder, sticking out either side.
 func _carry(p: Vector3) -> void:
-	item.global_position = Vector2(p.x - 120.0, p.y - CARRY_HEIGHT)
+	item.global_position = Vector2(p.x, p.y - CARRY_HEIGHT)
 	item.depth = p.z
-	item.spin = PI / 2.0
+	item.spin = 0.0
 
 
 static func _flat(p: Vector3) -> Vector2:
