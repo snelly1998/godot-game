@@ -1480,6 +1480,29 @@ func results_for(m: int) -> Dictionary:
 
 
 ## "vs HANK", "with DUKE, vs HANK & REX", "8-man Over the Top"...
+## Who's in your next match, by name: "Hurricane Hank vs Dazzlin' Duke",
+## "Hank & Duke vs ...", or "Hank in a 8-man Over the Top".
+func matchup() -> String:
+	var type := match_type()
+	var names: Array[String] = []
+	for id in foes():
+		names.append(name_of(id))
+	var you := name_of(wrestler)
+	match type:
+		"rumble", "chamber":
+			return "%s in a %d-man %s" % [you, foes().size() + 1, GameSettings.MATCH_NAMES[type]]
+		"gauntlet":
+			return "%s vs %s" % [you, ", then ".join(names)]
+		"tag":
+			var them := " & ".join(names)
+			return "%s & %s vs %s" % [you, name_of(card.get("partner", "")), them]
+	if type in MULTI:
+		return "%s vs %s" % [you, " vs ".join(names)]
+	if names.size() > 1:
+		return "%s vs %s (handicap)" % [you, " & ".join(names)]
+	return "%s vs %s" % [you, " & ".join(names)]
+
+
 func card_line() -> String:
 	var type := match_type()
 	var names: Array[String] = []

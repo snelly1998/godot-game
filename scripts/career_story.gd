@@ -574,12 +574,48 @@ static func book(c: Career, card: Dictionary) -> void:
 	card["arc"] = c.arc["id"]
 	card["scene"] = lines(c, beat.get("scene", []))
 	card["scene_seen"] = false
+	# The go-home match: a promo in the ring first, face to face with whoever
+	# you meet at the big show.
+	var list := beats(c)
+	if list.size() >= 2 and int(c.arc["beat"]) == list.size() - 2:
+		var promo := promo_lines(c, list[-1])
+		if not promo.is_empty():
+			card["promo"] = true
+			card["scene"] = lines(c, promo) + card["scene"]
 	if beat.has("crowd"):
 		card["crowd"] = beat["crowd"]
 	if beat.has("prize"):
 		card["prize"] = beat["prize"]  # What hangs over the ring in a ladder match.
 	if beat.get("screwjob", false):
 		card["screwjob"] = true
+
+
+## A promo before a storyline's last match (`finale`): you call out whoever
+## you meet there and they come down to the ring. Empty if there's nobody.
+static func promo_lines(c: Career, finale: Dictionary) -> Array:
+	var foes: Array = finale.get("foes", [])
+	if foes.is_empty():
+		return []
+	var x: String = foes[0]
+	var them := who(c, x)
+	if them == "" or them == c.wrestler or not (Roster.has(them) or Managers.has(them)):
+		return []
+	var type: String = finale.get("match", "show")
+	var partner: String = finale.get("partner", "")
+	if type == "tag" and partner != "" and foes.size() >= 2:
+		return [["you", "{%s} and {%s}. Come out here." % [foes[0], foes[1]]],
+				[x, "You want us? You've got us."],
+				[partner, "{next}. The two of us against the two of you."],
+				[x, "See you at {next}."]]
+	var stakes := ""
+	if type == "title" or finale.get("title", "") == "chase":
+		stakes = " For the {belt} title."
+	elif type in GameSettings.MATCH_NAMES and not type in ["standard", "tag"]:
+		stakes = " %s." % GameSettings.MATCH_NAMES[type]
+	return [["you", "{%s}! Get out here." % x],
+			[x, "You've got something to say to me, {you}? Say it to my face."],
+			["you", "{next}. You and me.%s" % stakes],
+			[x, "See you at {next}."]]
 
 
 ## Scene lines with the names filled in: [speaker id, text].

@@ -213,6 +213,8 @@ func _init() -> void:
 			c._crown(belt)
 	c.shots.clear()
 	c.popularity = 10
+	c.card = {}  # (Winning every week on the way here can leave a CPU's cash-in booked.)
+	c.briefcase = {}
 	c.pick_card()
 	check(c.match_type() != "cash", "Not popular enough: you're not in the ladder match")
 	c.event = {}
