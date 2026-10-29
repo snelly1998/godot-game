@@ -25,6 +25,8 @@ func check_layout(select, what: String) -> void:
 	var ok := true
 	var seen_heel := false
 	var area := Rect2(0, 50, 1280, 346)
+	if select._scroll_max > 0.0:  # (Card positions are in the scrolling grid.)
+		area = Rect2(0, 0, 1280, select._view.size.y + select._scroll_max)
 	for k in select._order.size():
 		var n: int = select._order[k]
 		var card: Control = select._cards[n]
@@ -172,8 +174,21 @@ func _run() -> void:
 	select.match_scene = ""
 	root.add_child(select)
 	await wait(2)
-	check(select._rows.size() >= 2 and select._card.x >= 30.0, "the cards shrink but stay big enough to see (%d rows, %d wide)" % [select._rows.size(), select._card.x])
+	check(select._rows.size() >= 2 and select._card.x >= select.MIN_CARD, "the cards stay big (%d rows, %d wide)" % [select._rows.size(), select._card.x])
 	check_layout(select, "a big roster")
+	check(select._scroll_max > 0.0, "a big roster scrolls")
+	select._cursor[0] = select._rows[0][0]
+	for k in select._rows.size() - 1:
+		select._move_row(0, 1)
+	await wait(40)
+	var card: Control = select._cards[select._cursor[0]]
+	check(select._view.get_global_rect().encloses(card.get_global_rect()),
+			"moving down to the last row scrolls it into view (%s)" % card.get_global_rect())
+	select._move_row(0, 1)
+	await wait(40)
+	card = select._cards[select._cursor[0]]
+	check(select._cursor[0] in select._rows[0] and select._view.get_global_rect().encloses(card.get_global_rect()),
+			"and down again wraps back to the top")
 	select.queue_free()
 	await wait(2)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Roster.save_path))
