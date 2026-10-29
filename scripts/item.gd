@@ -45,10 +45,10 @@ extends Node2D
 ##  Barbed wire board - a plank wrapped in wire: heavy, and breaks up quicker.
 ##
 ## And the managers slide theirs in from ringside (scripts/manager.gd):
-##  Urn           - Percy Pallbearer's: solid gold, one big clonk.
-##  Megaphone     - Jimmy Heart's: light, and caves in after a few shots.
-##  Cane          - Mr. Fujiyama's: quick, and snaps eventually.
-##  Sledgehammer  - Steph McMann brings Hunter's: hits like the pipe.
+##  Urn           - Mortimer Gloom's: solid gold, one big clonk.
+##  Megaphone     - Lenny Loud's: light, and caves in after a few shots.
+##  Cane          - Mr. Asama's: quick, and snaps eventually.
+##  Sledgehammer  - Bunny Bigsby brings Royce's: hits like the pipe.
 
 enum Kind { CHAIR, TABLE, LADDER, TURNBUCKLE, PIPE, KENDO, TRASH_CAN, EXTINGUISHER, GUN, GUITAR,
 		STAPLE_GUN, BARBED_BAT, BARBED_BOARD, URN, MEGAPHONE, CANE, SLEDGEHAMMER }  ## Turnbuckles are the ring's corners: always there, never drawn.

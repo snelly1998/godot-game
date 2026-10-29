@@ -34,7 +34,7 @@ const FULL_JUMP_FRAMES := 10 ## Hold jump this long for a full jump (past Wrestl
 const SHORT_HOP_CHANCE := 0.1 ## Now and then, short hop and swing in the air instead of a ground move.
 
 var difficulty: String
-var match_type: String = "standard"  ## Set by main.gd: "tag", "rumble" and "cash" change the plan (Tables, Ladders & Chairs plays like "cash").
+var match_type: String = "standard"  ## Set by main.gd: "tag", "rumble" and "cash" change the plan (Wood & Steel plays like "cash").
 var calm: float = 1.0      ## Over 1: waits longer between attacks and backs off more (early story chapters).
 var _cfg: Dictionary
 var _wants_tag: bool = false  ## Tag team: heading to our corner to tag out.
@@ -51,7 +51,7 @@ var _was_grabbed: bool = false
 var _rev_plan: int = -1           ## This hold, we'll reverse: the grab itself (Wrestler.State.HOLDING) or their throw (THROWING).
 var _escape_wall := Vector2.ZERO  ## Steel Cage: the wall we're making for ((1, 0) right...).
 var _use_door: bool = false       ## ...or the door.
-var _go_up: bool = false          ## Hell in a Cell: taking it up to the roof...
+var _go_up: bool = false          ## Satan's Shed: taking it up to the roof...
 var _roof_wait: int = 0           ## ...and frames spent up there waiting for them to follow.
 var _table: Node2D = null         ## Holding someone: the table we're taking them to (an announce table or a table item).
 var _was_holding: bool = false
@@ -60,7 +60,7 @@ var _fetch_think: int = 0         ## Frames until we next think about fetching o
 var _set_up: Item = null          ## A folded-up table we're going to open up and stand somewhere...
 var _set_up_think: int = 0        ## ...frames until we next think about it...
 var carrying: bool = false        ## ...and this grab is for picking it up (Wrestler reads it).
-var _break_up: Wrestler = null    ## Triple Threat / Fatal 4-Way: the one covering someone else, who we're stopping...
+var _break_up: Wrestler = null    ## Triple Threat / Four Corners: the one covering someone else, who we're stopping...
 var _break_up_seen: Wrestler = null  ## ...and the last cover we decided about (once each).
 var _trip_in: int = randi_range(900, 1800)  ## No Holds Barred: frames until we think about taking it backstage (or back)...
 var _heading_out: int = 0         ## ...frames left on the way to the gate (or the door)...
@@ -749,7 +749,7 @@ func _weapon_near(me: Wrestler) -> Item:
 
 
 ## Walk toward their depth (up is away from the camera, down toward it).
-## Triple Threat / Fatal 4-Way / Tornado Tag: someone else is pinning (or
+## Triple Threat / Four Corners / Tornado Tag: someone else is pinning (or
 ## holding) a third wrestler (our partner, in a Tornado Tag), and that pin
 ## wins them the match. Run over and stomp them
 ## off it. (Easy CPUs don't always notice.)
@@ -808,7 +808,7 @@ func _pick_throw(me: Wrestler, foe: Wrestler) -> String:
 		return "shield"  # Hip toss: the throw that can win a ring-out.
 	var pick: String = ["attack", "heavy", "grab", "finisher", "shield"].pick_random()
 	if me.favorites.get("german_suplex", 1.0) >= 1.4 and randf() < 0.6:
-		pick = "attack"  # A German suplex fan: one more trip to Suplex City.
+		pick = "attack"  # A German suplex fan: one more trip to German suplexes.
 	if pick != "grab" and randf() < THROW_AIM_CHANCE:
 		# Aim it somewhere (any of 8 ways): turn round with them first if we have to.
 		_aim(Vector2(randi_range(-1, 1), randi_range(-1, 1)))
@@ -1078,7 +1078,7 @@ func _climb(me: Wrestler) -> void:
 		_tap("jump")  # Up here but it's out of reach: get down.
 
 
-## Hell in a Cell: where we are. "in" (under the roof), "out" (round the
+## Satan's Shed: where we are. "in" (under the roof), "out" (round the
 ## outside), "roof", or "climbing" the outside wall.
 static func _shed_level(w: Wrestler) -> String:
 	if w.state == Wrestler.State.CLIMBING and w.shed_wall != Vector2.ZERO:
@@ -1094,7 +1094,7 @@ static func _dir_name(v: Vector2) -> String:
 	return "down" if v.y > 0.0 else "up"
 
 
-## Hell in a Cell: go wherever they are (through the door, up the outside wall,
+## Satan's Shed: go wherever they are (through the door, up the outside wall,
 ## off the roof or down a hole in it), and now and then take it up top.
 ## Returns true while on the way.
 func _shed_plan(me: Wrestler, foe: Wrestler) -> bool:

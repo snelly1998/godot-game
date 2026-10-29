@@ -62,7 +62,7 @@ func _run() -> void:
 	await wait(30)
 	await shot("03_hayman_at_ringside")
 
-	# Keenan distracts the ref while Rex has Hank down.
+	# Beckett distracts the ref while Rex has Hank down.
 	await start(["rex", "hank"], ["auto", "auto"])
 	await ready_up()
 	var m: Manager = main.managers[0]
@@ -74,7 +74,7 @@ func _run() -> void:
 	await wait(20)
 	await shot("04_keenan_distracts_ref")
 
-	# Fujiyama: salt in the eyes on the floor.
+	# Asama: salt in the eyes on the floor.
 	await start(["hank", "colossus"], ["", "fuji"])
 	await ready_up()
 	m = main.managers[0]
@@ -90,7 +90,7 @@ func _run() -> void:
 	await wait(40)
 	await shot("06_salt_dazed")
 
-	# Pallbearer slides the urn in for the Gravedigger.
+	# Gloom slides the urn in for the Night Warden.
 	await start(["digger", "hank"], ["auto", "auto"])
 	await ready_up()
 	m = main.managers[0]
@@ -101,7 +101,7 @@ func _run() -> void:
 	await wait(30)
 	await shot("08_urn_in_ring")
 
-	# Lady Lizbeth gets the crowd behind Duke.
+	# Lady Grace gets the crowd behind Duke.
 	await start(["duke", "colossus"], ["auto", "auto"])
 	await ready_up()
 	m = main.managers[0]
@@ -111,7 +111,7 @@ func _run() -> void:
 	await wait(45)
 	await shot("09_lizbeth_rally")
 
-	# Everyone: Jimmy Heart and Steph McMann on one side, all of them in a line-up.
+	# Everyone: Lenny Loud and Bunny Bigsby on one side, all of them in a line-up.
 	await start(["johnny", "hunter"], ["auto", "auto"])
 	await ready_up()
 	await wait(40)

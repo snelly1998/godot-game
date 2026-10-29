@@ -199,7 +199,7 @@ static func _room_light(root: Node3D, pos: Vector3, color: Color, energy: float,
 	return light
 
 
-## Mr. McMann's office: a big desk, a leather chair, his name on the wall,
+## Mr. Bigsby's office: a big desk, a leather chair, his name on the wall,
 ## the city at night through the window. {"root", "desk" (top middle),
 ## "chair" (where he sits), "door"}.
 static func office(parent: Node) -> Dictionary:
@@ -217,7 +217,7 @@ static func office(parent: Node) -> Dictionary:
 		for i in 9:  # ...and the city lights in it.
 			box(root, Vector3(0.12, 0.08 + (i % 3) * 0.2, 0.02), Vector3(-3.6 + i * 0.25, 1.65 + (i % 3) * 0.1, -2.25),
 					Color(1.0, 0.85, 0.5), 1.5)
-		label(root, "McMANN", Vector3(1.6, 3.1, -2.27), Color(0.95, 0.8, 0.35), 110)
+		label(root, "BIGSBY", Vector3(1.6, 3.1, -2.27), Color(0.95, 0.8, 0.35), 110)
 		box(root, Vector3(2.6, 0.12, 1.1), Vector3(0.2, 0.85, -1.2), Color(0.3, 0.18, 0.1))       # The desk.
 		box(root, Vector3(2.5, 0.8, 1.0), Vector3(0.2, 0.4, -1.2), Color(0.25, 0.15, 0.08))
 		box(root, Vector3(0.3, 0.06, 0.2), Vector3(-0.5, 0.94, -1.0), Color(0.9, 0.9, 0.85))      # Papers.
@@ -335,7 +335,7 @@ static func beer_truck(parent: Node, pos: Vector3) -> Node3D:
 	root.position = pos
 	parent.add_child(root)
 	box(root, Vector3(4.2, 2.0, 1.9), Vector3(-0.6, 1.4, 0), Color(0.9, 0.85, 0.6))     # The tank.
-	label(root, "ICE COLD\nBEER", Vector3(-0.6, 1.5, 0.96), Color(0.6, 0.15, 0.1), 120)
+	label(root, "HARD LUCK\nBEER", Vector3(-0.6, 1.5, 0.96), Color(0.6, 0.15, 0.1), 120)
 	box(root, Vector3(1.4, 1.6, 1.9), Vector3(2.3, 1.2, 0), Color(0.15, 0.15, 0.18))   # The cab.
 	box(root, Vector3(0.05, 0.6, 1.6), Vector3(3.0, 1.55, 0), Color(0.3, 0.4, 0.5))
 	for x in [-2.0, 0.6, 2.4]:

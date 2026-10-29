@@ -10,7 +10,7 @@ extends Node
 ##  - a weapon slid in under the bottom rope (their own, or a chair)
 ##  - a cheap shot with what they carry, at whoever's by the ropes or out on
 ##    the floor near them; a slap from the apron; a trip as they run the ropes
-##  - salt in the eyes (Mr. Fujiyama)
+##  - salt in the eyes (Mr. Asama)
 ##  - banging on the apron, the crowd behind their man: he fires up
 ##
 ## The other guy can knock them off the apron, and if the ref turns round and

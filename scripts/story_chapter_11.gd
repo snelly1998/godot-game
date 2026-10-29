@@ -3,7 +3,7 @@ extends StoryBout
 ## Chapter 11, "Hey, Yo, Ladder": Santos and Jukebox Johnny jump Cole in
 ## the locker room before the match, so he starts the Cash Grab ladder
 ## match hurt. As Cole climbs for the briefcase, Johnny runs in with a
-## guitar, and Brent Hartley chases him off.
+## guitar, and Bram Steele chases him off.
 
 var santos: Wrestler
 
@@ -95,14 +95,14 @@ func _guitar_run_in() -> void:
 	_main._show_message("GUITAR SHOT!", 1.0)
 	await _say("ANNOUNCER", "Jukebox Johnny! Right over Carter's head!")
 	_hide_box()
-	# Here comes Hartley.
+	# Here comes Steele.
 	var hero2 := _roster_puppet("brent", _floor_at(1150, 250), -1)
 	_shot(_mat(700, 60) + Vector3(0, 1.0, 0), 5.4, {"side": -0.3, "tilt": 0.2})
 	_music("theme_brent")
 	_walk_puppet(hero2, _mat(600, 40), 3.0)
 	await _wait(0.6)
 	await _walk_puppet(juke, _floor_at(80, 300), 3.4)
-	await _say("ANNOUNCER", "Brent Hartley's chasing Johnny out of here!")
+	await _say("ANNOUNCER", "Bram Steele's chasing Johnny out of here!")
 	_hide_box()
 	juke.hide()
 	hero2.hide()
@@ -123,7 +123,7 @@ func _outro() -> void:
 	_shot(_at(hero) + Vector3(0, 1.1, 0), 3.8, {"cut": true, "side": 0.5, "tilt": 0.18})
 	await _say("ANNOUNCER", "Cole Carter grabs the briefcase!")
 	var friend := _roster_puppet("brent", _mat(760, 30), -1)
-	await _say("BRENT", "Johnny wants a fight? Let's give him two. You and me, kid. Tag team.")
+	await _say("BRAM", "Johnny wants a fight? Let's give him two. You and me, kid. Tag team.")
 	_hide_box()
 	await _wait(0.4)
 	friend.hide()
@@ -131,4 +131,4 @@ func _outro() -> void:
 
 
 func _end_card() -> Array:
-	return ["CHAPTER 11 COMPLETE", "Next week: Carter and Hartley against Johnny and Santos."]
+	return ["CHAPTER 11 COMPLETE", "Next week: Carter and Steele against Johnny and Santos."]

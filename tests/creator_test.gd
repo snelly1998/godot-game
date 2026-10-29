@@ -99,7 +99,7 @@ func _run() -> void:
 	root.add_child(main)
 	await wait(2)
 	var p1: Wrestler = main.get_node("Gameplay/Player1")
-	check(p1.character == id and p1.finisher == "tombstone_drop" and p1.sprite_scale > 1.2, "the match uses them (a giant with the Tombstone)")
+	check(p1.character == id and p1.finisher == "tombstone_drop" and p1.sprite_scale > 1.2, "the match uses them (a giant with the Nightfall)")
 	check(main.get_node("HUD/P1Name").text == "TORNADO", "HUD shows the short name (%s)" % main.get_node("HUD/P1Name").text)
 	main.queue_free()
 	await wait(2)

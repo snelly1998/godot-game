@@ -21,37 +21,37 @@ extends RefCounted
 
 const TEAMS := {
 	"mega_powers": {
-		"name": "The Mega Powers", "short": "MEGA POWERS", "members": ["hank", "duke"],
+		"name": "The Superstars", "short": "SUPERSTARS", "members": ["hank", "duke"],
 		"finisher": "mega_powers_drop", "color": [240, 200, 40],
 		"entrance": {"style": "showman", "pyro": "Gold", "theme": "theme_team_mega_powers",
 				"poses": [["hulk", "point", 0.9], ["point_up", "point_up", 1.0], ["flex", "sign", 1.0]]},
 	},
 	"rock_n_sock": {
-		"name": "The Rock 'n' Sock Connection", "short": "ROCK 'N' SOCK", "members": ["boulder", "mangler"],
+		"name": "The Odd Fellows", "short": "ODD FELLOWS", "members": ["boulder", "mangler"],
 		"finisher": "socko_elbow", "color": [230, 230, 215],
 		"entrance": {"style": "pyro", "pyro": "Fire", "theme": "theme_team_rock_n_sock",
 				"poses": [["point", "claw", 1.0], ["point_up", "taunt", 1.0], ["flex", "claw", 0.9]]},
 	},
 	"rockers": {
-		"name": "The Rockers", "short": "ROCKERS", "members": ["hayden", "marty"],
+		"name": "The Heartthrobs", "short": "HEARTTHROBS", "members": ["hayden", "marty"],
 		"finisher": "stereo_superkicks", "color": [230, 90, 160],
 		"entrance": {"style": "flyer", "pyro": "Pink", "theme": "theme_team_rockers",
 				"poses": [["point_up", "point_up", 0.9], ["taunt", "taunt", 0.9], ["jig", "jig", 0.8]]},
 	},
 	"hart_foundation": {
-		"name": "The Hart Foundation", "short": "HART FOUNDATION", "members": ["brent", "anvil"],
+		"name": "The Family Business", "short": "FAMILY BUSINESS", "members": ["brent", "anvil"],
 		"finisher": "hart_attack", "color": [240, 110, 180],
 		"entrance": {"style": "pyro", "pyro": "Pink", "theme": "theme_team_hart_foundation",
 				"poses": [["point", "hulk", 1.0], ["flex", "flex", 1.0], ["point_up", "taunt", 0.9]]},
 	},
 	"degeneration": {
-		"name": "D-Generation", "short": "D-GENERATION", "members": ["hunter", "hayden"],
+		"name": "The Degenerates", "short": "DEGENERATES", "members": ["hunter", "hayden"],
 		"finisher": "degeneration_pedigree", "color": [60, 220, 80],
 		"entrance": {"style": "glass", "pyro": "Green", "theme": "theme_team_degeneration",
 				"poses": [["spit", "point_up", 1.3], ["taunt", "taunt", 1.0], ["flex", "jig", 0.9]]},
 	},
 	"new_day": {
-		"name": "The New Day", "short": "NEW DAY", "members": ["bigeli", "kojo", "xander"],
+		"name": "Tomorrow", "short": "TOMORROW", "members": ["bigeli", "kojo", "xander"],
 		"finisher": "midnight_hour", "color": [70, 170, 240],
 		"entrance": {"style": "showman", "pyro": "Blue", "theme": "theme_team_new_day",
 				"poses": [["jig", "jig", 1.0], ["point_up", "point_up", 0.9], ["flex", "taunt", 1.0]]},
@@ -66,37 +66,37 @@ const TEAMS := {
 ##  entrance "poses" are for the first two out)
 const STABLES := {
 	"evolution": {
-		"name": "Evolution", "short": "EVOLUTION", "members": ["hunter", "rex", "vance", "bastion"],
+		"name": "The Darwins", "short": "DARWINS", "members": ["hunter", "rex", "vance", "bastion"],
 		"color": [200, 40, 50],
 		"entrance": {"style": "pyro", "pyro": "Red", "theme": "theme_stable_evolution",
 				"poses": [["point", "strut", 1.0], ["flex", "taunt", 1.0]]},
 	},
 	"corporation": {
-		"name": "The Corporation", "short": "CORPORATION", "members": ["mcmann", "shay", "boulder", "inferno", "colossus"],
+		"name": "The Board of Directors", "short": "BOARD OF DIRECTORS", "members": ["mcmann", "shay", "boulder", "inferno", "colossus"],
 		"color": [240, 200, 60],
 		"entrance": {"style": "boss", "pyro": "Gold", "theme": "theme_stable_corporation",
 				"poses": [["strut", "point", 1.0], ["point", "flex", 1.0]]},
 	},
 	"nwo": {
-		"name": "nWo", "short": "nWo", "members": ["hank", "santos", "stingray"],
+		"name": "The Takeover", "short": "TAKEOVER", "members": ["hank", "santos", "stingray"],
 		"color": [235, 235, 235],
 		"entrance": {"style": "boss", "pyro": "White", "theme": "theme_stable_nwo",
 				"poses": [["sign", "sign", 1.2], ["point", "point_up", 1.0]]},
 	},
 	"heenan_family": {
-		"name": "The Heenan Family", "short": "HEENAN FAMILY", "members": ["rex", "jacques", "flawless"],
+		"name": "The Family", "short": "THE FAMILY", "members": ["rex", "jacques", "flawless"],
 		"color": [150, 60, 170],
 		"entrance": {"style": "showman", "pyro": "Purple", "theme": "theme_stable_heenan_family",
 				"poses": [["strut", "hulk", 1.0], ["taunt", "flex", 1.0]]},
 	},
 	"hart_foundation": {
-		"name": "The Hart Foundation", "short": "HART FOUNDATION", "members": ["brent", "anvil", "owen", "bulldog"],
+		"name": "The Family Business", "short": "FAMILY BUSINESS", "members": ["brent", "anvil", "owen", "bulldog"],
 		"color": [240, 110, 180],
 		"entrance": {"style": "pyro", "pyro": "Pink", "theme": "theme_team_hart_foundation",
 				"poses": [["point", "flex", 1.0], ["point_up", "taunt", 0.9]]},
 	},
 	"new_day": {
-		"name": "The New Day", "short": "NEW DAY", "members": ["bigeli", "kojo", "xander"],
+		"name": "Tomorrow", "short": "TOMORROW", "members": ["bigeli", "kojo", "xander"],
 		"color": [70, 170, 240],
 		"entrance": {"style": "showman", "pyro": "Blue", "theme": "theme_team_new_day",
 				"poses": [["jig", "jig", 1.0], ["point_up", "point_up", 0.9]]},

@@ -1387,7 +1387,7 @@ const TIMELINES := {
 			[2.9, Vector2(108, 0), "dizzy"],
 		],
 	},
-	# A shimmy, then the bionic elbow on top of the head: down on their knees.
+	# A shimmy, then the roundhouse elbow on top of the head: down on their knees.
 	"signature_bionic_elbow": {
 		"duration": 2.3, "impact": 0.9,
 		"beats": [[0.02, 3.0]],

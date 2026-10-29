@@ -1,6 +1,6 @@
 class_name StoryChapter10
 extends StoryBout
-## Chapter 10, "Sock It to Me": Hell in a Cell with the
+## Chapter 10, "Sock It to Me": Satan's Shed with the
 ## Mangler, who climbs to the roof to dive off it whenever he can.
 
 var mangler: Wrestler
@@ -21,7 +21,7 @@ func setup(main: Node) -> void:
 
 
 func controls_hint(p1_keys: String) -> String:
-	return p1_keys + "     Hell in a Cell: pin him or make him tap, twice. Climb the walls to the roof (and mind the holes)."
+	return p1_keys + "     Satan's Shed: pin him or make him tap, twice. Climb the walls to the roof (and mind the holes)."
 
 
 func _fight_music() -> String:
@@ -36,14 +36,14 @@ func _intro() -> void:
 	await _title_card("CHAPTER 10", "SOCK IT TO ME")
 	await _fade_to(0.0, 0.6)
 	_music("theme_mangler")
-	await _say("ANNOUNCER", "The cell is lowered! There's no way out of Hell in a Cell!")
+	await _say("ANNOUNCER", "The cell is lowered! There's no way out of Satan's Shed!")
 	_shot(man.position + Vector3(0, 1.2, 0), 3.2, {"side": -0.3, "tilt": 0.15})
-	await _say("MANGLER", "Hell in a Cell, Cole. Just you, me... and twenty feet of steel.")
+	await _say("MANGLER", "Satan's Shed, Cole. Just you, me... and twenty feet of steel.")
 	await _say("MANGLER", "Have a nice day!")
 	_hide_box()
 	man.hide()
 	await _fade_to(1.0, 0.4)
-	await _title_card("HELL IN A CELL", "Pin him or make him tap.")
+	await _title_card("SATAN'S SHED", "Pin him or make him tap.")
 
 
 func _outro() -> void:

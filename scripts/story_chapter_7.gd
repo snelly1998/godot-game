@@ -1,6 +1,6 @@
 class_name StoryChapter7
 extends StoryBout
-## Chapter 7, "Snake Eyes": Silas the Serpent, with a snake bag at ringside.
+## Chapter 7, "Snake Eyes": Silas Graves, with a snake bag at ringside.
 ## If Silas wins a fall, he drops the python on Cole. Halfway through, Wee
 ## Clover pops out from under the ring and trips Cole: payback for chapter 5.
 
@@ -76,7 +76,7 @@ func _the_python() -> void:
 	_place(silas, Vector2(BAG_AT.x, BAG_AT.y - 40.0), -1, FLOOR_Y)
 	silas.pose_override = "present"
 	_shot(_at(hero) + Vector3(0.4, 0.6, 0), 3.4, {"cut": true, "side": 0.4, "tilt": 0.25})
-	await _say("ANNOUNCER", "He's got the bag... NO! NOT THE SNAKE!")
+	await _say("ANNOUNCER", "He's got the bag... NO! NOT THE BAG!")
 	_hide_box()
 	var python := StorySets.python(_main.arena, _at(hero) + Vector3(0, 0.25, 0.05))
 	hero.percent += 20.0

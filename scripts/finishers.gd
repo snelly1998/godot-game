@@ -239,13 +239,13 @@ const TIMELINES := {
 			[4.5, Vector2(80, 0), "lie_up"],
 		],
 	},
-	# The Boulder: ducks their lariat, raises the eyebrow, two jabs, scoops
+	# Sunny Tavita: ducks their lariat, raises the eyebrow, two jabs, scoops
 	# them up sideways across his chest, hoists them high, and drives them
 	# down into the canvas. Then a flex for the people.
 	"boulder_slam": {
-		"name": "THE BOULDER SLAM", "duration": 3.9, "impact": 2.05, "damage": 24.0,
+		"name": "THE TIDAL SLAM", "duration": 3.9, "impact": 2.05, "damage": 24.0,
 		"beats": [[0.82, 5.0], [1.02, 6.0]],
-		"calls": [[0.45, "THE EYEBROW IS UP!"]],
+		"calls": [[0.45, "HE'S FIRED UP!"]],
 		"tremble": [[1.4, 1.72, "attacker"]],
 		"slow": [[1.75, 1.95, 0.3]],
 		"shots": [[0.45, 0.75, "tight"], [1.15, 1.95, "low"]],
@@ -409,15 +409,15 @@ const TIMELINES := {
 			[4.6, Vector2(100, 0), "lie_up", 0.0, true],
 		],
 	},
-	# Silas the Serpent: holds on to their wrist, yanks them back into a
+	# Silas Graves: holds on to their wrist, yanks them back into a
 	# short-arm clothesline, waits for them to stagger up, front facelock,
 	# DDT. Then he goes to the corner for the bag, and lays the snake on them.
 	"serpent_ddt": {
-		"name": "THE SERPENT DDT", "duration": 6.9, "impact": 2.4, "damage": 24.0,
+		"name": "THE GRAVES DDT", "duration": 6.9, "impact": 2.4, "damage": 24.0,
 		"rope": -150.0, "corner": true,
 		"beats": [[0.72, 9.0], [0.95, 5.0, "slam"]],
 		"calls": [[0.75, "SHORT-ARM CLOTHESLINE!"], [1.95, "HE'S GOT HIM HOOKED..."], [2.45, "DDT!"],
-				[3.6, "HE'S GOING FOR THE BAG!"], [4.5, "NOT THE SNAKE!"]],
+				[3.6, "HE'S GOING FOR THE BAG!"], [4.5, "NOT THE BAG!"]],
 		"tremble": [[1.95, 2.15, "victim"]],
 		"slow": [[2.25, 2.45, 0.3]],
 		"shots": [[1.8, 2.4, "tight"], [4.5, 6.45, "tight"]],
@@ -472,15 +472,15 @@ const TIMELINES := {
 			[3.0, Vector2(72, 0), "lie_up", 0.0, true],  # Rolled over, out cold.
 		],
 	},
-	# Ice Cold Clint: kick to the gut, they double over, he turns, grabs the
-	# head over his shoulder and sits down: the Stunner. They pop up and flop
+	# Hard Luck Hollis: kick to the gut, they double over, he turns, grabs the
+	# head over his shoulder and sits down: the Hard Luck Drop. They pop up and flop
 	# back down. Then two cans, smashed together, and a long drink.
 	"ice_cold_stunner": {
-		"name": "ICE COLD STUNNER", "duration": 6.0, "impact": 0.95, "damage": 25.0,
+		"name": "THE HARD LUCK DROP", "duration": 6.0, "impact": 0.95, "damage": 25.0,
 		"beats": [[0.2, 8.0], [1.42, 8.0, "slam"], [2.75, 3.0, "attacker"], [3.8, 3.0, "attacker"]],
-		"calls": [[0.25, "KICK TO THE GUT!"], [0.8, "STUNNER!"], [2.2, "SOMEBODY GIVE HIM A DRINK!"],
+		"calls": [[0.25, "KICK TO THE GUT!"], [0.8, "HARD LUCK DROP!"], [2.2, "SOMEBODY GIVE HIM A DRINK!"],
 				[4.4, "AND THAT'S THE FINAL WORD!"],
-				[5.1, "'CAUSE ICE COLD SAID SO!"]],
+				[5.1, "THAT'S HARD LUCK!"]],
 		"slow": [[0.82, 0.95, 0.3], [1.15, 1.42, 0.35]],
 		"impact_slow": [0.22, 0.8],
 		"shots": [[0.4, 0.95, "tight"], [1.12, 1.9, "low"], [2.15, 4.4, "tight"]],
@@ -494,7 +494,7 @@ const TIMELINES := {
 			[0.46, Vector2(24, 0), "idle", 0.0, true],		 # ...spin round...
 			[0.52, Vector2(30, 0), "stunner_grab", 0.0, true], # ...grab the head...
 			[0.82, Vector2(32, 0), "stunner_grab", 0.0, true],
-			[0.95, Vector2(32, 0), "sit_drop", 0.0, true],	 # ...and sit down. STUNNER.
+			[0.95, Vector2(32, 0), "sit_drop", 0.0, true],	 # ...and sit down. HARD LUCK DROP.
 			[1.5, Vector2(32, 0), "sit_drop", 0.0, true],
 			[1.65, Vector2(30, 0), "getup"],
 			[1.85, Vector2(28, 0), "getup_rise"],
@@ -527,14 +527,14 @@ const TIMELINES := {
 			[1.8, Vector2(102, 0), "lie_up", 0.0, true],
 		],
 	},
-	# The Gravedigger: uppercut, they knock him flat... and he sits straight
+	# The Night Warden: uppercut, they knock him flat... and he sits straight
 	# up. They back off. He draws a thumb across his throat, turns them upside
-	# down, drops to his knees: the Tombstone. Arms crossed on their chest.
+	# down, drops to his knees: the Nightfall. Arms crossed on their chest.
 	"tombstone_drop": {
-		"name": "THE TOMBSTONE", "duration": 7.0, "impact": 4.1, "damage": 27.0,
+		"name": "THE NIGHTFALL", "duration": 7.0, "impact": 4.1, "damage": 27.0,
 		"beats": [[0.2, 8.0], [0.78, 6.0, "attacker"], [2.7, 3.0, "attacker"]],
 		"calls": [[1.1, "THEY'VE DONE IT!"], [1.8, "HE SAT UP!"], [2.75, "LIGHTS OUT..."],
-				[4.9, "REST... IN... PEACE."]],
+				[4.9, "GOOD... NIGHT."]],
 		"tremble": [[3.4, 3.75, "attacker"], [1.95, 2.4, "victim"]],
 		"slow": [[3.85, 4.12, 0.35]],
 		"shots": [[1.8, 2.45, "tight"], [2.75, 3.1, "tight"], [3.45, 4.1, "low"]],
@@ -586,15 +586,15 @@ const TIMELINES := {
 			[4.4, Vector2(66, 0), "lie_up"],
 		],
 	},
-	# Dandy Rex Royal: two chops (WOOO!), a strut for the ladies, begs off
+	# Dandy Rex Royal: two chops, a strut for the ladies, begs off
 	# when they fight back, flops face first, then chop-blocks the knee and
 	# locks in the figure four.
 	"royal_figure_four": {
 		"name": "ROYAL FIGURE FOUR", "duration": 7.0, "impact": 4.7, "damage": 24.0,
 		"beats": [[0.3, 7.0], [0.72, 8.0], [1.95, 4.0, "attacker"], [2.25, 5.0, "attacker"], [2.45, 3.0, "slam"],
 				[3.4, 8.0], [3.6, 6.0, "slam"], [5.3, 2.0, "slam"], [5.8, 2.0, "slam"], [6.2, 2.0, "slam"]],
-		"calls": [[0.32, "WOOOO!"], [0.74, "WOOOO!"], [1.1, "LOOK AT THAT STRUT!"], [2.45, "THE FLOP!"],
-				[4.3, "FIGURE FOUR!"], [5.6, "WOOOO!"]],
+		"calls": [[0.32, "STRUTTIN'!"], [0.74, "STRUTTIN'!"], [1.1, "LOOK AT THAT STRUT!"], [2.45, "THE FLOP!"],
+				[4.3, "FIGURE FOUR!"], [5.6, "STRUTTIN'!"]],
 		"tremble": [[4.7, 6.4, "victim"], [4.7, 6.4, "attacker"]],
 		"slow": [[2.35, 2.5, 0.4]],
 		"shots": [[0.95, 1.75, "wide"], [2.35, 2.5, "crash"], [4.7, 6.4, "tight"]],
@@ -602,9 +602,9 @@ const TIMELINES := {
 		"attacker": [
 			[0.0, Vector2(0, 0), "clinch"],
 			[0.15, Vector2(2, 0), "lariat_wind"],
-			[0.3, Vector2(14, 0), "lariat"],         # CHOP! WOOO!
+			[0.3, Vector2(14, 0), "lariat"],         # CHOP!
 			[0.55, Vector2(16, 0), "lariat_wind"],
-			[0.72, Vector2(28, 0), "lariat"],        # CHOP! WOOO!
+			[0.72, Vector2(28, 0), "lariat"],        # CHOP!
 			[0.95, Vector2(28, 0), "strut", 0.0, true],  # Strut for the crowd...
 			[1.15, Vector2(16, 0), "idle", 0.0, true],
 			[1.35, Vector2(4, 0), "strut", 0.0, true],
@@ -653,10 +653,10 @@ const TIMELINES := {
 			[6.3, Vector2(84, 0), "lie_up", 0.0, true],
 		],
 	},
-	# Jacques the Giant: a headbutt from way up there, both hands round the
+	# Magnus the Mountain: a headbutt from way up there, both hands round the
 	# throat, a body slam that shakes the building, then he sits on them.
 	"giant_sitdown": {
-		"name": "THE GIANT SIT-DOWN", "duration": 6.0, "impact": 4.3, "damage": 28.0,
+		"name": "THE MOUNTAIN SIT-DOWN", "duration": 6.0, "impact": 4.3, "damage": 28.0,
 		"beats": [[0.35, 10.0], [2.25, 9.0, "slam"]],
 		"calls": [[0.7, "HE'S CHOKING HIM!"], [1.6, "BODY SLAM!"], [3.4, "OH NO..."], [4.35, "HE SAT ON HIM!"]],
 		"tremble": [[0.6, 1.4, "victim"], [1.65, 1.95, "attacker"]],
@@ -708,7 +708,7 @@ const TIMELINES := {
 	"mangler_claw": {
 		"name": "THE MANGLER CLAW", "duration": 6.4, "impact": 3.95, "damage": 25.0,
 		"beats": [[0.85, 9.0, "slam"]],
-		"calls": [[0.4, "DOUBLE-ARM DDT!"], [1.6, "SAY HELLO TO THE SOCK!"], [2.6, "THE CLAW!"], [4.1, "IT'S OVER!"]],
+		"calls": [[0.4, "DOUBLE-ARM DDT!"], [1.6, "HERE COMES THE CLAW!"], [2.6, "THE CLAW!"], [4.1, "IT'S OVER!"]],
 		"tremble": [[2.5, 3.6, "victim"], [2.5, 3.6, "attacker"]],
 		"slow": [[0.66, 0.85, 0.3], [3.55, 3.95, 0.35]],
 		"shots": [[0.15, 0.66, "tight"], [1.3, 2.2, "tight"], [2.5, 3.6, "low"]],
@@ -762,7 +762,7 @@ const TIMELINES := {
 	"switchblade_edge": {
 		"name": "THE SWITCHBLADE EDGE", "duration": 5.6, "impact": 3.3, "damage": 25.0,
 		"beats": [[0.2, 6.0], [0.5, 8.0]],
-		"calls": [[0.85, "FLICKS THE TOOTHPICK!"], [1.7, "HE'S GOT HIM UP!"], [4.3, "SAY HELLO TO THE SWITCHBLADE!"]],
+		"calls": [[0.85, "FLICKS THE TOOTHPICK!"], [1.7, "HE'S GOT HIM UP!"], [4.3, "HERE COMES THE SWITCHBLADE!"]],
 		"tremble": [[1.6, 2.7, "attacker"]],
 		"slow": [[3.05, 3.3, 0.3]],
 		"shots": [[0.85, 1.2, "tight"], [1.6, 2.8, "low"]],
@@ -803,13 +803,13 @@ const TIMELINES := {
 			[3.5, Vector2(90, 0), "lie_up", 0.0, true],
 		],
 	},
-	# Big Jon Hustle: two shoulder blocks, a wave in front of the face ("you
+	# Cap Valor: two shoulder blocks, a wave in front of the face ("you
 	# can't see me"), the five-finger shuffle, then up on the shoulders and
 	# thrown down hard.
 	"hustle_adjustment": {
-		"name": "THE HUSTLE ADJUSTMENT", "duration": 7.2, "impact": 5.6, "damage": 26.0,
+		"name": "THE VALOR DROP", "duration": 7.2, "impact": 5.6, "damage": 26.0,
 		"beats": [[0.28, 6.0], [0.5, 5.0, "slam"], [1.3, 6.0], [1.55, 5.0, "slam"], [3.3, 9.0]],
-		"calls": [[1.7, "NOW YOU SEE HIM..."], [2.65, "THE FIVE-FINGER SHUFFLE!"], [4.8, "ADJUSTMENT TIME!"]],
+		"calls": [[1.7, "HE'S FIRED UP..."], [2.65, "THE FIST DROP!"], [4.8, "VALOR DROP!"]],
 		"tremble": [[4.75, 5.3, "attacker"]],
 		"slow": [[5.35, 5.6, 0.3]],
 		"shots": [[1.65, 2.45, "tight"], [2.45, 3.05, "wide"], [4.7, 5.4, "low"]],
@@ -869,13 +869,13 @@ const TIMELINES := {
 			[5.8, Vector2(168, 0), "lie_up", 0.0, true],
 		],
 	},
-	# Ronan the Ruler: Superman punch puts them down, he backs into a corner,
+	# Kahu the Chief: leaping punch puts them down, he backs into a corner,
 	# crouches and pounds the mat, roars, and spears them in half.
 	"rulers_spear": {
-		"name": "THE RULER'S SPEAR", "duration": 6.0, "impact": 4.25, "damage": 26.0,
+		"name": "THE CHIEF'S SPEAR", "duration": 6.0, "impact": 4.25, "damage": 26.0,
 		"beats": [[0.42, 11.0], [0.75, 6.0, "slam"], [1.7, 2.0, "attacker"], [2.0, 2.0, "attacker"]],
-		"calls": [[0.45, "SUPERMAN PUNCH!"], [1.7, "HE'S SETTING UP..."], [2.6, "HEAR HIM ROAR!"],
-				[5.2, "BOW TO THE RULER!"]],
+		"calls": [[0.45, "LEAPING PUNCH!"], [1.7, "HE'S SETTING UP..."], [2.6, "HEAR HIM ROAR!"],
+				[5.2, "BOW TO THE CHIEF!"]],
 		"tremble": [[2.55, 3.0, "attacker"]],
 		"slow": [[4.15, 4.4, 0.3]],
 		"shots": [[1.5, 3.4, "tight"], [3.6, 4.25, "reverse"]],
@@ -884,7 +884,7 @@ const TIMELINES := {
 			[0.0, Vector2(0, 0), "clinch"],
 			[0.1, Vector2(-10, 0), "crouch"],
 			[0.25, Vector2(10, -34), "rise"],        # Off one foot...
-			[0.42, Vector2(36, -20), "jab"],         # ...SUPERMAN PUNCH.
+			[0.42, Vector2(36, -20), "jab"],         # ...LEAPING PUNCH.
 			[0.6, Vector2(44, 0), "crouch"],
 			[0.75, Vector2(44, 0), "idle"],
 			[0.95, Vector2(30, 0), "run", 0.0, true],    # Back off...
@@ -921,13 +921,13 @@ const TIMELINES := {
 			[4.7, Vector2(170, 0), "lie_up", 0.0, true],
 		],
 	},
-	# Heartthrob Hayden: forearm, up to the top rope for an elbow, kips up,
+	# Golden Gage: forearm, up to the top rope for an elbow, kips up,
 	# tunes up the band (stomp, stomp, stomp...), and superkicks them.
 	"sweet_chin_serenade": {
-		"name": "SWEET CHIN SERENADE", "duration": 7.4, "impact": 6.3, "damage": 25.0,
+		"name": "THE GOLDEN BOOT", "duration": 7.4, "impact": 6.3, "damage": 25.0,
 		"rope": -140.0, "corner": true, "outside": "ladder",
 		"beats": [[0.2, 7.0], [0.45, 5.0, "slam"], [1.2, 2.0, "ropes"], [2.65, 10.0]],
-		"calls": [[1.5, "TO THE TOP!"], [3.7, "HE'S TUNING UP THE BAND!"], [6.35, "SWEET CHIN SERENADE!"]],
+		"calls": [[1.5, "TO THE TOP!"], [3.7, "HE'S STOMPING THE MAT!"], [6.35, "THE GOLDEN BOOT!"]],
 		"slow": [[6.2, 6.45, 0.25]],
 		"shots": [[1.6, 2.65, "high"], [3.7, 5.3, "tight"], [5.3, 6.3, "reverse"]],
 		"pops": [[3.1, 0.4], [4.6, 0.3], [5.04, 0.4], [5.2, 0.5]],
@@ -994,12 +994,12 @@ const TIMELINES := {
 			[6.8, Vector2(150, 0), "lie_up", 0.0, true],
 		],
 	},
-	# Mr. McMann: the power walk, there and back again, a slap that spins
-	# them round twice, "YOU'RE FIRED!", and a cheap elbow on the way out.
+	# Mr. Bigsby: the power walk, there and back again, a slap that spins
+	# them round twice, "YOU'RE DONE HERE!", and a cheap elbow on the way out.
 	"pink_slip": {
 		"name": "THE PINK SLIP", "duration": 6.8, "impact": 2.45, "damage": 22.0,
 		"beats": [[3.15, 6.0, "slam"], [4.9, 7.0]],
-		"calls": [[0.3, "THE POWER WALK!"], [2.6, "WHAT A SLAP!"], [3.35, "YOU'RE FIRED!"], [5.0, "AND STAY FIRED!"]],
+		"calls": [[0.3, "THE BOSS WALK!"], [2.6, "WHAT A SLAP!"], [3.35, "YOU'RE DONE HERE!"], [5.0, "AND STAY OUT!"]],
 		"slow": [[2.36, 2.45, 0.3], [4.66, 4.84, 0.3]],
 		"impact_slow": [0.22, 0.9],
 		"shots": [[0.15, 2.15, "wide"], [2.15, 2.45, "tight"], [3.25, 3.85, "tight"], [4.5, 4.9, "high"]],
@@ -1021,7 +1021,7 @@ const TIMELINES := {
 			[2.45, Vector2(30, 0), "jab"],		   # SLAP.
 			[2.6, Vector2(30, 0), "jab_recover"],
 			[2.75, Vector2(30, 0), "idle"],
-			[3.3, Vector2(30, 0), "point"],		  # YOU'RE FIRED!
+			[3.3, Vector2(30, 0), "point"],		  # YOU'RE DONE HERE!
 			[3.8, Vector2(30, 0), "strut", 0.0, true],
 			[4.1, Vector2(30, 0), "strut"],
 			[4.45, Vector2(56, 0), "crouch"],
@@ -1055,13 +1055,13 @@ const TIMELINES := {
 			[5.1, Vector2(96, 0), "lie_up", 0.0, true],
 		],
 	},
-	# Shay McMann: shuffling punches, whips them into the corner where they
+	# Chip Bigsby: shuffling punches, whips them into the corner where they
 	# slump down, runs to the far corner, climbs, and flies the whole width of
-	# the ring with a dropkick. Coast to coast!
+	# the ring with a dropkick. Corner to corner!
 	"coast_to_coast": {
-		"name": "COAST TO COAST", "duration": 5.9, "impact": 4.35, "damage": 24.0, "rope": 225.0, "corner": true,
+		"name": "CORNER TO CORNER", "duration": 5.9, "impact": 4.35, "damage": 24.0, "rope": 225.0, "corner": true,
 		"beats": [[0.15, 4.0], [0.45, 5.0], [0.75, 7.0], [1.4, 4.0, "ropes"], [2.9, 2.0, "ropes"]],
-		"calls": [[0.3, "SHUFFLE, SHUFFLE..."], [1.6, "HE'S GOING COAST TO COAST!"], [4.4, "COAST TO COAST!"]],
+		"calls": [[0.3, "SHUFFLE, SHUFFLE..."], [1.6, "HE'S GOING CORNER TO CORNER!"], [4.4, "CORNER TO CORNER!"]],
 		"slow": [[3.75, 4.2, 0.45]],
 		"shots": [[3.0, 3.55, "low"], [3.55, 4.35, "wide"]],
 		"pops": [[3.15, 0.5]],
@@ -1109,14 +1109,14 @@ const TIMELINES := {
 			[4.55, Vector2(196, 0), "lie_up", 0.0, true],
 		],
 	},
-	# Brent Hartley: backbreaker, second-rope elbow, then he steps through the
+	# Bram Steele: backbreaker, second-rope elbow, then he steps through the
 	# legs, turns them over and sits back in the Sharpshooter.
 	"brent_sharpshooter": {
 		"name": "THE SHARPSHOOTER", "duration": 7.4, "impact": 4.7, "damage": 25.0,
 		"rope": -140.0, "corner": true, "outside": "ladder",
 		"beats": [[0.45, 9.0], [2.45, 9.0], [5.6, 2.0, "slam"], [6.1, 2.0, "slam"]],
 		"calls": [[0.5, "BACKBREAKER!"], [1.7, "OFF THE SECOND ROPE!"], [4.5, "SHARPSHOOTER!"],
-				[6.9, "THE BEST THERE IS!"]],
+				[6.9, "TEXTBOOK!"]],
 		"tremble": [[4.7, 6.5, "attacker"], [4.7, 6.5, "victim"]],
 		"slow": [[2.3, 2.45, 0.35]],
 		"shots": [[1.6, 2.45, "low"], [4.5, 6.5, "tight"]],
@@ -1171,10 +1171,10 @@ const TIMELINES := {
 	# ringside and serenades them, smashes it over the head of whoever comes
 	# at him, then a side headlock, a swing round, and a neckbreaker.
 	"shimmy_rattle_roll": {
-		"name": "SHIMMY, RATTLE AND ROLL", "duration": 6.6, "impact": 4.35, "damage": 23.0,
+		"name": "THE JUKEBOX SMASH", "duration": 6.6, "impact": 4.35, "damage": 23.0,
 		"beats": [[2.6, 12.0]],
 		"calls": [[0.2, "HE SAYS HE'S THE GREATEST!"], [1.3, "HE'S GOT HIS GUITAR!"], [2.62, "OVER THE HEAD!"],
-				[4.4, "SHIMMY, RATTLE AND ROLL!"], [5.4, "THANK YOU VERY MUCH!"]],
+				[4.4, "THE JUKEBOX SMASH!"], [5.4, "WHAT A SHOW!"]],
 		"tremble": [[3.55, 3.85, "victim"]],
 		"slow": [[2.52, 2.72, 0.2], [4.15, 4.35, 0.3]],
 		"shots": [[1.2, 2.2, "tight"], [2.4, 2.8, "crash"], [3.9, 4.35, "low"]],
@@ -1229,12 +1229,12 @@ const TIMELINES := {
 			[4.55, Vector2(64, 0), "lie_up"],
 		],
 	},
-	# Second City Spike: two kicks to the chest, a word for the crowd, then up
+	# Lakeshore Lars: two kicks to the chest, a word for the crowd, then up
 	# on his shoulders, dropped, and a knee right in the face as they fall.
 	"go_to_sleep": {
-		"name": "GO TO SLEEP", "duration": 5.5, "impact": 3.28, "damage": 25.0,
+		"name": "LIGHTS OUT KNEE", "duration": 5.5, "impact": 3.28, "damage": 25.0,
 		"beats": [[0.3, 6.0], [0.85, 7.0]],
-		"calls": [[1.15, "IT'S CLOBBERIN' TIME!"], [2.45, "GO TO SLEEP!"], [4.1, "BEST IN THE WORLD!"]],
+		"calls": [[1.15, "UP ON THE SHOULDERS!"], [2.45, "LIGHTS OUT KNEE!"], [4.1, "GOODNIGHT!"]],
 		"tremble": [[2.3, 2.85, "attacker"]],
 		"slow": [[3.08, 3.28, 0.2]],
 		"impact_slow": [0.22, 0.8],
@@ -1286,13 +1286,13 @@ const TIMELINES := {
 			[3.78, Vector2(84, 0), "lie_down"],
 		],
 	},
-	# Bjorn the Beast: a trip to Suplex City (three German suplexes, each one
-	# back the other way), then up on his shoulders for the F-5.
+	# Bjorn Halvorsen: a trip to German suplexes (three German suplexes, each one
+	# back the other way), then up on his shoulders for the Tornado Toss.
 	"beast_f5": {
-		"name": "THE F-5", "duration": 7.4, "impact": 5.95, "damage": 28.0,
+		"name": "THE TORNADO TOSS", "duration": 7.4, "impact": 5.95, "damage": 28.0,
 		"beats": [[0.95, 7.0, "slam"], [2.45, 7.0, "slam"], [3.95, 8.0, "slam"]],
-		"calls": [[0.75, "WELCOME TO SUPLEX CITY!"], [2.3, "TWO!"], [3.8, "SUPLEX CITY, BITCH!"], [5.0, "HERE COMES THE PAIN!"],
-				[6.4, "F-5!"]],
+		"calls": [[0.75, "GERMAN SUPLEX!"], [2.3, "TWO!"], [3.8, "AND ANOTHER ONE!"], [5.0, "HE'S GOT HIM ON HIS SHOULDERS!"],
+				[6.4, "TORNADO TOSS!"]],
 		"tremble": [[5.05, 5.55, "attacker"]],
 		"slow": [[0.82, 0.95, 0.4], [5.75, 5.95, 0.3]],
 		"shots": [[0.6, 0.95, "low"], [2.0, 2.45, "reverse"], [3.5, 3.95, "low"], [5.05, 5.95, "low"]],
@@ -1324,7 +1324,7 @@ const TIMELINES := {
 			[5.25, Vector2(42, 0), "hulk", 0.0, true],
 			[5.6, Vector2(42, 0), "hulk", 0.0, true],
 			[5.75, Vector2(40, 0), "toss", 0.0, true],   # ...swing the legs out...
-			[5.95, Vector2(38, 0), "press_throw", 0.0, true],  # ...F-5.
+			[5.95, Vector2(38, 0), "press_throw", 0.0, true],  # ...Tornado Toss.
 			[6.4, Vector2(38, 0), "idle", 0.0, true],
 			[6.6, Vector2(38, 0), "hulk", 0.0, true],
 			[7.1, Vector2(38, 0), "flex", 0.0, true],
@@ -1368,7 +1368,7 @@ const TIMELINES := {
 	"pumphandle_fallaway": {
 		"name": "PUMPHANDLE FALLAWAY SLAM", "duration": 5.9, "impact": 3.65, "damage": 25.0,
 		"beats": [[1.65, 4.0]],
-		"calls": [[0.3, "I'M THE CREEPER... AND I'M COMING TO GET YA!"], [1.7, "WORMS IN THE MOUTH!"]],
+		"calls": [[0.3, "HERE COMES THE CREEPER!"], [1.7, "WORMS IN THE MOUTH!"]],
 		"tremble": [[0.2, 1.1, "attacker"], [1.7, 2.3, "victim"], [2.65, 3.35, "attacker"]],
 		"slow": [[3.35, 3.62, 0.25]],
 		"impact_slow": [0.25, 0.8],
@@ -1410,12 +1410,12 @@ const TIMELINES := {
 			[3.85, Vector2(6, 0), "lie_up", 0.0, true],
 		],
 	},
-	# Sgt. Smash: a salute, a couple of right hands, the Sarge Cannon, then
-	# the Cobra Clutch until they go to sleep on their knees.
+	# Major Mayhem: a salute, a couple of right hands, the Cannonball Clothesline, then
+	# the Drill Clutch until they go to sleep on their knees.
 	"cobra_clutch_finish": {
-		"name": "THE COBRA CLUTCH", "duration": 6.4, "impact": 5.0, "damage": 25.0,
+		"name": "THE DRILL CLUTCH", "duration": 6.4, "impact": 5.0, "damage": 25.0,
 		"beats": [[1.2, 6.0], [1.45, 7.0], [2.05, 9.0]],
-		"calls": [[0.3, "DROP AND GIVE ME TWENTY!"], [2.1, "SARGE CANNON!"], [3.7, "THE COBRA CLUTCH!"]],
+		"calls": [[0.3, "DROP AND GIVE ME TWENTY!"], [2.1, "CANNONBALL CLOTHESLINE!"], [3.7, "THE DRILL CLUTCH!"]],
 		"tremble": [[3.7, 5.0, "victim"]],
 		"slow": [[1.95, 2.1, 0.3], [4.6, 5.0, 0.4]],
 		"shots": [[0.15, 1.0, "low"], [1.9, 2.3, "reverse"], [3.7, 5.0, "tight"]],
@@ -1430,12 +1430,12 @@ const TIMELINES := {
 			[1.45, Vector2(20, 0), "jab"],           # ...right hand...
 			[1.65, Vector2(10, 0), "spear_wind"],
 			[1.9, Vector2(30, 0), "run"],
-			[2.05, Vector2(44, 0), "lariat"],        # ...SARGE CANNON.
+			[2.05, Vector2(44, 0), "lariat"],        # ...CANNONBALL CLOTHESLINE.
 			[2.3, Vector2(48, 0), "idle"],
 			[2.6, Vector2(48, 0), "point"],
 			[3.2, Vector2(52, 0), "idle"],
 			[3.45, Vector2(60, 0), "grab"],
-			[3.7, Vector2(62, 0), "headlock"],       # Cobra Clutch, from behind...
+			[3.7, Vector2(62, 0), "headlock"],       # Drill Clutch, from behind...
 			[4.4, Vector2(62, 2), "headlock"],
 			[5.0, Vector2(62, 6), "headlock"],
 			[5.3, Vector2(58, 0), "idle"],
@@ -1462,12 +1462,12 @@ const TIMELINES := {
 			[5.0, Vector2(84, 0), "lie_down", 0.0, true],    # ...out.
 		],
 	},
-	# Vance the Viper: a kick puts them down, he coils on the mat, pounding
-	# it, and when they get up: the RKO, out of nowhere.
+	# Vance Vandal: a kick puts them down, he coils on the mat, pounding
+	# it, and when they get up: the Snap, out of nowhere.
 	"viper_rko": {
-		"name": "RKO", "duration": 5.4, "impact": 3.05, "damage": 25.0,
+		"name": "THE SNAP", "duration": 5.4, "impact": 3.05, "damage": 25.0,
 		"beats": [[0.3, 7.0], [1.3, 2.0, "slam"], [1.8, 2.0, "slam"], [2.15, 2.0, "slam"]],
-		"calls": [[1.2, "HE'S COILED..."], [2.9, "RKO! OUTTA NOWHERE!"]],
+		"calls": [[1.2, "HE'S WAITING..."], [2.9, "THE SNAP! OUT OF THE BLUE!"]],
 		"tremble": [[1.0, 2.6, "attacker"]],
 		"slow": [[2.7, 2.98, 0.2]],
 		"impact_slow": [0.25, 0.8],
@@ -1518,7 +1518,7 @@ const TIMELINES := {
 			[3.85, Vector2(102, 0), "lie_up", 0.0, true],  # Rolls over, out cold.
 		],
 	},
-	# The Wildfire Warrior: shakes the ropes, comes off them with a
+	# The Wildfire: shakes the ropes, comes off them with a
 	# clothesline, presses them over his head, drops them and splashes them.
 	"press_and_splash": {
 		"name": "PRESS AND SPLASH", "duration": 6.4, "impact": 4.6, "damage": 26.0, "rope": -70.0,
@@ -1577,12 +1577,12 @@ const TIMELINES := {
 			[4.8, Vector2(104, 0), "lie_up"],
 		],
 	},
-	# Hunter Kingsley: spits water into the lights, a sledgehammer to the gut,
-	# then hooks both arms and drops them face first: the Pedigree.
+	# Royce Ransom: spits water into the lights, a sledgehammer to the gut,
+	# then hooks both arms and drops them face first: the Ransom Drop.
 	"pedigree": {
-		"name": "THE PEDIGREE", "duration": 5.4, "impact": 3.15, "damage": 26.0,
+		"name": "THE RANSOM DROP", "duration": 5.4, "impact": 3.15, "damage": 26.0,
 		"beats": [[1.15, 9.0]],
-		"calls": [[0.2, "IT'S TIME TO PLAY THE GAME!"], [2.3, "PEDIGREE!"], [3.9, "THE KING OF KINGS!"]],
+		"calls": [[0.2, "HE'S HOOKED THE ARMS!"], [2.3, "RANSOM DROP!"], [3.9, "IT'S OVER!"]],
 		"tremble": [[1.15, 1.6, "victim"], [2.1, 2.62, "attacker"]],
 		"slow": [[2.78, 3.12, 0.25]],
 		"impact_slow": [0.25, 0.8],
@@ -1619,12 +1619,12 @@ const TIMELINES := {
 			[3.35, Vector2(64, 0), "lie_down"],
 		],
 	},
-	# Glitterdust: presents himself to the crowd, an uppercut, then lifts them
-	# across his back and falls back on them: the Curtain Call.
+	# Shimmer: presents himself to the crowd, an uppercut, then lifts them
+	# across his back and falls back on them: the Final Bow.
 	"curtain_call": {
-		"name": "THE CURTAIN CALL", "duration": 5.2, "impact": 2.85, "damage": 24.0,
+		"name": "THE FINAL BOW", "duration": 5.2, "impact": 2.85, "damage": 24.0,
 		"beats": [[1.35, 7.0]],
-		"calls": [[0.2, "THE BIZARRE ONE!"], [2.5, "CURTAIN CALL!"]],
+		"calls": [[0.2, "WHAT A SHOW!"], [2.5, "THE FINAL BOW!"]],
 		"tremble": [[2.0, 2.62, "attacker"]],
 		"slow": [[2.62, 2.85, 0.25]],
 		"impact_slow": [0.25, 0.7],
@@ -1717,12 +1717,12 @@ const TIMELINES := {
 			[3.75, Vector2(92, 0), "lie_up", 0.0, true],
 		],
 	},
-	# Bastion the Animal: a clothesline, thumbs up to the crowd... thumbs
+	# Brakus the Brute: a clothesline, thumbs up to the crowd... thumbs
 	# down. Doubled over between his legs, up high, and a sit-out powerbomb.
 	"animal_bomb": {
-		"name": "THE ANIMAL BOMB", "duration": 5.4, "impact": 3.1, "damage": 26.0,
+		"name": "THE BRUTE BOMB", "duration": 5.4, "impact": 3.1, "damage": 26.0,
 		"beats": [[0.22, 8.0], [0.45, 5.0, "slam"]],
-		"calls": [[0.7, "THUMBS UP..."], [1.25, "THUMBS DOWN!"], [2.35, "HE'S GOT HIM UP!"], [3.3, "ANIMAL BOMB!"]],
+		"calls": [[0.7, "HE'S SIZING HIM UP..."], [1.25, "LIGHTS OUT!"], [2.35, "HE'S GOT HIM UP!"], [3.3, "BRUTE BOMB!"]],
 		"tremble": [[2.3, 2.9, "attacker"]],
 		"slow": [[2.95, 3.1, 0.3]],
 		"shots": [[0.6, 1.7, "tight"], [2.2, 3.0, "low"]],
@@ -1767,12 +1767,12 @@ const TIMELINES := {
 			[3.3, Vector2(58, 0), "lie_up", 0.0, true],
 		],
 	},
-	# Kirk Angler: a forearm, "it's true!", up on the shoulders, spun out
-	# into the Olympic Slam, then he grabs the ankle and wrenches it.
+	# Gold Medal Gus: a forearm, "gold medal!", up on the shoulders, spun out
+	# into the Gold Medal Slam, then he grabs the ankle and wrenches it.
 	"olympic_slam": {
-		"name": "THE OLYMPIC SLAM", "duration": 6.0, "impact": 2.45, "damage": 25.0,
+		"name": "THE GOLD MEDAL SLAM", "duration": 6.0, "impact": 2.45, "damage": 25.0,
 		"beats": [[0.2, 7.0], [3.5, 3.0], [3.9, 3.0], [4.3, 3.0]],
-		"calls": [[0.6, "IT'S TRUE!"], [0.95, "IT'S DAMN TRUE!"], [2.6, "OLYMPIC SLAM!"], [3.5, "ANKLE LOCK!"]],
+		"calls": [[0.6, "GOLD MEDAL!"], [0.95, "PURE GOLD!"], [2.6, "GOLD MEDAL SLAM!"], [3.5, "ANKLE LOCK!"]],
 		"tremble": [[3.5, 4.6, "victim"]],
 		"slow": [[2.25, 2.45, 0.3]],
 		"shots": [[0.5, 1.2, "tight"], [1.4, 2.4, "low"], [3.4, 4.6, "tight"]],
@@ -1817,13 +1817,13 @@ const TIMELINES := {
 			[4.6, Vector2(66, 0), "lie_down", 0.0, true],
 		],
 	},
-	# Jace Harding: kick to the gut, Twist of Fate, then up to the top
-	# turnbuckle, the guns to the crowd, and the Swanton Bomb.
+	# Ziggy Rush: kick to the gut, Twister, then up to the top
+	# turnbuckle, the guns to the crowd, and the Sky Bomb.
 	"swanton_bomb": {
-		"name": "THE SWANTON BOMB", "duration": 6.3, "impact": 4.2, "damage": 25.0,
+		"name": "THE SKY BOMB", "duration": 6.3, "impact": 4.2, "damage": 25.0,
 		"rope": -140.0, "corner": true, "outside": "ladder",
 		"beats": [[0.2, 8.0], [0.95, 7.0, "slam"], [2.6, 2.0, "ropes"]],
-		"calls": [[0.95, "TWIST OF FATE!"], [2.95, "HE'S GOING UP TOP!"], [4.3, "SWANTON BOMB!"]],
+		"calls": [[0.95, "THE TWISTER!"], [2.95, "HE'S GOING UP TOP!"], [4.3, "SKY BOMB!"]],
 		"slow": [[3.65, 4.0, 0.3]],
 		"shots": [[0.4, 0.95, "tight"], [2.6, 3.5, "low"], [3.5, 4.2, "high"]],
 		"pops": [[1.0, 0.4], [2.95, 0.5], [4.3, 0.6]],
@@ -1835,7 +1835,7 @@ const TIMELINES := {
 			[0.45, Vector2(22, 0), "idle", 0.0, true],
 			[0.52, Vector2(30, 0), "stunner_grab", 0.0, true],  # ...head in a facelock...
 			[0.8, Vector2(32, 0), "stunner_grab", 0.0, true],
-			[0.95, Vector2(32, 0), "sit_drop", 0.0, true],      # ...Twist of Fate.
+			[0.95, Vector2(32, 0), "sit_drop", 0.0, true],      # ...Twister.
 			[1.35, Vector2(32, 0), "sit_drop", 0.0, true],
 			[1.5, Vector2(30, 0), "getup"],
 			[1.7, Vector2(28, 0), "getup_rise"],
@@ -1875,12 +1875,12 @@ const TIMELINES := {
 			[4.4, Vector2(88, 0), "lie_up", 0.0, true],
 		],
 	},
-	# Mack Harding: kick to the gut, "DELETE!", the Twist of Fate, and more
-	# "DELETE!" over what's left of them.
+	# Mo Rush: kick to the gut, "GONE!", the Twister, and more
+	# "GONE!" over what's left of them.
 	"twist_of_fate": {
-		"name": "TWIST OF FATE", "duration": 4.5, "impact": 1.62, "damage": 24.0,
+		"name": "THE TWISTER", "duration": 4.5, "impact": 1.62, "damage": 24.0,
 		"beats": [[0.2, 8.0]],
-		"calls": [[0.55, "DELETE!"], [0.8, "DELETE!"], [1.15, "TWIST OF FATE!"], [2.7, "DELETE! DELETE! DELETE!"]],
+		"calls": [[0.55, "GONE!"], [0.8, "GONE!"], [1.15, "THE TWISTER!"], [2.7, "GONE! GONE! GONE!"]],
 		"tremble": [[1.15, 1.5, "victim"]],
 		"slow": [[1.5, 1.62, 0.3]],
 		"shots": [[0.4, 1.1, "tight"], [1.1, 1.7, "low"]],
@@ -1896,7 +1896,7 @@ const TIMELINES := {
 			[1.05, Vector2(22, 0), "idle", 0.0, true],
 			[1.12, Vector2(30, 0), "stunner_grab", 0.0, true],  # ...facelock...
 			[1.5, Vector2(32, 0), "stunner_grab", 0.0, true],
-			[1.62, Vector2(32, 0), "sit_drop", 0.0, true],      # ...Twist of Fate.
+			[1.62, Vector2(32, 0), "sit_drop", 0.0, true],      # ...Twister.
 			[2.1, Vector2(32, 0), "sit_drop", 0.0, true],
 			[2.25, Vector2(30, 0), "getup"],
 			[2.45, Vector2(28, 0), "getup_rise"],
@@ -1919,12 +1919,12 @@ const TIMELINES := {
 			[2.4, Vector2(60, 0), "lie_up", 0.0, true],
 		],
 	},
-	# Goldbrick: a clothesline, a snort, held upside down up there forever,
+	# Iron Ike: a clothesline, a snort, held upside down up there forever,
 	# and dropped forward: the Jackhammer. Who's next?
 	"brick_jackhammer": {
 		"name": "THE JACKHAMMER", "duration": 5.3, "impact": 2.95, "damage": 27.0,
 		"beats": [[0.2, 8.0]],
-		"calls": [[0.6, "WHO'S NEXT?"], [1.7, "HE'S HOLDING HIM UP THERE!"], [3.1, "JACKHAMMER!"], [4.3, "WHO'S NEXT?"]],
+		"calls": [[0.6, "ANOTHER ONE DOWN!"], [1.7, "HE'S HOLDING HIM UP THERE!"], [3.1, "JACKHAMMER!"], [4.3, "ANOTHER ONE DOWN!"]],
 		"tremble": [[0.55, 1.1, "attacker"], [1.6, 2.6, "attacker"]],
 		"slow": [[2.75, 2.95, 0.3]],
 		"shots": [[0.5, 1.1, "tight"], [1.5, 2.9, "low"]],
@@ -1965,12 +1965,12 @@ const TIMELINES := {
 			[3.15, Vector2(66, 0), "lie_up", 0.0, true],
 		],
 	},
-	# Stingray: a right hand, "it's showtime!", the Scorpion Death Drop, then
-	# the legs tied up in the Scorpion Deathlock.
+	# Nightwatch: a right hand, "he's here!", the Night Drop, then
+	# the legs tied up in the Nightlock.
 	"scorpion_death_drop": {
-		"name": "SCORPION DEATH DROP", "duration": 5.7, "impact": 1.85, "damage": 25.0,
+		"name": "THE NIGHT DROP", "duration": 5.7, "impact": 1.85, "damage": 25.0,
 		"beats": [[0.2, 7.0], [3.0, 3.0], [3.4, 3.0], [3.8, 3.0]],
-		"calls": [[0.6, "IT'S SHOWTIME!"], [1.95, "SCORPION DEATH DROP!"], [3.0, "THE SCORPION DEATHLOCK!"]],
+		"calls": [[0.6, "HE'S HERE!"], [1.95, "THE NIGHT DROP!"], [3.0, "THE NIGHTLOCK!"]],
 		"tremble": [[2.9, 4.2, "victim"]],
 		"slow": [[1.72, 1.85, 0.3]],
 		"shots": [[0.5, 1.0, "tight"], [1.3, 1.85, "low"], [2.9, 4.2, "tight"]],
@@ -2011,12 +2011,12 @@ const TIMELINES := {
 			[2.8, Vector2(66, 0), "lie_down", 0.0, true],  # Turned over.
 		],
 	},
-	# Shin Nakamachi: a kick, the wobbly "come on!" dance, down on his knees
-	# across the ring, then a running knee to the head. Boma Ye.
+	# Ryu Ishida: a kick, the wobbly "come on!" dance, down on his knees
+	# across the ring, then a running knee to the head. Ishida Knee.
 	"boma_ye": {
-		"name": "BOMA YE", "duration": 5.0, "impact": 3.12, "damage": 25.0,
+		"name": "THE ISHIDA KNEE", "duration": 5.0, "impact": 3.12, "damage": 25.0,
 		"beats": [[0.2, 7.0]],
-		"calls": [[1.15, "COME ON!"], [3.25, "BOMA YE!"]],
+		"calls": [[1.15, "COME ON!"], [3.25, "ISHIDA KNEE!"]],
 		"tremble": [[0.55, 1.15, "attacker"]],
 		"slow": [[3.0, 3.15, 0.3]],
 		"impact_slow": [0.25, 0.8],
@@ -2063,13 +2063,13 @@ const TIMELINES := {
 			[3.5, Vector2(105, 0), "lie_down", 0.0, true],
 		],
 	},
-	# Rusty Rhoades: shakes it, three bionic elbows, then up the corner and
+	# Buddy Boone: shakes it, three bionic elbows, then up the corner and
 	# the Cosmic Elbow off the top.
 	"cosmic_elbow": {
 		"name": "THE COSMIC ELBOW", "duration": 6.0, "impact": 4.1, "damage": 24.0,
 		"rope": -140.0, "corner": true, "outside": "ladder",
 		"beats": [[0.75, 6.0], [1.0, 6.0], [1.25, 7.0], [1.45, 4.0, "slam"], [2.55, 2.0, "ropes"]],
-		"calls": [[0.75, "BIONIC ELBOW!"], [2.9, "HE'S GOING UP!"], [4.2, "THE COSMIC ELBOW!"]],
+		"calls": [[0.75, "ROUNDHOUSE ELBOW!"], [2.9, "HE'S GOING UP!"], [4.2, "THE COSMIC ELBOW!"]],
 		"tremble": [[0.1, 0.65, "attacker"]],
 		"slow": [[3.6, 3.95, 0.3]],
 		"shots": [[0.6, 1.3, "tight"], [2.55, 3.45, "low"], [3.45, 4.1, "high"]],
@@ -2119,13 +2119,13 @@ const TIMELINES := {
 			[4.3, Vector2(96, 0), "lie_up", 0.0, true],
 		],
 	},
-	# Ricky Riverboat: two chops, up the corner, and a flying crossbody off
+	# Kenny Kestrel: two chops, up the corner, and a flying crossbody off
 	# the top onto them.
 	"dragon_crossbody": {
-		"name": "DRAGON CROSSBODY", "duration": 5.7, "impact": 3.55, "damage": 24.0,
+		"name": "KESTREL CROSSBODY", "duration": 5.7, "impact": 3.55, "damage": 24.0,
 		"rope": -140.0, "corner": true, "outside": "ladder",
 		"beats": [[0.2, 6.0], [0.5, 7.0], [1.95, 2.0, "ropes"]],
-		"calls": [[0.2, "CHOP!"], [0.5, "CHOP!"], [2.3, "THE DRAGON'S UP TOP!"], [3.7, "FLYING CROSSBODY!"]],
+		"calls": [[0.2, "CHOP!"], [0.5, "CHOP!"], [2.3, "THE KESTREL'S UP TOP!"], [3.7, "FLYING CROSSBODY!"]],
 		"slow": [[3.0, 3.5, 0.35]],
 		"shots": [[0.1, 0.7, "tight"], [1.95, 2.8, "low"], [2.8, 3.55, "high"]],
 		"pops": [[0.5, 0.3], [2.3, 0.4], [3.65, 0.6]],
@@ -2170,12 +2170,12 @@ const TIMELINES := {
 			[3.85, Vector2(90, 0), "lie_up", 0.0, true],
 		],
 	},
-	# The Billion Dollar Man: laughs in their face, two right hands, and the
-	# Billion Dollar Dream from behind until they fade out.
+	# The Big Spender: laughs in their face, two right hands, and the
+	# Big Spender Sleeper from behind until they fade out.
 	"billion_dollar_dream": {
-		"name": "BILLION DOLLAR DREAM", "duration": 5.8, "impact": 4.2, "damage": 25.0,
+		"name": "THE BIG SPENDER SLEEPER", "duration": 5.8, "impact": 4.2, "damage": 25.0,
 		"beats": [[1.4, 6.0], [1.65, 7.0]],
-		"calls": [[0.3, "EVERYBODY'S GOT A PRICE!"], [0.9, "HA HA HA HA!"], [2.7, "THE BILLION DOLLAR DREAM!"]],
+		"calls": [[0.3, "MONEY TALKS!"], [0.9, "HA HA HA HA!"], [2.7, "THE BIG SPENDER SLEEPER!"]],
 		"tremble": [[2.65, 4.2, "victim"]],
 		"slow": [[3.8, 4.2, 0.4]],
 		"shots": [[0.15, 1.0, "tight"], [2.65, 4.2, "tight"]],
@@ -2214,12 +2214,12 @@ const TIMELINES := {
 			[4.2, Vector2(68, 0), "lie_down", 0.0, true],    # ...out.
 		],
 	},
-	# Mr. Flawless: "absolutely flawless", a slap, a leg hooked, and the
-	# fisherman suplex, bridged all the way: the Perfect-plex.
+	# Gary Gleam: "absolutely flawless", a slap, a leg hooked, and the
+	# fisherman suplex, bridged all the way: the fisherman suplex.
 	"flawless_plex": {
-		"name": "THE PERFECT-PLEX", "duration": 4.7, "impact": 1.92, "damage": 25.0,
+		"name": "THE FISHERMAN SUPLEX", "duration": 4.7, "impact": 1.92, "damage": 25.0,
 		"beats": [[0.7, 6.0]],
-		"calls": [[0.3, "ABSOLUTELY FLAWLESS!"], [2.0, "THE PERFECT-PLEX!"]],
+		"calls": [[0.3, "NOT A HAIR OUT OF PLACE!"], [2.0, "FISHERMAN SUPLEX!"]],
 		"tremble": [[2.1, 3.0, "attacker"]],
 		"slow": [[1.78, 1.92, 0.3]],
 		"shots": [[0.1, 1.0, "tight"], [1.4, 2.4, "low"]],
@@ -2255,7 +2255,7 @@ const TIMELINES := {
 			[2.1, Vector2(-20, 0), "lie_up", 0.0, true],
 		],
 	},
-	# Yokohama: a clothesline, an arm up to the crowd, a slow climb to the
+	# Big Takumi: a clothesline, an arm up to the crowd, a slow climb to the
 	# second rope, and he sits down on them: the Banzai Drop.
 	"banzai_drop": {
 		"name": "THE BANZAI DROP", "duration": 6.0, "impact": 4.05, "damage": 27.0,
@@ -2302,12 +2302,12 @@ const TIMELINES := {
 			[4.25, Vector2(84, 0), "lie_up", 0.0, true],
 		],
 	},
-	# The Steel Sheik: a flex, a boot to the gut, stomps, then sat on their
+	# The Grand Vizier: a flex, a boot to the gut, stomps, then sat on their
 	# back with the chin pulled up: the Camel Clutch.
 	"steel_camel_clutch": {
 		"name": "THE CAMEL CLUTCH", "duration": 5.8, "impact": 4.0, "damage": 25.0,
 		"beats": [[1.0, 6.0], [1.65, 4.0], [1.95, 4.0]],
-		"calls": [[0.3, "MAKE HIM HUMBLE!"], [2.5, "THE CAMEL CLUTCH!"]],
+		"calls": [[0.3, "HE'S TRAPPED!"], [2.5, "THE CAMEL CLUTCH!"]],
 		"tremble": [[2.4, 4.0, "victim"]],
 		"slow": [[3.6, 4.0, 0.4]],
 		"shots": [[0.1, 0.9, "tight"], [2.4, 4.0, "tight"]],
@@ -2351,14 +2351,14 @@ const TIMELINES := {
 	# plays the "attacker" part and their partner the "partner" part,
 	# whichever of them lands it (Finishers.team_show).
 	#
-	# The Mega Powers: Hank's big boot lays them out, Duke goes up top, the
+	# The Superstars: Hank's big boot lays them out, Duke goes up top, the
 	# elbow from the sky, then Hank drops the leg.
 	"mega_powers_drop": {
-		"name": "THE MEGA POWERS DROP", "duration": 5.6, "impact": 3.7, "damage": 30.0,
+		"name": "THE SUPERSTARS DROP", "duration": 5.6, "impact": 3.7, "damage": 30.0,
 		"rope": -150.0, "corner": true,
 		"beats": [[0.3, 12.0], [0.55, 8.0, "slam"], [0.95, 2.0, "ropes"], [2.65, 10.0], [2.7, 6.0, "slam"]],
-		"calls": [[0.8, "TO THE TOP!"], [1.65, "OH YEAH!"], [2.7, "THE ELBOW!"], [3.2, "AND THE LEG DROP!"],
-				[4.4, "THE MEGA POWERS!"]],
+		"calls": [[0.8, "TO THE TOP!"], [1.65, "DAZZLIN'!"], [2.7, "THE ELBOW!"], [3.2, "AND THE LEG DROP!"],
+				[4.4, "THE SUPERSTARS!"]],
 		"slow": [[2.4, 2.6, 0.3], [3.5, 3.7, 0.3]],
 		"shots": [[1.0, 1.9, "low"], [1.9, 2.65, "high"], [3.1, 3.7, "low"]],
 		"pops": [[1.65, 0.5], [2.7, 0.6]],
@@ -2399,7 +2399,7 @@ const TIMELINES := {
 			[2.65, Vector2(106, -5), "elbow_drop"],      # ...ELBOW.
 			[2.95, Vector2(106, 0), "elbow_drop"],
 			[3.05, Vector2(118, 0), "getup"],
-			[3.3, Vector2(145, 0), "point", 0.0, true],  # Out of the way: "do it, brother."
+			[3.3, Vector2(145, 0), "point", 0.0, true],  # Out of the way: "do it."
 			[3.8, Vector2(145, 0), "point", 0.0, true],
 			[4.1, Vector2(145, 0), "sign", 0.0, true],
 			[4.8, Vector2(145, 0), "point_up", 0.0, true],
@@ -2417,13 +2417,13 @@ const TIMELINES := {
 			[3.9, Vector2(110, 0), "lie_up", 0.0, true],
 		],
 	},
-	# The Rock 'n' Sock Connection: the Boulder rocks them, the Mangler comes
+	# The Odd Fellows: Sunny Tavita rocks them, the Mangler comes
 	# round behind with the sock and the claw takes them down, and while he
-	# holds it on, the Boulder runs the ropes for his elbow.
+	# holds it on, Sunny Tavita runs the ropes for his elbow.
 	"socko_elbow": {
-		"name": "THE ROCK 'N' SOCK", "duration": 4.8, "impact": 3.05, "damage": 30.0, "rope": 175.0,
+		"name": "THE ODD FELLOWS", "duration": 4.8, "impact": 3.05, "damage": 30.0, "rope": 175.0,
 		"beats": [[0.18, 6.0], [0.43, 7.0], [1.3, 3.0], [1.95, 3.0, "ropes"], [3.05, 6.0, "slam"]],
-		"calls": [[0.9, "SAY HELLO TO THE SOCK!"], [1.4, "THE CLAW!"], [2.0, "THE ELBOW!"], [3.5, "ROCK 'N' SOCK!"]],
+		"calls": [[0.9, "HERE COMES THE CLAW!"], [1.4, "THE CLAW!"], [2.0, "THE ELBOW!"], [3.5, "THE ODD FELLOWS!"]],
 		"tremble": [[1.3, 3.05, "victim"], [1.3, 3.05, "partner"]],
 		"slow": [[2.95, 3.05, 0.3]],
 		"shots": [[1.1, 1.7, "tight"], [2.7, 3.05, "high"]],
@@ -2484,12 +2484,12 @@ const TIMELINES := {
 			[3.25, Vector2(70, 0), "lie_up", 0.0, true],
 		],
 	},
-	# The Rockers: side by side, they tune up the band together, then two
+	# The Heartthrobs: side by side, they tune up the band together, then two
 	# superkicks at once.
 	"stereo_superkicks": {
 		"name": "STEREO SUPERKICKS", "duration": 3.9, "impact": 2.0, "damage": 28.0,
 		"beats": [[0.05, 3.0, "slam"]],
-		"calls": [[0.9, "THEY'RE TUNING UP THE BAND!"], [2.05, "STEREO SUPERKICKS!"], [2.9, "THE ROCKERS!"]],
+		"calls": [[0.9, "THEY'RE STOMPING THE MAT!"], [2.05, "STEREO SUPERKICKS!"], [2.9, "THE HEARTTHROBS!"]],
 		"slow": [[1.88, 2.05, 0.25]],
 		"impact_slow": [0.25, 0.8],
 		"shots": [[0.6, 1.6, "tight"], [1.65, 2.0, "reverse"]],
@@ -2542,12 +2542,12 @@ const TIMELINES := {
 			[2.5, Vector2(125, 0), "lie_up", 0.0, true],
 		],
 	},
-	# The Hart Foundation: the Anvil comes round behind them and hoists them
-	# up, and Brent comes off the ropes with the clothesline. The Hart Attack.
+	# The Family Business: the Forge comes round behind them and hoists them
+	# up, and Bram comes off the ropes with the clothesline. The Slingshot Clothesline.
 	"hart_attack": {
-		"name": "THE HART ATTACK", "duration": 3.9, "impact": 1.95, "damage": 28.0, "rope": -150.0,
+		"name": "THE SLINGSHOT CLOTHESLINE", "duration": 3.9, "impact": 1.95, "damage": 28.0, "rope": -150.0,
 		"beats": [[0.18, 6.0], [1.2, 3.0, "ropes"], [2.1, 8.0, "slam"]],
-		"calls": [[1.25, "THE ANVIL'S GOT HIM UP!"], [2.0, "HART ATTACK!"], [3.0, "THE HART FOUNDATION!"]],
+		"calls": [[1.25, "THE FORGE'S GOT HIM UP!"], [2.0, "SLINGSHOT CLOTHESLINE!"], [3.0, "THE FAMILY BUSINESS!"]],
 		"tremble": [[1.3, 1.9, "partner"]],
 		"slow": [[1.8, 1.95, 0.3]],
 		"shots": [[1.25, 1.75, "low"], [1.75, 1.95, "reverse"]],
@@ -2595,12 +2595,12 @@ const TIMELINES := {
 			[2.3, Vector2(86, 0), "lie_up", 0.0, true],
 		],
 	},
-	# D-Generation: Hunter's sledgehammer to the gut, Hayden's superkick
-	# rocks them, and Hunter catches them and plants them with the Pedigree.
+	# The Degenerates: Royce's sledgehammer to the gut, Gage's superkick
+	# rocks them, and Royce catches them and plants them with the Ransom Drop.
 	"degeneration_pedigree": {
-		"name": "SUPERKICK... PEDIGREE!", "duration": 4.9, "impact": 3.0, "damage": 30.0,
+		"name": "SUPERKICK... RANSOM DROP!", "duration": 4.9, "impact": 3.0, "damage": 30.0,
 		"beats": [[0.3, 8.0], [1.4, 10.0]],
-		"calls": [[0.7, "ARE YOU READY?"], [1.45, "SUPERKICK!"], [2.3, "PEDIGREE!"], [3.6, "SUCK IT!"]],
+		"calls": [[0.7, "HERE THEY COME!"], [1.45, "SUPERKICK!"], [2.3, "RANSOM DROP!"], [3.6, "PARTY'S OVER!"]],
 		"tremble": [[0.3, 0.8, "victim"]],
 		"slow": [[1.3, 1.45, 0.3], [2.78, 3.0, 0.25]],
 		"impact_slow": [0.25, 0.8],
@@ -2619,7 +2619,7 @@ const TIMELINES := {
 			[2.48, Vector2(44, 0), "clinch"],
 			[2.58, Vector2(46, -30), "rise"],
 			[2.78, Vector2(50, -22), "crouch"],
-			[3.0, Vector2(52, 0), "kneel_both"],     # ...Pedigree.
+			[3.0, Vector2(52, 0), "kneel_both"],     # ...Ransom Drop.
 			[3.55, Vector2(52, 0), "kneel_both"],
 			[3.75, Vector2(50, 0), "getup_rise"],
 			[3.9, Vector2(50, 0), "point"],
@@ -2658,13 +2658,13 @@ const TIMELINES := {
 			[3.2, Vector2(72, 0), "lie_down"],
 		],
 	},
-	# The New Day: Big E hoists them up on his shoulders, and his partner
-	# comes off the top rope to take them down with him: the Midnight Hour.
+	# Tomorrow: Big Bruno hoists them up on his shoulders, and his partner
+	# comes off the top rope to take them down with him: the Daybreak.
 	"midnight_hour": {
-		"name": "THE MIDNIGHT HOUR", "duration": 4.8, "impact": 2.75, "damage": 30.0,
+		"name": "THE DAYBREAK", "duration": 4.8, "impact": 2.75, "damage": 30.0,
 		"rope": -150.0, "corner": true,
 		"beats": [[0.2, 8.0], [0.95, 2.0, "ropes"]],
-		"calls": [[0.5, "NEW DAY!"], [1.6, "THE MIDNIGHT HOUR!"], [3.3, "NEW DAY ROCKS!"]],
+		"calls": [[0.5, "TOMORROW!"], [1.6, "THE DAYBREAK!"], [3.3, "TOMORROW IS NOW!"]],
 		"tremble": [[0.7, 1.2, "attacker"]],
 		"slow": [[2.45, 2.75, 0.3]],
 		"impact_slow": [0.3, 0.7],
@@ -2721,12 +2721,12 @@ const TIMELINES := {
 		],
 	},
 	# --- The tag partners' own finishers ---
-	# Marty Jett: kick to the gut, then he leaps up, hooks their head with
-	# his leg, and sits out: the Rocker Dropper.
+	# Trent Lightning: kick to the gut, then he leaps up, hooks their head with
+	# his leg, and sits out: the Lightning Drop.
 	"rocker_dropper": {
-		"name": "THE ROCKER DROPPER", "duration": 3.4, "impact": 1.25, "damage": 24.0,
+		"name": "THE LIGHTNING DROP", "duration": 3.4, "impact": 1.25, "damage": 24.0,
 		"beats": [[0.2, 8.0]],
-		"calls": [[1.3, "ROCKER DROPPER!"]],
+		"calls": [[1.3, "LIGHTNING DROP!"]],
 		"slow": [[1.05, 1.25, 0.3]],
 		"shots": [[0.5, 1.2, "low"]],
 		"pops": [[0.55, 0.3], [1.3, 0.5]],
@@ -2757,12 +2757,12 @@ const TIMELINES := {
 			[2.4, Vector2(60, 0), "lie_up", 0.0, true],
 		],
 	},
-	# The Anvil: wraps them in a bearhug and squeezes, then swings them round
-	# and drops them across his knee: the Anvil Crush.
+	# The Forge: wraps them in a bearhug and squeezes, then swings them round
+	# and drops them across his knee: the Forge Crush.
 	"anvil_crush": {
-		"name": "THE ANVIL CRUSH", "duration": 4.2, "impact": 2.5, "damage": 25.0,
+		"name": "THE FORGE CRUSH", "duration": 4.2, "impact": 2.5, "damage": 25.0,
 		"beats": [[0.15, 6.0], [0.35, 7.0], [1.0, 3.0], [1.5, 3.0]],
-		"calls": [[0.9, "BEARHUG!"], [2.55, "THE ANVIL CRUSH!"]],
+		"calls": [[0.9, "BEARHUG!"], [2.55, "THE FORGE CRUSH!"]],
 		"tremble": [[0.75, 2.0, "attacker"], [0.75, 2.0, "victim"]],
 		"slow": [[2.35, 2.5, 0.3]],
 		"shots": [[0.75, 1.9, "tight"], [2.1, 2.5, "low"]],
@@ -2798,7 +2798,7 @@ const TIMELINES := {
 			[3.35, Vector2(62, 0), "lie_up"],
 		],
 	},
-	# Owen Hartley: a missile dropkick off the top rope, then up he springs
+	# Ozzie Steele: a missile dropkick off the top rope, then up he springs
 	# with a spinning heel kick.
 	"owen_heel_kick": {
 		"name": "THE SPINNING HEEL KICK", "duration": 4.6, "impact": 3.2, "damage": 24.0,
@@ -2853,7 +2853,7 @@ const TIMELINES := {
 			[3.7, Vector2(126, 0), "lie_up", 0.0, true],
 		],
 	},
-	# Bulldog Davies: hoists them up for a long delayed suplex, then catches
+	# Big Ben Barker: hoists them up for a long delayed suplex, then catches
 	# them on the way back up and runs them into the running powerslam.
 	"bulldog_powerslam": {
 		"name": "THE RUNNING POWERSLAM", "duration": 4.7, "impact": 3.1, "damage": 25.0,
@@ -2900,12 +2900,12 @@ const TIMELINES := {
 			[3.3, Vector2(132, 0), "lie_up"],
 		],
 	},
-	# Kojo Kingstown: dances on the spot, hops up, and spins into a kick to
-	# the side of the head: Trouble in Paradise.
+	# Kwame Coast: dances on the spot, hops up, and spins into a kick to
+	# the side of the head: Island Kick.
 	"trouble_in_paradise": {
-		"name": "TROUBLE IN PARADISE", "duration": 3.6, "impact": 1.55, "damage": 24.0,
+		"name": "THE ISLAND KICK", "duration": 3.6, "impact": 1.55, "damage": 24.0,
 		"beats": [[0.2, 6.0]],
-		"calls": [[0.55, "BOOM!"], [1.6, "TROUBLE IN PARADISE!"]],
+		"calls": [[0.55, "BOOM!"], [1.6, "THE ISLAND KICK!"]],
 		"slow": [[1.35, 1.55, 0.3]],
 		"impact_slow": [0.25, 0.8],
 		"shots": [[0.4, 1.2, "tight"], [1.2, 1.55, "reverse"]],
@@ -2920,7 +2920,7 @@ const TIMELINES := {
 			[1.0, Vector2(8, 0), "crouch"],
 			[1.15, Vector2(16, -30), "kick_wind", 0.3],  # ...up and round...
 			[1.4, Vector2(30, -36), "kick", 0.8],
-			[1.55, Vector2(36, -20), "kick", 1.0],   # ...TROUBLE IN PARADISE.
+			[1.55, Vector2(36, -20), "kick", 1.0],   # ...THE ISLAND KICK.
 			[1.75, Vector2(36, 0), "crouch", 1.0],
 			[2.0, Vector2(36, 0), "point_up", 1.0],
 			[2.6, Vector2(36, 0), "jig", 1.0],
@@ -2938,12 +2938,12 @@ const TIMELINES := {
 			[2.05, Vector2(112, 0), "lie_up", 0.0, true],
 		],
 	},
-	# Big Eli: the straps down, onto his shoulders, and a sit-out
-	# side slam: the Big Ending.
+	# Big Bruno: the straps down, onto his shoulders, and a sit-out
+	# side slam: the Big Finish.
 	"big_ending": {
-		"name": "THE BIG ENDING", "duration": 4.2, "impact": 2.2, "damage": 26.0,
+		"name": "THE BIG FINISH", "duration": 4.2, "impact": 2.2, "damage": 26.0,
 		"beats": [[0.2, 7.0]],
-		"calls": [[0.6, "STRAPS DOWN!"], [2.25, "THE BIG ENDING!"]],
+		"calls": [[0.6, "STRAPS DOWN!"], [2.25, "THE BIG FINISH!"]],
 		"tremble": [[1.0, 1.6, "attacker"]],
 		"slow": [[2.0, 2.2, 0.3]],
 		"shots": [[0.5, 1.0, "tight"], [1.0, 2.2, "low"]],
@@ -2978,12 +2978,12 @@ const TIMELINES := {
 			[2.4, Vector2(66, 0), "lie_up"],
 		],
 	},
-	# Xander Woodley: a facelock, a run up the turnbuckle and round, and
-	# a tornado DDT on the way down: Lost in the Woods.
+	# Felix Ferrell: a facelock, a run up the turnbuckle and round, and
+	# a tornado DDT on the way down: Felix Twist.
 	"lost_in_the_woods": {
-		"name": "LOST IN THE WOODS", "duration": 3.9, "impact": 1.9, "damage": 24.0,
+		"name": "THE FELIX TWIST", "duration": 3.9, "impact": 1.9, "damage": 24.0,
 		"beats": [[0.2, 6.0], [0.95, 2.0, "ropes"]],
-		"calls": [[0.5, "UP UP DOWN DOWN!"], [1.95, "TORNADO DDT!"]],
+		"calls": [[0.5, "LEVEL UP!"], [1.95, "TORNADO DDT!"]],
 		"slow": [[1.6, 1.9, 0.3]],
 		"shots": [[0.6, 1.6, "low"], [1.6, 1.9, "tight"]],
 		"pops": [[1.0, 0.4], [1.95, 0.6]],

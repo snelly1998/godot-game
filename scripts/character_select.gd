@@ -396,7 +396,7 @@ func _fill_team(ui: Dictionary, id: String, x: float) -> void:
 				with.append(_card_name(m))
 		parts.append("%s (w/ %s)" % [TagTeams.TEAMS[key]["short"], " & ".join(with)])
 	for key in TagTeams.stables_with(id):
-		if not TagTeams.TEAMS.has(key) or not keys.has(key):  # (The New Day is both: once is enough.)
+		if not TagTeams.TEAMS.has(key) or not keys.has(key):  # (Tomorrow is both: once is enough.)
 			parts.append(String(TagTeams.STABLES[key]["short"]))
 			keys.append(key)
 	label.visible = not parts.is_empty()
@@ -555,7 +555,7 @@ func _add_card(n: int, pos: Vector2) -> void:
 		var portrait := _portrait(Roster.sheet(_ids[n]), Vector2(side, side))
 		portrait.position = Vector2(pad, 4.0 if small else 6.0)
 		card.add_child(portrait)
-	# Their short name (HANK, McMANN) on the card, the full one in the panel
+	# Their short name (HANK, BIGSBY) on the card, the full one in the panel
 	# below. Shrunk to fit across the card on one line, and cut off with "..."
 	# if it still doesn't (a made-up wrestler with a long name and no short one).
 	var card_name: String = "Random" if random else _card_name(_ids[n])

@@ -17,7 +17,7 @@ var cinematic: bool = false               ## Move in close for a finisher (main.
 var cine_shot: String = ""
 var extra_points: Array = []              ## More things to keep in shot (the Cash Grab briefcase).
 var guests: Dictionary = {}               ## Anyone else to keep in shot for now: node -> point (a manager getting involved).
-var max_height: float = 3.0               ## Highest the camera follows anyone up (more on top of Hell in a Cell)...
+var max_height: float = 3.0               ## Highest the camera follows anyone up (more on top of Satan's Shed)...
 var max_z: float = 3.0                    ## ...and how far toward it.
 var x_center: float = 0.0                 ## The middle of where the fight is (No Holds Barred: backstage is off to the side).
 ## A cut-scene shot (story.gd): {"focus": Vector3, "distance": float}, plus

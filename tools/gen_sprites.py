@@ -702,10 +702,10 @@ RAYO = {"skin": (205, 145, 105, 255), "skin_d": (160, 108, 75, 255), "torso": 9,
         "cuffs": (225, 225, 235, 255)}
 sheet("rayo_a", (40, 120, 220, 255), (235, 235, 240, 255), mask=(40, 120, 220, 255), look=RAYO)
 sheet("rayo_b", (210, 40, 50, 255), (30, 30, 35, 255), mask=(210, 40, 50, 255), look=dict(RAYO, mask_trim=(240, 200, 60, 255), cuffs=(240, 200, 60, 255)))
-BOULDER = {"skin": (176, 116, 80, 255), "skin_d": (135, 86, 58, 255), "hair": "none", "eyebrow": True, "torso": 11,
+TAVITA = {"skin": (176, 116, 80, 255), "skin_d": (135, 86, 58, 255), "hair": "none", "eyebrow": True, "torso": 11,
            "cuffs": (30, 30, 35, 255)}
-sheet("boulder_a", (35, 35, 40, 255), (35, 35, 40, 255), look=BOULDER)
-sheet("boulder_b", (120, 30, 40, 255), (60, 60, 70, 255), look=dict(BOULDER, cuffs=(120, 30, 40, 255)))
+sheet("boulder_a", (35, 35, 40, 255), (35, 35, 40, 255), look=TAVITA)
+sheet("boulder_b", (120, 30, 40, 255), (60, 60, 70, 255), look=dict(TAVITA, cuffs=(120, 30, 40, 255)))
 # The legends update: five more, each a loose parody of a real legend.
 COLOSSUS = {"skin": (236, 186, 150, 255), "skin_d": (190, 140, 108, 255), "hair": "none", "beard": (50, 40, 36, 255),
             "torso": 14}
@@ -719,24 +719,24 @@ SILAS = {"skin": (224, 170, 130, 255), "skin_d": (180, 126, 92, 255), "hair": "s
          "beard": (110, 78, 50, 255), "snake": (70, 130, 60, 255), "snake_mark": (235, 205, 80, 255)}
 sheet("silas_a", (40, 110, 60, 255), (225, 225, 225, 255), look=SILAS)
 sheet("silas_b", (90, 50, 130, 255), (30, 30, 36, 255), look=dict(SILAS, snake=(170, 120, 60, 255), snake_mark=(60, 40, 30, 255)))
-CLINT = {"skin": (230, 172, 130, 255), "skin_d": (186, 128, 92, 255), "hair": "none", "beard": (120, 86, 60, 255),
+HOLLIS = {"skin": (230, 172, 130, 255), "skin_d": (186, 128, 92, 255), "hair": "none", "beard": (120, 86, 60, 255),
          "cans": (70, 110, 200, 255), "torso": 11}
-sheet("clint_a", (25, 25, 28, 255), (25, 25, 28, 255), look=CLINT)
-sheet("clint_b", (235, 235, 235, 255), (30, 30, 36, 255), look=dict(CLINT, cans=(200, 40, 40, 255)))
-DIGGER = {"skin": (206, 178, 160, 255), "skin_d": (160, 132, 118, 255), "hair": "long", "hair_color": (22, 18, 24, 255),
+sheet("clint_a", (25, 25, 28, 255), (25, 25, 28, 255), look=HOLLIS)
+sheet("clint_b", (235, 235, 235, 255), (30, 30, 36, 255), look=dict(HOLLIS, cans=(200, 40, 40, 255)))
+WARDEN = {"skin": (206, 178, 160, 255), "skin_d": (160, 132, 118, 255), "hair": "long", "hair_color": (22, 18, 24, 255),
           "cuffs": (110, 50, 140, 255), "torso": 12}
-sheet("digger_a", (28, 24, 32, 255), (28, 24, 32, 255), look=DIGGER)
-sheet("digger_b", (90, 40, 120, 255), (28, 24, 32, 255), look=dict(DIGGER, cuffs=(30, 30, 36, 255), hair_color=(90, 40, 30, 255)))
+sheet("digger_a", (28, 24, 32, 255), (28, 24, 32, 255), look=WARDEN)
+sheet("digger_b", (90, 40, 120, 255), (28, 24, 32, 255), look=dict(WARDEN, cuffs=(30, 30, 36, 255), hair_color=(90, 40, 30, 255)))
 # ...and ten more.
 PLATINUM = (240, 238, 225, 255)
 REX = {"skin": (236, 170, 130, 255), "skin_d": (190, 126, 92, 255), "hair": "top", "hair_color": PLATINUM,
        "cuffs": (240, 200, 60, 255)}
 sheet("rex_a", (130, 40, 160, 255), (240, 200, 60, 255), look=REX)
 sheet("rex_b", (30, 80, 170, 255), (240, 240, 240, 255), look=dict(REX, cuffs=(240, 240, 240, 255)))
-JACQUES = {"skin": (226, 168, 128, 255), "skin_d": (180, 124, 90, 255), "hair": "top", "hair_color": (45, 32, 26, 255),
+MAGNUS = {"skin": (226, 168, 128, 255), "skin_d": (180, 124, 90, 255), "hair": "top", "hair_color": (45, 32, 26, 255),
            "beard": (45, 32, 26, 255), "torso": 15}
-sheet("jacques_a", (30, 30, 36, 255), (30, 30, 36, 255), look=JACQUES)
-sheet("jacques_b", (40, 80, 60, 255), (30, 30, 36, 255), look=JACQUES)
+sheet("jacques_a", (30, 30, 36, 255), (30, 30, 36, 255), look=MAGNUS)
+sheet("jacques_b", (40, 80, 60, 255), (30, 30, 36, 255), look=MAGNUS)
 MANGLER = {"skin": (230, 176, 136, 255), "skin_d": (186, 130, 96, 255), "torso": 12, "hair": "sides",
            "hair_color": (90, 60, 40, 255), "sock": (235, 230, 215, 255)}
 sheet("mangler_a", (110, 80, 55, 255), (35, 30, 28, 255), mask=(120, 85, 55, 255), look=MANGLER)
@@ -745,30 +745,30 @@ SANTOS = {"skin": (210, 150, 106, 255), "skin_d": (166, 112, 76, 255), "hair": "
           "beard": (40, 30, 28, 255), "cuffs": (245, 200, 60, 255), "torso": 11}
 sheet("santos_a", (30, 140, 140, 255), (30, 30, 36, 255), look=SANTOS)
 sheet("santos_b", (240, 240, 240, 255), (30, 30, 36, 255), look=dict(SANTOS, cuffs=(200, 200, 210, 255)))
-HUSTLE = {"skin": (234, 180, 140, 255), "skin_d": (190, 134, 98, 255), "hair": "top", "hair_color": (95, 65, 40, 255),
+VALOR = {"skin": (234, 180, 140, 255), "skin_d": (190, 134, 98, 255), "hair": "top", "hair_color": (95, 65, 40, 255),
           "cuffs": (90, 200, 90, 255), "torso": 11}
-sheet("hustle_a", (70, 110, 180, 255), (240, 240, 240, 255), look=HUSTLE)
-sheet("hustle_b", (70, 110, 180, 255), (240, 140, 40, 255), look=dict(HUSTLE, cuffs=(240, 140, 40, 255)))
-RONAN = {"skin": (200, 140, 100, 255), "skin_d": (156, 104, 72, 255), "hair": "long", "hair_color": (20, 16, 18, 255),
+sheet("hustle_a", (70, 110, 180, 255), (240, 240, 240, 255), look=VALOR)
+sheet("hustle_b", (70, 110, 180, 255), (240, 140, 40, 255), look=dict(VALOR, cuffs=(240, 140, 40, 255)))
+KAHU = {"skin": (200, 140, 100, 255), "skin_d": (156, 104, 72, 255), "hair": "long", "hair_color": (20, 16, 18, 255),
          "beard": (30, 24, 22, 255), "cuffs": (30, 30, 36, 255), "torso": 12}
-sheet("ronan_a", (30, 30, 36, 255), (30, 30, 36, 255), look=RONAN)
-sheet("ronan_b", (60, 90, 70, 255), (30, 30, 36, 255), look=RONAN)
-HAYDEN = {"skin": (238, 178, 136, 255), "skin_d": (192, 132, 96, 255), "hair": "long", "hair_color": (230, 200, 110, 255),
+sheet("ronan_a", (30, 30, 36, 255), (30, 30, 36, 255), look=KAHU)
+sheet("ronan_b", (60, 90, 70, 255), (30, 30, 36, 255), look=KAHU)
+GAGE = {"skin": (238, 178, 136, 255), "skin_d": (192, 132, 96, 255), "hair": "long", "hair_color": (230, 200, 110, 255),
           "torso": 10}
-sheet("hayden_a", (230, 90, 160, 255), (240, 240, 240, 255), look=HAYDEN)
-sheet("hayden_b", (30, 30, 36, 255), (200, 40, 50, 255), look=dict(HAYDEN, hair_color=(120, 80, 50, 255)))
-MCMANN = {"skin": (232, 176, 136, 255), "skin_d": (186, 130, 96, 255), "hair": "top", "hair_color": (150, 140, 135, 255),
+sheet("hayden_a", (230, 90, 160, 255), (240, 240, 240, 255), look=GAGE)
+sheet("hayden_b", (30, 30, 36, 255), (200, 40, 50, 255), look=dict(GAGE, hair_color=(120, 80, 50, 255)))
+BIGSBY = {"skin": (232, 176, 136, 255), "skin_d": (186, 130, 96, 255), "hair": "top", "hair_color": (150, 140, 135, 255),
           "jacket": (44, 52, 92, 255), "tie": (180, 30, 40, 255), "pants": True, "torso": 12}
-sheet("mcmann_a", (44, 52, 92, 255), (20, 18, 20, 255), look=MCMANN)
-sheet("mcmann_b", (70, 50, 90, 255), (20, 18, 20, 255), look=dict(MCMANN, jacket=(70, 50, 90, 255), tie=(240, 200, 60, 255)))
-SHAY = {"skin": (234, 178, 136, 255), "skin_d": (190, 132, 96, 255), "hair": "top", "hair_color": (90, 60, 40, 255),
+sheet("mcmann_a", (44, 52, 92, 255), (20, 18, 20, 255), look=BIGSBY)
+sheet("mcmann_b", (70, 50, 90, 255), (20, 18, 20, 255), look=dict(BIGSBY, jacket=(70, 50, 90, 255), tie=(240, 200, 60, 255)))
+CHIP = {"skin": (234, 178, 136, 255), "skin_d": (190, 132, 96, 255), "hair": "top", "hair_color": (90, 60, 40, 255),
         "jacket": (30, 90, 180, 255), "tie": (30, 90, 180, 255), "pants": True}
-sheet("shay_a", (40, 40, 48, 255), (240, 240, 240, 255), look=SHAY)
-sheet("shay_b", (160, 30, 40, 255), (30, 30, 36, 255), look=dict(SHAY, jacket=(240, 240, 240, 255), tie=(240, 240, 240, 255)))
-BRENT = {"skin": (232, 172, 130, 255), "skin_d": (186, 128, 92, 255), "hair": "long", "hair_color": (40, 28, 22, 255),
+sheet("shay_a", (40, 40, 48, 255), (240, 240, 240, 255), look=CHIP)
+sheet("shay_b", (160, 30, 40, 255), (30, 30, 36, 255), look=dict(CHIP, jacket=(240, 240, 240, 255), tie=(240, 240, 240, 255)))
+BRAM = {"skin": (232, 172, 130, 255), "skin_d": (186, 128, 92, 255), "hair": "long", "hair_color": (40, 28, 22, 255),
          "glasses": (240, 110, 180, 255), "torso": 10}
-sheet("brent_a", (240, 110, 180, 255), (30, 30, 36, 255), look=BRENT)
-sheet("brent_b", (30, 30, 36, 255), (240, 110, 180, 255), look=dict(BRENT, glasses=(25, 20, 35, 255)))
+sheet("brent_a", (240, 110, 180, 255), (30, 30, 36, 255), look=BRAM)
+sheet("brent_b", (30, 30, 36, 255), (240, 110, 180, 255), look=dict(BRAM, glasses=(25, 20, 35, 255)))
 # ...and one more, by request.
 JOHNNY = {"skin": (234, 180, 140, 255), "skin_d": (190, 134, 98, 255), "hair": "pompadour", "hair_color": (20, 16, 22, 255),
           "jacket": (240, 238, 230, 255), "tie": (240, 190, 50, 255), "pants": True, "guitar": (200, 50, 40, 255)}
@@ -802,10 +802,10 @@ WILDFIRE = {"skin": (236, 176, 130, 255), "skin_d": (190, 130, 94, 255), "hair":
 sheet("wildfire_a", (240, 80, 170, 255), (240, 200, 50, 255), look=WILDFIRE)
 sheet("wildfire_b", (60, 200, 230, 255), (240, 80, 170, 255), look=dict(WILDFIRE, paint=(60, 200, 230, 255),
       eye_paint=(30, 30, 36, 255), cuffs=(240, 200, 50, 255)))
-HUNTER = {"skin": (232, 174, 132, 255), "skin_d": (186, 130, 94, 255), "hair": "long", "hair_color": (150, 110, 60, 255),
+ROYCE = {"skin": (232, 174, 132, 255), "skin_d": (186, 130, 94, 255), "hair": "long", "hair_color": (150, 110, 60, 255),
           "sledge": (120, 120, 128, 255), "torso": 13}
-sheet("hunter_a", (25, 25, 28, 255), (25, 25, 28, 255), look=HUNTER)
-sheet("hunter_b", (120, 120, 128, 255), (25, 25, 28, 255), look=dict(HUNTER, hair_color=(40, 30, 24, 255)))
+sheet("hunter_a", (25, 25, 28, 255), (25, 25, 28, 255), look=ROYCE)
+sheet("hunter_b", (120, 120, 128, 255), (25, 25, 28, 255), look=dict(ROYCE, hair_color=(40, 30, 24, 255)))
 GLITTER = {"skin": (225, 180, 60, 255), "skin_d": (175, 135, 40, 255), "hair": "long", "hair_color": (245, 235, 200, 255),
            "eye_paint": (25, 22, 26, 255), "pants": True, "torso": 11}
 sheet("glitter_a", (225, 180, 60, 255), (25, 22, 26, 255), look=GLITTER)
@@ -815,83 +815,83 @@ INFERNO = {"skin": (226, 168, 128, 255), "skin_d": (182, 124, 90, 255), "mask_tr
            "hair_color": (25, 22, 24, 255), "cuffs": (25, 22, 24, 255), "torso": 14}
 sheet("inferno_a", (170, 24, 30, 255), (25, 22, 24, 255), mask=(170, 24, 30, 255), look=INFERNO)
 sheet("inferno_b", (25, 22, 24, 255), (170, 24, 30, 255), mask=(25, 22, 24, 255), look=dict(INFERNO, mask_trim=(170, 24, 30, 255)))
-BASTION = {"skin": (196, 136, 96, 255), "skin_d": (152, 100, 68, 255), "hair": "top", "hair_color": (30, 24, 22, 255),
+BRAKUS = {"skin": (196, 136, 96, 255), "skin_d": (152, 100, 68, 255), "hair": "top", "hair_color": (30, 24, 22, 255),
            "beard": (30, 24, 22, 255), "tattoos": (40, 40, 60, 255), "cuffs": (25, 25, 28, 255), "torso": 14}
-sheet("bastion_a", (25, 25, 28, 255), (25, 25, 28, 255), look=BASTION)
-sheet("bastion_b", (150, 30, 40, 255), (25, 25, 28, 255), look=dict(BASTION, cuffs=(150, 30, 40, 255)))
-KIRK = {"skin": (238, 180, 140, 255), "skin_d": (192, 134, 100, 255), "hair": "none", "torso": 12}
-sheet("kirk_a", (200, 30, 40, 255), (240, 240, 240, 255), look=dict(KIRK, cuffs=(40, 70, 180, 255)))
-sheet("kirk_b", (40, 70, 180, 255), (240, 240, 240, 255), look=dict(KIRK, cuffs=(200, 30, 40, 255)))
-JACE = {"skin": (238, 182, 140, 255), "skin_d": (192, 136, 100, 255), "hair": "long", "hair_color": (140, 60, 200, 255),
+sheet("bastion_a", (25, 25, 28, 255), (25, 25, 28, 255), look=BRAKUS)
+sheet("bastion_b", (150, 30, 40, 255), (25, 25, 28, 255), look=dict(BRAKUS, cuffs=(150, 30, 40, 255)))
+GUS = {"skin": (238, 180, 140, 255), "skin_d": (192, 134, 100, 255), "hair": "none", "torso": 12}
+sheet("kirk_a", (200, 30, 40, 255), (240, 240, 240, 255), look=dict(GUS, cuffs=(40, 70, 180, 255)))
+sheet("kirk_b", (40, 70, 180, 255), (240, 240, 240, 255), look=dict(GUS, cuffs=(200, 30, 40, 255)))
+ZIGGY = {"skin": (238, 182, 140, 255), "skin_d": (192, 136, 100, 255), "hair": "long", "hair_color": (140, 60, 200, 255),
         "eye_paint": (25, 22, 26, 255), "tattoos": (40, 40, 60, 255), "cuffs": (240, 240, 240, 255), "pants": True, "torso": 10}
-sheet("jace_a", (30, 30, 36, 255), (30, 30, 36, 255), look=JACE)
-sheet("jace_b", (40, 150, 70, 255), (30, 30, 36, 255), look=dict(JACE, hair_color=(240, 120, 40, 255), eye_paint=(200, 40, 120, 255)))
-MACK = {"skin": (236, 180, 138, 255), "skin_d": (190, 134, 98, 255), "hair": "long", "hair_color": (30, 24, 22, 255),
+sheet("jace_a", (30, 30, 36, 255), (30, 30, 36, 255), look=ZIGGY)
+sheet("jace_b", (40, 150, 70, 255), (30, 30, 36, 255), look=dict(ZIGGY, hair_color=(240, 120, 40, 255), eye_paint=(200, 40, 120, 255)))
+MO = {"skin": (236, 180, 138, 255), "skin_d": (190, 134, 98, 255), "hair": "long", "hair_color": (30, 24, 22, 255),
         "beard": (30, 24, 22, 255), "cuffs": (30, 30, 36, 255), "pants": True, "torso": 11}
-sheet("mack_a", (110, 40, 140, 255), (30, 30, 36, 255), look=MACK)
-sheet("mack_b", (30, 30, 36, 255), (110, 40, 140, 255), look=dict(MACK, cuffs=(110, 40, 140, 255)))
-GOLDBRICK = {"skin": (232, 176, 136, 255), "skin_d": (186, 130, 96, 255), "hair": "none", "beard": (40, 32, 28, 255),
+sheet("mack_a", (110, 40, 140, 255), (30, 30, 36, 255), look=MO)
+sheet("mack_b", (30, 30, 36, 255), (110, 40, 140, 255), look=dict(MO, cuffs=(110, 40, 140, 255)))
+IRON IKE = {"skin": (232, 176, 136, 255), "skin_d": (186, 130, 96, 255), "hair": "none", "beard": (40, 32, 28, 255),
              "cuffs": (25, 25, 28, 255), "torso": 14}
-sheet("goldbrick_a", (25, 25, 28, 255), (25, 25, 28, 255), look=GOLDBRICK)
-sheet("goldbrick_b", (240, 200, 60, 255), (25, 25, 28, 255), look=GOLDBRICK)
-STINGRAY = {"skin": (236, 182, 140, 255), "skin_d": (190, 136, 100, 255), "hair": "long", "hair_color": (22, 20, 24, 255),
+sheet("goldbrick_a", (25, 25, 28, 255), (25, 25, 28, 255), look=IRON IKE)
+sheet("goldbrick_b", (240, 200, 60, 255), (25, 25, 28, 255), look=IRON IKE)
+NIGHTWATCH = {"skin": (236, 182, 140, 255), "skin_d": (190, 136, 100, 255), "hair": "long", "hair_color": (22, 20, 24, 255),
             "paint": (240, 240, 240, 255), "eye_paint": (22, 20, 24, 255), "pants": True, "torso": 12}
-sheet("stingray_a", (25, 22, 26, 255), (25, 22, 26, 255), look=STINGRAY)
-sheet("stingray_b", (150, 30, 40, 255), (25, 22, 26, 255), look=dict(STINGRAY, eye_paint=(150, 30, 40, 255)))
+sheet("stingray_a", (25, 22, 26, 255), (25, 22, 26, 255), look=NIGHTWATCH)
+sheet("stingray_b", (150, 30, 40, 255), (25, 22, 26, 255), look=dict(NIGHTWATCH, eye_paint=(150, 30, 40, 255)))
 SHIN = {"skin": (230, 184, 140, 255), "skin_d": (184, 138, 100, 255), "hair": "top", "hair_color": (30, 24, 24, 255),
         "beard": (30, 24, 24, 255), "cuffs": (240, 200, 60, 255), "torso": 10}
 sheet("shin_a", (190, 30, 40, 255), (240, 200, 60, 255), look=SHIN)
 sheet("shin_b", (30, 30, 36, 255), (240, 240, 240, 255), look=dict(SHIN, cuffs=(240, 240, 240, 255)))
 # ...and six from the old days.
-RUSTY = {"skin": (236, 180, 140, 255), "skin_d": (190, 134, 98, 255), "hair": "top", "hair_color": (235, 205, 130, 255),
+BUDDY = {"skin": (236, 180, 140, 255), "skin_d": (190, 134, 98, 255), "hair": "top", "hair_color": (235, 205, 130, 255),
          "cuffs": (25, 25, 28, 255), "torso": 14}
-sheet("rusty_a", (25, 25, 28, 255), (25, 25, 28, 255), look=RUSTY)
-sheet("rusty_b", (240, 200, 60, 255), (25, 25, 28, 255), look=dict(RUSTY, cuffs=(240, 200, 60, 255)))
-RICKY = {"skin": (214, 160, 120, 255), "skin_d": (170, 118, 84, 255), "hair": "top", "hair_color": (30, 24, 22, 255), "torso": 10}
-sheet("ricky_a", (200, 30, 40, 255), (200, 30, 40, 255), look=RICKY)
-sheet("ricky_b", (40, 90, 210, 255), (40, 90, 210, 255), look=RICKY)
+sheet("rusty_a", (25, 25, 28, 255), (25, 25, 28, 255), look=BUDDY)
+sheet("rusty_b", (240, 200, 60, 255), (25, 25, 28, 255), look=dict(BUDDY, cuffs=(240, 200, 60, 255)))
+KENNY = {"skin": (214, 160, 120, 255), "skin_d": (170, 118, 84, 255), "hair": "top", "hair_color": (30, 24, 22, 255), "torso": 10}
+sheet("ricky_a", (200, 30, 40, 255), (200, 30, 40, 255), look=KENNY)
+sheet("ricky_b", (40, 90, 210, 255), (40, 90, 210, 255), look=KENNY)
 BILLION = {"skin": (232, 176, 136, 255), "skin_d": (186, 130, 96, 255), "hair": "top", "hair_color": (60, 44, 32, 255),
            "cuffs": (240, 200, 60, 255), "torso": 11}
 sheet("billion_a", (25, 25, 28, 255), (240, 200, 60, 255), look=BILLION)
 sheet("billion_b", (240, 200, 60, 255), (25, 25, 28, 255), look=dict(BILLION, cuffs=(25, 25, 28, 255)))
-FLAWLESS = {"skin": (238, 182, 140, 255), "skin_d": (192, 136, 100, 255), "hair": "long", "hair_color": (240, 215, 140, 255),
+GARY = {"skin": (238, 182, 140, 255), "skin_d": (192, 136, 100, 255), "hair": "long", "hair_color": (240, 215, 140, 255),
             "torso": 11}
-sheet("flawless_a", (130, 50, 170, 255), (25, 25, 28, 255), look=FLAWLESS)
-sheet("flawless_b", (25, 25, 28, 255), (235, 100, 175, 255), look=FLAWLESS)
-YOKOHAMA = {"skin": (200, 150, 110, 255), "skin_d": (158, 110, 78, 255), "hair": "top", "hair_color": (22, 18, 20, 255), "torso": 15}
-sheet("yokohama_a", (25, 25, 28, 255), (200, 150, 110, 255), look=YOKOHAMA)
-sheet("yokohama_b", (200, 30, 40, 255), (200, 150, 110, 255), look=YOKOHAMA)
-SHEIK = {"skin": (210, 150, 106, 255), "skin_d": (166, 112, 76, 255), "hair": "none", "mustache": (30, 24, 22, 255), "torso": 13}
-sheet("sheik_a", (200, 30, 40, 255), (240, 240, 240, 255), look=SHEIK)
-sheet("sheik_b", (240, 240, 240, 255), (200, 30, 40, 255), look=SHEIK)
+sheet("flawless_a", (130, 50, 170, 255), (25, 25, 28, 255), look=GARY)
+sheet("flawless_b", (25, 25, 28, 255), (235, 100, 175, 255), look=GARY)
+BIG TAKUMI = {"skin": (200, 150, 110, 255), "skin_d": (158, 110, 78, 255), "hair": "top", "hair_color": (22, 18, 20, 255), "torso": 15}
+sheet("yokohama_a", (25, 25, 28, 255), (200, 150, 110, 255), look=BIG TAKUMI)
+sheet("yokohama_b", (200, 30, 40, 255), (200, 150, 110, 255), look=BIG TAKUMI)
+VIZIER = {"skin": (210, 150, 106, 255), "skin_d": (166, 112, 76, 255), "hair": "none", "mustache": (30, 24, 22, 255), "torso": 13}
+sheet("sheik_a", (200, 30, 40, 255), (240, 240, 240, 255), look=VIZIER)
+sheet("sheik_b", (240, 240, 240, 255), (200, 30, 40, 255), look=VIZIER)
 # Tag partners and stablemates, by request.
-MARTY = {"skin": (236, 180, 138, 255), "skin_d": (190, 134, 98, 255), "hair": "long", "hair_color": (70, 46, 30, 255),
+TRENT = {"skin": (236, 180, 138, 255), "skin_d": (190, 134, 98, 255), "hair": "long", "hair_color": (70, 46, 30, 255),
          "cuffs": (240, 240, 240, 255), "torso": 10}
-sheet("marty_a", (40, 150, 160, 255), (240, 240, 240, 255), look=MARTY)
-sheet("marty_b", (30, 30, 36, 255), (230, 90, 160, 255), look=dict(MARTY, cuffs=(230, 90, 160, 255)))
-ANVIL = {"skin": (232, 172, 130, 255), "skin_d": (186, 128, 92, 255), "hair": "top", "hair_color": (24, 20, 22, 255),
+sheet("marty_a", (40, 150, 160, 255), (240, 240, 240, 255), look=TRENT)
+sheet("marty_b", (30, 30, 36, 255), (230, 90, 160, 255), look=dict(TRENT, cuffs=(230, 90, 160, 255)))
+FORGE = {"skin": (232, 172, 130, 255), "skin_d": (186, 128, 92, 255), "hair": "top", "hair_color": (24, 20, 22, 255),
          "beard": (24, 20, 22, 255), "torso": 14}
-sheet("anvil_a", (240, 110, 180, 255), (30, 30, 36, 255), look=ANVIL)
-sheet("anvil_b", (30, 30, 36, 255), (240, 110, 180, 255), look=ANVIL)
-OWEN = {"skin": (236, 180, 138, 255), "skin_d": (190, 134, 98, 255), "hair": "top", "hair_color": (150, 105, 60, 255),
+sheet("anvil_a", (240, 110, 180, 255), (30, 30, 36, 255), look=FORGE)
+sheet("anvil_b", (30, 30, 36, 255), (240, 110, 180, 255), look=FORGE)
+OZZIE = {"skin": (236, 180, 138, 255), "skin_d": (190, 134, 98, 255), "hair": "top", "hair_color": (150, 105, 60, 255),
         "torso": 10}
-sheet("owen_a", (40, 90, 210, 255), (200, 205, 215, 255), look=OWEN)
-sheet("owen_b", (240, 110, 180, 255), (30, 30, 36, 255), look=OWEN)
+sheet("owen_a", (40, 90, 210, 255), (200, 205, 215, 255), look=OZZIE)
+sheet("owen_b", (240, 110, 180, 255), (30, 30, 36, 255), look=OZZIE)
 BULLDOG = {"skin": (232, 172, 130, 255), "skin_d": (186, 128, 92, 255), "hair": "top", "hair_color": (110, 76, 46, 255),
            "cuffs": (200, 30, 40, 255), "torso": 13}
 sheet("bulldog_a", (30, 60, 160, 255), (200, 30, 40, 255), look=BULLDOG)
 sheet("bulldog_b", (240, 110, 180, 255), (30, 30, 36, 255), look=dict(BULLDOG, cuffs=(30, 30, 36, 255)))
-KOJO = {"skin": (124, 82, 56, 255), "skin_d": (94, 60, 40, 255), "hair": "long", "hair_color": (24, 20, 22, 255),
+KWAME = {"skin": (124, 82, 56, 255), "skin_d": (94, 60, 40, 255), "hair": "long", "hair_color": (24, 20, 22, 255),
         "cuffs": (240, 200, 60, 255), "torso": 10}
-sheet("kojo_a", (40, 150, 70, 255), (240, 200, 60, 255), look=KOJO)
-sheet("kojo_b", (70, 170, 240, 255), (240, 240, 240, 255), look=dict(KOJO, cuffs=(70, 170, 240, 255)))
+sheet("kojo_a", (40, 150, 70, 255), (240, 200, 60, 255), look=KWAME)
+sheet("kojo_b", (70, 170, 240, 255), (240, 240, 240, 255), look=dict(KWAME, cuffs=(70, 170, 240, 255)))
 BIGELI = {"skin": (112, 74, 52, 255), "skin_d": (84, 54, 36, 255), "hair": "none", "beard": (24, 20, 22, 255), "torso": 15}
 sheet("bigeli_a", (70, 170, 240, 255), (240, 240, 240, 255), look=BIGELI)
 sheet("bigeli_b", (240, 200, 60, 255), (30, 30, 36, 255), look=BIGELI)
-XANDER = {"skin": (122, 80, 56, 255), "skin_d": (92, 58, 40, 255), "hair": "top", "hair_color": (24, 20, 22, 255),
+FELIX = {"skin": (122, 80, 56, 255), "skin_d": (92, 58, 40, 255), "hair": "top", "hair_color": (24, 20, 22, 255),
           "beard": (24, 20, 22, 255), "cuffs": (150, 60, 200, 255), "torso": 11}
-sheet("xander_a", (150, 60, 200, 255), (240, 240, 240, 255), look=XANDER)
-sheet("xander_b", (240, 120, 40, 255), (30, 30, 36, 255), look=dict(XANDER, cuffs=(240, 120, 40, 255)))
+sheet("xander_a", (150, 60, 200, 255), (240, 240, 240, 255), look=FELIX)
+sheet("xander_b", (240, 120, 40, 255), (30, 30, 36, 255), look=dict(FELIX, cuffs=(240, 120, 40, 255)))
 print("poses:", ", ".join(f"{i}={n}" for i, (n, _) in enumerate(POSES)))
 # The poses and looks as data: scripts/sprite_maker.gd draws sheets in the game
 # from these (Create a Wrestler), with the same drawing code as above.

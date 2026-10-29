@@ -1,5 +1,5 @@
 extends SceneTree
-# Checks Hell in a Cell: the walls, the door, climbing onto the roof, getting
+# Checks Satan's Shed: the walls, the door, climbing onto the roof, getting
 # thrown off it and slammed through it, and a CPU match. Run from this folder with:
 #   godot --headless --fixed-fps 60 -s tests/shed_test.gd
 
@@ -79,7 +79,7 @@ func _run() -> void:
 	var shed: Rect2 = main.shed
 	var roofs: Array = main.props.filter(func(b): return b.kind == "roof")
 	check(p1.in_shed() and p1.pins_allowed and roofs.size() == 12 and main.walls.encloses(shed),
-			"Hell in a Cell: a roof of 12 panels, pins on, barricades outside the walls")
+			"Satan's Shed: a roof of 12 panels, pins on, barricades outside the walls")
 	var in_ring: Array = get_nodes_in_group("items").filter(func(it): return main.ring.covers(it.global_position.x, it.depth) \
 			and absf(it.global_position.y - 470.0) < 15.0 and it.is_weapon())
 	check(in_ring.size() >= 3, "weapons waiting in the ring (%d)" % in_ring.size())

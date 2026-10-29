@@ -1,9 +1,9 @@
 class_name StoryChapter13
 extends StoryBout
-## Chapter 13, "Back Alley Beer Bash": McMann books Cole against Ice Cold
-## Clint in the back street from chapter 1, no ref, and only one of them gets
-## paid this week. Clint drives in on a beer truck and hoses McMann down.
-## A street fight: no pins. Knock Clint down hard and he stays down.
+## Chapter 13, "Back Alley Beer Bash": Bigsby books Cole against Hard Luck
+## Hollis in the back street from chapter 1, no ref, and only one of them gets
+## paid this week. Hollis drives in on a beer truck and hoses Bigsby down.
+## A street fight: no pins. Knock Hollis down hard and he stays down.
 
 const CLINT_BEATEN := 110.0
 const HERO_BEATEN := 150.0
@@ -53,7 +53,7 @@ func _build_set() -> void:
 
 
 func controls_hint(p1_keys: String) -> String:
-	return p1_keys + "     Street fight, no ref: no pins. Knock Clint down hard and he stays down."
+	return p1_keys + "     Street fight, no ref: no pins. Knock Hollis down hard and he stays down."
 
 
 func _fight_music() -> String:
@@ -68,7 +68,7 @@ func _intro() -> void:
 	await _title_card("CHAPTER 13", "BACK ALLEY BEER BASH")
 	await _fade_to(0.0, 0.6)
 	boss.pose("point")
-	await _say("MCMANN", "Remember this alley, Carter? No ref. No rules. You and Clint, and only ONE of you gets paid this week.")
+	await _say("BIGSBY", "Remember this alley, Carter? No ref. No rules. You and Hollis, and only ONE of you gets paid this week.")
 	_hide_box()
 	# A beer truck comes down the road and pulls up at the curb.
 	_music("theme_clint")
@@ -83,12 +83,12 @@ func _intro() -> void:
 	var ice := _roster_puppet("clint", truck.position + Vector3(0.2, 2.4, 0), 1, "toast")
 	boss.pose("hurt")
 	await _wait(0.5)
-	# The hose, right at McMann.
+	# The hose, right at Bigsby.
 	var from := ice.position + Vector3(0.5, 0.9, 0)
 	var jet := StorySets.spray(_main.arena, from, (boss.position + Vector3(0, 1.2, 0) - from).normalized())
 	jet.emitting = true
 	boss.pose("block")
-	await _say("ANNOUNCER", "Ice Cold Clint! He's hosing McMann down with BEER!")
+	await _say("ANNOUNCER", "Hard Luck Hollis! He's hosing Bigsby down with BEER!")
 	jet.emitting = false
 	_hide_box()
 	await _walk_puppet(boss, _mat(1300, 120), 3.0)
@@ -99,7 +99,7 @@ func _intro() -> void:
 	_face_each_other(hero, clint)
 	_shot(_between(hero, clint) + Vector3(0, 0.9, 0), 4.2, {"cut": true, "side": 0.3, "tilt": 0.18})
 	clint.pose_override = "point"
-	await _say("CLINT", "Only one of us gets paid, Carter. And it ain't you.")
+	await _say("HOLLIS", "Only one of us gets paid, Carter. And it ain't you.")
 	_hide_box()
 	await _fade_to(1.0, 0.4)
 	truck.queue_free()
@@ -117,7 +117,7 @@ func _spots() -> Dictionary:
 func _fight_tick() -> void:
 	if clint.state == Wrestler.State.KNOCKDOWN and clint._down_on_mat and clint.percent >= CLINT_BEATEN:
 		foe_falls += 1
-		_main._show_message("CLINT IS DOWN!", 1.0)
+		_main._show_message("HOLLIS IS DOWN!", 1.0)
 		_main.arena.camera.add_shake(0.4)
 		_check_result()
 	elif hero.state == Wrestler.State.KNOCKDOWN and hero._down_on_mat and hero.percent >= HERO_BEATEN:
@@ -126,7 +126,7 @@ func _fight_tick() -> void:
 
 
 func _lost_title() -> String:
-	return "CLINT GETS PAID"
+	return "HOLLIS GETS PAID"
 
 
 func _outro() -> void:
@@ -137,20 +137,20 @@ func _outro() -> void:
 	hero.pose_override = "point"
 	_shot(_mat(760, 100) + Vector3(0, 0.8, 0), 4.6, {"cut": true, "side": 0.3, "tilt": 0.2})
 	await _wait(0.8)
-	# McMann, soaked, pays up.
+	# Bigsby, soaked, pays up.
 	var boss := _puppet(BOSS_SHEET, _mat(1100, 120), -1)
 	await _walk_puppet(boss, _mat(820, 140), 1.6)
 	boss.pose("present")
 	var envelope := StorySets.box(_main.arena, Vector3(0.26, 0.16, 0.02), boss.position + Vector3(-0.35, 1.0, 0.1),
 			Color(0.95, 0.9, 0.75))
-	await _say("MCMANN", "...Fine. Carter gets paid.")
+	await _say("BIGSBY", "...Fine. Carter gets paid.")
 	_hide_box()
 	envelope.queue_free()
 	hero.pose_override = "idle"
-	await _say("MCMANN", "Enjoy it. Next week the binder's out of strangers.")
+	await _say("BIGSBY", "Enjoy it. Next week the binder's out of strangers.")
 	_hide_box()
 	await _wait(0.4)
 
 
 func _end_card() -> Array:
-	return ["CHAPTER 13 COMPLETE", "Next week: Heartthrob Hayden and Dandy Rex want Carter and Hartley."]
+	return ["CHAPTER 13 COMPLETE", "Next week: Golden Gage and Dandy Rex want Carter and Steele."]

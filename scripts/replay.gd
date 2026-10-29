@@ -273,7 +273,7 @@ func _big_moment(what: String) -> void:
 	_moment = [_clock + AUTO_AFTER, what]
 
 
-## Who's in it: "Boulder vs El Rayo".
+## Who's in it: "Tavita vs El Rayo".
 func _match_name() -> String:
 	if main._training:
 		return "Training"

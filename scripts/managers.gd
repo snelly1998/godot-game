@@ -25,50 +25,50 @@ const TRICKS := ["distract", "weapon", "shot", "salt", "trip", "slap", "rally"]
 
 const MANAGERS := {
 	"bearer": {
-		"name": "Percy Pallbearer", "tag": "PALLBEARER", "align": "heel",
+		"name": "Mortimer Gloom", "tag": "GLOOM", "align": "heel",
 		"bio": "Pale, in a black suit, and never without the urn. Raise it and his man gets back up.",
 		"sheets": ["res://art/manager_bearer.png", "res://art/manager_bearer_empty.png"],
 		"item": Item.Kind.URN, "tricks": ["rally", "shot", "weapon", "distract"],
 		"clients": ["digger", "inferno"],
 	},
 	"heyman": {
-		"name": "Saul Hayman", "tag": "HAYMAN", "align": "heel",
-		"bio": "The advocate. Talks for his client, works the ref, and slides in a chair when nobody's looking.",
+		"name": "Nate Sterling", "tag": "STERLING", "align": "heel",
+		"bio": "The talker. Talks for his client, works the ref, and slides in a chair when nobody's looking.",
 		"sheets": ["res://art/manager_heyman.png"],
 		"item": Item.Kind.CHAIR, "tricks": ["distract", "weapon", "distract", "trip"],
 		"clients": ["bjorn", "spike"],
 	},
 	"steph": {
-		"name": "Steph McMann", "tag": "STEPH", "align": "heel",
+		"name": "Bunny Bigsby", "tag": "BUNNY", "align": "heel",
 		"bio": "The boss's daughter. Slaps people, books people, and brings her husband his sledgehammer.",
 		"sheets": ["res://art/manager_steph.png"],
 		"item": Item.Kind.SLEDGEHAMMER, "tricks": ["slap", "distract", "weapon"],
 		"clients": ["hunter"],
 	},
 	"liz": {
-		"name": "Lady Lizbeth", "tag": "LIZBETH", "align": "face",
-		"bio": "The first lady of wrestling. She never cheats: she just gets the crowd behind her man.",
+		"name": "Lady Grace", "tag": "GRACE", "align": "face",
+		"bio": "Everybody's favorite. She never cheats: she just gets the crowd behind her man.",
 		"sheets": ["res://art/manager_liz.png"],
 		"item": -1, "tricks": ["rally", "rally"],
 		"clients": ["duke"],
 	},
 	"fuji": {
-		"name": "Mr. Fujiyama", "tag": "FUJIYAMA", "align": "heel",
+		"name": "Mr. Asama", "tag": "ASAMA", "align": "heel",
 		"bio": "Tuxedo, bowler hat, a cane, and a pocket full of salt for your eyes.",
 		"sheets": ["res://art/manager_fuji.png", "res://art/manager_fuji_empty.png"],
 		"item": Item.Kind.CANE, "tricks": ["salt", "shot", "weapon", "distract"],
 		"clients": ["yokohama"],
 	},
 	"jimmy": {
-		"name": "Jimmy Heart", "tag": "JIMMY", "align": "heel",
-		"bio": "The mouth of the south. Loud jackets, louder megaphone, and he'll hit you with it.",
+		"name": "Lenny Loud", "tag": "LENNY", "align": "heel",
+		"bio": "Never stops talking. Loud jackets, louder megaphone, and he'll hit you with it.",
 		"sheets": ["res://art/manager_jimmy.png", "res://art/manager_jimmy_empty.png"],
 		"item": Item.Kind.MEGAPHONE, "tricks": ["shot", "distract", "weapon", "trip"],
 		"clients": ["johnny", "brent"],
 	},
 	"heenan": {
-		"name": "Bobby \"The Brain\" Keenan", "tag": "KEENAN", "align": "heel",
-		"bio": "The Brain. Runs the biggest family in wrestling, trips you from the floor and blames the ref.",
+		"name": "Barney \"The Schemer\" Beckett", "tag": "BECKETT", "align": "heel",
+		"bio": "The Schemer. Runs the biggest stable in wrestling, trips you from the floor and blames the ref.",
 		"sheets": ["res://art/manager_heenan.png"],
 		"item": Item.Kind.CHAIR, "tricks": ["distract", "trip", "weapon", "distract"],
 		"clients": ["rex", "jacques", "flawless"],
@@ -139,7 +139,7 @@ static func portrait(id: String) -> Texture2D:
 	return frame
 
 
-## "Manager: Saul Hayman" for a pick, on the select screen.
+## "Manager: Nate Sterling" for a pick, on the select screen.
 static func pick_label(pick: String, wrestler_id: String) -> String:
 	if pick == AUTO:
 		var d := default_for(wrestler_id)

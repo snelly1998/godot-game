@@ -129,7 +129,7 @@ func _run_intro() -> void:
 	_shot(_at(hank) + Vector3(-0.6, 0.5, 0), 4.6, {"side": -0.8})
 	await _wait(0.6)
 	_walk(hank, Vector2(730, -60))
-	await _say("HANK", "Shame there's no cameras back here, brother.")
+	await _say("HANK", "Shame there's no cameras back here.")
 	# The rest of the Crew come out of the shadows and surround him.
 	_shot(Vector3(0.0, 0.2, 0.0) + Arena.to_3d(Vector2(640, _floor_y)) * Vector3(1, 1, 0), 7.6)
 	for i in range(1, crew.size()):
@@ -138,7 +138,7 @@ func _run_intro() -> void:
 	await _say("TANK", "No referee out here, pretty boy.")
 	_shot(_between(hero, hank), 4.0, {"side": 0.4})
 	_walk(hank, Vector2(hero.global_position.x + 75.0, hero.depth))
-	await _say("HANK", "That title shot belongs to the Hurricane, brother.")
+	await _say("HANK", "That title shot belongs to the Hurricane.")
 	await _until_arrived(hank, 2.0)
 	await _press(hank, "attack")  # A cheap shot to the jaw.
 	await _wait(0.9)
@@ -196,7 +196,7 @@ func _run_outro() -> void:
 	await _wait(0.9)
 	_stand_up(hank)
 	await _wait(0.9)
-	await _say("HANK", "You still don't get it, brother. This ain't the ring.")
+	await _say("HANK", "You still don't get it. This ain't the ring.")
 	# He squares up a few steps away from Cole, on the roomier side.
 	var side := 1.0 if hero.global_position.x < 640.0 else -1.0
 	var mark := Vector2(hero.global_position.x + side * 280.0, hero.depth)
@@ -225,7 +225,7 @@ func _run_outro() -> void:
 	_fade_to(0.45, 2.5)
 	_shot(_at(hero), 3.0, {"tilt": 0.9, "speed": 0.8})
 	await _wait(1.6)
-	await _say("HANK", "Title shot's mine now, brother. Whatcha gonna do?")
+	await _say("HANK", "Title shot's mine now.")
 	_hide_box()
 	if _gun:
 		_gun.hide()

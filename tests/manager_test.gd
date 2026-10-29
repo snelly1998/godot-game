@@ -84,7 +84,7 @@ func _run() -> void:
 	var main = await start_match("standard", ["digger", "hank"])
 	await until_started(main)
 	check(main.managers.size() == 1 and main.managers[0].id == "bearer" and main.managers[0].client == main.wrestlers[0],
-			"Gravedigger vs Hank: Percy Pallbearer, with the Gravedigger")
+			"Night Warden vs Hank: Mortimer Gloom, with the Night Warden")
 	var m: Manager = main.managers[0] if not main.managers.is_empty() else null
 	if m:
 		check(not main.ring.inside_ropes(m.position.x, m.depth) and absf(m.position.y - main.get_node("Gameplay/Floor").global_position.y) < 1.0,
@@ -94,11 +94,11 @@ func _run() -> void:
 	main = await start_match("standard", ["digger", "hank"], ["", "fuji"])
 	await until_started(main)
 	check(main.managers.size() == 1 and main.managers[0].id == "fuji" and main.managers[0].client == main.wrestlers[1],
-			"picks: nobody for the Gravedigger, Mr. Fujiyama for Hank")
+			"picks: nobody for the Night Warden, Mr. Asama for Hank")
 
 	main = await start_match("standard", ["rex", "jacques"])
 	await until_started(main)
-	check(main.managers.size() == 1, "Rex and Jacques are both Keenan's: he can only be in one corner")
+	check(main.managers.size() == 1, "Rex and Magnus are both Beckett's: he can only be in one corner")
 
 	settings.managers_on = false
 	main = await start_match("standard", ["digger", "bjorn"])
@@ -124,7 +124,7 @@ func _run() -> void:
 	while not main.referee.distracted() and n < 240:
 		await wait(1)
 		n += 1
-	check(main.referee.distracted(), "Hayman gets up on the apron and distracts the ref")
+	check(main.referee.distracted(), "Sterling gets up on the apron and distracts the ref")
 	check(absf(m.position.y - main.ring.global_position.y) < 1.0, "...standing on the apron")
 	check(not main.referee.ready_for(hank), "no count while he's arguing")
 	while main.referee.distracted() and n < 600:
@@ -145,7 +145,7 @@ func _run() -> void:
 	if not chairs.is_empty():
 		check(main.ring.inside_ropes(chairs[0].global_position.x, chairs[0].depth), "...and it's in the ring")
 
-	# Fujiyama: salt and a cane shot, at Hank on the floor next to him.
+	# Asama: salt and a cane shot, at Hank on the floor next to him.
 	main = await start_match("standard", ["hank", "yokohama" if Roster.has("yokohama") else "colossus"], ["", "fuji"])
 	await until_started(main)
 	freeze(main)
@@ -157,7 +157,7 @@ func _run() -> void:
 	hank.depth = m.depth
 	hank.state = Wrestler.State.NORMAL
 	await wait(2)
-	check(m._target_for("salt") == hank, "Hank on the floor by Fujiyama is in reach")
+	check(m._target_for("salt") == hank, "Hank on the floor by Asama is in reach")
 	m._start("salt", hank)
 	n = 0
 	while not "salt" in done and n < 240:
@@ -185,13 +185,13 @@ func _run() -> void:
 	check(not m.has_item and m.puppet.texture == Managers.sheet("fuji", true), "...and he's empty-handed now")
 	check(not m._allowed("shot"), "no more cane shots")
 
-	# Lady Lizbeth gets the crowd behind Duke.
+	# Lady Grace gets the crowd behind Duke.
 	main = await start_match("standard", ["duke", "colossus"])
 	await until_started(main)
 	freeze(main)
 	m = main.managers[0]
 	var duke: Wrestler = main.wrestlers[0]
-	check(m.id == "liz", "Lady Lizbeth comes out with Duke")
+	check(m.id == "liz", "Lady Grace comes out with Duke")
 	check(not m._allowed("rally"), "no rally while Duke's fresh")
 	duke.percent = 90.0
 	check(m._allowed("rally"), "...but there is once he's hurt")
@@ -226,7 +226,7 @@ func _run() -> void:
 		m.mode = "ringside"
 		m._act = ""
 		counts += 1
-	check(saves >= 4, "Jimmy Heart jumps up to save Johnny from a pin most times (%d of %d)" % [saves, counts])
+	check(saves >= 4, "Lenny Loud jumps up to save Johnny from a pin most times (%d of %d)" % [saves, counts])
 
 	# --- The entrance ---
 	main = await start_match("standard", ["bjorn", "hank"], ["auto", "auto"], true)
@@ -246,7 +246,7 @@ func _run() -> void:
 			main.entrance.skip(true)
 		await wait(1)
 		n += 1
-	check(seen > 0 and close > seen * 0.8, "Hayman walks down the runway right behind Bjorn (%d/%d frames)" % [close, seen])
+	check(seen > 0 and close > seen * 0.8, "Sterling walks down the runway right behind Bjorn (%d/%d frames)" % [close, seen])
 	await until_started(main)
 	await wait(30)
 	if m:
@@ -262,7 +262,7 @@ func _run() -> void:
 	while not main._game_over and n < 60 * 75:
 		await wait(1)
 		n += 1
-	check(main.managers.size() == 2, "Johnny vs Bjorn: Jimmy Heart and Saul Hayman")
+	check(main.managers.size() == 2, "Johnny vs Bjorn: Lenny Loud and Nate Sterling")
 	check(involved.size() >= 2, "they got involved %d times in %.0f s (%s)" % [involved.size(), n / 60.0, ", ".join(involved)])
 
 	# --- Character select ---
@@ -277,11 +277,11 @@ func _run() -> void:
 	select.match_scene = ""
 	root.add_child(select)
 	await wait(3)
-	check(select._info[0]["manager"].text.contains("Saul Hayman"), "select shows Bjorn's manager (%s)" % select._info[0]["manager"].text)
+	check(select._info[0]["manager"].text.contains("Nate Sterling"), "select shows Bjorn's manager (%s)" % select._info[0]["manager"].text)
 	select._next_manager(0)
 	check(select._info[0]["manager"].text.contains("none"), "Taunt: nobody")
 	select._next_manager(0)
-	check(select._info[0]["manager"].text.contains("Percy Pallbearer"), "then Percy Pallbearer")
+	check(select._info[0]["manager"].text.contains("Mortimer Gloom"), "then Mortimer Gloom")
 	select._pick(0)
 	select._pick(1)
 	await wait(5)
@@ -321,7 +321,7 @@ func _run() -> void:
 	career.alignment = "face"
 	career.manager = ""
 	CareerStory.start(career, "advocate")
-	check(career.manager == "heyman", "The Advocate: Saul Hayman becomes your manager")
+	check(career.manager == "heyman", "The Advocate: Nate Sterling becomes your manager")
 	career.card = {"kind": "tv", "foes": ["goon"]}
 	check(career.your_manager() == "heyman", "...and he's in your corner")
 	career.arc["beat"] = 3

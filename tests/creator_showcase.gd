@@ -87,7 +87,7 @@ func _run() -> void:
 	await wait(1.0)
 	c.queue_free()
 
-	# The match: Mad Dog vs the Gravedigger, entrances on.
+	# The match: Mad Dog vs the Night Warden, entrances on.
 	settings.mode = settings.Mode.VS
 	settings.match_type = "standard"
 	settings.slots = ["Human", "CPU Normal", "Off", "Off"] as Array[String]

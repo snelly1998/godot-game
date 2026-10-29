@@ -122,7 +122,7 @@ const EXTRA := {
 		{"name": "Rainbow", "trunks": [60, 90, 200, 255], "boots": RED, "look": {"hair_color": [230, 70, 150, 255], "eye_paint": [240, 200, 60, 255]}},
 	],
 	"mack": [
-		{"name": "Broken", "trunks": BLACK, "boots": BLACK, "look": {"hair_color": [235, 235, 235, 255], "jacket": BLACK, "tie": GOLD}},
+		{"name": "Shattered", "trunks": BLACK, "boots": BLACK, "look": {"hair_color": [235, 235, 235, 255], "jacket": BLACK, "tie": GOLD}},
 		{"name": "Green", "trunks": [40, 150, 70, 255], "boots": BLACK},
 	],
 	"goldbrick": [
@@ -131,7 +131,7 @@ const EXTRA := {
 	],
 	"stingray": [
 		{"name": "Surfer", "trunks": [240, 120, 40, 255], "boots": WHITE, "look": {"hair": "top", "hair_color": [250, 225, 120, 255], "paint": [240, 120, 40, 255], "eye_paint": [40, 120, 220, 255], "pants": null}},
-		{"name": "Wolfpac red", "trunks": RED, "boots": BLACK, "look": {"paint": WHITE, "eye_paint": RED}},
+		{"name": "Pack red", "trunks": RED, "boots": BLACK, "look": {"paint": WHITE, "eye_paint": RED}},
 	],
 	"shin": [
 		{"name": "Purple and gold", "trunks": [130, 50, 170, 255], "boots": GOLD},
@@ -162,7 +162,7 @@ const EXTRA := {
 		{"name": "Blue", "trunks": [40, 90, 210, 255], "boots": WHITE},
 	],
 	"marty": [
-		{"name": "Rockers pink", "trunks": [230, 90, 160, 255], "boots": WHITE},
+		{"name": "Heartthrobs pink", "trunks": [230, 90, 160, 255], "boots": WHITE},
 		{"name": "Leather", "trunks": BLACK, "boots": BLACK, "look": {"jacket": BLACK, "tie": BLACK}},
 	],
 	"anvil": [

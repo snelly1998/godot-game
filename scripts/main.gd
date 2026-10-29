@@ -61,7 +61,7 @@ var _last_fall: String = "PINFALL"      ## How the last stock was lost ("PINFALL
 ## The barricades around ringside: x left to right, y is depth back to front.
 var walls := Rect2(640.0 - Wrestler.BARRICADE_X, Wrestler.BARRICADE_DEPTH, Wrestler.BARRICADE_X * 2.0, -Wrestler.BARRICADE_DEPTH * 2.0)
 var props: Array[StageBlock] = []      ## Announce tables (backstage: crates, road cases; the shed's roof panels).
-## Hell in a Cell: its walls (x, and depth as y), the roof's y and the door's x.
+## Satan's Shed: its walls (x, and depth as y), the roof's y and the door's x.
 var shed := Rect2()
 const SHED_TOP := 90.0
 const SHED_DOOR_X := 1000.0
@@ -79,7 +79,7 @@ var referee: Referee = null  ## The ref in the ring (only when pins count).
 var commentators: Commentators = null  ## At the front announce table (when there is one).
 var managers: Array[Manager] = []  ## At ringside with their wrestlers (scripts/manager.gd).
 var story: StoryMode = null  ## Story mode: the chapter being played (scripts/story.gd).
-var rules: MatchRules = null  ## Ten Count, Iron Man, Tap Out, TLC, Gauntlet, Triple Threat, Fatal 4-Way and the rest (scripts/match_rules.gd).
+var rules: MatchRules = null  ## Ten Count, Iron Man, Tap Out, Wood & Steel, Gauntlet, Triple Threat, Four Corners and the rest (scripts/match_rules.gd).
 var tag_team_of := {}  ## Team (0, 1) -> their TagTeams.TEAMS (or STABLES) key, when the partners are a real team (or stablemates).
 var entrance: Entrance = null  ## The ring entrances, while they're on (scripts/entrance.gd).
 var rating: MatchRating = null  ## The match's star rating (none in Training).
@@ -520,10 +520,10 @@ func _pick_venue(settings: Node) -> String:
 		return Venue.for_career(career)
 	if story:
 		var v := story.venue()
-		show_title = "Rasslemadness" if v == "stadium" else ""
+		show_title = "The Massive Show" if v == "stadium" else ""
 		return v
 	var v := Venue.pick(settings.venue)
-	show_title = "Rasslemadness" if v == "stadium" else ""
+	show_title = "The Massive Show" if v == "stadium" else ""
 	return v
 
 
@@ -779,7 +779,7 @@ func _update_ladders(delta: float) -> void:
 	for node in get_tree().get_nodes_in_group("items"):
 		var it := node as Item
 		if it.kind == Item.Kind.LADDER and (it.mode == Item.Mode.RESTING or it.mode == Item.Mode.FALLING) \
-				and absf(it.global_position.x - briefcase.global_position.x) < Wrestler.BRIEFCASE_REACH:  # (TLC has spares.)
+				and absf(it.global_position.x - briefcase.global_position.x) < Wrestler.BRIEFCASE_REACH:  # (Wood & Steel has spares.)
 			_ladder_timer = 3.0
 			return
 	_ladder_timer -= delta
@@ -823,7 +823,7 @@ func _on_escaped(w: Wrestler) -> void:
 	_end_match(w, "ESCAPE")
 
 
-# --- Hell in a Cell (a roofed cell over the ring and ringside) ---
+# --- Satan's Shed (a roofed cell over the ring and ringside) ---
 
 ## The shed's walls go where the barricades usually are, and the barricades
 ## move further out to make room for a walkway round the outside.
@@ -1007,7 +1007,7 @@ func _update_controls_label() -> void:
 	if story:
 		goal = story.controls_hint("").replace("Esc: pause, move list", "").strip_edges()
 	elif match_type == "shed":
-		goal = "HELL IN A CELL: walk into the door (front right) to get out. Outside, walk into the wall to climb it, " + \
+		goal = "SATAN'S SHED: walk into the door (front right) to get out. Outside, walk into the wall to climb it, " + \
 				"keep pushing to get on the roof. Beat them up enough and slam them through it."
 	elif match_type == "cage":
 		goal = "STEEL CAGE: jump at a wall to climb it, keep pushing (or Up) to go over the top, " + \

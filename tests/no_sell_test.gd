@@ -1,6 +1,6 @@
 extends SceneTree
 # No-sells: fired-up wrestlers and fresh giants shrug off a strike, and the
-# Gravedigger sits up. Run from this folder with:
+# Night Warden sits up. Run from this folder with:
 #   godot --headless -s tests/no_sell_test.gd
 
 var main
@@ -113,7 +113,7 @@ func _run() -> void:
 		sold = await jab()
 	check(p2._no_sell_cooldown >= 5.0, "and not again in the same comeback")
 
-	# The Gravedigger: sits straight up after a knockdown now and then.
+	# The Night Warden: sits straight up after a knockdown now and then.
 	p2.sits_up = true
 	count = 0
 	for i in 30:
@@ -124,7 +124,7 @@ func _run() -> void:
 		await wait(1)
 		if p2.state == Wrestler.State.GETUP and p2.pose_override == "sit_up":
 			count += 1
-	check(count >= 1 and count <= 15, "the Gravedigger sits up now and then (%d/30)" % count)
+	check(count >= 1 and count <= 15, "the Night Warden sits up now and then (%d/30)" % count)
 	await place()
 	p2._knock_down(true, Vector2(0, -150))
 	while not p2._down_on_mat: await wait(1)
@@ -136,7 +136,7 @@ func _run() -> void:
 	check(p2.state == Wrestler.State.NORMAL and p2.pose_override == "", "then on his feet")
 	p2.sits_up = false
 
-	# Roster: the giants and the Gravedigger get it, nobody else does.
+	# Roster: the giants and the Night Warden get it, nobody else does.
 	var w := Wrestler.new()
 	Roster.apply(w, "colossus", false)
 	var cj := w.no_sell_chance
@@ -146,7 +146,7 @@ func _run() -> void:
 	var dd := w.sits_up
 	Roster.apply(w, "hank", false)
 	check(cj > 0.0 and jj > 0.0 and dd and w.no_sell_chance == 0.0 and not w.sits_up,
-			"roster: Colossus %.2f, Jacques %.2f, Digger sits up" % [cj, jj])
+			"roster: Colossus %.2f, Magnus %.2f, Warden sits up" % [cj, jj])
 	w.free()
 
 	print("DONE, %d failed" % fails)

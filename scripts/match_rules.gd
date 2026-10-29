@@ -19,7 +19,7 @@ extends Node
 ##  gauntlet - Player 1 against a line of opponents, one at a time. Their
 ##             damage carries over (they get a little back between fights).
 ##  triple   - Triple Threat: three wrestlers, every one for themselves.
-##  fatal4   - Fatal 4-Way: the same with four. In both, nobody is put out:
+##  fatal4   - Four Corners: the same with four. In both, nobody is put out:
 ##             the first pin or submission, on anyone, wins the match.
 ##  tornado  - Tornado Tag: two teams of two, all four in the ring at once
 ##             (no tags). The first pin or submission wins it for that team.
@@ -46,10 +46,10 @@ const GOALS := {
 	"tencount": "TEN COUNT: no pins, no submissions. Beat them down and keep them down for the referee's 10.",
 	"iron": "IRON MAN: every pin and submission is a fall. Most falls when the time runs out wins.",
 	"tapout": "TAP OUT: pins don't count. Grab them while they're down, then Heavy for a submission.",
-	"tlc": "TABLES, LADDERS & CHAIRS: climb the ladder and pull down the briefcase. Use everything in the ring.",
+	"tlc": "WOOD & STEEL: climb the ladder and pull down the briefcase. Use everything in the ring.",
 	"gauntlet": "GAUNTLET: beat every opponent, one after another. Your damage carries over.",
 	"triple": "TRIPLE THREAT: everyone for themselves. Pin or submit anyone to win.",
-	"fatal4": "FATAL 4-WAY: everyone for themselves. Pin or submit anyone to win.",
+	"fatal4": "FOUR CORNERS: everyone for themselves. Pin or submit anyone to win.",
 	"tornado": "TORNADO TAG: all four in at once, no tags. Pin or submit either of them to win.",
 	"nhb": "NO HOLDS BARRED: no rope breaks, falls count anywhere. Walk Up into the gate behind the ring to take it backstage.",
 	"casket": "CASKET MATCH: no pins. Slam or whip them into the casket by the ring, then stand by it to shut the lid.",
@@ -359,7 +359,7 @@ func _end_iron(team: int) -> void:
 			return
 
 
-# --- Triple Threat, Fatal 4-Way and Tornado Tag ---
+# --- Triple Threat, Four Corners and Tornado Tag ---
 
 ## Someone got the fall: that's the match, whoever it was on.
 func _on_first_fall(w: Wrestler, how: String) -> void:
@@ -379,7 +379,7 @@ func _on_broken_up(by: Wrestler, _w: Wrestler) -> void:
 	main._show_message("%s BREAKS IT UP!" % main._display_name(by), 1.0)
 
 
-# --- Tables, Ladders & Chairs ---
+# --- Wood & Steel ---
 
 ## Set the place up before the bell: a table in the ring and one at
 ## ringside, chairs in the corners, and a spare ladder out on the floor.

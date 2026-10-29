@@ -74,7 +74,7 @@ func _init() -> void:
 				await wait(30)
 				story.hustle.percent = maxf(story.hustle.percent, 90.0)
 		_:
-			# The Road to Rasslemadness: a CPU Cole brawls for a bit, then the
+			# Story mode: a CPU Cole brawls for a bit, then the
 			# match is won for him (playing every scene in the middle on the way).
 			story.hero.brain = CpuBrain.new("hard")
 			story.hero.brain.match_type = story.match_type()

@@ -25,7 +25,7 @@ const PLAYERS := 4
 ##  backstage - "Backstage Brawl": no ring. Fight around the back with pipes,
 ##             kendo sticks and fire extinguishers, and slam people through
 ##             crates and tables. Pins and submissions count anywhere.
-##  shed     - "Hell in a Cell": a roofed steel cell over the ring and ringside.
+##  shed     - "Satan's Shed": a roofed steel cell over the ring and ringside.
 ##             Out the door, up the outside, and fight on the roof: get thrown
 ##             off it or through it. Pins and submissions count anywhere.
 ## The rest are run by scripts/match_rules.gd:
@@ -34,13 +34,13 @@ const PLAYERS := 4
 ##  iron     - "Iron Man": a time limit (iron_minutes). Every pin or
 ##             submission is a fall, and the most falls when time runs out wins.
 ##  tapout   - "Tap Out": submissions only, pins don't count.
-##  tlc      - "Tables, Ladders & Chairs": a Cash Grab with the ring full of
+##  tlc      - "Wood & Steel": a Cash Grab with the ring full of
 ##             tables, ladders and chairs.
 ##  gauntlet - "Gauntlet": Player 1 fights one opponent after another, with
 ##             the damage carrying over. Beat them all to win.
 ##  triple   - "Triple Threat": three at once, everyone for themselves. The
 ##             first pin or submission wins it.
-##  fatal4   - "Fatal 4-Way": the same with four.
+##  fatal4   - "Four Corners": the same with four.
 ##  tornado  - "Tornado Tag": two teams of two (like tag), but all four are
 ##             in the ring at once and there are no tags. First fall wins.
 ##  nhb      - "No Holds Barred": no rope breaks, weapons everywhere, and
@@ -60,9 +60,9 @@ const MATCH_TYPES := ["standard", "tag", "rumble", "cash", "cage", "backstage", 
 		"tencount", "iron", "tapout", "tlc", "gauntlet", "triple", "fatal4", "tornado",
 		"nhb", "casket", "chamber", "staple", "barbed"]
 const MATCH_NAMES := {"standard": "Standard", "tag": "Tag Team", "rumble": "Over the Top", "cash": "Cash Grab",
-		"cage": "Steel Cage", "backstage": "Backstage Brawl", "shed": "Hell in a Cell",
-		"tencount": "Ten Count", "iron": "Iron Man", "tapout": "Tap Out", "tlc": "Tables, Ladders & Chairs",
-		"gauntlet": "Gauntlet", "triple": "Triple Threat", "fatal4": "Fatal 4-Way", "tornado": "Tornado Tag",
+		"cage": "Steel Cage", "backstage": "Backstage Brawl", "shed": "Satan's Shed",
+		"tencount": "Ten Count", "iron": "Iron Man", "tapout": "Tap Out", "tlc": "Wood & Steel",
+		"gauntlet": "Gauntlet", "triple": "Triple Threat", "fatal4": "Four Corners", "tornado": "Tornado Tag",
 		"nhb": "No Holds Barred", "casket": "Casket Match", "chamber": "The Chamber",
 		"staple": "Staple Gun", "barbed": "Barbed Wire"}
 

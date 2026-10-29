@@ -45,7 +45,7 @@ func _run() -> void:
 	settings.characters[0] = "clint"; settings.characters[1] = "digger"
 	settings.entrances = true
 
-	# Clint comes out first; Gravedigger waits in the back.
+	# Hollis comes out first; Night Warden waits in the back.
 	var main = await _match("standard")
 	var p1: Wrestler = main.p1
 	var p2: Wrestler = main.p2

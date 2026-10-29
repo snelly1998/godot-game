@@ -1,6 +1,6 @@
 class_name StoryChapter5
 extends StoryBout
-## Chapter 5, "Wee Problem": first page of McMann's Gauntlet. Wee Clover is
+## Chapter 5, "Wee Problem": first page of Bigsby's Gauntlet. Wee Clover is
 ## tiny, light and has a triple jump, and every so often he rolls under the
 ## ring and pops out somewhere else.
 
@@ -38,8 +38,8 @@ func _intro() -> void:
 	await _title_card("CHAPTER 5", "WEE PROBLEM")
 	await _fade_to(0.0, 0.6)
 	boss.pose("present")
-	await _say("MCMANN", "Carter. As a reward for keeping MY title...")
-	await _say("MCMANN", "...tonight, you face... WEE CLOVER!")
+	await _say("BIGSBY", "Carter. As a reward for keeping MY title...")
+	await _say("BIGSBY", "...tonight, you face... WEE CLOVER!")
 	_hide_box()
 	_music("theme_clover")
 	# Out from under the apron, then up and over the top rope.
@@ -55,7 +55,7 @@ func _intro() -> void:
 	_pop()
 	_shot(_mat(690, 40) + Vector3(0, 0.7, 0), 5.0, {"side": 0.3, "tilt": 0.2})
 	await _say("COLE", "...You want me to fight HIM?")
-	await _say("MCMANN", "I want you to LOSE to him. Ring the bell!")
+	await _say("BIGSBY", "I want you to LOSE to him. Ring the bell!")
 	_hide_box()
 	pup.hide()
 	boss.hide()
@@ -109,7 +109,7 @@ func _outro() -> void:
 	var boss := _puppet(BOSS_SHEET, room["desk"] + Vector3(-1.6, 0, 0.3), 1, "point")
 	_shot(room["desk"] + Vector3(-0.6, 1.3, 0), 4.2, {"cut": true, "tilt": 0.2})
 	await _fade_to(0.0, 0.4)
-	await _say("MCMANN", "Next page. A tag match. Carter versus the Wrecking Crew.")
+	await _say("BIGSBY", "Next page. A tag match. Carter versus the Wrecking Crew.")
 	_hide_box()
 	boss.hide()
 

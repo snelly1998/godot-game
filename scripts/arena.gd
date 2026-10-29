@@ -55,7 +55,7 @@ var _prop_views := {}                 ## StageBlock -> [whole Node3D, broken Nod
 var backstage: bool = false           ## Backstage Brawl: a corridor, no ring or crowd. Set by main.gd.
 var entrance_gate: Node3D = null      ## The gate in the back barricade, where the runway comes in (Entrance opens it).
 var tunnel_screen: StandardMaterial3D = null  ## The big screen over the tunnel (Entrance lights it up in their color).
-var _hoisted: Array[Node3D] = []      ## The cage, or Hell in a Cell: hauled up into the rafters for the entrances.
+var _hoisted: Array[Node3D] = []      ## The cage, or Satan's Shed: hauled up into the rafters for the entrances.
 var street: bool = false              ## Story mode: a back street at night (see street_set.gd). Set by main.gd.
 var venue: String = "tv"              ## Where it's held: a Venue id (scripts/venue.gd). Set by main.gd.
 var show_title: String = ""           ## The show's name, on the apron and over the tunnel ("" for none).
@@ -220,7 +220,7 @@ func add_cage(ring: StageBlock) -> void:
 	_box(Vector3(0.08, 0.08, door * 2.0 + 0.08), mat_top + Vector3(half_w + 0.02, door_h, 0), Color(0.6, 0.15, 0.15), cage)
 
 
-## Hell in a Cell: chain-link walls round the ring and ringside, up to the
+## Satan's Shed: chain-link walls round the ring and ringside, up to the
 ## roof (the roof itself is panels, see _build_prop()), red girders, a door
 ## in the front wall. `shed` is x and depth, `top_y` the roof (2D).
 func add_shed(shed: Rect2, top_y: float, door_x: float, floor_y: float) -> void:
@@ -1056,7 +1056,7 @@ func _glow(node: MeshInstance3D, color: Color, energy: float) -> void:
 	m.emission_energy_multiplier = energy
 
 
-## Haul the cage (or Hell in a Cell) up into the rafters, or lower it back
+## Haul the cage (or Satan's Shed) up into the rafters, or lower it back
 ## down, over `seconds`: the entrances happen with it out of the way.
 func hoist(up: bool, seconds := 0.0) -> void:
 	for node in _hoisted:

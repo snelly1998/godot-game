@@ -1,6 +1,6 @@
 class_name StoryBout
 extends StoryMode
-## A chapter of the Road to Rasslemadness after the first three: one match,
+## A chapter of Story mode after the first three: one match,
 ## a short opening scene, maybe a scene in the middle (a run-in, a turn, a
 ## ref who isn't a ref) and a short closing scene. Each cut-scene stays
 ## under a minute (tests/story_timing.gd checks).
@@ -29,7 +29,7 @@ var falls_to_lose: int = 1             ## ...and how many they can take.
 var foe_falls: int = 0
 var our_falls: int = 0
 var start_percent: float = 0.0         ## Cole starts the match already hurt.
-var gauntlet_page := ""                ## Not used by every chapter: what McMann's binder says next.
+var gauntlet_page := ""                ## Not used by every chapter: what Bigsby's binder says next.
 var _infos: Array[Dictionary] = []
 var _twists: Array[Dictionary] = []
 var _interrupting: bool = false
@@ -76,7 +76,7 @@ func _end_card() -> Array:
 
 
 func _lost_title() -> String:
-	return "YOU'RE FIRED!"
+	return "YOU'RE DONE HERE!"
 
 
 ## Where everyone stands for the bell: id -> [Vector2(x, depth), facing].
@@ -532,7 +532,7 @@ func _hit(by: Node, target: Wrestler, pose := "lariat", damage := 8.0, floored :
 	await _wait(0.35)
 
 
-## McMann's office, off to the side (see StorySets.office()).
+## Bigsby's office, off to the side (see StorySets.office()).
 func _office_scene() -> Dictionary:
 	return StorySets.office(_main.arena)
 
