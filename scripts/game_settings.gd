@@ -243,6 +243,10 @@ func _ready() -> void:
 	load_controls()
 	load_story()
 	load_options()
+	# The Deck's screen is 16:10: show more of the arena above and below
+	# instead of black bars (the 3D camera and the anchored menus grow to fit).
+	if on_steam_deck():
+		get_tree().root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	apply_display()
 	# Lights and cameras made later (every match) get the graphics level too.
 	get_tree().node_added.connect(_apply_graphics)

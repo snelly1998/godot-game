@@ -32,7 +32,8 @@ Either use a ready-made build (`WrestlingFighter.x86_64`), or make one:
 - The Deck build starts full screen with Medium graphics, and the touch
   buttons stay hidden (the Deck has real buttons). All of that can be changed
   in **Settings**.
-- The screen is 16:10 and the game is 16:9, so there are thin black bars at
-  the top and bottom.
+- The screen is 16:10 and the game is made for 16:9, so on the Deck the
+  game fills the screen and shows a little more of the arena instead of
+  black bars.
 - Saves go to `~/.local/share/godot/app_userdata/Wrestling Platform Fighter HD-2D/` on
   the Deck.
