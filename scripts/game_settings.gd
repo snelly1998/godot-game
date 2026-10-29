@@ -56,15 +56,27 @@ const PLAYERS := 4
 ##             freezes them in pain for a moment.
 ##  barbed   - "Barbed Wire": the ropes are barbed wire (they cut, no
 ##             bounce), with barbed wire bats and boards.
+##  fca      - "Falls Count Anywhere": pins and submissions count anywhere,
+##             ringside or backstage (out through the gate behind the ring).
+##             No count-outs, no rope breaks.
+##  hardcore - "Hardcore": the No DQ match. Weapons all over the ring and
+##             ringside at the bell (and more thrown in), no rope breaks,
+##             no count-outs, falls count anywhere.
+## In the rest (standard, tag, Iron Man, Gauntlet, Tap Out) the referee
+## counts you out if you stay outside the ring for his 10 (scripts/count_out.gd),
+## and pins only count in the ring. Only the hardcore matches (backstage, Hell
+## in a Cell, No Holds Barred, The Chamber, Staple Gun, Barbed Wire, Falls
+## Count Anywhere and Hardcore) let you pin someone out on the floor.
 const MATCH_TYPES := ["standard", "tag", "rumble", "cash", "cage", "backstage", "shed",
 		"tencount", "iron", "tapout", "tlc", "gauntlet", "triple", "fatal4", "tornado",
-		"nhb", "casket", "chamber", "staple", "barbed"]
+		"nhb", "casket", "chamber", "staple", "barbed", "fca", "hardcore"]
 const MATCH_NAMES := {"standard": "Standard", "tag": "Tag Team", "rumble": "Over the Top", "cash": "Cash Grab",
 		"cage": "Steel Cage", "backstage": "Backstage Brawl", "shed": "Hell in a Cell",
 		"tencount": "Ten Count", "iron": "Iron Man", "tapout": "Tap Out", "tlc": "Tables, Ladders & Chairs",
 		"gauntlet": "Gauntlet", "triple": "Triple Threat", "fatal4": "Fatal 4-Way", "tornado": "Tornado Tag",
 		"nhb": "No Holds Barred", "casket": "Casket Match", "chamber": "The Chamber",
-		"staple": "Staple Gun", "barbed": "Barbed Wire"}
+		"staple": "Staple Gun", "barbed": "Barbed Wire",
+		"fca": "Falls Count Anywhere", "hardcore": "Hardcore"}
 
 var mode: Mode = Mode.VS
 var match_type: String = "standard"

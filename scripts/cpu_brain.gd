@@ -21,6 +21,9 @@ const SETTINGS := {
 	"hard":   {"think": 5,  "shield": 0.55, "parry": 0.25, "reversal": 0.2, "mash": 0.15, "mistakes": 0.05, "smart": true,  "knee": true,  "air_throw": 0.4,  "rest": 0.0, "tables": 0.95, "weapons": 0.8, "combo": 0.8, "springboard": 0.2, "dive_out": 0.5},
 	"bag":    {"think": 9999, "shield": 0.0, "parry": 0.0, "reversal": 0.0, "mash": 0.0, "mistakes": 1.0,  "smart": false, "knee": false, "air_throw": 0.0, "rest": 0.0, "tables": 0.0, "weapons": 0.0, "combo": 0.0, "springboard": 0.0, "dive_out": 0.0},
 }
+## The ref's count-out (scripts/count_out.gd): [get back in the ring by this
+## number, stay in the ring and let him count them out from this number].
+const COUNT_OUT := {"easy": [8, 99], "normal": [6, 7], "hard": [5, 4]}
 const ATTACK_RANGE := 70.0
 const COMBO_TAP := 7          ## Frames between strike presses in a jab combo (each lands mid-hit).
 const SUB_ROPE_CLEARANCE := 220.0  ## Tap Out: only crank a hold with them at least this far from the ropes.
@@ -175,7 +178,7 @@ func think(me: Wrestler, _delta: float) -> void:
 					_tap("attack")  # A few punches first.
 					_cooldown = 20
 					return
-				if foe.toll() > 60.0 and roll < 0.7 and not me.submissions_only:
+				if foe.toll() > 60.0 and roll < 0.7 and not me.submissions_only and _pin_counts(me, foe):
 					_hold("down", 3)
 					_tap("grab")
 				elif roll < 0.8 or me.submissions_only:  # (Tap Out: holds are the only way to win.)
@@ -226,7 +229,7 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 		return
 	if me.break_ups and _break_up_plan(me):
 		return
-	if match_type == "nhb" and _nhb_plan(me, foe):
+	if match_type in MatchRules.BACKSTAGE_TRIPS and _nhb_plan(me, foe):
 		return
 	if match_type == "casket" and _casket_plan(me, foe):
 		return
@@ -234,7 +237,9 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	# 2. Down on the ringside floor while they're in the ring: climb back in.
 	var me_in := _on_ring(me)
 	var foe_in := _on_ring(foe)
-	if not me_in and (foe_in or _wants_tag) and me.is_on_floor():
+	var counts: Array = COUNT_OUT.get(difficulty, [6, 99])
+	var beat_the_count := me.count_out >= int(counts[0])  # (Before the ref gets to 10.)
+	if not me_in and (foe_in or _wants_tag or beat_the_count) and (me.is_on_floor() or beat_the_count):
 		var out_x := absf(me.global_position.x - ring.global_position.x) - ring.width / 2.0
 		var out_z := absf(me.depth) - ring.depth / 2.0
 		if out_x > -20.0:
@@ -251,6 +256,10 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	if not foe_in and not _foe_was_out:
 		_dive_out = randf() < float(_cfg.get("dive_out", 0.0)) * _flyer(me) / calm
 	_foe_was_out = not foe_in
+	if me_in and not foe_in and foe.count_out >= int(counts[1]):
+		if me.state == Wrestler.State.NORMAL and me.is_on_floor() and randf() < TAUNT_CHANCE:
+			_tap("taunt")
+		return  # Stay in here and let the ref count them out.
 	if me_in and not foe_in and me.is_on_floor() and match_type != "rumble":
 		_hold(toward, 3)
 		if absf(dz) > 10.0:
@@ -288,7 +297,7 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	var hold_down := me.pins_allowed or me.submissions_only or match_type == "casket"  # (Casket: grab them, to haul them over to it.)
 	if hold_down and foe.state == Wrestler.State.KNOCKDOWN and foe._down_on_mat and absf(dx) < Wrestler.PIN_RANGE - 10.0 \
 			and absf(dz) < Wrestler.HIT_DEPTH and me.is_on_floor() and _cooldown <= 0 and randf() < 0.5:
-		if foe.toll() > 60.0 and randf() < 0.75:
+		if foe.toll() > 60.0 and randf() < 0.75 and _pin_counts(me, foe):
 			_hold("down", 3)  # Pin: more likely to stick at high %.
 		_tap("grab")
 		_cooldown = _cfg["think"]
@@ -790,6 +799,12 @@ func _break_up_plan(me: Wrestler) -> bool:
 func _line_up(dz: float) -> void:
 	if absf(dz) > 6.0:
 		_hold("down" if dz > 0.0 else "up", 2)
+
+
+## Would a cover on them count? (Not out on the floor, unless it's a
+## hardcore match: Wrestler.pins_in_ring.)
+func _pin_counts(me: Wrestler, foe: Wrestler) -> bool:
+	return not me.pins_in_ring or me.ring == null or me.ring.width <= 0.0 or me._in_ring(foe)
 
 
 ## Standing in the ring (not out on the floor)?

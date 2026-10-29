@@ -69,7 +69,7 @@ const SHOWS := [
 	{"name": "Rasslemadness", "match": "standard", "foes": 1},
 	{"name": "Blowback", "match": "standard", "foes": 1},
 	{"name": "King of the Canvas", "match": "gauntlet", "foes": 3},
-	{"name": "Hardcore Rules", "match": "backstage", "foes": 1},
+	{"name": "Hardcore Rules", "match": "hardcore", "foes": 1},
 	{"name": "SummerSmash", "match": "standard", "foes": 1},
 	{"name": "No Forgiveness", "match": "tencount", "foes": 1},
 	{"name": "Cash Grab", "match": "cash", "foes": 1},
@@ -87,18 +87,18 @@ const BELT_SHORT := {"world": "World", "tv": "TV", "house": "House", "tag": "Tag
 const UNDERCARD := ["tv", "house", "hardcore"]
 ## The popularity a title shot needs (and SHOT_STREAK wins in a row).
 const SHOT_AT := {"house": 20, "tv": 30, "hardcore": 35, "tag": 25, "world": 70}
-const HARDCORE_MATCH := "backstage"  ## The Hardcore title is always on the line in this.
+const HARDCORE_MATCH := "hardcore"  ## The Hardcore title is always on the line in this (no DQ, weapons everywhere).
 ## Once in a while a big show's title match is a ladder match: the belt hangs
 ## over the ring and whoever pulls it down is the champion.
 const LADDER_TITLE := 0.15
 const LADDER_TYPES := ["cash", "tlc"]
 const SHOT_STREAK := 2
 ## One-on-one match types a title match or a grudge match can be.
-const SINGLES := ["standard", "cage", "backstage", "tencount", "shed", "tapout", "iron", "nhb", "casket"]
+const SINGLES := ["standard", "cage", "backstage", "tencount", "shed", "tapout", "iron", "nhb", "casket", "fca", "hardcore"]
 ## The blowoff of a rivalry is one of these.
-const GIMMICKS := ["cage", "backstage", "tencount", "shed", "tapout", "nhb", "casket", "staple", "barbed"]
+const GIMMICKS := ["cage", "backstage", "tencount", "shed", "tapout", "nhb", "casket", "staple", "barbed", "fca", "hardcore"]
 const SPOTS := [[0, "Opener"], [25, "Midcard"], [50, "Upper midcard"], [75, "Main event"]]
-const RUN_IN_TYPES := ["standard", "tag", "cash", "backstage", "tencount", "iron", "tapout", "tlc", "nhb", "casket", "staple", "barbed"]  ## = Interference.ALLOWED
+const RUN_IN_TYPES := ["standard", "tag", "cash", "backstage", "tencount", "iron", "tapout", "tlc", "nhb", "casket", "staple", "barbed", "fca", "hardcore"]  ## = Interference.ALLOWED
 const MANAGER_RUN_IN := 0.35  ## The chance your manager comes out to help.
 const STABLE_RUN_IN := 0.3
 const BRANDS := ["RARE", "Smackking"]
@@ -109,7 +109,7 @@ const MAX_STAT := 5
 const FINISHER_COST := 5
 const SIGNATURE_COST := 3
 ## Match types rough enough to hurt someone more often.
-const BRUTAL := ["cage", "backstage", "shed", "tlc", "tencount", "rumble", "nhb", "staple", "barbed", "chamber"]
+const BRUTAL := ["cage", "backstage", "shed", "tlc", "tencount", "rumble", "nhb", "staple", "barbed", "chamber", "fca", "hardcore"]
 const HURT_PERCENT := 40.0  ## Wrestling hurt: you start the match at this %.
 const HALL_FILE := "user://hall_of_fame.cfg"
 ## Popularity from a match: [TV, big show]. A title win adds POP_TITLE, and

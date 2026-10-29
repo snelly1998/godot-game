@@ -73,6 +73,7 @@ signal ladder_needed(spot: Vector3)
 signal pin_started
 signal pin_count(count: int)                ## The referee's 1, 2 (and 3).
 signal pin_won                              ## Three! They lose a stock (see last_victim).
+signal pin_refused                          ## Went for a cover out on the floor, where pins don't count (pins_in_ring).
 signal submission_started
 signal ground_hold_started                 ## Grabbed someone who's down: holding them on the mat.
 signal pulled_up                            ## Dragged a downed opponent up into a standing hold.
@@ -598,6 +599,8 @@ var team: int = 0                       ## Teammates can't hit each other. Set b
 var partner: Wrestler = null            ## Tag team: the one on the apron (or in the ring).
 var corner: int = -1                    ## Tag team: our corner, -1 left, 1 right.
 var pins_allowed: bool = true           ## Off in the Rumble and Cash Grab (no pins or submissions there, unless submissions_only).
+var pins_in_ring: bool = false          ## A pin only counts on someone lying in the ring (all but the hardcore matches, see CountOut.PINS_ANYWHERE).
+var count_out: int = 0                  ## How far the referee's counted us while we're outside the ring (scripts/count_out.gd), 0 when he isn't.
 var run_in: bool = false                ## Ran in from the back (scripts/interference.gd): not in the match, so pinning them doesn't count.
 var submissions_only: bool = false      ## A submission match: grab on someone who's down always goes for the hold.
 var long_count: bool = false            ## Ten Count: big damage keeps you down for a long time (see LONG_COUNT_*).
@@ -1121,7 +1124,7 @@ func _state_normal(delta: float) -> void:
 		elif downed:
 			# Grab someone who's down: hold them on the mat (then pick what
 			# to do with them). Hold down too to go straight for the pin.
-			if _pressed("down") and not submissions_only:
+			if _pressed("down") and _may_pin(downed):
 				_start_pin(downed)
 			else:
 				_start_ground_hold(downed)
@@ -3046,6 +3049,18 @@ func _pin_target() -> Wrestler:
 	return null
 
 
+## Can we cover `target`? Not in a submission match, and not out on the
+## floor when pins only count in the ring (we tell the player so).
+func _may_pin(target: Wrestler) -> bool:
+	if submissions_only:
+		return false
+	if pins_in_ring and _has_ring() and not _in_ring(target):
+		if brain == null:
+			pin_refused.emit()  # (Tell the player why nothing happened.)
+		return false
+	return true
+
+
 func _start_pin(target: Wrestler) -> void:
 	_cover_from = global_position
 	_begin_hold(target, State.PINNING, State.PINNED, pin_escape_needed(target))
@@ -3200,7 +3215,7 @@ func _state_ground_hold(delta: float) -> void:
 		_release_hold()
 		if table:
 			t._lay_on_table(table, 0.0)  # Up onto the table: now leg drop them through it.
-		elif _pressed("down") and not submissions_only:
+		elif _pressed("down") and _may_pin(t):
 			_start_pin(t)
 		else:
 			_pull_up(t)
