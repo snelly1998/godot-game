@@ -129,6 +129,10 @@ func _run() -> void:
 	p2.parried.disconnect(h)
 	check(not fin_parried[0], "a finisher can't be parried")
 	check(p1.state != Wrestler.State.HITSTUN, "and the finisher's thrower doesn't reel (state %d)" % p1.state)
+	check(p1.state == Wrestler.State.FINISHER, "it goes straight through the shield (state %d)" % p1.state)
+	var fin_left := 0
+	while p1.state == Wrestler.State.FINISHER and fin_left < 1200: await wait(1); fin_left += 1
+	await wait(200)
 
 	# CPUs parry now and then, more on Hard.
 	var counts := {}

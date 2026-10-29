@@ -1,6 +1,6 @@
 extends SceneTree
-# Controller controls: the default pad layout (shield on LB, run on RT,
-# taunt on LT), button names for Xbox / PlayStation / Switch pads, the round
+# Controller controls: the default pad layout (shield on LB and RT, run on LT,
+# taunt on R3), button names for Xbox / PlayStation / Switch pads, the round
 # stick dead zone and 8-way aiming, Run, right-stick strikes, rebinding the
 # triggers, whole pad layouts, and the reversal rumble cue.
 # Run from this folder with:
@@ -39,19 +39,19 @@ func _run() -> void:
 	settings.pad_style = "xbox"
 
 	# The default layout.
-	check(settings.pad_names(0, "shield") == "LB", "shield on LB only (%s)" % settings.pad_names(0, "shield"))
-	check(settings.pad_names(0, "run") == "RT", "run on RT (%s)" % settings.pad_names(0, "run"))
-	check(settings.pad_names(0, "taunt") == "R3 / LT", "taunt on R3 and LT (%s)" % settings.pad_names(0, "taunt"))
+	check(settings.pad_names(0, "shield") == "LB / RT", "shield on LB and RT (%s)" % settings.pad_names(0, "shield"))
+	check(settings.pad_names(0, "run") == "LT", "run on LT (%s)" % settings.pad_names(0, "run"))
+	check(settings.pad_names(0, "taunt") == "R3", "taunt on R3 (%s)" % settings.pad_names(0, "taunt"))
 	check(settings.key_names(0, "run") == "Q" and settings.key_names(1, "run") == "Num4", "run keys: Q / Num4 (%s, %s)" % [settings.key_names(0, "run"), settings.key_names(1, "run")])
-	check(settings.pad_names(2, "run") == "RT", "player 3 gets run on RT too")
+	check(settings.pad_names(2, "run") == "LT" and settings.pad_names(2, "shield") == "LB / RT", "player 3 gets run on LT and shield on RT too")
 	check(settings.layout_of(0) == "Standard", "default layout is Standard (%s)" % settings.layout_of(0))
 
 	# Button names by pad.
 	settings.pad_style = "playstation"
-	check(settings.pad_names(0, "attack") == "Cross" and settings.pad_names(0, "run") == "R2" and settings.pad_names(0, "shield") == "L1",
+	check(settings.pad_names(0, "attack") == "Cross" and settings.pad_names(0, "run") == "L2" and settings.pad_names(0, "shield") == "L1 / R2",
 			"PlayStation names (%s, %s, %s)" % [settings.pad_names(0, "attack"), settings.pad_names(0, "run"), settings.pad_names(0, "shield")])
 	settings.pad_style = "switch"
-	check(settings.pad_names(0, "attack") == "B" and settings.pad_names(0, "heavy") == "A" and settings.pad_names(0, "run") == "ZR",
+	check(settings.pad_names(0, "attack") == "B" and settings.pad_names(0, "heavy") == "A" and settings.pad_names(0, "run") == "ZL",
 			"Switch names (%s, %s, %s)" % [settings.pad_names(0, "attack"), settings.pad_names(0, "heavy"), settings.pad_names(0, "run")])
 	settings.pad_style = "xbox"
 	check(settings.pad_kind_for_name("PS5 Controller") == "playstation" and settings.pad_kind_for_name("DualSense Wireless Controller") == "playstation",
@@ -74,7 +74,7 @@ func _run() -> void:
 	InputMap.load_from_project_settings()
 	settings.add_extra_player_actions()
 	settings.load_controls()
-	check(settings.pad_names(0, "grab") == "LT" and settings.pad_names(0, "run") == "RT", "trigger rebinds are saved (%s, %s)" % [settings.pad_names(0, "grab"), settings.pad_names(0, "run")])
+	check(settings.pad_names(0, "grab") == "LT" and settings.pad_names(0, "shield") == "LB / RT", "trigger rebinds are saved (%s, %s)" % [settings.pad_names(0, "grab"), settings.pad_names(0, "shield")])
 
 	# Layouts.
 	settings.apply_layout(1, "Wrestling")
@@ -93,7 +93,7 @@ func _run() -> void:
 	old.set_value("p1_attack", "keys", [KEY_K]); old.set_value("p1_attack", "buttons", [JOY_BUTTON_A])
 	old.save(settings.CONTROLS_FILE)
 	settings.load_controls()
-	check(settings.pad_names(0, "shield") == "LB" and settings.pad_names(0, "run") == "RT" and settings.key_names(0, "attack") == "K",
+	check(settings.pad_names(0, "shield") == "LB / RT" and settings.pad_names(0, "run") == "LT" and settings.key_names(0, "attack") == "K",
 			"an old controls file loads fine (%s, %s)" % [settings.pad_names(0, "shield"), settings.pad_names(0, "run")])
 	settings.reset_controls()
 

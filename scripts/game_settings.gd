@@ -222,8 +222,8 @@ var fake_sticks := {}
 const PAD_LAYOUTS := {
 	"Standard": {
 		"jump": [JOY_BUTTON_X], "attack": [JOY_BUTTON_A], "heavy": [JOY_BUTTON_B],
-		"grab": [JOY_BUTTON_RIGHT_SHOULDER], "shield": [JOY_BUTTON_LEFT_SHOULDER],
-		"finisher": [JOY_BUTTON_Y], "taunt": [JOY_BUTTON_RIGHT_STICK, "LT"], "run": ["RT"],
+		"grab": [JOY_BUTTON_RIGHT_SHOULDER], "shield": [JOY_BUTTON_LEFT_SHOULDER, "RT"],
+		"finisher": [JOY_BUTTON_Y], "taunt": [JOY_BUTTON_RIGHT_STICK], "run": ["LT"],
 	},
 	"Wrestling": {  # Like the big wrestling games: strike on X, grab on A, block on RT.
 		"jump": [JOY_BUTTON_RIGHT_SHOULDER], "attack": [JOY_BUTTON_X], "heavy": [JOY_BUTTON_B],

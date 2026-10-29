@@ -62,7 +62,7 @@ signal meter_changed(meter: float)          ## 0 to METER_MAX.
 signal taunted                               ## Started playing to the crowd.
 signal signature_landed(move_name: String)  ## We've earned a finisher (it stays until we use it).
 signal signature_started(move_name: String)  ## Our signature connected: its show starts (signatures.gd).
-signal finisher_missed                       ## Threw the finisher and didn't connect (or got blocked).
+signal finisher_missed                       ## Threw the finisher and didn't connect.
 signal finisher_ready_changed(ready: bool)
 signal finisher_started(move_name: String)
 signal finisher_impact(move_name: String)   ## The moment it lands.
@@ -1148,7 +1148,7 @@ func _state_normal(delta: float) -> void:
 	if not can_act:
 		return
 
-	# Hold Run (RT on a controller) and push left or right: run.
+	# Hold Run (LT on a controller) and push left or right: run.
 	if is_on_floor() and item == null and _pressed("run") and _digital_x() != 0:
 		_start_running(_digital_x(), false)
 		return
@@ -2254,7 +2254,7 @@ func _state_attack(delta: float) -> void:
 	if _move_time >= active_end and current_move == "finisher_strike" and not _finisher_whiff_told:
 		_finisher_whiff_told = true
 		if not (_move_connected and state == State.FINISHER):
-			finisher_missed.emit()  # Whiffed or blocked: it's gone.
+			finisher_missed.emit()  # Whiffed: it's gone.
 	if state == State.ATTACK and _combo_step in [0, 1]:
 		# Mid-string: strike again and the next hit follows this one.
 		if _just_pressed("attack") and _aim() == "neutral":
@@ -2379,11 +2379,9 @@ func _check_hitbox() -> void:
 		if target.state in [State.PINNED, State.SUBMITTED, State.GROUND_HELD]:
 			continue  # Held down (nothing hurts them): the swing's for whoever's holding them.
 		if current_move == "finisher_strike":
-			# The finisher only happens if this connects. A shield stops it cold.
-			if target.state == State.SHIELD:
-				target.receive_hit(_move, self)
-				_move_connected = true
-			elif target.can_be_finished():
+			# The finisher only happens if this connects. A shield (or a parry)
+			# doesn't stop it: the only way out is not being there.
+			if target.can_be_finished():
 				_move_connected = true
 				_start_finisher(target)
 			return
@@ -2692,7 +2690,7 @@ const PRELUDE_DRAG_SPEED := 300.0     ## Hauling them over by the head...
 const THROW_IN_TIME := 1.65           ## ...rolling them in and climbing in after them...
 const LADDER_WAIT := 9.0              ## ...or waiting for the ladder (after this long it's just there).
 ## Finisher button with a finisher banked: a quick, telegraphed strike. Only
-## if it connects does the finisher play; whiff it or get blocked and it's gone.
+## if it connects does the finisher play (blocking won't save them); whiff it and it's gone.
 const FINISHER_STRIKE := {
 	"type": "strike", "startup": 0.16, "active": 0.14, "recovery": 0.45,
 	"damage": 3.0, "base_knockback": 120.0, "knockback_growth": 0.5, "angle": 30.0,
@@ -4619,7 +4617,7 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 	last_hit_was_combo = state == State.HITSTUN or state == State.KNOCKDOWN or state == State.DIZZY
 	if is_parrying() and not is_throw and attacker != self and attacker.state == State.ATTACK \
 			and attacker.current_move != "finisher_strike":
-		# Parried (finishers can't be: a parry just blocks those, below).
+		# Parried (finishers can't be: they go straight through a shield).
 		_parry(attacker)
 		return false
 	if state == State.SHIELD and not is_throw:

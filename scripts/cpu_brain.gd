@@ -343,6 +343,13 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	var foe_striking := foe.state == Wrestler.State.ATTACK and foe.current_move != "grab"
 	if foe_striking and not _saw_attack and absf(dx) < 140.0 and me.is_on_floor():
 		_saw_attack = true
+		if foe.current_move == "finisher_strike":
+			# A finisher goes through a shield: the only answer is to get away.
+			if randf() < float(_cfg["shield"]):
+				_hold(away, 18)
+				_tap("jump")
+				_cooldown = 18
+			return
 		if randf() < float(_cfg.get("parry", 0.0)) / calm:
 			_parry_foe = foe  # Read it: wait for the moment and tap shield (see _try_parry()).
 			return

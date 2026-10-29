@@ -763,15 +763,15 @@ saved straight away:
 | Action | Player 1 | Player 2 | Controller (Xbox / PlayStation) |
 |---|---|---|---|
 | Move left / right (double-tap to run) | A / D | ← / → | Left stick or d-pad |
-| Run (hold it and push left or right) | Q | Numpad 4 | RT / R2 |
+| Run (hold it and push left or right) | Q | Numpad 4 | LT / L2 |
 | Move back / forward around the ring (also aims moves) | W / S | ↑ / ↓ | Left stick or d-pad |
 | Jump (press again in the air to double jump) | Space | Numpad 0 or M | X / Square |
 | Strike | F | Numpad 1 or , | A / Cross |
 | Heavy | G | Numpad 2 or . | B / Circle |
 | Grab | H | Numpad 3 or / | RB / R1 |
-| Shield (hold to block, tap to parry) | Shift | Numpad - | LB / L1 |
+| Shield (hold to block, tap to parry) | Shift | Numpad - | RT / R2 or LB / L1 |
 | Finisher (when it's ready; see below) | R | Numpad 5 or L | Y / Triangle |
-| Taunt (your own poses; see below) | T | Numpad 7 | LT / L2 or R3 (click the right stick) |
+| Taunt (your own poses; see below) | T | Numpad 7 | R3 (click the right stick) |
 | Directional strike (up = headbutt, down = leg sweep, side = big boot) | - | - | Flick the right stick |
 | Play again (or reset the bag in Training) | R / Enter | R / Enter | Pause, then Restart Match (or Reset Bag) |
 | Pause (move list, hitboxes, quit) | Esc or P | Esc or P | Start / Options or Back / Share |
@@ -1023,8 +1023,9 @@ Each player has a **meter** under their stocks. It fills as you deal damage
    stock). The HUD says "FINISHER!" with your button.
 3. **Finisher button** (Y on a pad, R / Numpad 5 for the keyboards) throws a
    quick, telegraphed **finisher strike**. It's not an auto hit: they have to
-   be in reach (about a lariat's range) and it has to connect. Whiff it, or
-   hit a shield, and the finisher is gone ("MISSED!"). You can also press it
+   be in reach (about a lariat's range) and it has to connect. A shield or a
+   parry won't stop it, but they can get out of the way: whiff it and the
+   finisher is gone ("MISSED!"). You can also press it
    while holding someone. Once it connects there's no escape, and it plays
    as its own
    show: a freeze-frame and flash as it starts, the house lights go down
@@ -1228,8 +1229,8 @@ of the press) and it's parried: no damage, the striker reels for
 `PARRY_STAGGER` (0.75 s, a free hit) and you get a little meter. Tap it and
 let go with nothing coming and you're off balance (`State.PARRY_WHIFF`) for
 `PARRY_RECOVERY` (0.35 s). Holding shield past `PARRY_TAP` (0.2 s) is the old
-block, with no whiff. Finishers can't be parried (a parry just blocks the
-finisher strike, as a held shield does), and grabs and throws go through as
+block, with no whiff. Finishers can't be parried or blocked (the finisher
+strike goes straight through a shield; you have to dodge it), and grabs and throws go through as
 before. CPUs parry now and then: the `"parry"` chance in `CpuBrain.SETTINGS`
 (3% of strikes on Easy, 10% Normal, 25% Hard). Tested by `tests/parry_test.gd`.
 
