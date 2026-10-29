@@ -409,11 +409,23 @@ func _chain_link_texture() -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
-## Show a chair, table or ladder that just dropped into the match.
+## Show a chair, table or ladder that just dropped into the match. Tables
+## and ladders are 3D models (they fold, lean and break); the weapons are
+## pixel sprites.
 func add_item_view(item: Item) -> void:
-	var view := ItemView.new()
-	view.item = item
-	add_child(view)
+	if item.kind == Item.Kind.TABLE:
+		var table := TableView.new()
+		table.item = item
+		table.fx = fx
+		add_child(table)
+	elif item.kind == Item.Kind.LADDER:
+		var ladder := LadderView.new()
+		ladder.item = item
+		add_child(ladder)
+	else:
+		var view := ItemView.new()
+		view.item = item
+		add_child(view)
 
 
 ## Make the crowd jump (on a KO).
@@ -481,6 +493,8 @@ func _process(delta: float) -> void:
 		crowd_signs.excite = maxf(minf(_cheer * 1.5, 1.0), _dim)  # Signs go up on big moments.
 	for block in _prop_views:
 		var views: Array = _prop_views[block]
+		if views.size() > 2:
+			continue  # (It shows its own break: see _build_announce_table().)
 		(views[0] as Node3D).visible = not block.broken
 		(views[1] as Node3D).visible = block.broken
 	if _briefcase:
@@ -605,8 +619,9 @@ func _build_floor(ringside_floor: StageBlock) -> void:
 	_box(Vector3(60.0, 0.2, 40.0), Vector3(0, top.y - 0.3, 0), _venue.get("floor", Color(0.07, 0.065, 0.09)))
 
 
-## An announce table: a long desk with a skirt, monitors and two chairs
-## behind it. Broken: it lies snapped in the middle.
+## A prop at ringside (the announce table) or backstage (crates, road
+## cases...), from its StageBlock. Most have a whole and a broken look; the
+## announce table caves in for real (see _build_announce_table()).
 func _build_prop(block: StageBlock) -> void:
 	var whole := Node3D.new()
 	var broken := Node3D.new()
@@ -617,48 +632,17 @@ func _build_prop(block: StageBlock) -> void:
 		_hoisted.append_array([whole, broken])
 	var top := to_3d(block.global_position, block.depth_center)
 	var size := Vector3(block.width, block.thickness, block.depth) / PIXELS_PER_METER
+	var debris := {"announce_table": [Color(0.12, 0.16, 0.4), Color(0.12, 0.12, 0.14), Color(0.95, 0.75, 0.2), Color(0.05, 0.05, 0.06)],
+			"crate": [Color(0.62, 0.45, 0.26), Color(0.4, 0.29, 0.17)]}
+	if debris.has(block.kind):
+		# Through it: the bits fly (and stay on the floor), like the tables. See Splinters.
+		block.broke.connect(func():
+			var floor_y := top.y - size.y
+			fx.table_break(top, 1.0)
+			Splinters.burst(self, top, size, debris[block.kind], floor_y, 1.0, 26))
 	match block.kind:
 		"announce_table":
-			_box(Vector3(size.x, 0.06, size.z), top + Vector3(0, -0.03, 0), Color(0.12, 0.12, 0.14), whole)
-			var skirt := _box(Vector3(size.x - 0.04, size.y - 0.06, size.z - 0.04), top + Vector3(0, -size.y / 2.0, 0),
-					Color(0.12, 0.16, 0.4), whole)
-			skirt.name = "Skirt"
-			var long_x := size.x >= size.z  # Which way the table runs.
-			var along := size.x if long_x else size.z
-			for i in [-1, 1]:
-				# A gold stripe and a monitor at each seat, facing the ring.
-				var o := Vector3(i * along / 4.0, 0, 0) if long_x else Vector3(0, 0, i * along / 4.0)
-				_box(Vector3(0.36, 0.24, 0.04) if long_x else Vector3(0.04, 0.24, 0.36),
-						top + o + Vector3(0, 0.14, 0), Color(0.05, 0.05, 0.06), whole)
-				var glow := _box(Vector3(0.3, 0.18, 0.045) if long_x else Vector3(0.045, 0.18, 0.3),
-						top + o + Vector3(0, 0.15, 0), Color(0.3, 0.6, 0.9), whole)
-				(glow.mesh.material as StandardMaterial3D).emission_enabled = true
-				(glow.mesh.material as StandardMaterial3D).emission = Color(0.2, 0.45, 0.8)
-				# The commentators' chairs: on the ring side at the front table, so
-				# they sit facing the camera (see Commentators); away from the ring
-				# at the side one. Broken: knocked over on the floor.
-				var back := Vector3(0, 0, -signf(top.z) * (size.z / 2.0 + 0.3)) if long_x \
-						else Vector3(signf(top.x) * (size.x / 2.0 + 0.3), 0, 0)
-				_box(Vector3(0.4, 0.06, 0.4), top + o + back + Vector3(0, -size.y + 0.45, 0), Color(0.1, 0.1, 0.1), whole)
-				_box(Vector3(0.06, 0.5, 0.06), top + o + back + Vector3(0, -size.y + 0.22, 0), Color(0.2, 0.2, 0.22), whole)
-				var tipped := _box(Vector3(0.4, 0.06, 0.4), top + o * 1.3 + back * 1.4 + Vector3(0, -size.y + 0.2, 0),
-						Color(0.1, 0.1, 0.1), broken)
-				tipped.rotation = Vector3(1.2 * i, 0.5, 0.3)
-			var stripe := Vector3(size.x - 0.02, 0.05, size.z + 0.005)
-			_box(stripe, top + Vector3(0, -0.15, 0), Color(0.95, 0.75, 0.2), whole)
-			# Snapped in two, both halves folded in, the monitors on the floor.
-			var floor_y := top.y - size.y
-			for i in [-1, 1]:
-				var half := _box(Vector3(size.x / 2.0, 0.06, size.z) if long_x else Vector3(size.x, 0.06, size.z / 2.0),
-						Vector3(top.x, floor_y + 0.25, top.z) + (Vector3(i * size.x / 4.0, 0, 0) if long_x else Vector3(0, 0, i * size.z / 4.0)),
-						Color(0.12, 0.16, 0.4), broken)
-				if long_x:
-					half.rotation.z = -i * 0.5
-				else:
-					half.rotation.x = i * 0.5
-				var screen := _box(Vector3(0.36, 0.04, 0.24), Vector3(top.x, floor_y + 0.03, top.z)
-						+ (Vector3(i * along / 2.4, 0, 0.2) if long_x else Vector3(0.2, 0, i * along / 2.4)), Color(0.05, 0.05, 0.06), broken)
-				screen.rotation.y = i * 0.4
+			_build_announce_table(block, top, size, whole)
 		"crate":
 			# Planks with a darker frame. Broken: a pile of planks.
 			var wood := Color(0.62, 0.45, 0.26)
@@ -1056,6 +1040,74 @@ func _box(size: Vector3, pos: Vector3, color: Color, parent: Node = self) -> Mes
 	node.position = pos
 	parent.add_child(node)
 	return node
+
+
+## The announce table: a long desk with a skirt, a gold stripe, two monitors
+## on top and the commentators' chairs. Each half is hinged at its outer
+## bottom edge, so when someone goes through it the middle caves in to the
+## floor in a V, the monitors fly off and the chairs go over (with the
+## splinters, see _build_prop()). It all stays like that.
+func _build_announce_table(block: StageBlock, top: Vector3, size: Vector3, whole: Node3D) -> void:
+	var long_x := size.x >= size.z  # Which way the table runs.
+	var along := size.x if long_x else size.z
+	var floor_y := top.y - size.y
+	var axis := Vector3.RIGHT if long_x else Vector3.BACK  # Along the table.
+	var halves: Array[Node3D] = []
+	var flying: Array[Node3D] = []
+	var chairs: Array[Node3D] = []
+	for i in [-1, 1]:
+		var half := Node3D.new()
+		half.position = Vector3(top.x, floor_y, top.z) + axis * (i * along / 2.0)
+		whole.add_child(half)
+		halves.append(half)
+		var mid: Vector3 = -axis * (i * along / 4.0)  # The middle of this half, from its hinge.
+		var cross: Vector3 = Vector3(along / 2.0, 0, 0) if long_x else Vector3(0, 0, along / 2.0)
+		var deep: Vector3 = Vector3(0, 0, size.z) if long_x else Vector3(size.x, 0, 0)
+		var top_box := _box(cross + deep + Vector3(0, 0.06, 0), mid + Vector3(0, size.y - 0.03, 0), Color(0.12, 0.12, 0.14), half)
+		top_box.name = "Top"
+		var skirt := _box(cross - axis * 0.02 + deep - (deep.normalized() * 0.04) + Vector3(0, size.y - 0.06, 0),
+				mid + Vector3(0, (size.y - 0.06) / 2.0, 0), Color(0.12, 0.16, 0.4), half)
+		skirt.name = "Skirt"
+		_box(cross + deep + deep.normalized() * 0.005 + Vector3(0, 0.05, 0), mid + Vector3(0, size.y - 0.15, 0), Color(0.95, 0.75, 0.2), half)
+		# A monitor at each seat, facing the ring. It flies off when the table goes.
+		var monitor := Node3D.new()
+		monitor.position = Vector3(top.x, top.y, top.z) + axis * (i * along / 4.0)
+		whole.add_child(monitor)
+		flying.append(monitor)
+		_box(Vector3(0.36, 0.24, 0.04) if long_x else Vector3(0.04, 0.24, 0.36), Vector3(0, 0.14, 0), Color(0.05, 0.05, 0.06), monitor)
+		var glow := _box(Vector3(0.3, 0.18, 0.045) if long_x else Vector3(0.045, 0.18, 0.3), Vector3(0, 0.15, 0), Color(0.3, 0.6, 0.9), monitor)
+		(glow.mesh.material as StandardMaterial3D).emission_enabled = true
+		(glow.mesh.material as StandardMaterial3D).emission = Color(0.2, 0.45, 0.8)
+		# The commentators' chairs: on the ring side at the front table, so
+		# they sit facing the camera (see Commentators).
+		var back: Vector3 = Vector3(0, 0, -signf(top.z) * (size.z / 2.0 + 0.3)) if long_x \
+				else Vector3(signf(top.x) * (size.x / 2.0 + 0.3), 0, 0)
+		var chair := Node3D.new()
+		chair.position = Vector3(top.x, floor_y, top.z) + axis * (i * along / 4.0) + back
+		whole.add_child(chair)
+		chairs.append(chair)
+		_box(Vector3(0.4, 0.06, 0.4), Vector3(0, 0.45, 0), Color(0.1, 0.1, 0.1), chair)
+		_box(Vector3(0.06, 0.45, 0.06), Vector3(0, 0.22, 0), Color(0.2, 0.2, 0.22), chair)
+	block.broke.connect(func():
+		var t := create_tween().set_parallel()
+		for k in 2:
+			var i: int = -1 if k == 0 else 1
+			# The middle drops: each half tips in on its outer edge and crumples.
+			var tip := Basis(axis.cross(Vector3.UP).normalized(), i * 0.42)
+			t.tween_property(halves[k], "basis", tip.scaled(Vector3(1, 0.7, 1)), 0.22) \
+					.set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+			# Monitors: up, out and down onto the floor, tumbling.
+			var m := flying[k]
+			var land: Vector3 = m.position + axis * (i * randf_range(0.5, 0.9)) + Vector3(0, floor_y - m.position.y, randf_range(0.3, 0.7))
+			t.tween_property(m, "position:x", land.x, 0.5)
+			t.tween_property(m, "position:z", land.z, 0.5)
+			t.tween_property(m, "position:y", m.position.y + 0.7, 0.2).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+			t.tween_property(m, "position:y", land.y, 0.3).set_delay(0.2).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+			t.tween_property(m, "rotation", Vector3(-PI / 2.0, randf_range(-0.6, 0.6), i * 0.4), 0.5)
+			# The chairs go over backwards.
+			t.tween_property(chairs[k], "rotation", Vector3(1.3 * i, 0.5, 0.3), 0.35).set_delay(0.05) \
+					.set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT))
+	_prop_views[block].append("animated")
 
 
 func _see_through(node: MeshInstance3D, alpha: float) -> void:

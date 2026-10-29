@@ -9,7 +9,15 @@ extends Node2D
 ##           throws it, grab drops it. It bends out of shape after a few shots.
 ##  Table  - stands where it lands. Slam someone (or knock them flat) on top
 ##           of it and they go straight through it, which hurts a lot.
-##  Ladder - an A-frame that stands where it lands. Jump next to either
+##           Grab next to it (with nobody in reach) to fold it up and carry
+##           it: strike swings it (a table shot), heavy throws it, grab sets
+##           it up again in front of you. Set it up in a corner and it leans
+##           against the turnbuckle, for an Irish whip through it.
+##  Ladder - an A-frame. Dropped into a match it comes in folded up: grab
+##           it to carry it, then grab again to open it up and stand it in
+##           front of you (or lean it in a corner, or against the ropes, for
+##           an Irish whip into it). Strike swings it, heavy throws it.
+##           Standing open: jump next to either
 ##           side to climb that leg, then jump off the top. The higher you
 ##           dive from, the harder you hit. Hit it enough (a few jabs, or one
 ##           dropkick) and it topples over, throwing off whoever's on it.
@@ -41,6 +49,7 @@ enum Kind { CHAIR, TABLE, LADDER, TURNBUCKLE, PIPE, KENDO, TRASH_CAN, EXTINGUISH
 enum Mode { FALLING, RESTING, CARRIED, THROWN, BROKEN, TOPPLING }
 
 signal toppled                         ## A ladder hit the mat.
+signal broke                           ## A table (or a chair...) just broke apart.
 
 ## Size on the 2D plane (feet at the bottom middle, like a wrestler).
 ## A folding chair, a full-size wrestling table, and an A-frame ladder well over a wrestler's height.
@@ -86,6 +95,12 @@ const THROWN_CHAIR := {                ## A thrown chair hits like this.
 }
 const TABLE_DAMAGE := 8.0              ## Extra damage for going through a table...
 const TABLE_DOWN_TIME := 0.6           ## ...and extra time lying in the wreckage.
+const TABLE_SHOTS := 3                 ## Table shots (with it folded up) before it breaks.
+const TABLE_SWING := {"damage": 15.0, "base_knockback": 350.0, "knockback_growth": 7.0}
+const TABLE_SET_OUT := 95.0            ## Setting a table up: this far in front of you.
+const CORNER_REACH := 110.0            ## Set up this close to a turnbuckle: it leans in the corner.
+const ROPE_REACH := 80.0               ## A ladder set up this close to the ropes leans on them.
+const LADDER_SWING := {"damage": 14.0, "base_knockback": 360.0, "knockback_growth": 7.0}
 const LADDER_TOPPLE_DAMAGE := 9.0      ## Damage that knocks a ladder over: three jabs, or one dropkick.
 const LADDER_FALL := {                 ## Thrown off a toppling ladder. More the higher you were.
 	"type": "strike", "damage": 6.0, "base_knockback": 380.0, "knockback_growth": 3.0, "angle": 55.0,
@@ -113,11 +128,18 @@ var topple_dir: int = 1                ## Which way a ladder is falling.
 var _ladder_damage: float = 0.0
 var _topple_speed: float = 0.0
 var _toppled_by: Wrestler = null
+var folded: bool = false               ## A table folded up flat (carried, or thrown and lying there).
+var propped: Item = null               ## A table (or ladder) stood up in a corner, leaning on this turnbuckle.
+var rope_lean := Vector2.ZERO          ## A ladder leaning on the ropes: which ones (+x right, +y the front).
 
 
 func _ready() -> void:
 	if WEAPONS.has(kind):
 		hits_left = WEAPONS[kind]["hits"]
+	elif kind == Kind.TABLE:
+		hits_left = TABLE_SHOTS
+	elif kind == Kind.LADDER:
+		hits_left = 999  # Ladder shots don't wreck it.
 	if kind == Kind.TURNBUCKLE:
 		add_to_group("turnbuckles")  # Not an "item": doesn't count toward spawns.
 		mode = Mode.RESTING
@@ -153,7 +175,66 @@ func is_weapon() -> bool:
 
 
 func is_standing() -> bool:
-	return mode == Mode.RESTING
+	return mode == Mode.RESTING and not folded and propped == null and rope_lean == Vector2.ZERO
+
+
+## A table we can fold up and carry off: lying or standing about, with
+## nobody laid out on it.
+func can_carry() -> bool:
+	if (kind != Kind.TABLE and kind != Kind.LADDER) or mode != Mode.RESTING:
+		return false
+	for node in get_tree().get_nodes_in_group("wrestlers"):
+		if (node as Wrestler)._laid_on == self or (node as Wrestler).ladder == self:
+			return false
+	return true
+
+
+## Carrying a table (or a ladder): put it down, opened up, just in front of
+## `by`. In a corner of the ring it stands up against the turnbuckle instead,
+## and a ladder by the ropes leans on them.
+func set_up(by: Wrestler) -> void:
+	holder = null
+	folded = false
+	propped = null
+	rope_lean = Vector2.ZERO
+	var ring := by.ring
+	var in_ring := ring != null and ring.inside_ropes(by.global_position.x, by.depth) \
+			and absf(by.global_position.y - ring.global_position.y) < 10.0
+	var corner := by._nearest_turnbuckle_within(CORNER_REACH) if in_ring else null
+	if corner:
+		propped = corner
+		folded = kind == Kind.LADDER  # (Leaned up folded, like a plank.)
+		# Its foot just out from the buckle, toward the middle of the ring.
+		var out := Vector2(ring.global_position.x - corner.global_position.x, -corner.depth).normalized()
+		global_position = Vector2(corner.global_position.x + out.x * 30.0, ring.global_position.y)
+		depth = corner.depth + out.y * 30.0
+		velocity = Vector2.ZERO
+		mode = Mode.RESTING
+		return
+	if kind == Kind.LADDER and in_ring:
+		# Up against the ropes: whichever we're closest to (in front of us first).
+		var gaps := {Vector2(1, 0): ring.rope_right() - by.global_position.x, Vector2(-1, 0): by.global_position.x - ring.rope_left(),
+				Vector2(0, 1): ring.rope_front() - by.depth, Vector2(0, -1): by.depth - ring.rope_back()}
+		var best := Vector2.ZERO
+		for side in gaps:
+			if gaps[side] < ROPE_REACH and (best == Vector2.ZERO or gaps[side] < gaps[best] or side.x == by.facing):
+				best = side
+		if best != Vector2.ZERO:
+			rope_lean = best
+			folded = true
+			if best.x != 0.0:
+				global_position = Vector2((ring.rope_right() if best.x > 0.0 else ring.rope_left()) - best.x * 45.0, ring.global_position.y)
+				depth = by.depth
+			else:
+				global_position = Vector2(by.global_position.x, ring.global_position.y)
+				depth = (ring.rope_front() if best.y > 0.0 else ring.rope_back()) - best.y * 45.0
+			velocity = Vector2.ZERO
+			mode = Mode.RESTING
+			return
+	global_position = Vector2(by.global_position.x + by.facing * TABLE_SET_OUT, by.global_position.y - 4.0)
+	depth = by.depth
+	velocity = Vector2.ZERO
+	mode = Mode.FALLING  # Down onto whatever's below (off the apron, it drops to the floor).
 
 
 func _physics_process(delta: float) -> void:
@@ -193,7 +274,7 @@ func _physics_process(delta: float) -> void:
 		Mode.BROKEN:
 			_broken_time += delta
 			if _broken_time > 0.8:
-				queue_free()
+				queue_free()  # (A table's wreckage stays: see TableView.)
 
 
 ## The highest stage surface under us that we were above last frame.
@@ -240,12 +321,15 @@ func load_ratio() -> float:
 	return 1.0 if loaded else clampf(load_time / GUN_LOAD_TIME, 0.0, 1.0)
 
 
-## Pick up (chairs). Returns true if it worked.
+## Pick up (chairs, or a table, folded up). Returns true if it worked.
 func pick_up(by: Wrestler) -> bool:
-	if not can_pick_up():
+	if not (can_pick_up() or can_carry()):
 		return false
 	holder = by
 	mode = Mode.CARRIED
+	if kind == Kind.TABLE:
+		folded = true
+		propped = null
 	return true
 
 
@@ -282,18 +366,21 @@ func chair_shot_landed() -> void:
 
 ## Break apart (a table someone went through, or a wrecked chair).
 func smash() -> void:
+	if mode == Mode.BROKEN:
+		return
 	if holder:
 		holder.lose_item()
 	holder = null
 	mode = Mode.BROKEN
 	_broken_time = 0.0
 	remove_from_group("items")
+	broke.emit()
 
 
 ## A strike hit this ladder. Enough of them and over it goes, away from
 ## whoever hit it.
 func take_hit(damage: float, from: Wrestler) -> void:
-	if kind != Kind.LADDER or mode != Mode.RESTING:
+	if kind != Kind.LADDER or not is_standing():
 		return
 	_ladder_damage += damage
 	shake = 0.25
@@ -336,9 +423,21 @@ func _crash() -> void:
 	_broken_time = -1.2  # Lie there a moment before fading out.
 
 
+## Knocked down out of the corner (or off the ropes) by whoever got whipped
+## into it: the ladder falls flat, folded up, ready to be picked up again.
+func fall_flat(away: int) -> void:
+	propped = null
+	rope_lean = Vector2.ZERO
+	folded = true
+	global_position.x += away * 40.0
+	global_position.y -= 2.0
+	velocity = Vector2(away * 80.0, -150.0)
+	mode = Mode.FALLING
+
+
 ## Is `w` (lying down at their feet position) on top of this table?
 func is_under(w: Wrestler) -> bool:
-	return kind == Kind.TABLE and mode == Mode.RESTING \
+	return kind == Kind.TABLE and is_standing() \
 			and absf(w.global_position.x - global_position.x) < size().x / 2.0 + 10.0 \
 			and absf(w.depth - depth) < 50.0 \
 			and absf(w.global_position.y - global_position.y) < 40.0

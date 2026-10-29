@@ -54,6 +54,9 @@ var _table: Node2D = null         ## Holding someone: the table we're taking the
 var _was_holding: bool = false
 var _fetch: Item = null           ## The weapon we're walking over to pick up.
 var _fetch_think: int = 0         ## Frames until we next think about fetching one.
+var _set_up: Item = null          ## A folded-up table we're going to open up and stand somewhere...
+var _set_up_think: int = 0        ## ...frames until we next think about it...
+var carrying: bool = false        ## ...and this grab is for picking it up (Wrestler reads it).
 var _break_up: Wrestler = null    ## Triple Threat / Fatal 4-Way: the one covering someone else, who we're stopping...
 var _break_up_seen: Wrestler = null  ## ...and the last cover we decided about (once each).
 var _trip_in: int = randi_range(900, 1800)  ## No Holds Barred: frames until we think about taking it backstage (or back)...
@@ -317,6 +320,9 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	if not foe_striking:
 		_saw_attack = false
 
+	# Open up a table that's lying folded, so there's one to put them through.
+	if _set_up_table(me, foe):
+		return
 	# Go and pick up a weapon lying about (a chair, a pipe...).
 	if _fetch_weapon(me, foe):
 		return
@@ -617,6 +623,52 @@ func _fetch_weapon(me: Wrestler, foe: Wrestler) -> bool:
 		_tap("grab")
 		return true
 	if absf(cdx) > Wrestler.PICKUP_RANGE - 16.0:
+		_hold("right" if cdx > 0.0 else "left", 2)
+	if absf(cdz) > 10.0:
+		_hold("down" if cdz > 0.0 else "up", 2)
+	return true
+
+
+## A table lying folded up nearby: walk over, pick it up, and set it up (as
+## often as we'd go for a table). Returns true while busy with it.
+func _set_up_table(me: Wrestler, foe: Wrestler) -> bool:
+	carrying = false
+	if me.item and (me.item.kind == Item.Kind.TABLE or me.item.kind == Item.Kind.LADDER):
+		_set_up = null
+		_tap("grab")  # Got it: open it up right here.
+		return true
+	if me.item or not me.is_on_floor():
+		_set_up = null
+		return false
+	var foe_near := absf(foe.global_position.x - me.global_position.x) < 140.0 and absf(foe.depth - me.depth) < 80.0
+	if foe_near and not (foe.is_lying() or foe.state == Wrestler.State.DIZZY):
+		_set_up = null
+		return false
+	if _set_up and not (is_instance_valid(_set_up) and _set_up.folded and _set_up.can_carry()):
+		_set_up = null
+	_set_up_think -= 1
+	if _set_up == null and _set_up_think <= 0:
+		_set_up_think = 150
+		if randf() < float(_cfg["tables"]) / calm * 0.5:
+			var best_d := WEAPON_SEEK
+			for node in me.get_tree().get_nodes_in_group("items"):
+				var it := node as Item
+				if it.kind != Item.Kind.TABLE or not it.folded or not it.can_carry() \
+						or absf(it.global_position.y - me.global_position.y) > 30.0:
+					continue
+				var d := absf(it.global_position.x - me.global_position.x) + absf(it.depth - me.depth)
+				if d < best_d:
+					_set_up = it
+					best_d = d
+	if _set_up == null:
+		return false
+	var cdx := _set_up.global_position.x - me.global_position.x
+	var cdz := _set_up.depth - me.depth
+	if absf(cdx) < 40.0 and absf(cdz) < Wrestler.HIT_DEPTH - 10.0:
+		carrying = true
+		_tap("grab")
+		return true
+	if absf(cdx) > 30.0:
 		_hold("right" if cdx > 0.0 else "left", 2)
 	if absf(cdz) > 10.0:
 		_hold("down" if cdz > 0.0 else "up", 2)

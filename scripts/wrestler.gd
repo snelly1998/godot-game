@@ -41,6 +41,8 @@ signal move_landed(move_name: String, damage: float)  ## We hit someone with thi
 signal high_flying(bonus: float)  ## Landed a dive from way up high (main.gd cheers).
 signal table_broken  ## Went through a table.
 signal laid_on_table  ## Whipped into a table: lying on top of it, waiting for the leg drop.
+signal table_set_up   ## Opened up a table we were carrying and stood it up.
+signal missed_dive    ## Dove off the top, missed, and went through a table ourselves.
 signal prop_broken(block: StageBlock)  ## Went through an announce table (or a crate backstage).
 signal wall_crash(hard: bool)  ## Knocked into the barricade (or a wall, or the cage). `hard`: a really big one.
 signal escaped_cage          ## Steel Cage: over the top (or out the door) and down on the floor. Match over.
@@ -429,6 +431,11 @@ const DEPTH_BLAST := 950.0            ## Somehow further than this in depth (pas
 const TABLE_REACH := 70.0             ## Slammed (or whipped) this close to an announce table: through it.
 const PROP_DAMAGE := 12.0             ## Extra damage for going through an announce table or crate...
 const TABLE_LAID_TIME := 1.5          ## Extra time lying on a table after being whipped onto it.
+const CORNER_TABLE_REACH := 90.0      ## Whipped into a corner this close to a table stood up there: through it.
+const MISSED_DIVE_DROP := 130.0       ## Dove from at least this high, hit nobody, and landed on a table: through it.
+const MISSED_DIVE_DAMAGE := 5.0       ## (Plus the table's own.)
+const LADDER_WHIP_DAMAGE := 10.0      ## Irish whipped into a ladder leaning in the corner or on the ropes.
+const ROPE_LADDER_REACH := 60.0       ## How close along the ropes to a ladder leaning on them.
 const PROP_DOWN_TIME := 0.8           ## ...and extra time lying in the wreckage.
 # Steel Cage
 const CAGE_CLIMB_SPEED := 110.0       ## Slower than a ladder.
@@ -792,6 +799,9 @@ func _physics_process(delta: float) -> void:
 		# Launched hard and didn't do anything before landing? Splat.
 		var landed := is_on_floor() and not _was_on_floor
 		_was_on_floor = is_on_floor()
+		if landed and state == State.ATTACK and not _move_connected and global_position.y - fall_from >= MISSED_DIVE_DROP \
+				and _table_under_feet():
+			_missed_dive_through_table()
 		if landed and in_shed() and fall_from <= shed_top + 10.0 and global_position.y - fall_from > SHED_FALL_HEIGHT:
 			_fell_from_shed()
 		if landed and _tumbling and (state == State.HITSTUN or state == State.NORMAL):
@@ -937,6 +947,11 @@ func _state_normal(delta: float) -> void:
 		elif _just_pressed("heavy"):
 			item.throw_from(self)
 			item = null
+		elif _just_pressed("grab") and (item.kind == Item.Kind.TABLE or item.kind == Item.Kind.LADDER):
+			var table := item
+			item = null
+			table.set_up(self)  # Open it up and stand it in front of us (or in the corner, or on the ropes).
+			table_set_up.emit()
 		elif _just_pressed("grab"):
 			lose_item()
 		return
@@ -974,6 +989,8 @@ func _state_normal(delta: float) -> void:
 			_start_move("dropkick")
 	elif _just_pressed("grab") and is_on_floor():
 		var chair := nearest_weapon(PICKUP_RANGE)
+		# (CPUs only pick up a table or a ladder when they mean to: see CpuBrain._set_up_table().)
+		var table := carryable_near() if brain == null or brain.carrying else null
 		var downed := _pin_target()
 		var climber := _cage_climber_in_reach()
 		if climber:
@@ -989,6 +1006,8 @@ func _state_normal(delta: float) -> void:
 			tag_partner()  # Reach out and slap our partner's hand.
 		elif chair and chair.pick_up(self):
 			item = chair  # Grab next to a chair picks it up.
+		elif table and not _foe_within(PICKUP_RANGE + 40.0) and table.pick_up(self):
+			item = table  # Grab next to a table or ladder (nobody in reach): fold it up and carry it.
 		else:
 			_start_move("grab")
 
@@ -1102,13 +1121,33 @@ func lose_item() -> void:
 
 ## The corner we're standing in, if any.
 func _nearest_turnbuckle() -> Item:
+	return _nearest_turnbuckle_within(TURNBUCKLE_RANGE)
+
+
+## The corner within `reach` of us (left/right and in depth), if any.
+func _nearest_turnbuckle_within(reach: float) -> Item:
 	for node in get_tree().get_nodes_in_group("turnbuckles"):
 		var t := node as Item
-		if absf(t.global_position.x - global_position.x) < TURNBUCKLE_RANGE \
-				and absf(t.depth - depth) < TURNBUCKLE_RANGE \
+		if absf(t.global_position.x - global_position.x) < reach \
+				and absf(t.depth - depth) < reach \
 				and absf(t.global_position.y - global_position.y) < 10.0:
 			return t
 	return null
+
+
+## A table (or ladder) close enough to fold up and carry off (see Item.can_carry()).
+func carryable_near() -> Item:
+	var best: Item = null
+	for node in get_tree().get_nodes_in_group("items"):
+		var t := node as Item
+		if not t.can_carry() or absf(t.global_position.y - global_position.y) > 30.0 \
+				or absf(t.depth - depth) > HIT_DEPTH:
+			continue
+		var reach := (40.0 if t.folded and t.kind == Item.Kind.TABLE else t.size().x / 2.0) + PICKUP_RANGE / 2.0
+		if absf(t.global_position.x - global_position.x) <= reach and (best == null
+				or absf(t.global_position.x - global_position.x) < absf(best.global_position.x - global_position.x)):
+			best = t
+	return best
 
 
 ## Walking out toward the corner post (left/right or up/down, either will do).
@@ -1639,6 +1678,8 @@ func _run_in_depth(delta: float) -> void:
 	ring.shake_ropes()
 	if ring.barbed and _into_barbed_wire(Vector2(0, -_whip_depth_dir)):
 		return
+	if _into_rope_ladder(Vector2(0, -_whip_depth_dir)):
+		return
 	_run_left = WHIP_RECOVER_TIME * 1.4  # (Running in depth is slower: give them time to come back.)
 
 
@@ -1658,6 +1699,10 @@ func _start_move(move_name: String) -> void:
 	_move = move_data(move_name)
 	if move_name == "chair_shot" and item and Item.WEAPONS.has(item.kind):
 		_move = _move.merged(Item.WEAPONS[item.kind]["swing"], true)  # A pipe hits harder than a chair...
+	elif move_name == "chair_shot" and item and item.kind == Item.Kind.TABLE:
+		_move = _move.merged(Item.TABLE_SWING, true)  # ...and a folded-up table harder still.
+	elif move_name == "chair_shot" and item and item.kind == Item.Kind.LADDER:
+		_move = _move.merged(Item.LADDER_SWING, true)
 	current_move = move_name
 	_combo_step = -1
 	_combo_queued = false
@@ -3401,6 +3446,98 @@ func _lay_on_table(table: Node2D) -> void:
 	laid_on_table.emit()
 
 
+## A table (or ladder) stood up in the corner we've just reached (see Item.set_up()).
+func _corner_prop() -> Item:
+	for node in get_tree().get_nodes_in_group("items"):
+		var t := node as Item
+		if t.propped and t.mode == Item.Mode.RESTING \
+				and absf(t.propped.global_position.x - global_position.x) < CORNER_TABLE_REACH \
+				and absf(t.propped.depth - depth) < CORNER_TABLE_REACH:
+			return t
+	return null
+
+
+## Whipped into a corner with a table stood up in it: through the table and
+## into the buckle, then out face first into the wreckage. A ladder there
+## doesn't break: it's steel, it hurts more, and it falls flat after.
+func _into_corner_prop(table: Item, side: int) -> void:
+	_whipped = false
+	_corner_bound = false
+	var ladder := table.kind == Item.Kind.LADDER
+	if ladder:
+		table.fall_flat(-side)
+	else:
+		table.smash()
+	var damage := CORNER_DAMAGE + (LADDER_WHIP_DAMAGE if ladder else Item.TABLE_DAMAGE)
+	percent += damage
+	percent_changed.emit(percent)
+	got_hit.emit(damage)
+	_flash_left = 0.12
+	_hitlag_left = HITLAG * 2.0
+	if ring:
+		ring.shake_ropes()
+	facing = -side
+	_knock_down(false, Vector2(-side * 90.0, -220.0))
+	_down_left += Item.TABLE_DOWN_TIME
+	if ladder:
+		wall_crash.emit(true)
+	else:
+		table_broken.emit()
+
+
+## Irish whipped into the ropes where a ladder's leaning on them: smack into
+## the steel instead of bouncing off. `rope` is which ropes (see
+## Item.rope_lean). Returns true if there was a ladder there.
+func _into_rope_ladder(rope: Vector2) -> bool:
+	if not (state == State.RUNNING and _whipped):
+		return false
+	for node in get_tree().get_nodes_in_group("items"):
+		var t := node as Item
+		if t.kind != Item.Kind.LADDER or t.rope_lean != rope or t.mode != Item.Mode.RESTING:
+			continue
+		var along := absf(t.depth - depth) if rope.x != 0.0 else absf(t.global_position.x - global_position.x)
+		if along > ROPE_LADDER_REACH:
+			continue
+		_whipped = false
+		_corner_bound = false
+		t.fall_flat(-int(rope.x) if rope.x != 0.0 else -facing)
+		percent += LADDER_WHIP_DAMAGE
+		percent_changed.emit(percent)
+		got_hit.emit(LADDER_WHIP_DAMAGE)
+		_flash_left = 0.12
+		_hitlag_left = HITLAG * 2.0
+		if rope.x != 0.0:
+			facing = -int(rope.x)
+		_knock_down(false, Vector2(-rope.x * 100.0, -220.0))
+		wall_crash.emit(true)
+		return true
+	return false
+
+
+## Standing over a table (the item, or on top of an announce table) that
+## would give way under us.
+func _table_under_feet() -> bool:
+	for node in get_tree().get_nodes_in_group("items"):
+		if (node as Item).is_under(self):
+			return true
+	for block in _props():
+		if block.breakable and block.kind != "roof" and block.covers(global_position.x, depth) \
+				and absf(global_position.y - block.global_position.y) < 30.0:
+			return true
+	return false
+
+
+## Dove off the top (a ladder, the top rope) and nobody was there: we go
+## through the table ourselves.
+func _missed_dive_through_table() -> void:
+	percent += MISSED_DIVE_DAMAGE
+	percent_changed.emit(percent)
+	got_hit.emit(MISSED_DIVE_DAMAGE)
+	_hitlag_left = HITLAG * 2.0
+	missed_dive.emit()
+	_knock_down(true, Vector2(velocity.x * 0.2, -150.0))  # (Knocking us down puts us through it.)
+
+
 ## Laid out on a table and dropped on: through it, into the wreckage.
 func _through_laid_table() -> void:
 	var table := _laid_on
@@ -3600,7 +3737,12 @@ func in_corner() -> bool:
 
 
 ## Whipped into the corner: crash into the turnbuckle and slump there.
+## A table stood up in that corner: straight through it instead.
 func _hit_corner(side: int) -> void:
+	var table := _corner_prop()
+	if table:
+		_into_corner_prop(table, side)
+		return
 	_whipped = false
 	_corner_bound = false
 	state = State.DIZZY
@@ -3742,6 +3884,8 @@ func _check_ropes(previous_x: float) -> void:
 	global_position.x = (ring.rope_right() - half) if side == 1 else (ring.rope_left() + half)
 	ring.shake_ropes()
 	if ring.barbed and _into_barbed_wire(Vector2(side, 0)):
+		return
+	if _into_rope_ladder(Vector2(side, 0)):
 		return
 	if cage:
 		_crash_into_wall(speed)  # Into the steel!

@@ -335,12 +335,10 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 			arena.camera.punch(power / 50.0))
 	w.high_flying.connect(func(_bonus: float):
 		arena.cheer())
-	w.table_broken.connect(func():
-		arena.camera.add_shake(0.6)
-		arena.cheer())
+	w.table_broken.connect(func(): _through_a_table(0.75))
 	w.prop_broken.connect(func(block: StageBlock):
-		arena.camera.add_shake(0.9)
-		arena.cheer())
+		_through_a_table(1.0 if block.kind == "announce_table" else 0.8))
+	w.missed_dive.connect(func(): _show_message("MISSED! THROUGH THE TABLE!", 1.0))
 	w.sprayed.connect(func(): arena.spray_cloud(w))
 	w.wall_crash.connect(func(hard: bool):
 		arena.camera.add_shake(0.8 if hard else 0.4)
@@ -495,7 +493,6 @@ func _build_venue() -> void:
 	if MatchRules.build_venue(self, floor_y):
 		return
 	_add_prop("announce_table", Vector2(640.0, floor_y - 80.0), Vector2(300.0, 80.0), 445.0, 80.0, true)
-	_add_prop("announce_table", Vector2(140.0, floor_y - 80.0), Vector2(90.0, 80.0), -150.0, 220.0, true)
 	_add_ring_steps(floor_y)
 
 
@@ -1084,6 +1081,18 @@ func _build_cinematic_overlay() -> void:
 	$HUD.add_child(_flash)
 
 
+## Somebody went through a table (`big` 0 to 1: an announce table is the
+## biggest): the camera jolts, a beat of slow motion so you see the wood fly,
+## and the building comes unglued.
+func _through_a_table(big: float) -> void:
+	arena.camera.add_shake(0.6 + big * 0.4)
+	arena.camera.punch(0.4 + big * 0.4)
+	arena.crowd_pop(0.6 + big * 0.4)
+	if _finishing == null:  # (A finisher has its own slow motion.)
+		_slow_motion(0.08, 0.06)
+		_slow_motion(0.35, 0.3 + big * 0.2)
+
+
 ## Slow the whole game to `speed` for `seconds` of real time. Several can
 ## overlap: they play one after another, slowest first.
 func _slow_motion(speed: float, seconds: float) -> void:
@@ -1320,12 +1329,12 @@ func _update_item_spawns(delta: float) -> void:
 	if match_type == "backstage" or (rules and rules.backstage):
 		# Somebody on the crew tosses one in.
 		spawn_item(kinds.pick_random(), Vector2(randf_range(walls.position.x + 80.0, walls.end.x - 80.0), 300.0),
-				randf_range(walls.position.y + 60.0, walls.end.y - 60.0))
+				randf_range(walls.position.y + 60.0, walls.end.y - 60.0), true)
 		return
 	if match_type == "shed":
 		# Thrown in through a gap under the roof, onto the ring.
 		spawn_item(kinds.pick_random(), Vector2(randf_range(ring.rope_left() + 60.0, ring.rope_right() - 60.0), SHED_TOP + 60.0),
-				randf_range(ring.rope_back() + 50.0, ring.rope_front() - 50.0))
+				randf_range(ring.rope_back() + 50.0, ring.rope_front() - 50.0), true)
 		return
 	var x := randf_range(ring.global_position.x - ring.width / 2.0 + 60.0, ring.global_position.x + ring.width / 2.0 - 60.0)
 	var z := randf_range(ring.rope_back() + 50.0, ring.rope_front() - 50.0)
@@ -1334,14 +1343,16 @@ func _update_item_spawns(delta: float) -> void:
 			x = [randf_range(120.0, 260.0), randf_range(1020.0, 1160.0)].pick_random()
 		else:
 			z = randf_range(ring.depth / 2.0 + 60.0, ring.depth / 2.0 + 250.0)  # Out front.
-	spawn_item(kinds.pick_random(), Vector2(x, -80.0), z)
+	spawn_item(kinds.pick_random(), Vector2(x, -80.0), z, true)  # (Tables and ladders come in folded up.)
 
 
 ## Drop an item into the match at `where` (it falls until it lands).
-func spawn_item(kind: Item.Kind, where: Vector2, depth: float = 0.0) -> Item:
+## `folded`: a table or ladder comes in folded up, to be opened up (see Item).
+func spawn_item(kind: Item.Kind, where: Vector2, depth: float = 0.0, folded: bool = false) -> Item:
 	var it := Item.new()
 	it.kind = kind
 	it.depth = depth
+	it.folded = folded and (kind == Item.Kind.TABLE or kind == Item.Kind.LADDER)
 	it.stages = get_tree().get_nodes_in_group("stage_blocks")
 	it.position = where
 	gameplay.add_child(it)

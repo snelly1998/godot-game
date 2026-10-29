@@ -676,14 +676,16 @@ and right.
 
 ## The ring and the ropes
 - The ring sits on a **ringside floor**, so you can fight outside the ring too.
-- Two **announce tables** sit at ringside: a long one in front of the ring and
-  one on the left. Jump up and stand on them. Slam someone onto one (or knock
+- The **announce table** sits at ringside in front of the ring, with the two
+  commentators behind it. Jump up and stand on it. Slam someone onto one (or knock
   them flat on it), or slam them on the floor right beside one, and they go
   **through the announce table**. **Irish whip** someone into an announce table
   (or a table standing on the floor) and they're laid out on top of it: hit
   them with a **leg drop** or an **elbow drop** (Down + Heavy or Down + Attack
   in the air), or dive on them, and they go through it. Big damage and
-  a long time in the wreckage, and the table's gone for the rest of the match.
+  a long time in the wreckage, and the table's gone for the rest of the match:
+  it caves in to the floor, the monitors fly off and the chairs go over, and
+  the bits stay where they land.
   Jump back up onto the apron to get back in.
 - **Double-tap left or right to run.** Run into the ropes and you bounce off at
   full speed. While running you can do a **Running Lariat** (heavy), a **Spear**
@@ -877,10 +879,19 @@ Turn them off with **Items** on the Vs screen.
   big hit, wherever the chair actually lands), **heavy** throws it across the
   ring, **grab** drops it. It bends after a few shots and then breaks. You
   drop it if you get hit.
-- **Table:** stands where it lands. Slam someone onto it (suplex, press, DDT,
+- **Table:** drops in **folded up**. **Grab** next to it to pick it up and
+  **grab** again to set it up in front of you. Carrying it, **strike** is a
+  table shot and **heavy** throws it. Set it up in a **corner** and it stands
+  against the turnbuckle: **Irish whip** someone into that corner and they go
+  through it. Slam someone onto a standing table (suplex, press, DDT,
   powerbomb, leg sweep, or any hit that knocks them flat) and they go
-  **through the table**: extra damage and extra time on the mat.
-- **Ladder:** an A-frame that stands where it lands. Walk up to either side
+  **through the table**: extra damage, extra time on the mat, a beat of slow
+  motion and a big pop. Dive off the top onto it and **miss**, and you go
+  through it yourself. It snaps in two and the splinters stay on the floor.
+- **Ladder:** drops in **folded up** too. **Grab** to carry it (strike swings
+  it, heavy throws it), **grab** again to open it up into an A-frame. Set it
+  up by the **ropes** and it leans on them, or in a **corner**: **Irish whip**
+  someone into it and they smack into the steel. Open, walk up to either side
   and press **jump** to climb that leg, **up/down** to go up and down, **jump**
   to dive off the top. **Hit the ladder** (three jabs, or one dropkick) and it
   topples over: whoever's on it gets thrown off and hurt (worse the higher they
@@ -1087,7 +1098,8 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `scripts/highlight_store.gd` | Saved highlights on disk: writing, listing, deleting and loading them (`user://highlights/`). |
 | `scripts/highlights_screen.gd` | The menu's Highlights screen: the list, playing one back, deleting. |
 | `scripts/pause_menu.gd` | The pause menu: move list with animated hitbox previews (drawn straight from the move data in `wrestler.gd`), the hitbox toggle, and Training's weapon drops. |
-| `scripts/item.gd` + `scripts/item_view.gd` | Chairs, tables, ladders and the backstage weapons (`WEAPONS` holds each one's damage and how many shots it lasts): how they fall, get carried and thrown, and break, plus their 3D sprite. `main.gd` drops them in. |
+| `scripts/item.gd` + `scripts/item_view.gd` | Chairs, tables, ladders and the backstage weapons (`WEAPONS` holds each one's damage and how many shots it lasts): how they fall, get carried and thrown, set up (folded, open, in a corner, on the ropes) and break, plus the weapons' 3D sprites. `main.gd` drops them in. |
+| `scripts/table_view.gd` / `scripts/ladder_view.gd` / `scripts/splinters.gd` | The table and the ladder as 3D models (folding legs, leaning, snapping in two), and the wreckage that flies and stays on the floor. `tests/tables_test.gd` tests setting them up and the spots, `tests/tables_showcase.gd` records a clip. |
 | `scripts/cpu_brain.gd` | The computer player. It "presses buttons" for a wrestler, so CPUs use exactly the same moves as people. The `SETTINGS` table at the top holds each difficulty's reaction time, shield and mash chance and mistake rate. It also knows the match types: tagging out when tired, throwing people toward the nearest ropes in Over the Top, and going for the ladder in the Cash Grab. |
 | `scenes/wrestler.tscn` + `scripts/wrestler.gd` | One wrestler: movement, every move, grabs, throws, rope bounces, knockback, stocks and respawning. Both players use this scene. |
 | `scripts/stage_block.gd` | The 2D ring (with ropes) and ringside floor, plus the solid props you can stand on (announce tables; backstage, crates and road cases). `main.gd` places the props (`_build_venue()`), and breakable ones give way when someone's slammed on them. Each prop gets its own physics layer, so standing on one doesn't bump you into another behind it. |

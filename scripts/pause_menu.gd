@@ -329,10 +329,12 @@ func _drop(kind: Item.Kind) -> void:
 		x = clampf(x, ring.rope_left() + 70.0, ring.rope_right() - 70.0)  # Keep it in the ring.
 	else:
 		x = clampf(x, 100.0, 1180.0)
-	_dropped.append(main.spawn_item(kind, Vector2(x, -80.0), p1.depth))
+	_dropped.append(main.spawn_item(kind, Vector2(x, -80.0), p1.depth, true))
 	var names := {Item.Kind.TABLE: "A table", Item.Kind.LADDER: "A ladder"}
 	var what: String = names[kind] if names.has(kind) else "A " + String(Item.WEAPONS[kind]["name"]).to_lower()
 	_status.text = "%s dropped in. Resume to use it." % what
+	if kind == Item.Kind.TABLE or kind == Item.Kind.LADDER:
+		_status.text = "%s dropped in, folded up. Grab it, then grab again to set it up." % what
 
 
 var _next_backstage := 0

@@ -102,6 +102,21 @@ func finisher(where: Vector3) -> void:
 	_real_time = false
 
 
+## Someone went through a table at `where` (the middle of its top): a flash
+## of light, wood chips spraying everywhere and a cloud of dust. (The big
+## pieces are Splinters, which stay.) `power` 0 to 1.
+func table_break(where: Vector3, power: float = 1.0) -> void:
+	played.emit(&"table_break", [where, power])
+	_flash(where + Vector3(0, 0.15, 0), 1.2 + power * 0.6, Color(1.0, 0.85, 0.6), 0.14)
+	_flash(where + Vector3(0, 0.15, 0), 0.6, Color(1.6, 1.6, 1.6), 0.06)
+	_ring(where + Vector3(0, 0.02, 0), 0.3, 2.4 + power, SLAM_COLOR, 0.35, false)
+	_sparks(where, 26, 1, Color(0.85, 0.62, 0.36), 4.5)
+	_sparks(where, 26, -1, Color(0.7, 0.5, 0.28), 4.5)
+	_sparks(where + Vector3(0, 0.2, 0), 14, 0, Color(1.0, 0.95, 0.85), 5.0)
+	_dust(where + Vector3(0, -0.2, 0), 26)
+	_light(where + Vector3(0, 0.6, 0), Color(1.0, 0.85, 0.6), 4.0 + power * 3.0, 0.22)
+
+
 ## A camera flash going off somewhere in the crowd (during finishers).
 func camera_flash(where: Vector3) -> void:
 	played.emit(&"camera_flash", [where])
