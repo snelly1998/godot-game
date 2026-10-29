@@ -492,6 +492,10 @@ func _free(taken: Array) -> Array:
 ## are enough of them).
 func _pick_foes(n: int, taken: Array = [], on_brand: String = "") -> Array:
 	var pool := _free(taken)
+	if n < 4:  # Not last week's opponents again (fine in an Over the Top or the Chamber).
+		var fresh_pool := _free(taken + last_foes())
+		if fresh_pool.size() >= n:
+			pool = fresh_pool
 	if on_brand != "":
 		var mine: Array = pool.filter(func(id): return brand_of(id) == on_brand)
 		if mine.size() >= n:
@@ -524,7 +528,7 @@ func _book_title(c: Dictionary, title: String) -> void:
 	elif not c["match"] in SINGLES:
 		c["match"] = "standard"
 	if holds(title):
-		c["foes"] = [rival] if rival != "" and not _holds_any(rival) else _pick_foes(1, _all_champions())
+		c["foes"] = [rival] if rival != "" and not _holds_any(rival) and not rival in last_foes() else _pick_foes(1, _all_champions())
 		c["note"] = "%s title defense" % BELT_SHORT[title]
 	else:
 		c["foes"] = [champion_of(title)[0]]
@@ -1192,10 +1196,18 @@ func _rankings_result(won: bool, c: Dictionary) -> void:
 				_set_rank(belt, rank_of(belt) - 1)
 
 
+## Who you faced last week ([] after an Over the Top, the Chamber or the
+## Gauntlet: a crowd doesn't count).
+func last_foes() -> Array:
+	if history.is_empty() or String(history[-1].get("match", "")) in ["rumble", "chamber", "gauntlet"]:
+		return []
+	return history[-1].get("foes", [])
+
+
 ## Half the time, the office books you against whoever's just above you.
 func _contender_or(picked: Array) -> Array:
 	var next := next_contender()
-	if next != "" and next in _free([]) and randf() < 0.5:
+	if next != "" and next in _free([]) and not next in last_foes() and randf() < 0.5:
 		return [next]
 	return picked
 

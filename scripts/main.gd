@@ -85,6 +85,7 @@ var count_out: CountOut = null  ## The ref's count-out when someone stays outsid
 var tag_team_of := {}  ## Team (0, 1) -> their TagTeams.TEAMS (or STABLES) key, when the partners are a real team (or stablemates).
 var entrance: Entrance = null  ## The ring entrances, while they're on (scripts/entrance.gd).
 var rating: MatchRating = null  ## The match's star rating (none in Training).
+var broadcast: Broadcast = null  ## The show's TV look: title card, bug, lower third (a show with a name only).
 var tournament: Tournament = null  ## Tournament mode: the bracket this bout is in (scripts/tournament.gd).
 var career: Career = null  ## Career mode: this month's show (scripts/career.gd).
 const CROWD_CHAIRS := 14         ## Career: chairs the crowd throws in after you beat The Mangler.
@@ -100,6 +101,7 @@ var _belt_props: Array[BeltProp] = []
 ## by the show, Training is in the gym, and the story's finale in the stadium.
 var venue: String = "tv"
 var show_title: String = ""  ## The show's name on the apron and over the tunnel.
+var side_title: String = ""  ## The brand round the ring (Career: yours; Vs: the venue's show).
 const GOAL_SECONDS := 8.0  ## How long a match's "how to win" line stays up after the bell.
 
 
@@ -167,6 +169,7 @@ func _ready() -> void:
 	arena.street = match_type == "street"
 	arena.venue = venue
 	arena.show_title = show_title
+	arena.side_title = career.brand if career else side_title  # The ring's sides.
 	# The 2D gameplay is hidden; players see the 3D arena built from it.
 	arena.setup(ring, $Gameplay/Floor, wrestlers, walls)
 	if match_type == "shed":
@@ -224,6 +227,10 @@ func _ready() -> void:
 		rating = MatchRating.new()
 		rating.setup(self)
 		$HUD.add_child(rating)
+	if (show_title != "" or side_title != "") and not _training and not story:
+		broadcast = Broadcast.new()
+		broadcast.setup(show_title if show_title != "" else side_title, "Live from the %s" % Venue.get_info(venue)["name"], _broadcast_matchup(), _broadcast_details())
+		$HUD.add_child(broadcast)
 
 	_update_controls_label()
 	apply_hitbox_setting()
@@ -536,6 +543,8 @@ func _pick_venue(settings: Node) -> String:
 		return v
 	var v := Venue.pick(settings.venue)
 	show_title = "The Massive Show" if v == "stadium" else ""
+	# Vs and Tournament: whose show each venue is (the gym's just a gym).
+	side_title = {"tv": Career.BRANDS[0], "arena": Career.BRANDS[1]}.get(v, "")
 	return v
 
 
@@ -1382,8 +1391,34 @@ func _connect_hud(w: Wrestler, percent_label: Label, stocks_label: Label) -> voi
 	_on_stocks_changed(w.stocks, stocks_label)
 
 
+## The lower third's names: "HANK VS DUKE".
+func _broadcast_matchup() -> String:
+	if career:
+		return career.matchup()
+	var names: Array[String] = []
+	for w in wrestlers:
+		names.append(_display_name(w))
+	return " vs ".join(names)
+
+
+## ...and what it is: "Triple Threat  ·  for the TV title".
+func _broadcast_details() -> String:
+	var bits: Array[String] = [String(GameSettings.MATCH_NAMES.get(match_type, match_type))]
+	var title: String = career.card.get("title", "") if career else ""
+	if title != "":
+		bits.append("for the %s title" % Career.BELT_SHORT.get(title, title))
+	return "  ·  ".join(bits)
+
+
 func _countdown() -> void:
-	if _wants_entrances():
+	var entrances := _wants_entrances()
+	if broadcast and not _entrance_preview() and (career or entrances):
+		message.hide()
+		if entrances:
+			broadcast.intro()  # The show's title card over the start of the entrances...
+		else:
+			await broadcast.intro()  # ...or before the bell (not again on a rematch).
+	if entrances:
 		entrance = Entrance.new(self)
 		add_child(entrance)
 		var preview := _entrance_preview()
@@ -1403,6 +1438,8 @@ func _countdown() -> void:
 		w.can_act = true
 	_started = true
 	_show_message("GO!", 0.6)
+	if broadcast:
+		broadcast.lower_third()
 	if _training:
 		$HUD/P2Name.text = "BAG"
 

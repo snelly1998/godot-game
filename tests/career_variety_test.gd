@@ -56,6 +56,21 @@ func _init() -> void:
 	check(gimmicks >= 20 and seen.size() >= 6, "...and other match types now and then (%d, %d kinds)" % [gimmicks, seen.size()])
 	check(int(seen.get("standard", 0)) >= 100, "Still mostly one-on-one")
 
+	# Never the same opponent two weeks running (the office's bookings).
+	c = fresh()
+	var repeats := []
+	for i in 120:
+		c.event = {}
+		c.arc = {}
+		var before: Array = c.last_foes()
+		c.pick_card()
+		if not c.match_type() in ["rumble", "chamber", "gauntlet"] and not c.card.has("cash_in"):
+			for f in c.foes():
+				if f in before:
+					repeats.append("%s (%s, %s)" % [f, c.match_type(), c.card.get("note", "")])
+		c.report(randf() < 0.5, "PINFALL")
+	check(repeats.is_empty(), "No opponent two weeks in a row (%s)" % [repeats])
+
 	# Everyone for themselves: their own teams in the lineup.
 	c.card = card_of("triple", ["duke", "rayo"])
 	var teams := []

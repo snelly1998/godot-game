@@ -262,6 +262,10 @@ static func _make(c: Career, kind: String) -> Dictionary:
 			if c.partner != "":
 				return {}
 			var x := _someone(c, c.alignment)
+			for i in 6:
+				if x == "" or not c._holds_any(x):
+					break
+				x = _someone(c, c.alignment)  # (Not a champion: they've got their own partner.)
 			if x == "" or c._holds_any(x):
 				return {}
 			return _event(kind, x, "%s wants to team up with you." % Career.name_of(x), ["Team up", "No thanks"],

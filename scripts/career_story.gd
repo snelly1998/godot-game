@@ -536,7 +536,14 @@ static func book(c: Career, card: Dictionary) -> void:
 		type = Career.GIMMICKS[(int(c.year) + int(c.month)) % Career.GIMMICKS.size()]
 	card["match"] = type
 	var foes := []
+	var cast: Dictionary = c.arc.get("cast", {})
 	for role in beat.get("foes", []):
+		# A stand-in you faced last week makes way for someone new (the
+		# storyline's real people are the point, so they stay).
+		if String(role).begins_with("goon") and cast.get(role, "") in c.last_foes():
+			var swap: Array = c._pick_foes(1, cast.values() + [card.get("partner", "")])
+			if not swap.is_empty():
+				cast[role] = swap[0]
 		var id := who(c, role)
 		if id == c.wrestler or id == "" or id in foes:
 			id = who(c, "goon")  # (You're the champion already: face the next in line.)
