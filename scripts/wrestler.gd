@@ -57,6 +57,7 @@ signal barbed_wire           ## Barbed Wire match: thrown (or whipped, or ran) i
 signal meter_changed(meter: float)          ## 0 to METER_MAX.
 signal taunted                               ## Started playing to the crowd.
 signal signature_landed(move_name: String)  ## We've earned a finisher (it stays until we use it).
+signal signature_started(move_name: String)  ## Our signature connected: its show starts (signatures.gd).
 signal finisher_missed                       ## Threw the finisher and didn't connect (or got blocked).
 signal finisher_ready_changed(ready: bool)
 signal finisher_started(move_name: String)
@@ -697,13 +698,17 @@ var _hold_jumped: bool = false        ## Jumped while holding someone: air throw
 var _buffer := {}                      ## Buffered button -> seconds it's still good for.
 var carry_rotation: float = 0.0       ## Spins us while being suplexed.
 var meter: float = 0.0                 ## Fills as you deal and take damage.
-var signature: String = "signature_boot"         ## Set by Roster.apply().
+var signature: String = "signature_boot":        ## Set by Roster.apply().
+	set(v):
+		signature = SIGNATURE_RENAMED.get(v, v)  # (Saved wrestlers can still have the old names.)
 var signature_name: String = "SIGNATURE BOOT"
 var finisher: String = "boulder_slam"            ## A key of Finishers.TIMELINES.
 var pose_override: String = ""        ## Set during a finisher: the frame to show (WrestlerView).
 var _finisher_whiff_told: bool = false
 var has_finisher: bool = false        ## Landed our signature: the finisher button throws the finisher.
-var _cinematic: Dictionary = {}       ## The finisher we're doing (or getting).
+var _cinematic: Dictionary = {}       ## The finisher (or signature) we're doing (or getting).
+var _cinematic_signature: bool = false  ## It's our signature's show, not the finisher.
+var _move_floor_y: float = 0.0        ## Where the floor was when we started the move (a signature can connect in the air).
 var _cinematic_time: float = 0.0
 var _cinematic_anchor := Vector2.ZERO
 var _cinematic_facing: int = 1
@@ -1954,6 +1959,7 @@ func _start_move(move_name: String) -> void:
 	(hitbox_shape.shape as RectangleShape2D).size = _move["hitbox_size"]
 
 	velocity.x += facing * float(_move.get("lunge", 0.0))
+	_move_floor_y = global_position.y
 	if _move.has("vertical_boost"):
 		velocity.y = _move["vertical_boost"]
 		_fast_falling = false
@@ -2114,6 +2120,12 @@ func _check_hitbox() -> void:
 				_move_connected = true
 				_start_finisher(target)
 			return
+		if SIGNATURES.has(current_move) and Signatures.TIMELINES.has(current_move) and target.state != State.SHIELD \
+				and not target.is_parrying() and target.can_be_finished() and target.state != State.KNOCKDOWN:
+			# The signature connects: into its show, which leaves them set up for the finisher.
+			_move_connected = true
+			_start_signature(target)
+			return
 		if _move["type"] == "grab":
 			if target.can_be_grabbed():
 				var coming_back := target.state == State.RUNNING and target._whipped
@@ -2178,28 +2190,35 @@ func _check_ladder_hit() -> void:
 
 ## Full meter + heavy on the ground = our signature (each wrestler has one,
 ## see roster.gd). Landing it readies the finisher.
+## Signatures that were swapped for the real wrestler's move: old name, new one.
+const SIGNATURE_RENAMED := {
+	"signature_elbow": "signature_axe_handle", "signature_rocket": "signature_headscissors",
+	"signature_spear": "signature_peoples_elbow", "signature_running_knee": "signature_double_arm_ddt",
+	"signature_backhand": "signature_fallaway", "signature_shoulder": "signature_five_moves",
+	"signature_superkick": "signature_flying_forearm", "signature_punt": "signature_rope_ddt",
+}
 const SIGNATURES := {
 	"signature_boot": {  # A running big boot that takes their head off.
 		"type": "strike", "startup": 0.16, "active": 0.14, "recovery": 0.35,
 		"damage": 15.0, "base_knockback": 420.0, "knockback_growth": 6.0, "angle": 35.0,
 		"hitbox_offset": Vector2(48, -64), "hitbox_size": Vector2(64, 36), "lunge": 420.0,
 	},
-	"signature_elbow": {  # A leaping elbow from across the ring.
+	"signature_axe_handle": {  # Up top, then both fists clubbed down on them from way up there.
 		"type": "strike", "startup": 0.18, "active": 0.20, "recovery": 0.35,
 		"damage": 14.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 40.0,
 		"hitbox_offset": Vector2(36, -50), "hitbox_size": Vector2(58, 50), "lunge": 380.0,
 		"vertical_boost": -520.0,
 	},
-	"signature_rocket": {  # A flying dropkick, feet first, like a rocket.
+	"signature_headscissors": {  # Leaps on them, swings round and flips them over with his legs.
 		"type": "strike", "startup": 0.14, "active": 0.22, "recovery": 0.35,
 		"damage": 13.0, "base_knockback": 440.0, "knockback_growth": 6.5, "angle": 30.0,
 		"hitbox_offset": Vector2(40, -40), "hitbox_size": Vector2(62, 40), "lunge": 560.0,
 		"vertical_boost": -380.0,
 	},
-	"signature_spear": {  # A spear that goes clean through them.
-		"type": "strike", "startup": 0.14, "active": 0.24, "recovery": 0.40,
-		"damage": 15.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 25.0,
-		"hitbox_offset": Vector2(40, -40), "hitbox_size": Vector2(60, 46), "lunge": 700.0,
+	"signature_peoples_elbow": {  # Spinebuster, then off both ropes and the elbow, for the people.
+		"type": "strike", "startup": 0.16, "active": 0.14, "recovery": 0.4,
+		"damage": 15.0, "base_knockback": 380.0, "knockback_growth": 6.0, "angle": 80.0,
+		"hitbox_offset": Vector2(32, -40), "hitbox_size": Vector2(52, 56), "lunge": 440.0,
 	},
 	"signature_knockout": {  # The giant's right hand: a long windup, then lights out.
 		"type": "strike", "startup": 0.30, "active": 0.12, "recovery": 0.45,
@@ -2225,8 +2244,8 @@ const SIGNATURES := {
 	"signature_old_school": {  # Walk the top rope, leap, and bring both fists down.
 		"type": "strike", "startup": 0.20, "active": 0.20, "recovery": 0.40,
 		"damage": 15.0, "base_knockback": 420.0, "knockback_growth": 6.0, "angle": 45.0,
-		"hitbox_offset": Vector2(40, -56), "hitbox_size": Vector2(58, 48), "lunge": 300.0,
-		"vertical_boost": -560.0,
+		"hitbox_offset": Vector2(40, -30), "hitbox_size": Vector2(60, 64), "lunge": 300.0,
+		"vertical_boost": -300.0,  # (It used to jump clean over them.)
 	},
 	"signature_chop": {  # A knife-edge chop you hear in the back row. WOOO!
 		"type": "strike", "startup": 0.14, "active": 0.12, "recovery": 0.32,
@@ -2238,20 +2257,19 @@ const SIGNATURES := {
 		"damage": 18.0, "base_knockback": 460.0, "knockback_growth": 6.5, "angle": 40.0,
 		"hitbox_offset": Vector2(44, -72), "hitbox_size": Vector2(56, 42), "lunge": 160.0,
 	},
-	"signature_running_knee": {  # A running knee to the face.
-		"type": "strike", "startup": 0.14, "active": 0.18, "recovery": 0.38,
+	"signature_double_arm_ddt": {  # Both arms hooked, and dropped on their head.
+		"type": "strike", "startup": 0.14, "active": 0.16, "recovery": 0.38,
 		"damage": 14.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 45.0,
-		"hitbox_offset": Vector2(38, -50), "hitbox_size": Vector2(56, 44), "lunge": 520.0,
-		"vertical_boost": -220.0,
+		"hitbox_offset": Vector2(38, -46), "hitbox_size": Vector2(56, 46), "lunge": 300.0,
 	},
-	"signature_backhand": {  # A big swinging backhand.
+	"signature_fallaway": {  # A backhand, then scooped up and thrown back over him: fallaway slam.
 		"type": "strike", "startup": 0.14, "active": 0.14, "recovery": 0.34,
 		"damage": 14.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 35.0,
 		"hitbox_offset": Vector2(46, -66), "hitbox_size": Vector2(60, 34), "lunge": 300.0,
 	},
-	"signature_shoulder": {  # A running shoulder block.
+	"signature_five_moves": {  # Two shoulder blocks, a slam, "can't see me", and the fist drop.
 		"type": "strike", "startup": 0.14, "active": 0.22, "recovery": 0.38,
-		"damage": 13.0, "base_knockback": 420.0, "knockback_growth": 6.0, "angle": 30.0,
+		"damage": 14.0, "base_knockback": 420.0, "knockback_growth": 6.0, "angle": 30.0,
 		"hitbox_offset": Vector2(38, -54), "hitbox_size": Vector2(56, 50), "lunge": 620.0,
 	},
 	"signature_superman": {  # A leap off one foot into a punch.
@@ -2260,10 +2278,10 @@ const SIGNATURES := {
 		"hitbox_offset": Vector2(46, -64), "hitbox_size": Vector2(60, 40), "lunge": 480.0,
 		"vertical_boost": -340.0,
 	},
-	"signature_superkick": {  # A superkick, straight to the chin.
-		"type": "strike", "startup": 0.12, "active": 0.12, "recovery": 0.36,
-		"damage": 15.0, "base_knockback": 450.0, "knockback_growth": 6.5, "angle": 32.0,
-		"hitbox_offset": Vector2(48, -66), "hitbox_size": Vector2(60, 34), "lunge": 260.0,
+	"signature_flying_forearm": {  # A chop, off the ropes, the flying forearm, and a kip-up.
+		"type": "strike", "startup": 0.12, "active": 0.12, "recovery": 0.34,
+		"damage": 14.0, "base_knockback": 420.0, "knockback_growth": 6.2, "angle": 35.0,
+		"hitbox_offset": Vector2(44, -62), "hitbox_size": Vector2(56, 36), "lunge": 400.0,
 	},
 	"signature_slap": {  # The boss slaps you across the face. You're fired.
 		"type": "strike", "startup": 0.12, "active": 0.12, "recovery": 0.3,
@@ -2306,10 +2324,10 @@ const SIGNATURES := {
 		"damage": 13.0, "base_knockback": 410.0, "knockback_growth": 6.0, "angle": 50.0,
 		"hitbox_offset": Vector2(38, -54), "hitbox_size": Vector2(62, 40), "lunge": 420.0,
 	},
-	"signature_punt": {  # A running kick, low enough to catch someone getting up.
-		"type": "strike", "startup": 0.16, "active": 0.14, "recovery": 0.4,
-		"damage": 14.0, "base_knockback": 420.0, "knockback_growth": 6.0, "angle": 30.0,
-		"hitbox_offset": Vector2(36, -22), "hitbox_size": Vector2(58, 40), "lunge": 300.0,
+	"signature_rope_ddt": {  # Hung up in the ropes and dropped with a DDT, then he pounds the mat.
+		"type": "strike", "startup": 0.14, "active": 0.14, "recovery": 0.38,
+		"damage": 14.0, "base_knockback": 400.0, "knockback_growth": 6.0, "angle": 40.0,
+		"hitbox_offset": Vector2(40, -56), "hitbox_size": Vector2(58, 44), "lunge": 400.0,
 	},
 	"signature_wild_clothesline": {  # Flat out off the ropes, arm first.
 		"type": "strike", "startup": 0.12, "active": 0.2, "recovery": 0.38,
@@ -2444,14 +2462,28 @@ func _start_finisher(target: Wrestler) -> void:
 	if has_finisher:
 		has_finisher = false
 		finisher_ready_changed.emit(false)
+	_cinematic_signature = false
+	_start_cinematic(target, Finishers.TIMELINES[finisher], global_position.y)
+	finisher_started.emit(_cinematic["name"])
+
+
+## Our signature connected: play it out (signatures.gd). The meter's already spent.
+func _start_signature(target: Wrestler) -> void:
+	_cinematic_signature = true
+	_start_cinematic(target, Signatures.TIMELINES[current_move], _move_floor_y)
+	signature_started.emit(signature_name)
+
+
+## Lock both of us into a timeline (finishers.gd), played from `floor_y`.
+func _start_cinematic(target: Wrestler, timeline: Dictionary, floor_y: float) -> void:
 	if _held:
 		_held = null
-	_cinematic = Finishers.TIMELINES[finisher]
+	_cinematic = timeline
 	_cinematic_time = 0.0
 	_cinematic_hit = false
 	_cinematic_partner = target
 	facing = 1 if target.global_position.x >= global_position.x else -1
-	var in_ring := ring != null and absf(global_position.y - ring.global_position.y) < 5.0 \
+	var in_ring := ring != null and absf(floor_y - ring.global_position.y) < 5.0 \
 			and ring.inside_ropes(global_position.x, depth)
 	var rope_at := float(_cinematic.get("rope", 0.0))
 	if in_ring and rope_at != 0.0:
@@ -2463,11 +2495,11 @@ func _start_finisher(target: Wrestler) -> void:
 	_cinematic_from = [global_position, target.global_position]
 	# Keep the whole show inside the ring: leave room in front (and behind,
 	# for run-ups off the ropes).
-	_cinematic_anchor = global_position
+	_cinematic_anchor = Vector2(global_position.x, floor_y)
 	if in_ring and rope_at != 0.0:
 		var rope_x := ring.rope_right() if facing * signf(rope_at) > 0.0 else ring.rope_left()
 		_cinematic_anchor.x = rope_x - rope_at * facing
-	elif ring and absf(global_position.y - ring.global_position.y) < 5.0:
+	elif ring and absf(floor_y - ring.global_position.y) < 5.0:
 		var front := 0.0
 		var back := 0.0
 		for track in [_cinematic["attacker"], _cinematic["victim"]]:
@@ -2495,7 +2527,6 @@ func _start_finisher(target: Wrestler) -> void:
 	target._holder = null
 	state = State.FINISHER
 	_place_cinematic()
-	finisher_started.emit(_cinematic["name"])
 
 
 func _state_finisher(delta: float) -> void:
@@ -2512,7 +2543,10 @@ func _state_finisher(delta: float) -> void:
 	for call in _cinematic.get("calls", []):
 		if before < float(call[0]) and _cinematic_time >= float(call[0]):
 			finisher_call.emit(call[1])
-	if not _cinematic_hit and _cinematic_time >= float(_cinematic["impact"]):
+	if not _cinematic_hit and _cinematic_time >= float(_cinematic["impact"]) and _cinematic_signature:
+		_cinematic_hit = true
+		_signature_impact(target)
+	elif not _cinematic_hit and _cinematic_time >= float(_cinematic["impact"]):
 		_cinematic_hit = true
 		var damage := float(_cinematic["damage"]) * power * DAMAGE_SCALE
 		target.percent += damage
@@ -2526,6 +2560,25 @@ func _state_finisher(delta: float) -> void:
 			ring.shake_ropes()
 	if _cinematic_time >= float(_cinematic["duration"]):
 		_end_finisher()
+
+
+## Our signature lands: its damage, and the finisher's ready.
+func _signature_impact(target: Wrestler) -> void:
+	var damage := float(SIGNATURES[current_move]["damage"]) * _power_now() \
+			* float(favorites.get(current_move, 1.0)) * DAMAGE_SCALE
+	target.percent += damage
+	target.percent_changed.emit(target.percent)
+	target.got_hit.emit(damage)
+	target.struck.emit(target._contact_point(self), damage, _cinematic_facing, false)
+	target.slammed.emit(500.0)
+	target._flash_left = 0.12
+	set_meter(meter + damage * METER_PER_DAMAGE_DEALT)
+	target.set_meter(target.meter + damage * METER_PER_DAMAGE_TAKEN)
+	has_finisher = true
+	signature_landed.emit(signature_name)
+	finisher_ready_changed.emit(true)
+	if ring:
+		ring.shake_ropes()
 
 
 ## Something happens along the way (finishers.gd "beats"): all show, no damage.
@@ -2543,6 +2596,16 @@ func _finisher_beat(target: Wrestler, power: float, kind: String) -> void:
 			if ring:
 				ring.shake_ropes()
 	finisher_beat.emit(power if kind != "ropes" else power * 0.3)
+
+
+## The timeline we're playing (finishers.gd or signatures.gd), or {} when not in one.
+func cinematic() -> Dictionary:
+	return _cinematic if state == State.FINISHER else {}
+
+
+## Doing our signature's show (not the finisher)?
+func in_signature() -> bool:
+	return state == State.FINISHER and _cinematic_signature
 
 
 ## How far into our finisher we are (seconds), or -1 when not doing one.
@@ -2584,7 +2647,15 @@ func _end_finisher() -> void:
 		w.carry_rotation = 0.0
 	state = State.NORMAL
 	facing = _cinematic_facing
-	if target and is_instance_valid(target) and target.state == State.FINISHED:
+	if target and is_instance_valid(target) and target.state == State.FINISHED and _cinematic_signature:
+		# Back on their feet, out on them, right in front of us: finish them.
+		_cinematic_signature = false
+		facing = 1 if target.global_position.x >= global_position.x else -1
+		target.facing = -facing
+		target.velocity = Vector2.ZERO
+		target.state = State.DIZZY
+		target._stun_left = Signatures.DAZE_TIME
+	elif target and is_instance_valid(target) and target.state == State.FINISHED:
 		# Left flat on the mat for a long count.
 		target.state = State.NORMAL
 		target._knock_down(true, Vector2(_cinematic_facing * 60.0, -120.0))

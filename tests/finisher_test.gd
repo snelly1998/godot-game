@@ -58,11 +58,32 @@ func _run() -> void:
 	p1.set_meter(Wrestler.METER_MAX)
 	var landed := [""]
 	p1.signature_landed.connect(func(n): landed[0] = n)
+	var sig_started := [""]
+	p1.signature_started.connect(func(n): sig_started[0] = n)
 	await tap("p1_heavy"); await wait(2)
 	check(p1.current_move == "signature_boot" and p1.meter == 0.0, "full meter + heavy = Hurricane Boot, meter spent")
-	await wait(30)
-	check(landed[0] == "HURRICANE BOOT" and p1.finisher_ready(), "landing it readies the finisher")
-	await wait(60)
+	var s8 := 0
+	while p1.state != Wrestler.State.FINISHER and s8 < 30: await wait(1); s8 += 1
+	check(sig_started[0] == "HURRICANE BOOT" and p1.in_signature() and p2.state == Wrestler.State.FINISHED,
+			"it connects and the signature's show starts")
+	await tap("p2_attack"); await tap("p2_jump")
+	check(p2.state == Wrestler.State.FINISHED, "can't escape it either")
+	var sig_frames := 0
+	while p1.state == Wrestler.State.FINISHER and sig_frames < 600: await wait(1); sig_frames += 1
+	print("   signature took %d frames (%.2fs)" % [sig_frames, sig_frames / 60.0])
+	check(landed[0] == "HURRICANE BOOT" and p1.finisher_ready() and p2.percent > 5.0, "landing it readies the finisher (%.0f%%)" % p2.percent)
+	check(p2.state == Wrestler.State.DIZZY and p1.state == Wrestler.State.NORMAL and p1.pose_override == "" and p2.pose_override == "",
+			"afterwards they're up and dazed (%s)" % p2.state)
+	var hank_gap := (p2.global_position.x - p1.global_position.x) * p1.facing
+	check(hank_gap > 30.0 and hank_gap < 90.0 and p2.facing == -p1.facing, "right in front of Hank, facing him (%.0f px)" % hank_gap)
+	# Set up for the finisher: it connects.
+	await tap("p1_finisher")
+	s8 = 0
+	while p1.state != Wrestler.State.FINISHER and s8 < 30: await wait(1); s8 += 1
+	check(p1.state == Wrestler.State.FINISHER and not p1.in_signature(), "the finisher straight after connects")
+	while p1.state == Wrestler.State.FINISHER: await wait(1)
+	await wait(200)
+	p1.has_finisher = true
 
 	# It's banked: no timer runs it out.
 	await wait(400)
@@ -140,6 +161,33 @@ func _run() -> void:
 					and p2.global_position.x > p1.ring.rope_left() and p2.global_position.x < p1.ring.rope_right(),
 					"%s ends with both back inside the ropes" % id)
 			await wait(220)
+
+	# Every signature plays through in the ring and leaves them dazed in front of us.
+	check(Signatures.TIMELINES.size() == Wrestler.SIGNATURES.size(), "every signature has its show")
+	for id in Wrestler.SIGNATURES:
+		for side in [[300.0, 370.0, 1], [980.0, 910.0, -1]]:
+			await place(Vector2(side[0], 470), Vector2(side[1], 470))
+			p1.facing = side[2]
+			p1.signature = id
+			p1.has_finisher = false
+			p1.set_meter(Wrestler.METER_MAX)
+			await tap("p1_heavy")
+			var m := 0
+			while p1.state != Wrestler.State.FINISHER and m < 40: await wait(1); m += 1
+			var ok: bool = p1.in_signature()
+			var lo := 2000.0
+			var hi := -2000.0
+			var n := 0
+			while p1.state == Wrestler.State.FINISHER and n < 600:
+				await wait(1); n += 1
+				for w in [p1, p2]:
+					lo = minf(lo, w.global_position.x); hi = maxf(hi, w.global_position.x)
+			var slack := 5.0 if not Signatures.TIMELINES[id].has("rope") else 70.0
+			var gap := (p2.global_position.x - p1.global_position.x) * p1.facing
+			check(ok and p2.state == Wrestler.State.DIZZY and p1.finisher_ready() and gap > 30.0 and gap < 90.0
+					and lo > p1.ring.rope_left() - slack and hi < p1.ring.rope_right() + slack,
+					"%s from x %d plays through (%.1fs), %.0f px in front, inside the ring (%.0f to %.0f)" % [id, side[0], n / 60.0, gap, lo, hi])
+			await wait(150)
 
 	# Losing a stock loses a banked finisher.
 	p1.infinite_stocks = true
