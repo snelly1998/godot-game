@@ -8,7 +8,7 @@ extends Node3D
 ## replay can record them (see Replay._watch()). Make one with burst().
 
 const GRAVITY := 9.8
-const KEEP := 6        ## Wrecks lying about at once. The oldest one clears away after that.
+const KEEP := 4        ## Wrecks lying about at once. The oldest one clears away after that.
 
 static var _all: Array[Splinters] = []
 
@@ -16,6 +16,7 @@ var _pieces: Array[MeshInstance3D] = []
 var _vel: Array[Vector3] = []
 var _spin: Array[Vector3] = []
 var _floor_y: float = 0.0
+var _blocks: Array = []    ## The stage (ring, floor, props) to land on, see _ground_at().
 var _time: float = 0.0
 
 
@@ -26,6 +27,8 @@ static func burst(parent: Node, where: Vector3, size: Vector3, colors: Array, fl
 		power: float = 1.0, count: int = 18) -> Splinters:
 	var s := Splinters.new()
 	s._floor_y = floor_y
+	if parent.is_inside_tree():
+		s._blocks = parent.get_tree().get_nodes_in_group("stage_blocks")
 	for i in count:
 		var color: Color = colors[0] if i % 3 != 2 else colors[(i / 3) % colors.size()]
 		var shard := i % 4 != 0  # Mostly long thin shards, some chunks of the top.
@@ -48,8 +51,8 @@ static func burst(parent: Node, where: Vector3, size: Vector3, colors: Array, fl
 		var out := Vector3(piece.position.x - where.x, 0.0, piece.position.z - where.z)
 		if out.length() < 0.05:
 			out = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1))
-		out = out.normalized() * randf_range(1.0, 3.2) * (0.6 + power * 0.6)
-		s._vel.append(out + Vector3(0, randf_range(1.5, 4.0) * (0.6 + power * 0.6), 0))
+		out = out.normalized() * randf_range(0.5, 1.8) * (0.6 + power * 0.5)
+		s._vel.append(out + Vector3(0, randf_range(1.2, 3.0) * (0.6 + power * 0.5), 0))
 		s._spin.append(Vector3(randf_range(-14, 14), randf_range(-8, 8), randf_range(-14, 14)))
 	parent.add_child(s)
 	_all = _all.filter(func(w): return is_instance_valid(w))
@@ -71,7 +74,7 @@ func _process(delta: float) -> void:
 		v.y -= GRAVITY * delta
 		p.position += v * delta
 		p.rotation += _spin[i] * delta
-		var rest := _floor_y + (p.mesh as BoxMesh).size.y / 2.0
+		var rest := _ground_at(p.position) + (p.mesh as BoxMesh).size.y / 2.0
 		if p.position.y <= rest and v.y < 0.0:
 			p.position.y = rest
 			if v.y < -2.5:
@@ -84,6 +87,22 @@ func _process(delta: float) -> void:
 		_vel[i] = v
 	if not moving and _time > 0.5:
 		set_process(false)
+
+
+## The highest bit of stage under `at` that's below it (off the apron, a
+## piece drops to the floor instead of hanging in the air).
+func _ground_at(at: Vector3) -> float:
+	var best := -INF
+	var x := at.x * Arena.PIXELS_PER_METER + Arena.ORIGIN_2D.x
+	var z := at.z * Arena.PIXELS_PER_METER
+	for b in _blocks:
+		var block := b as StageBlock
+		if not is_instance_valid(block) or block.broken or block.kind == "roof" or not block.covers(x, z):
+			continue
+		var top := (Arena.ORIGIN_2D.y - block.global_position.y) / Arena.PIXELS_PER_METER
+		if top <= at.y + 0.05 and top > best:
+			best = top
+	return best if best > -INF else _floor_y
 
 
 ## Too many wrecks about: this one gets swept away (it sinks out of sight).

@@ -149,6 +149,43 @@ func _run() -> void:
 	check(t2.mode == Item.Mode.BROKEN and p1.state == Wrestler.State.KNOCKDOWN, "elbow drop off the top onto nobody: you go through the table")
 	await wait(120)
 
+	# --- Knocked flying into a table: through it.
+	await clear_items()
+	await place(Vector2(ring.global_position.x - 120.0, mat_y), 0.0, Vector2(ring.global_position.x - 70.0, mat_y), 0.0)
+	var t3: Item = main.spawn_item(Item.Kind.TABLE, Vector2(ring.global_position.x + 60.0, mat_y - 5.0), 0.0)
+	await wait(30)
+	p2.percent = 140.0
+	p1._start_move("lariat")
+	await until(func(): return t3.mode == Item.Mode.BROKEN, 120)
+	check(t3.mode == Item.Mode.BROKEN, "a big lariat knocks them back through the table")
+	await wait(90)
+	# Knocked off up high (a ladder, the top rope), down onto a table.
+	var t4: Item = main.spawn_item(Item.Kind.TABLE, Vector2(ring.global_position.x - 150.0, mat_y - 5.0), 0.0)
+	await wait(30)
+	await place(Vector2(ring.global_position.x + 200.0, mat_y), 0.0, Vector2(ring.global_position.x - 150.0, mat_y - 230.0), 0.0)
+	p2.state = Wrestler.State.HITSTUN; p2._stun_left = 2.0; p2.velocity = Vector2(0, 50)
+	await until(func(): return t4.mode == Item.Mode.BROKEN, 120)
+	check(t4.mode == Item.Mode.BROKEN, "knocked off up high, falling onto a table: through it")
+	await wait(90)
+	# Down beside a table: Up + Grab in a ground hold lays them on it, then leg drop them through it.
+	var t5: Item = main.spawn_item(Item.Kind.TABLE, Vector2(ring.global_position.x, mat_y - 5.0), 0.0)
+	await wait(30)
+	await place(Vector2(ring.global_position.x - 150.0, mat_y), 0.0, Vector2(ring.global_position.x - 110.0, mat_y), 0.0)
+	p2.state = Wrestler.State.KNOCKDOWN; p2._set_lying(true); p2._down_left = 5.0; p2._down_on_mat = true
+	await wait(5)
+	await tap("p1_grab"); await wait(30)
+	check(p1.state == Wrestler.State.GROUND_HOLD, "grab them while they're down")
+	Input.action_press("p1_up"); await tap("p1_grab"); Input.action_release("p1_up")
+	await wait(20)
+	check(p2._laid_on == t5, "Up + Grab beside a table: laid out on top of it")
+	p1.global_position = Vector2(t5.global_position.x, mat_y - 200.0); p1.velocity = Vector2.ZERO; p1.depth = t5.depth
+	p1._air_peak_y = p1.global_position.y
+	await wait(1)
+	Input.action_press("p1_down"); await tap("p1_heavy"); Input.action_release("p1_down")
+	await until(func(): return t5.mode == Item.Mode.BROKEN, 120)
+	check(t5.mode == Item.Mode.BROKEN, "leg drop them through it")
+	await wait(90)
+
 	# --- Ladders: folded, open it up, lean it in the corner and on the ropes.
 	await clear_items()
 	await place(Vector2(560, mat_y), 0.0, Vector2(900, mat_y), 0.0)

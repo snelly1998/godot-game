@@ -434,6 +434,8 @@ const TABLE_LAID_TIME := 1.5          ## Extra time lying on a table after being
 const CORNER_TABLE_REACH := 90.0      ## Whipped into a corner this close to a table stood up there: through it.
 const MISSED_DIVE_DROP := 130.0       ## Dove from at least this high, hit nobody, and landed on a table: through it.
 const MISSED_DIVE_DAMAGE := 5.0       ## (Plus the table's own.)
+const FLYING_TABLE_SPEED := 220.0     ## Knocked into a table at least this fast: through it.
+const LAY_ON_REACH := 70.0            ## Up + Grab in a ground hold this close to a table: lay them on it.
 const LADDER_WHIP_DAMAGE := 10.0      ## Irish whipped into a ladder leaning in the corner or on the ropes.
 const ROPE_LADDER_REACH := 60.0       ## How close along the ropes to a ladder leaning on them.
 const PROP_DOWN_TIME := 0.8           ## ...and extra time lying in the wreckage.
@@ -802,6 +804,8 @@ func _physics_process(delta: float) -> void:
 		if landed and state == State.ATTACK and not _move_connected and global_position.y - fall_from >= MISSED_DIVE_DROP \
 				and _table_under_feet():
 			_missed_dive_through_table()
+		if (state == State.HITSTUN or is_bouncing()) and _laid_on == null:
+			_check_flying_into_table()
 		if landed and in_shed() and fall_from <= shed_top + 10.0 and global_position.y - fall_from > SHED_FALL_HEIGHT:
 			_fell_from_shed()
 		if landed and _tumbling and (state == State.HITSTUN or state == State.NORMAL):
@@ -2501,8 +2505,11 @@ func _state_ground_hold(delta: float) -> void:
 	if _just_pressed("attack") and _punch_left <= 0.0:
 		_ground_punch(t)
 	elif _just_pressed("grab"):
+		var table := t._table_to_lay_on() if _pressed("up") else null
 		_release_hold()
-		if _pressed("down") and not submissions_only:
+		if table:
+			t._lay_on_table(table, 0.0)  # Up onto the table: now leg drop them through it.
+		elif _pressed("down") and not submissions_only:
 			_start_pin(t)
 		else:
 			_pull_up(t)
@@ -3422,9 +3429,25 @@ func _table_item_ahead() -> Item:
 	return null
 
 
+## Lying next to a table (one standing on the floor, or the announce table):
+## the one to put us on top of (Up + Grab in a ground hold), or null.
+func _table_to_lay_on() -> Node2D:
+	for node in get_tree().get_nodes_in_group("items"):
+		var t := node as Item
+		if t.kind == Item.Kind.TABLE and t.is_standing() and absf(t.global_position.y - global_position.y) < 30.0 \
+				and absf(t.global_position.x - global_position.x) < t.size().x / 2.0 + LAY_ON_REACH \
+				and absf(t.depth - depth) < LAY_ON_REACH:
+			return t
+	var block := _table_beside()
+	if block and block.breakable:
+		return block
+	return null
+
+
 ## Whipped into a table (an announce table, or a table item): up onto it
 ## and laid out on top, face up, for someone to leg drop through it.
-func _lay_on_table(table: Node2D) -> void:
+## (`damage`: put up there by hand, it doesn't hurt.)
+func _lay_on_table(table: Node2D, damage: float = WHIP_WALL_DAMAGE) -> void:
 	var into := facing
 	_whipped = false
 	if table is StageBlock:
@@ -3433,10 +3456,11 @@ func _lay_on_table(table: Node2D) -> void:
 		global_position = Vector2(table.global_position.x, (table as Item).top_y())
 		depth = (table as Item).depth
 		velocity = Vector2.ZERO
-	percent += WHIP_WALL_DAMAGE
-	percent_changed.emit(percent)
-	got_hit.emit(WHIP_WALL_DAMAGE)
-	wall_crash.emit(false)
+	if damage > 0.0:
+		percent += damage
+		percent_changed.emit(percent)
+		got_hit.emit(damage)
+		wall_crash.emit(false)
 	facing = -into
 	_no_table_break = true
 	_knock_down(true, Vector2.ZERO)
@@ -3525,6 +3549,39 @@ func _table_under_feet() -> bool:
 				and absf(global_position.y - block.global_position.y) < 30.0:
 			return true
 	return false
+
+
+## Knocked flying (a big strike, thrown off a ladder or the top rope) into a
+## table: through it. A standing table we fly into (or drop onto), or the
+## side of an announce table we slam into.
+func _check_flying_into_table() -> void:
+	var fast := absf(velocity.x) > FLYING_TABLE_SPEED or velocity.y > FLYING_TABLE_SPEED
+	if not fast:
+		return
+	for node in get_tree().get_nodes_in_group("items"):
+		var t := node as Item
+		if t.kind == Item.Kind.TABLE and t.is_standing() \
+				and absf(global_position.x - t.global_position.x) < t.size().x / 2.0 - 5.0 \
+				and absf(depth - t.depth) < 45.0 \
+				and global_position.y >= t.top_y() - 10.0 and global_position.y <= t.global_position.y + 5.0:
+			t.smash()
+			percent += Item.TABLE_DAMAGE
+			percent_changed.emit(percent)
+			got_hit.emit(Item.TABLE_DAMAGE)
+			_hitlag_left = HITLAG * 2.0
+			facing = -1 if velocity.x > 0.0 else 1
+			_no_table_break = true  # (Already through it.)
+			_knock_down(true, Vector2(velocity.x * 0.25, -120.0))
+			_no_table_break = false
+			_down_left += Item.TABLE_DOWN_TIME
+			table_broken.emit()
+			return
+	if is_on_wall() and state == State.HITSTUN:
+		var block := _table_beside()
+		if block and block.breakable and block.kind != "casket":
+			_onto_table(block)
+			facing = -1 if velocity.x > 0.0 else 1
+			_knock_down(true, Vector2.ZERO)  # Up onto the top and down through it.
 
 
 ## Dove off the top (a ladder, the top rope) and nobody was there: we go

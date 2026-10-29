@@ -639,7 +639,7 @@ func _build_prop(block: StageBlock) -> void:
 		block.broke.connect(func():
 			var floor_y := top.y - size.y
 			fx.table_break(top, 1.0)
-			Splinters.burst(self, top, size, debris[block.kind], floor_y, 1.0, 26))
+			Splinters.burst(self, top, size, debris[block.kind], floor_y, 1.0, 16))
 	match block.kind:
 		"announce_table":
 			_build_announce_table(block, top, size, whole)
@@ -1069,6 +1069,14 @@ func _build_announce_table(block: StageBlock, top: Vector3, size: Vector3, whole
 				mid + Vector3(0, (size.y - 0.06) / 2.0, 0), Color(0.12, 0.16, 0.4), half)
 		skirt.name = "Skirt"
 		_box(cross + deep + deep.normalized() * 0.005 + Vector3(0, 0.05, 0), mid + Vector3(0, size.y - 0.15, 0), Color(0.95, 0.75, 0.2), half)
+		# The broken edge in the middle: hidden inside the desk until it snaps,
+		# then jagged bits of the top and the skirt stick out of the break.
+		for j in 4:
+			var shard := _box(Vector3(0.05, 0.04, 0.12 + j * 0.05) if long_x else Vector3(0.12 + j * 0.05, 0.04, 0.05),
+					-axis * (i * (along / 2.0 - 0.06)) + Vector3(0, size.y - 0.04 - j * 0.12, 0)
+					+ (Vector3(0, 0, (j - 1.5) * size.z / 4.5) if long_x else Vector3((j - 1.5) * size.x / 4.5, 0, 0)),
+					Color(0.12, 0.12, 0.14) if j == 0 else Color(0.12, 0.16, 0.4), half)
+			shard.rotation = Vector3(0.4 * (j - 1.5), 0.3 * j, -i * (0.5 + 0.2 * j))
 		# A monitor at each seat, facing the ring. It flies off when the table goes.
 		var monitor := Node3D.new()
 		monitor.position = Vector3(top.x, top.y, top.z) + axis * (i * along / 4.0)
@@ -1088,13 +1096,17 @@ func _build_announce_table(block: StageBlock, top: Vector3, size: Vector3, whole
 		chairs.append(chair)
 		_box(Vector3(0.4, 0.06, 0.4), Vector3(0, 0.45, 0), Color(0.1, 0.1, 0.1), chair)
 		_box(Vector3(0.06, 0.45, 0.06), Vector3(0, 0.22, 0), Color(0.2, 0.2, 0.22), chair)
+	# (No self-shadowing: tipped over, the long flat boxes striped themselves.)
+	for half in halves:
+		for mesh in half.get_children():
+			(mesh as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	block.broke.connect(func():
 		var t := create_tween().set_parallel()
 		for k in 2:
 			var i: int = -1 if k == 0 else 1
 			# The middle drops: each half tips in on its outer edge and crumples.
-			var tip := Basis(axis.cross(Vector3.UP).normalized(), i * 0.42)
-			t.tween_property(halves[k], "basis", tip.scaled(Vector3(1, 0.7, 1)), 0.22) \
+			var tip := Basis(axis.cross(Vector3.UP).normalized(), i * 0.3)
+			t.tween_property(halves[k], "basis", tip, 0.22) \
 					.set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 			# Monitors: up, out and down onto the floor, tumbling.
 			var m := flying[k]

@@ -123,6 +123,48 @@ func _run() -> void:
 	Input.action_press("p1_down"); await tap("p1_attack"); Input.action_release("p1_down")
 	await wait(170)
 
+	# Knocked back through a table.
+	await reset(Vector2(mid - 200, mat_y), 0.0, Vector2(mid - 150, mat_y), 0.0)
+	main.spawn_item(Item.Kind.TABLE, Vector2(mid - 20, mat_y - 5), 0.0)
+	await wait(30)
+	p2.percent = 140.0; p2.percent_changed.emit(140.0)
+	say("Knock them back into a table: through it")
+	await tap("p1_heavy")
+	await wait(150)
+
+	# Laid on the table, then the leg drop.
+	await reset(Vector2(mid - 150, mat_y), 0.0, Vector2(mid - 100, mat_y), 0.0)
+	main.spawn_item(Item.Kind.TABLE, Vector2(mid + 10, mat_y - 5), 0.0)
+	p2.state = Wrestler.State.KNOCKDOWN; p2._set_lying(true); p2._down_left = 6.0; p2._down_on_mat = true
+	await wait(30)
+	say("Down next to a table: grab, then Up + Grab to lay them on it")
+	await tap("p1_grab"); await wait(30)
+	Input.action_press("p1_up"); await tap("p1_grab"); Input.action_release("p1_up")
+	await wait(30)
+	say("...climb up and LEG DROP them through it")
+	p1.global_position = Vector2(mid + 10, mat_y - 220.0); p1.velocity = Vector2.ZERO
+	p1._air_peak_y = p1.global_position.y
+	await wait(2)
+	Input.action_press("p1_down"); await tap("p1_heavy"); Input.action_release("p1_down")
+	await wait(160)
+
+	# Knocked off the ladder, onto the table below.
+	for it in get_nodes_in_group("items"): it.queue_free()
+	await reset(Vector2(mid - 140, mat_y), 0.0, Vector2(mid + 250, mat_y), 0.0)
+	var high: Item = main.spawn_item(Item.Kind.LADDER, Vector2(mid - 30, mat_y - 5), 0.0)
+	main.spawn_item(Item.Kind.TABLE, Vector2(mid + 120, mat_y - 5), 0.0)
+	await wait(40)
+	p2.global_position = Vector2(high.global_position.x + 40, mat_y); p2.facing = -1
+	await wait(5)
+	await tap("p2_jump")
+	await hold("p2_up", 80)
+	say("Knock the ladder over: they fall through the table")
+	p1.global_position.x = high.global_position.x - 110; p1.facing = 1
+	await wait(10)
+	await tap("p1_jump"); await wait(8)
+	await tap("p1_heavy")
+	await wait(170)
+
 	# Ladders.
 	for it in get_nodes_in_group("items"): it.queue_free()
 	await reset(Vector2(mid - 160, mat_y), 0.0, Vector2(mid + 230, mat_y), 0.0)

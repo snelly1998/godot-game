@@ -146,7 +146,7 @@ func _snap() -> void:
 	var center := _body.global_transform * Vector3(0, H, 0)
 	if fx:
 		fx.table_break(center, 1.0)
-	Splinters.burst(get_parent(), center, Vector3(W, TOP, D), [WOOD, WOOD.darkened(0.3), EDGE, STEEL], _ground_y)
+	Splinters.burst(get_parent(), center, Vector3(W, TOP, D), [WOOD, WOOD.darkened(0.3), EDGE, STEEL], _ground_y, 1.0, 12)
 	_wrecks = _wrecks.filter(func(w): return is_instance_valid(w))
 	_wrecks.append(self)
 	if _wrecks.size() > KEEP:
