@@ -385,8 +385,10 @@ func _run() -> void:
 	p1.springboarded.connect(func(): sprang[0] = true)
 	Input.action_press("p1_right"); await wait(3)
 	await tap("p1_jump")
+	n = 0
+	while not sprang[0] and n < 20: await wait(1); n += 1  # (Sinks into the ropes first.)
 	Input.action_release("p1_right")
-	await wait(3)
+	await wait(2)
 	check(sprang[0] and p1.velocity.x < -200.0 and p1.velocity.y < -500.0 and p1.facing == -1, "springboard off the ropes, back into the ring (vx %.0f, vy %.0f)" % [p1.velocity.x, p1.velocity.y])
 	await wait(80)
 

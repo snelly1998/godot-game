@@ -42,7 +42,14 @@ const MOVE_LIST := [
 	["OFF THE ROPES", [
 		["Running Spear", "Double-tap to run off the ropes, then {attack}", "strike", "running_spear", "A low tackle as you come off the ropes."],
 		["Running Lariat", "Double-tap to run off the ropes, then {heavy}", "strike", "running_lariat", "Hits like a truck."],
-		["Springboard", "Push into the ropes + {jump}", "", "", "Bounce off the ropes, high enough for a dive."],
+		["Rebound", "Run into the ropes", "", "", "They sling you back faster, and a running lariat or spear off them hits harder."],
+		["Springboard", "Push into the ropes + {jump}", "", "", "The ropes stretch, then fling you off them, high enough for a dive. Tap {jump} for a lower one."],
+		["Springboard Crossbody", "Push into the ropes + {attack}", "", "", "Fly off the ropes and land across them: they go down."],
+		["Springboard Moonsault", "Push into the ropes + {heavy}", "", "", "A backflip off the ropes onto them."],
+		["450 Splash", "Push into the ropes + {heavy}, them lying down", "", "", "A flip and a half off the ropes onto someone on the mat."],
+		["Springboard Cutter", "Push into the ropes + {grab}", "", "", "Catch their head in mid-air and drive them face first into the mat."],
+		["Dive to the Outside", "Push into the ropes + {attack} or {heavy}, them on the floor outside", "", "", "Up on the top rope and over it, onto them."],
+		["Off a Run", "Run at the ropes, away from them, + {attack}, {heavy} or {grab}", "", "", "Bounce off the ropes straight into a springboard move."],
 		["Climb", "Walk into a corner, or {jump} next to a ladder", "", "", "Climb the ladder or the turnbuckle, then jump off. Higher dives hit harder."],
 	]],
 	["IN THE AIR", [

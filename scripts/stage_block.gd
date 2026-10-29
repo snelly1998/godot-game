@@ -43,8 +43,21 @@ extends StaticBody2D
 const ROPE_INSET := 12.0      ## Ropes sit this far in from the ring's edge.
 const ROPE_HEIGHT := 95.0     ## Height of the top rope above the mat.
 const ROPE_HEIGHTS := [30.0, 55.0, 80.0]
+const SAG_MAX := 42.0         ## The furthest the ropes stretch out.
+const SAG_SPRING := 520.0     ## How hard stretched ropes pull back straight...
+const SAG_DAMPING := 7.0      ## ...and how fast the twang dies down.
+const SAG_FOLLOW := 420.0     ## Pixels a second the ropes give as someone leans back into them.
 
 var rope_shake: float = 0.0  ## 1 right after a bounce, fades to 0. The 3D ropes read this too.
+## How far each side's ropes are pushed out of the ring right now, in pixels
+## (right, left, front, back; see rope_index()). Below 0 they've sprung back
+## in past straight. The 3D ropes bend by this much (arena.gd).
+var rope_sag: Array[float] = [0.0, 0.0, 0.0, 0.0]
+## Where along each side the ropes are pushed: -1 at one post, 1 at the other
+## (back to front for the side ropes, left to right for the front and back).
+var rope_sag_at: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _sag_speed: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _sag_pressed: Array[float] = [0.0, 0.0, 0.0, 0.0]  ## Leant on this physics frame: how hard.
 var broken: bool = false      ## A breakable block someone went through.
 ## Props (anything but the ring and the floor) each get their own physics
 ## layer, so a wrestler can stand on one prop without bumping into another
@@ -70,6 +83,25 @@ func _process(delta: float) -> void:
 	if rope_shake > 0.0:
 		rope_shake = maxf(rope_shake - delta * 2.5, 0.0)
 		queue_redraw()
+
+
+func _physics_process(delta: float) -> void:
+	if Engine.is_editor_hint() or not has_ropes:
+		return
+	# Each side's ropes are a spring: leant on, they give; let go, they twang
+	# back past straight and wobble out.
+	for i in 4:
+		if _sag_pressed[i] > 0.0:
+			var before := rope_sag[i]
+			rope_sag[i] = move_toward(rope_sag[i], _sag_pressed[i], SAG_FOLLOW * delta)
+			_sag_speed[i] = (rope_sag[i] - before) / delta
+			_sag_pressed[i] = 0.0
+		elif rope_sag[i] != 0.0 or _sag_speed[i] != 0.0:
+			_sag_speed[i] += (-SAG_SPRING * rope_sag[i] - SAG_DAMPING * _sag_speed[i]) * delta
+			rope_sag[i] = clampf(rope_sag[i] + _sag_speed[i] * delta, -SAG_MAX * 0.6, SAG_MAX)
+			if absf(rope_sag[i]) < 0.05 and absf(_sag_speed[i]) < 2.0:
+				rope_sag[i] = 0.0
+				_sag_speed[i] = 0.0
 
 
 # --- Rope helpers, used by wrestler.gd ---
@@ -121,8 +153,51 @@ func is_below_top_rope(feet_y: float) -> bool:
 	return feet_y > global_position.y - ROPE_HEIGHT and feet_y <= global_position.y + 2.0
 
 
-func shake_ropes() -> void:
+## Someone hit the ropes. With a `side` (see rope_index()), those ropes give
+## at `x`, `z` and bounce back, by `strength` (1 = running into them).
+func shake_ropes(side: Vector2 = Vector2.ZERO, x: float = 0.0, z: float = 0.0, strength: float = 1.0) -> void:
 	rope_shake = 1.0
+	if side == Vector2.ZERO or not has_ropes:
+		return
+	var i := rope_index(side)
+	rope_sag_at[i] = _along(side, x, z)
+	_sag_speed[i] += 260.0 * strength
+
+
+## Leaning back into the `side` ropes at `x`, `z` this frame: they stretch out
+## to `amount` pixels (and spring back once nobody's on them).
+func press_ropes(side: Vector2, x: float, z: float, amount: float) -> void:
+	if not has_ropes:
+		return
+	var i := rope_index(side)
+	rope_sag_at[i] = _along(side, x, z)
+	_sag_pressed[i] = maxf(_sag_pressed[i], minf(amount, SAG_MAX))
+
+
+## Let go of stretched ropes with a fling: they snap back in hard.
+func snap_ropes(side: Vector2) -> void:
+	if not has_ropes:
+		return
+	var i := rope_index(side)
+	_sag_pressed[i] = 0.0
+	_sag_speed[i] = -rope_sag[i] * 18.0
+	rope_shake = 1.0
+
+
+## 0 for the right-hand ropes (1, 0), 1 the left (-1, 0), 2 the front (0, 1), 3 the back (0, -1).
+static func rope_index(side: Vector2) -> int:
+	if side.x > 0.0:
+		return 0
+	if side.x < 0.0:
+		return 1
+	return 2 if side.y > 0.0 else 3
+
+
+## How far along the `side` ropes the point at `x`, `z` is: -1 to 1.
+func _along(side: Vector2, x: float, z: float) -> float:
+	if side.x != 0.0:
+		return clampf(z / (depth / 2.0 - ROPE_INSET), -0.9, 0.9)
+	return clampf((x - global_position.x) / (width / 2.0 - ROPE_INSET), -0.9, 0.9)
 
 
 func _draw() -> void:

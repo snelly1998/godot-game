@@ -27,8 +27,14 @@ const ROPE_COLORS := [Color(0.85, 0.15, 0.2), Color(0.95, 0.95, 0.95), Color(0.2
 @export var crowd_texture: Texture2D
 @export var crowd_rows: int = 5
 
-var _side_ropes: Array[Node3D] = []   ## Left and right rope sets, which wobble.
-var _depth_ropes: Array[Node3D] = []  ## Back and front rope sets.
+## Every rope, in short pieces that bend where someone leans on them:
+## [rope_index (StageBlock.rope_index()), height up the post 0-1, [pieces]].
+var _ropes: Array = []
+var _rope_x: float = 0.0      ## Where the side ropes are, in meters from the middle...
+var _rope_z: float = 0.0      ## ...and the front and back ones.
+var _ropes_still: bool = false  ## Straight and not moving: nothing to update.
+var _ring_center := Vector3.ZERO  ## Top-middle of the mat.
+const ROPE_PIECES := 12
 var _ring: StageBlock
 var _crowd: Array[Sprite3D] = []
 var _crowd_row: Array[int] = []       ## Which row each crowd sprite is in (0 = front).
@@ -449,13 +455,7 @@ func lights_up() -> void:
 
 
 func _process(delta: float) -> void:
-	# Side ropes wobble after someone bounces off them.
-	if _ring and not _side_ropes.is_empty():
-		var wobble := sin(Time.get_ticks_msec() / 25.0) * 0.08 * _ring.rope_shake
-		_side_ropes[0].position.x = -wobble
-		_side_ropes[1].position.x = wobble
-		_depth_ropes[0].position.z = -wobble
-		_depth_ropes[1].position.z = wobble
+	_update_ropes()
 	# Finishers: dim the house lights and pop camera flashes in the stands.
 	_pop = maxf(_pop - delta * 2.2, 0.0)
 	for light in _fill_energy:
@@ -520,28 +520,84 @@ func _build_ring(ring: StageBlock) -> void:
 			_cylinder(0.06, post_height, center + Vector3(x, post_height / 2.0, z), Color(0.3, 0.3, 0.35))
 			_box(Vector3(0.14, 0.14, 0.14), center + Vector3(x, post_height - 0.05, z), Color(0.95, 0.75, 0.2))
 
-	for side in [-1, 1]:  # Back and front ropes run left to right. They wobble too.
-		var holder := Node3D.new()
-		add_child(holder)
-		_depth_ropes.append(holder)
+	_rope_x = rope_x
+	_rope_z = post_z
+	_ring_center = center
+	for side in [-1, 1]:  # Back and front ropes run left to right; side ropes front to back.
 		for i in StageBlock.ROPE_HEIGHTS.size():
 			var y: float = StageBlock.ROPE_HEIGHTS[i] / PIXELS_PER_METER
-			var rope := _cylinder(0.025, rope_x * 2.0, center + Vector3(0, y, side * post_z),
-					_rope_color(ring, i), holder)
-			rope.rotation.z = PI / 2.0
+			_ropes.append([3 if side < 0 else 2, i, _rope_pieces(ring, i)])
+			_ropes.append([1 if side < 0 else 0, i, _rope_pieces(ring, i)])
 			if ring.barbed:
-				_barbs(center + Vector3(-rope_x, y, side * post_z), Vector3(rope_x * 2.0, 0, 0), holder)
-	for side in [-1, 1]:  # Side ropes run front to back.
-		var holder := Node3D.new()
-		add_child(holder)
-		_side_ropes.append(holder)
-		for i in StageBlock.ROPE_HEIGHTS.size():
-			var y: float = StageBlock.ROPE_HEIGHTS[i] / PIXELS_PER_METER
-			var rope := _cylinder(0.025, post_z * 2.0, center + Vector3(side * rope_x, y, 0),
-					_rope_color(ring, i), holder)
-			rope.rotation.x = PI / 2.0
-			if ring.barbed:
-				_barbs(center + Vector3(side * rope_x, y, -post_z), Vector3(0, 0, post_z * 2.0), holder)
+				_barbs(center + Vector3(-rope_x, y, side * post_z), Vector3(rope_x * 2.0, 0, 0), self)
+				_barbs(center + Vector3(side * rope_x, y, -post_z), Vector3(0, 0, post_z * 2.0), self)
+	_ropes_still = false
+	_update_ropes()
+
+
+## The short straight pieces one rope is drawn with (placed by _update_ropes()).
+func _rope_pieces(ring: StageBlock, i: int) -> Array:
+	var pieces := []
+	for k in ROPE_PIECES:
+		pieces.append(_cylinder(0.025, 1.0, Vector3.ZERO, _rope_color(ring, i)))
+	return pieces
+
+
+## How the ropes are bent right now, for the instant replay.
+func rope_state() -> Array:
+	if _ring == null:
+		return []
+	return [_ring.rope_sag.duplicate(), _ring.rope_sag_at.duplicate(), _ring.rope_shake]
+
+
+## Bend the ropes as rope_state() saw them (the match is paused in a replay).
+func show_rope_state(s: Array) -> void:
+	if s.size() < 3 or _ring == null:
+		return
+	_ring.rope_sag.assign(s[0])
+	_ring.rope_sag_at.assign(s[1])
+	_ring.rope_shake = s[2]
+	_ropes_still = false
+	_update_ropes()
+
+
+## Bend the ropes: pushed out where someone leans on them (or springs off
+## them), twanging back, and wobbling after a hit.
+func _update_ropes() -> void:
+	if _ring == null or _ropes.is_empty():
+		return
+	var moving := _ring.rope_shake > 0.0
+	for i in 4:
+		moving = moving or _ring.rope_sag[i] != 0.0
+	if not moving and _ropes_still:
+		return
+	_ropes_still = not moving
+	var wobble := sin(Time.get_ticks_msec() / 25.0) * 0.08 * _ring.rope_shake
+	for rope in _ropes:
+		var side: int = rope[0]
+		# The top rope gives the most; the bottom one hardly moves.
+		var give: float = [0.45, 0.8, 1.0][rope[1]]
+		var y: float = StageBlock.ROPE_HEIGHTS[rope[1]] / PIXELS_PER_METER
+		var sag: float = _ring.rope_sag[side] / PIXELS_PER_METER * give
+		var at: float = _ring.rope_sag_at[side]
+		var out: Vector3 = [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD][side]  # (+z is toward the camera.)
+		var points: Array[Vector3] = []
+		for k in ROPE_PIECES + 1:
+			var u := lerpf(-1.0, 1.0, float(k) / ROPE_PIECES)
+			# Pinned at the posts, pulled to a point where it's pushed (a rope
+			# under a load is a V), rounded off a little.
+			var v := (u + 1.0) / (at + 1.0) if u < at else (1.0 - u) / (1.0 - at)
+			var bend := sin(clampf(v, 0.0, 1.0) * PI / 2.0) * sag + sin((u + 1.0) * PI / 2.0) * wobble
+			var p := Vector3(u * _rope_x, y, (_rope_z if side == 2 else -_rope_z)) if side >= 2 \
+					else Vector3((_rope_x if side == 0 else -_rope_x), y, u * _rope_z)
+			points.append(_ring_center + p + out * bend + Vector3.DOWN * maxf(bend, 0.0) * 0.25)
+		var pieces: Array = rope[2]
+		for k in ROPE_PIECES:
+			var a := points[k]
+			var b := points[k + 1]
+			var along := b - a
+			var across := along.cross(Vector3.UP).normalized()
+			(pieces[k] as Node3D).transform = Transform3D(Basis(across, along, across.cross(along.normalized())), (a + b) / 2.0)
 
 
 ## Barbed Wire match: the ropes are dull grey wire instead of red, white and blue.
