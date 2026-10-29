@@ -16,6 +16,11 @@ depth-of-field blur on the crowd and the foreground ropes. If Godot complains,
 switch to **Compatibility** in the top-right corner of the editor: everything
 still works, just without the blur.
 
+### Steam Deck
+See [docs/steam_deck.md](docs/steam_deck.md): export with the **Steam Deck
+(Linux)** preset from `export_presets.example.cfg`, then **Add to Steam** in
+Desktop Mode.
+
 ## Modes
 The game opens on a menu. Use the mouse, the arrow keys and Enter, or a
 controller (stick/d-pad to move, **A** to pick, **B** to go back).
