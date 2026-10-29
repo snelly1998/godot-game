@@ -32,7 +32,7 @@ def configure(k=2, tones=5, muscle=1.0, dither=0.09, head=1.0, retro=False, line
     UY = (_jj + 0.5) / K - 0.5
 
 
-configure(muscle=0.7, dither=0.0, head=1.1, retro=True)  # The 16-bit look Jared picked.
+configure(muscle=0.0, dither=0.0, head=1.15, retro=True, lines=False, inner="none", shades=2)  # Look "F", the one Jared picked.
 
 
 def c01(col):
