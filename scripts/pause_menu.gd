@@ -326,6 +326,7 @@ func _show_replay() -> void:
 
 func _toggle_hitboxes() -> void:
 	_settings().show_hitboxes = not _settings().show_hitboxes
+	_settings().save_options()
 	main.apply_hitbox_setting()
 	_hitbox_button.text = "Hitboxes: " + ("On" if _settings().show_hitboxes else "Off")
 

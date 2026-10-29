@@ -6,7 +6,7 @@ extends Control
 
 ## Training and Vs both go to character select, which then starts the match.
 @export_file("*.tscn") var select_scene: String = "res://scenes/character_select.tscn"
-@export_file("*.tscn") var controls_scene: String = "res://scenes/controls_menu.tscn"
+@export_file("*.tscn") var settings_scene: String = "res://scenes/settings.tscn"
 @export_file("*.tscn") var creator_scene: String = "res://scenes/creator.tscn"
 @export_file("*.tscn") var career_scene: String = "res://scenes/career.tscn"
 @export_file("*.tscn") var highlights_scene: String = "res://scenes/highlights.tscn"
@@ -66,7 +66,7 @@ func _ready() -> void:
 	_button(_main_page, "Tournament", _show_tournament)
 	_button(_main_page, "Create a Wrestler", func(): get_tree().change_scene_to_file(creator_scene))
 	_button(_main_page, "Highlights", func(): get_tree().change_scene_to_file(highlights_scene))
-	_button(_main_page, "Controls", func(): get_tree().change_scene_to_file(controls_scene))
+	_button(_main_page, "Settings", func(): get_tree().change_scene_to_file(settings_scene))
 	_button(_main_page, "Quit", func(): get_tree().quit())
 	_main_page.add_theme_constant_override("separation", 7)  # Nine buttons: a bit tighter.
 	for b: Button in _main_page.get_children():

@@ -4,7 +4,8 @@ extends Control
 ## Pick a box, then press the new key (keyboard column) or controller button
 ## (controller column). Esc cancels. Changes are saved straight away.
 
-@export_file("*.tscn") var menu_scene: String = "res://scenes/menu.tscn"
+## Back goes to Settings (where the title menu's Controls moved to).
+@export_file("*.tscn") var menu_scene: String = "res://scenes/settings.tscn"
 
 const ROW_H := 44.0
 ## The same colors as character select: Players 1 to 4.

@@ -124,6 +124,20 @@ var reversal_prompts: bool = false
 ## (a mouse works as a finger then), "off" never. Saved to OPTIONS_FILE.
 var touch_mode: String = "auto"
 const TOUCH_MODES := ["auto", "on", "off"]
+## Settings screen (scripts/settings_menu.gd), all saved to OPTIONS_FILE:
+var rumble_on: bool = true    ## Controller rumble.
+var fullscreen: bool = false  ## PC only: phones are always full screen.
+var vsync: bool = true
+var max_fps: int = 0          ## 0 = no cap. 30 saves a phone's battery.
+const MAX_FPS_STEPS := [0, 30, 60, 120]
+## "high" = everything (shadows, depth of field, smoothed edges), "medium"
+## drops the blur and edge smoothing, "low" drops the shadows too and draws
+## the 3D at 70% size. Phones start on medium.
+var graphics: String = "medium" if OS.has_feature("mobile") else "high"
+const GRAPHICS_LEVELS := ["high", "medium", "low"]
+## The Settings screen's Touch Layout sets this, so the layout editor's Done
+## comes back to Settings ("" = the Controls screen).
+var touch_layout_return: String = ""
 ## Story mode (scripts/story.gd): which chapter, and whether to skip straight
 ## to the fight (after losing it, "try again" doesn't replay the cut-scene).
 var story_chapter: int = 1
@@ -165,6 +179,9 @@ func _ready() -> void:
 	load_controls()
 	load_story()
 	load_options()
+	apply_display()
+	# Lights and cameras made later (every match) get the graphics level too.
+	get_tree().node_added.connect(_apply_graphics)
 	# Plugging a controller in (or out) changes the device numbers, so re-map.
 	Input.joy_connection_changed.connect(func(_id, _connected): apply_pad_mapping())
 	apply_pad_mapping()
@@ -176,15 +193,32 @@ static func _under_test() -> bool:
 	return loop != null and loop.get_script() != null
 
 
+## The match options the Settings screen saves as defaults. The Vs page can
+## still change them for the session; only Settings saves them.
+const MATCH_DEFAULTS := ["items", "entrances", "venue", "interference", "iron_minutes"]
+
+
 func load_options() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(OPTIONS_FILE) == OK:
 		if not _under_test():
 			game_speed = clampf(float(cfg.get_value("options", "game_speed", game_speed)), 0.5, 1.0)
+			# Tests set up their own matches, so a saved default can't change them.
+			for key in MATCH_DEFAULTS:
+				if cfg.has_section_key("defaults", key):
+					set(key, cfg.get_value("defaults", key))
 		reversal_prompts = bool(cfg.get_value("options", "reversal_prompts", false))
 		touch_mode = str(cfg.get_value("options", "touch_mode", "auto"))
 		if not touch_mode in TOUCH_MODES:
 			touch_mode = "auto"
+		show_hitboxes = bool(cfg.get_value("options", "show_hitboxes", show_hitboxes))
+		rumble_on = bool(cfg.get_value("options", "rumble", rumble_on))
+		fullscreen = bool(cfg.get_value("display", "fullscreen", fullscreen))
+		vsync = bool(cfg.get_value("display", "vsync", vsync))
+		max_fps = int(cfg.get_value("display", "max_fps", max_fps))
+		graphics = str(cfg.get_value("display", "graphics", graphics))
+		if not graphics in GRAPHICS_LEVELS:
+			graphics = "high"
 
 
 func save_options() -> void:
@@ -193,7 +227,76 @@ func save_options() -> void:
 	cfg.set_value("options", "game_speed", game_speed)
 	cfg.set_value("options", "reversal_prompts", reversal_prompts)
 	cfg.set_value("options", "touch_mode", touch_mode)
+	cfg.set_value("options", "show_hitboxes", show_hitboxes)
+	cfg.set_value("options", "rumble", rumble_on)
+	cfg.set_value("display", "fullscreen", fullscreen)
+	cfg.set_value("display", "vsync", vsync)
+	cfg.set_value("display", "max_fps", max_fps)
+	cfg.set_value("display", "graphics", graphics)
 	cfg.save(OPTIONS_FILE)
+
+
+## Settings > Match Defaults: keep the current match options for next time.
+func save_match_defaults() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(OPTIONS_FILE)
+	for key in MATCH_DEFAULTS:
+		cfg.set_value("defaults", key, get(key))
+	cfg.save(OPTIONS_FILE)
+
+
+## Settings > Reset to defaults: every option on the Settings screen back to
+## how it ships (not the controls, story or career).
+func reset_options() -> void:
+	game_speed = 0.8
+	reversal_prompts = false
+	touch_mode = "auto"
+	show_hitboxes = true
+	rumble_on = true
+	fullscreen = false
+	vsync = true
+	max_fps = 0
+	graphics = "medium" if OS.has_feature("mobile") else "high"
+	items = true
+	entrances = true
+	venue = "tv"
+	interference = 20
+	iron_minutes = 5
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(OPTIONS_FILE))
+	save_options()
+	save_match_defaults()
+	apply_display()
+
+
+## Window, frame rate and graphics level, from the settings above.
+func apply_display() -> void:
+	Engine.max_fps = max_fps
+	if DisplayServer.get_name() == "headless":
+		return
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
+	if not OS.has_feature("mobile") and not OS.has_feature("web") and not _under_test():
+		var want := DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
+		if (DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN) != fullscreen:
+			DisplayServer.window_set_mode(want)
+	var root := get_tree().root
+	root.msaa_3d = Viewport.MSAA_2X if graphics == "high" else Viewport.MSAA_DISABLED
+	root.scaling_3d_scale = 0.7 if graphics == "low" else 1.0
+	_apply_graphics_to(root)
+
+
+## The graphics level on one node and everything under it: low turns the
+## lights' shadows off, medium and low take the depth-of-field blur away.
+func _apply_graphics_to(node: Node) -> void:
+	_apply_graphics(node)
+	for child in node.get_children():
+		_apply_graphics_to(child)
+
+
+func _apply_graphics(node: Node) -> void:
+	if node is Light3D and graphics == "low":
+		(node as Light3D).shadow_enabled = false
+	elif node is WorldEnvironment and graphics != "high":
+		(node as WorldEnvironment).camera_attributes = null
 
 
 ## Controls screen: Touch Controls Auto -> On -> Off, saved.
@@ -302,6 +405,8 @@ func apply_pad_mapping() -> void:
 
 ## Short rumble on a player's controller (does nothing without one).
 func rumble(slot: int, weak: float, strong: float, seconds: float) -> void:
+	if not rumble_on:
+		return
 	var device := pad_device(slot)
 	for id in Input.get_connected_joypads():
 		if device == -1 or id == device:

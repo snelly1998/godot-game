@@ -61,6 +61,11 @@ func _run() -> void:
 
 	await show("res://scenes/controls_menu.tscn")
 	await shot("07_controls")
+	var settings_menu = await show("res://scenes/settings.tscn")
+	await shot("07b_settings_gameplay")
+	for i in [1, 2, 3, 4]:
+		settings_menu._enter_tab(i)
+		await shot("07%s_settings_%s" % ["cdef"[i - 1], settings_menu.TABS[i].to_lower().replace(" ", "_")])
 	await show("res://scenes/creator.tscn")
 	await shot("08_creator")
 
