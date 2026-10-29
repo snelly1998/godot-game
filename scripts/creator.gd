@@ -390,7 +390,8 @@ func _row_defs() -> Array:
 		_:
 			var e: Dictionary = entry["entrance"]
 			return [
-				["cycle", "Music", func(): return Roster.info(entry["theme"])["name"] + "'s theme", func(s): _step_theme(s)],
+				["cycle", "Music", func(): return _theme_label(), func(s): _step_theme(s)],
+				["action", "Import an MP3 for their music", _import_song],
 				["cycle", "Style", func(): return Entrance.STYLES[e["style"]]["name"], func(s): _step_entrance("style", Entrance.STYLE_ORDER, s)],
 				["info", func(): return Entrance.STYLES[e["style"]]["desc"]],
 				["cycle", "Pyro", func(): return Entrance.PYRO_KINDS[e.get("fx", "")], func(s): _step_entrance("fx", Entrance.PYRO_KINDS.keys(), s)],
@@ -1028,11 +1029,48 @@ func _toggle_align() -> void:
 	entry["align"] = "face" if _align() == "heel" else "heel"
 
 
+## The Music row goes through everyone's theme, then the songs you imported.
 func _step_theme(step: int) -> void:
-	var list: Array = Roster.ORDER
+	var list: Array = Roster.ORDER + MyMusic.songs()
 	entry["theme"] = list[posmod(list.find(entry["theme"]) + step, list.size())]
+	_play_theme()
+
+
+func _theme_label() -> String:
+	var t: String = entry["theme"]
+	if MyMusic.is_song(t):
+		return "Your song: " + MyMusic.song_name(t) if FileAccess.file_exists(t) else "(Song not found)"
+	return Roster.info(t)["name"] + "'s theme" if Roster.has(t) else t
+
+
+func _focus_row(n: int) -> void:
+	var list := _row_controls()
+	if n < list.size():
+		list[n].grab_focus()
+
+
+func _play_theme() -> void:
 	if _audio:
-		_audio.play_music("theme_" + entry["theme"], 0.3)
+		var t: String = entry["theme"]
+		_audio.play_music(t if MyMusic.is_song(t) else "theme_" + t, 0.3)
+
+
+## "Import an MP3": pick a song on the computer or phone; it's copied into
+## the game (MyMusic) and becomes their music.
+func _import_song() -> void:
+	_say("Pick an MP3...")
+	MyMusic.pick(self, func(path: String):
+		if path == "":
+			_say("No song imported. Pick an MP3 (OGG and WAV work too).")
+			_build_rows()
+			_focus_row(1)
+			return
+		entry["theme"] = path
+		_changed()
+		_build_rows()
+		_focus_row(0)
+		_play_theme()
+		_say("Imported \"%s\". Save to keep it as their music." % MyMusic.song_name(path)))
 
 
 func _light_color_name(v: String) -> String:

@@ -372,7 +372,8 @@ static func stat_bars(id: String) -> Dictionary:
 #                   drawn from these instead of loaded from "sheets"
 #  outfits        - optional: their extra outfits, whole looks with a "name"
 #                   (see Outfits); built-ins get theirs from Outfits.EXTRA
-#  theme          - entrance music (a Roster id: "theme_<id>.ogg")
+#  theme          - entrance music (a Roster id: "theme_<id>.ogg"), or an
+#                   imported song's user://music/ path (see MyMusic)
 #  entrance       - entrance style (see Entrance.STYLES) and "pyro" color
 #  build          - the editor's own settings (size, stat points), so it can
 #                   open them again the way they were made
@@ -517,9 +518,18 @@ static func _extras(id: String) -> Array:
 	return Outfits.extras(id, look_of(id), d.get("outfits"))
 
 
-## Entrance music track (Audio.play_music).
+## Entrance music track (Audio.play_music): "theme_<id>", or the path of a
+## song imported in Create a Wrestler (see MyMusic). A song that's gone
+## falls back to their own theme.
 static func theme(id: String) -> String:
-	return "theme_" + str(info(id).get("theme", id))
+	var t := str(info(id).get("theme", id))
+	if MyMusic.is_song(t):
+		if FileAccess.file_exists(t):
+			return t
+		t = id if WRESTLERS.has(id) else str(info(id).get("of", "hank"))
+		if not WRESTLERS.has(t):
+			t = "hank"
+	return "theme_" + t
 
 
 ## The announcer saying their name (only the built-ins have one).

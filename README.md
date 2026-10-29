@@ -561,6 +561,19 @@ in `Entrance.BUILTIN`. The picks from Create a Wrestler (`PYRO_KINDS`,
 `LIGHTS`, `LIGHT_COLORS`, `WAYS_IN`) are laid over the style by
 `Entrance.style_of()`. `tests/custom_entrance_showcase.gd` records a clip.
 
+### Your own entrance music
+On Create a Wrestler's **Entrance** tab, **Import an MP3 for their music**
+opens a file picker (the system's own on Windows and Android, the browser's
+on the web build). The song is copied into the game (`user://music/`), so
+it keeps working if you move or delete the original, and becomes the
+wrestler's music; **Save** keeps it. Works for made-up wrestlers and for
+editing anyone on the roster. Every song you've imported is also on the
+**Music** row, after everyone's themes, so other wrestlers can use it too.
+It plays for their entrance, run-ins, the tournament bracket, character
+select and when they win. OGG and WAV work as well. If a song file goes
+missing, they get a built-in theme back. The code is `scripts/my_music.gd`
+(`MyMusic`), tested by `tests/my_music_test.gd`.
+
 ## Title belts
 Five belts: the **World Heavyweight** title (a big gold plate with a red
 stone and a crown, black strap), the **TV** title (a silver TV with a lit
@@ -1284,6 +1297,7 @@ godot --headless -s tests/creator_pad_test.gd
 godot --headless --fixed-fps 60 -s tests/entrance_test.gd
 godot --headless --fixed-fps 60 -s tests/titles_test.gd
 godot --headless -s tests/entrance_custom_test.gd
+godot --headless -s tests/my_music_test.gd
 godot --headless --fixed-fps 60 -s tests/taunt_test.gd
 ```
 
