@@ -100,6 +100,8 @@ func _listen_to(w: Wrestler) -> void:
 		if _audio:
 			_audio.crowd("cheer")
 		_add_heat(0.1))
+	w.mat_tapped.connect(func(power: float):  # Stomping or slapping the mat, tuning up.
+		_play("tune_up", w, linear_to_db(clampf(power / 6.0, 0.6, 1.0))))
 	w.springboarded.connect(func():
 		_play("rope", w, -2.0, 1.15)
 		_play("whoosh_medium", w))
@@ -271,7 +273,7 @@ func _on_slammed(strength: float, w: Wrestler) -> void:
 		_add_heat(0.1)
 		_line("slam", 0.45)
 	elif strength >= 140.0:
-		_play("slam_small", w)
+		_play("slam_small", w, -6.0)  # A smaller bump: the same mat, softer.
 		_add_heat(0.03)
 	else:
 		_play("land", w, 0.0, 0.8)

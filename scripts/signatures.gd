@@ -952,7 +952,7 @@ const TIMELINES := {
 	# rope and drops back with a DDT, then crouches pounding the mat.
 	"signature_rope_ddt": {
 		"duration": 2.95, "impact": 1.25, "rope": 75.0,
-		"beats": [[0.02, 4.0], [0.25, 6.0], [0.5, 3.0, "ropes"], [1.8, 2.0, "slam"], [2.05, 2.0, "slam"], [2.3, 2.0, "slam"]],
+		"beats": [[0.02, 4.0], [0.25, 6.0], [0.5, 3.0, "ropes"], [1.8, 5.0, "mat"], [2.05, 5.0, "mat"], [2.3, 6.0, "mat"]],
 		"tremble": [[1.7, 2.45, "attacker"]],
 		"slow": [[1.12, 1.25, 0.3]],
 		"shots": [[0.9, 1.25, "low"], [1.7, 2.45, "tight"]],
