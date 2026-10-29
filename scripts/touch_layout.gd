@@ -9,4 +9,7 @@ func _ready() -> void:
 	var touch: TouchControls = load("res://scenes/touch_controls.tscn").instantiate()
 	add_child(touch)
 	touch.edit()
-	touch.editing_done.connect(func(): get_tree().change_scene_to_file(back_scene))
+	# Opened from Settings, Done goes back there.
+	var back_to := GameSettings.touch_layout_return if GameSettings.touch_layout_return != "" else back_scene
+	GameSettings.touch_layout_return = ""
+	touch.editing_done.connect(func(): get_tree().change_scene_to_file(back_to))
