@@ -100,6 +100,7 @@ func seconds(n: float) -> int:
 func _run() -> void:
 	settings.stocks = 1
 	settings.interference = 0
+	settings.managers_on = false  # (A manager's ref distraction would stop the pins and counts.)
 	var count_to := CountOut.COUNT_TO * CountOut.COUNT_TIME
 
 	# --- Pins only in the ring ---

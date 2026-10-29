@@ -229,7 +229,7 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 
 	if match_type == "shed" and _shed_plan(me, foe):
 		return
-	if me.break_ups and _break_up_plan(me):
+	if (me.break_ups or me.brawling) and _break_up_plan(me):
 		return
 	if match_type in MatchRules.BACKSTAGE_TRIPS and _nhb_plan(me, foe):
 		return
@@ -239,13 +239,13 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	# 2. Down on the ringside floor while they're in the ring: climb back in.
 	var me_in := _on_ring(me)
 	var foe_in := _on_ring(foe)
-	if me.brawling and foe_in:
+	if me.brawling and foe_in and not me_in:
 		return  # Tag team: came down to brawl. The ring's for the legal men.
 	var counts: Array = COUNT_OUT.get(difficulty, [6, 99])
 	var beat_the_count := me.count_out >= int(counts[0])  # (Before the ref gets to 10.)
 	# Laid them out on the floor where a pin won't count: back in, and let
 	# the count do the work (they'll have to come back in to us).
-	var leave_them := me.pins_in_ring and not foe_in and foe.is_lying() and not foe._laid_on and match_type != "rumble"
+	var leave_them := me.pins_in_ring and not me.brawling and not foe_in and foe.is_lying() and not foe._laid_on and match_type != "rumble"
 	beat_the_count = beat_the_count or leave_them
 	if not me_in and (foe_in or _wants_tag or beat_the_count) and (me.is_on_floor() or beat_the_count):
 		var out_x := absf(me.global_position.x - ring.global_position.x) - ring.width / 2.0

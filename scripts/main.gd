@@ -650,6 +650,8 @@ func _setup_tag() -> void:
 		add_child(tag_brawl)
 		for w in wrestlers:
 			w.corner_grip_started.connect(func(_foe: Wrestler): arena.cheer())
+			w.stormed_in.connect(tag_brawl.stormed_in.bind(w))
+			w.storm_ins = story == null and not _training  # CPUs come in to save their partner.
 
 
 func _on_tag(partner: Wrestler, from: Wrestler) -> void:
