@@ -3,6 +3,7 @@ extends SceneTree
 # Every archetype's own moves (scripts/archetypes.gd), one wrestler of each
 # doing them on the same opponent. Pass archetype ids after "--" to pick:
 #   godot ... -s tests/archetype_showcase.gd -- giant flyer
+# Add "throws" for just their own throws.
 const WHO := {"cruiser": "rayo", "flyer": "duke", "technician": "brent", "bruiser": "clint",
 		"powerhouse": "bjorn", "giant": "colossus"}
 const AIR := ["flying_elbow", "leg_drop"]   ## Started from a jump.
@@ -63,12 +64,16 @@ func reset(gap := 90.0) -> void:
 	p1.facing = 1; p2.facing = -1
 	await wait(25)
 
+var throws_only := false
+
 func show_archetype(arch: String) -> void:
 	await start(WHO[arch])
 	var title := "%s: %s" % [Archetypes.display_name(arch).to_upper(), Roster.info(WHO[arch])["name"]]
 	for pair in Archetypes.own_moves(arch):
 		var std: String = pair[0]
 		var own: String = pair[1]
+		if throws_only and not Wrestler.THROWS.has(own):
+			continue
 		await reset(150.0 if std in ["spear", "running_lariat", "running_spear"] else 90.0)
 		caption.text = "%s\n%s" % [title, Archetypes.MOVE_NAMES[own][0]]
 		await wait(20)
@@ -93,6 +98,7 @@ func _run() -> void:
 	var picks: Array = []
 	for a in OS.get_cmdline_user_args():
 		if Archetypes.ARCHETYPES.has(a): picks.append(a)
+		throws_only = throws_only or a == "throws"
 	if picks.is_empty(): picks = Archetypes.ORDER
 	for arch in picks:
 		await show_archetype(arch)

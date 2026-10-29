@@ -504,31 +504,31 @@ const THROWS := {
 	# --- Archetypes' own throws (Archetypes.ARCHETYPES "moves"): each one
 	# replaces the throw named in its "like" on the same button. ---
 	"tornado_ddt": {  # Cruiserweight's DDT: swing round them first, then spike them.
-		"like": "ddt", "duration": 0.6, "arc": "slam", "knockdown": "face_down", "recovery": 0.4,
+		"like": "ddt", "duration": 1.6, "arc": "tornado", "knockdown": "face_down", "recovery": 0.4,
 		"damage": 13.5, "extra_down_time": 0.4,
 	},
 	"dragon_suplex": {  # Technician's German: full nelson, bridged all the way over.
-		"like": "german_suplex", "duration": 0.6, "arc": "over", "knockdown": "face_up", "recovery": 0.4,
+		"like": "german_suplex", "duration": 0.85, "arc": "nelson", "knockdown": "face_up", "recovery": 0.4,
 		"damage": 12.5, "extra_down_time": 0.2,
 	},
 	"brainbuster": {  # Technician's DDT: up upside down, dropped on the head.
-		"like": "ddt", "duration": 0.75, "arc": "over", "knockdown": "face_up", "recovery": 0.45,
+		"like": "ddt", "duration": 1.1, "arc": "brainbuster", "knockdown": "face_up", "recovery": 0.45,
 		"damage": 14.0, "extra_down_time": 0.4,
 	},
 	"piledriver": {  # Bruiser's DDT: upside down between the knees, sit out on it.
-		"like": "ddt", "duration": 0.7, "arc": "slam", "knockdown": "face_up", "recovery": 0.5,
+		"like": "ddt", "duration": 1.0, "arc": "piledriver", "knockdown": "face_up", "recovery": 0.5,
 		"damage": 15.0, "extra_down_time": 0.5,
 	},
 	"military_press": {  # Powerhouse's press: held up there arms locked, then dropped.
-		"like": "gorilla_press", "duration": 1.0, "arc": "press", "knockdown": "face_down", "recovery": 0.25,
+		"like": "gorilla_press", "duration": 1.3, "arc": "military", "knockdown": "face_down", "recovery": 0.25,
 		"damage": 12.0,
 	},
 	"powerbomb": {  # Powerhouse's DDT: up onto the shoulders and down on the back.
-		"like": "ddt", "duration": 0.7, "arc": "press", "knockdown": "face_up", "recovery": 0.45,
+		"like": "ddt", "duration": 1.0, "arc": "bomb", "knockdown": "face_up", "recovery": 0.45,
 		"damage": 14.5, "extra_down_time": 0.4,
 	},
 	"chokeslam": {  # Giant's press: by the throat, up high, and down.
-		"like": "gorilla_press", "duration": 0.7, "arc": "press", "knockdown": "face_up", "recovery": 0.35,
+		"like": "gorilla_press", "duration": 1.0, "arc": "choke", "knockdown": "face_up", "recovery": 0.35,
 		"damage": 13.0, "extra_down_time": 0.3,
 	},
 }
@@ -576,7 +576,7 @@ const THROW_TURN_TIME := 0.24         ## Aiming a throw the other way: a full tu
 const THROW_TURN_MIN := 0.1           ## ...and a small pivot (a quarter turn) at least this long.
 ## Throws that land behind us (they go over our head). Aim one and we turn
 ## our back that way first, so it still lands where the stick points.
-const BEHIND_ARCS := ["over", "superplex"]
+const BEHIND_ARCS := ["over", "superplex", "nelson", "brainbuster"]
 ## Throws the stick doesn't aim: the whip has its own 8 ways, the superplex
 ## comes off the corner, and the catches off the ropes use the stick to pick.
 const UNAIMED_THROWS := ["irish_whip", "superplex", "back_body_drop", "spinebuster"]
@@ -4031,7 +4031,7 @@ func _state_throwing(delta: float) -> void:
 			var t := clampf(_throw_time / duration, 0.0, 1.0)
 			var spot := _aimed_spot(_carry_offset(t))
 			_held.global_position = spot[0]
-			_held.depth = spot[1]
+			_held.depth = spot[1] + carry_depth(_throw["arc"], t)
 		var done := _throw_time >= duration
 		if until_landing:
 			# Air slams land when we do (or after a while, if we never land).
@@ -4084,7 +4084,23 @@ func _aim_launch(target: Wrestler, angle_deg: float) -> void:
 func _carry_offset(t: float) -> Vector2:
 	var pose := carry_pose(_throw["arc"], t, facing)
 	_held.carry_rotation = pose[1]
+	if _throw["arc"] == "tornado":
+		# Swung round and round us: they turn as they go.
+		var spin := TORNADO_TURNS * TAU * _ease(clampf((t - 0.12) / 0.6, 0.0, 1.0))
+		_held.facing = -facing if cos(spin) >= 0.0 else facing
 	return pose[0]
+
+
+## How far in front of (+) or behind (-) us in depth the held opponent is,
+## for the throws that swing them round (the tornado DDT).
+static func carry_depth(arc: String, t: float) -> float:
+	if arc != "tornado":
+		return 0.0
+	var spin := TORNADO_TURNS * TAU * _ease(clampf((t - 0.12) / 0.6, 0.0, 1.0))
+	return sin(spin) * HOLD_DISTANCE * 0.8 if t < 0.72 else 0.0
+
+
+const TORNADO_TURNS := 2.0  ## Times the tornado DDT swings them round before the spike.
 
 
 ## The held opponent's [offset, rotation] at `t` through a throw with this
@@ -4125,6 +4141,65 @@ static func carry_pose(arc: String, t: float, facing: int) -> Array:
 			rot = -a * facing
 			var lift := _ease(clampf(t / 0.35, 0.0, 1.0)) * 40.0
 			return [Vector2(cos(a) * HOLD_DISTANCE * facing, -lift - sin(a) * 110.0), rot]
+		# The archetypes' own throws (Archetypes.ARCHETYPES).
+		"tornado":  # Tornado DDT: headlock, swing them round us twice, then spike them.
+			if t < 0.12:
+				return [Vector2(40.0 * facing, 0), _ease(t / 0.12) * PI * 0.15 * facing]
+			if t < 0.72:
+				var spin := TORNADO_TURNS * TAU * _ease((t - 0.12) / 0.6)
+				var lift := sin((t - 0.12) / 0.6 * PI) * 35.0  # Off their feet as they fly round.
+				# Feet swinging out as they go round, leaning into the turn.
+				return [Vector2(cos(spin) * 44.0 * facing, -lift), (0.15 + 0.25 * absf(sin(spin))) * PI * signf(cos(spin)) * facing]
+			var w := _ease((t - 0.72) / 0.28)
+			return [Vector2(lerpf(40.0, HOLD_DISTANCE, w) * facing, -sin(w * PI) * 50.0), lerpf(0.15, 1.0, w) * PI * facing]
+		"nelson":  # Dragon suplex: full nelson, straight up off the mat, then a tight bridge over.
+			if t < 0.35:
+				var r := _ease(t / 0.35)
+				return [Vector2(lerpf(HOLD_DISTANCE, 26.0, r) * facing, -40.0 * r), -0.15 * PI * r * facing]
+			var a := lerpf(0.15, 1.15, _ease((t - 0.35) / 0.65)) * PI
+			return [Vector2(cos(a) * 34.0 * facing, -40.0 - sin(a) * 60.0 + maxf(0.0, a - PI) * 90.0), -a * facing]
+		"brainbuster":  # Up upside down, held straight up a moment, then dropped back on the head.
+			if t < 0.35:
+				var r := _ease(t / 0.35)
+				return [Vector2(lerpf(HOLD_DISTANCE, 6.0, r) * facing, -105.0 * r), -PI * r * facing]
+			if t < 0.65:
+				var hang := sin((t - 0.35) / 0.3 * TAU) * 4.0  # Hold it... they wobble.
+				return [Vector2(6.0 * facing, -105.0 + hang), -PI * facing]
+			var d := _ease((t - 0.65) / 0.35)
+			return [Vector2(lerpf(6.0, -38.0, d) * facing, lerpf(-105.0, -20.0, d)), -lerpf(1.0, 1.05, d) * PI * facing]
+		"piledriver":  # Flipped upside down in front, head between our knees, then we sit out.
+			if t < 0.45:
+				var r := _ease(t / 0.45)
+				return [Vector2(lerpf(HOLD_DISTANCE, 24.0, r) * facing, -sin(r * PI) * 40.0 - 30.0 * r), PI * r * facing]
+			if t < 0.7:
+				return [Vector2(24.0 * facing, -30.0), PI * facing]
+			var d := _ease((t - 0.7) / 0.3)
+			return [Vector2(24.0 * facing, lerpf(-30.0, 0.0, d)), PI * facing]  # Head first into the mat.
+		"military":  # Military press: up at arm's length, pressed up and down twice, dropped.
+			if t < 0.25:
+				var r := _ease(t / 0.25)
+				return [Vector2(lerpf(HOLD_DISTANCE, 0.0, r) * facing, -100.0 * r), r * PI * 0.5 * facing]
+			if t < 0.8:
+				var pump := (1.0 - cos((t - 0.25) / 0.55 * TAU * 2.0)) * 0.5  # Two reps.
+				return [Vector2(0, -100.0 + pump * 30.0), PI * 0.5 * facing]
+			var v := (t - 0.8) / 0.2
+			return [Vector2(lerpf(0.0, HOLD_DISTANCE * 1.4, v) * facing, lerpf(-100.0, 0.0, v * v)), PI * 0.5 * facing]
+		"bomb":  # Powerbomb: up onto our shoulders, sat there a beat, then down flat on their back.
+			if t < 0.45:
+				var r := _ease(t / 0.45)
+				return [Vector2(lerpf(HOLD_DISTANCE, 10.0, r) * facing, -85.0 * r), lerpf(0.0, 0.85, r) * PI * facing]
+			if t < 0.65:
+				return [Vector2(10.0 * facing, -85.0), 0.85 * PI * facing]
+			var d := _ease((t - 0.65) / 0.35)
+			return [Vector2(lerpf(10.0, 52.0, d) * facing, lerpf(-85.0, 0.0, d * d)), lerpf(0.85, 0.5, d) * PI * facing]
+		"choke":  # Chokeslam: by the throat, lifted way up in front, legs dangling, then down.
+			if t < 0.4:
+				var r := _ease(t / 0.4)
+				return [Vector2(HOLD_DISTANCE * facing, -100.0 * r), 0.0]
+			if t < 0.6:
+				return [Vector2(HOLD_DISTANCE * facing, -100.0 + sin((t - 0.4) / 0.2 * PI) * -8.0), 0.0]
+			var d := (t - 0.6) / 0.4
+			return [Vector2(lerpf(HOLD_DISTANCE, 56.0, d) * facing, lerpf(-100.0, 0.0, d * d)), d * PI * 0.5 * -facing]
 		"whip":  # Irish whip: a quick spin to line them up with the ropes.
 			rot = 0.0
 			return [Vector2(HOLD_DISTANCE * facing * (1.0 + t * 0.4), 0), rot]

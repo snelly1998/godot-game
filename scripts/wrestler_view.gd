@@ -164,13 +164,13 @@ const KIP_HOP := 0.18                  ## How high (m) a kip-up springs off the 
 const THROW_POSES := {
 	"german_suplex": [[Frame.CLINCH, 0.2], [Frame.SUPLEX_LIFT, 0.6], [Frame.BRIDGE, 99.0]],
 	# Archetypes' own throws (Archetypes.ARCHETYPES).
-	"tornado_ddt": [[Frame.HEADLOCK, 0.3], [Frame.TUCK, 0.6], [Frame.DDT_FALL, 99.0]],
-	"dragon_suplex": [[Frame.FULL_NELSON, 0.3], [Frame.SUPLEX_LIFT, 0.6], [Frame.BRIDGE, 99.0]],
-	"brainbuster": [[Frame.CLINCH, 0.25], [Frame.SUPLEX_LIFT, 0.65], [Frame.SIT_DROP, 99.0]],
-	"piledriver": [[Frame.CLINCH, 0.2], [Frame.PRESS_UP, 0.6], [Frame.SIT_DROP, 99.0]],
-	"military_press": [[Frame.CLINCH, 0.15], [Frame.PRESS_UP, 0.85], [Frame.PRESS_THROW, 99.0]],
-	"powerbomb": [[Frame.CLINCH, 0.2], [Frame.PRESS_UP, 0.6], [Frame.SLAM_KNEEL, 99.0]],
-	"chokeslam": [[Frame.CLINCH, 0.15], [Frame.CHOKE_LIFT, 0.65], [Frame.SLAM_KNEEL, 99.0]],
+	"tornado_ddt": [[Frame.HEADLOCK, 0.72], [Frame.DDT_FALL, 99.0]],
+	"dragon_suplex": [[Frame.FULL_NELSON, 0.35], [Frame.SUPLEX_LIFT, 0.6], [Frame.BRIDGE, 99.0]],
+	"brainbuster": [[Frame.CLINCH, 0.15], [Frame.PRESS_UP, 0.65], [Frame.SIT_DROP, 99.0]],
+	"piledriver": [[Frame.CLINCH, 0.7], [Frame.SIT_DROP, 99.0]],
+	"military_press": [[Frame.CLINCH, 0.15], [Frame.PRESS_UP, 0.8], [Frame.PRESS_THROW, 99.0]],
+	"powerbomb": [[Frame.CLINCH, 0.2], [Frame.PRESS_UP, 0.65], [Frame.SLAM_KNEEL, 99.0]],
+	"chokeslam": [[Frame.CLINCH, 0.1], [Frame.CHOKE_LIFT, 0.6], [Frame.SLAM_KNEEL, 99.0]],
 	"gorilla_press": [[Frame.CLINCH, 0.2], [Frame.PRESS_UP, 0.75], [Frame.PRESS_THROW, 99.0]],
 	"ddt": [[Frame.HEADLOCK, 0.4], [Frame.DDT_FALL, 99.0]],
 	"hip_toss": [[Frame.CLINCH, 0.35], [Frame.TOSS, 99.0]],
@@ -282,6 +282,7 @@ const THROW_GETUP := {
 	Frame.BRIDGE: [[Frame.SIT_UP, 0.75], [Frame.GETUP, 1.0]],
 	Frame.DDT_FALL: [[Frame.SIT_UP, 0.75], [Frame.GETUP, 1.0]],
 	Frame.SLAM_KNEEL: [[Frame.GETUP_RISE, 1.0]],
+	Frame.SIT_DROP: [[Frame.GETUP, 0.8], [Frame.GETUP_RISE, 1.0]],  # Sat out on a piledriver.
 }
 const HURT_SNAP_TIME := 0.14           ## Head snapped back (or doubled over) this long, then stagger.
 const SIT_UP_TIME := 0.25              ## Start sitting up (or pushing up) this long before getting up.
