@@ -649,7 +649,7 @@ static func is_edited(id: String) -> bool:
 	return _edited.has(id)
 
 
-## Everything about wrestler `id` (with any edits).
+## Everything about wrestler `id` (with any edits, and your names: CustomNames).
 static func info(id: String) -> Dictionary:
 	_load()
 	if id == PREVIEW_ID and not _preview.is_empty():
@@ -659,8 +659,8 @@ static func info(id: String) -> Dictionary:
 	if _edited.has(id):
 		var d: Dictionary = WRESTLERS[id].duplicate(true)
 		d.merge(_edited[id], true)
-		return d
-	return WRESTLERS[id]
+		return CustomNames.wrestler(id, d)
+	return CustomNames.wrestler(id, WRESTLERS[id])
 
 
 ## The built-in wrestler as they shipped (no edits).

@@ -566,7 +566,7 @@ func _show_training() -> void:
 	var signatures := Career.signature_list()
 	var fin: Array = finishers[_finisher_pick % finishers.size()]
 	var sig: Array = signatures[_signature_pick % signatures.size()]
-	var now_fin: String = Finishers.TIMELINES.get(career.moves.get("finisher", ""), {}).get("name", "your own")
+	var now_fin: String = Finishers.name_of(career.moves.get("finisher", "")) if Finishers.TIMELINES.has(career.moves.get("finisher", "")) else "your own"
 	var now_sig: String = career.moves.get("signature_name", "your own")
 	col.add_child(_label("Finisher: %s   ·   Signature: %s" % [now_fin, now_sig], 18))
 	_row_button(col, "Finisher to learn:  %s   (change)" % fin[1], func():

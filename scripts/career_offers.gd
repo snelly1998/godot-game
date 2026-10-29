@@ -315,7 +315,7 @@ static func _make(c: Career, kind: String) -> Dictionary:
 				return {}
 			var key: String = picks.pick_random()
 			var members := _stable_members(c, key)
-			var group: String = TagTeams.STABLES[key]["name"]
+			var group: String = TagTeams.group(key)["name"]
 			var e := _event(kind, members[0], "%s want you in %s." % [Career.name_of(members[0]), group], ["Join", "No thanks"],
 					"%s is looking for one more, {you}. We want you." % group)
 			e["members"] = members

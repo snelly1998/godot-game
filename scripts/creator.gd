@@ -997,7 +997,7 @@ func _finisher_label(id: String) -> String:
 	for w in Roster.ORDER:
 		if Roster.original(w)["finisher"] == id:
 			owner = " (%s)" % Roster.original(w)["tag"].capitalize()
-	return str(Finishers.TIMELINES[id]["name"]).capitalize() + owner
+	return Finishers.name_of(id).capitalize() + owner
 
 
 func _step_finisher(step: int) -> void:
@@ -1269,11 +1269,13 @@ func save() -> String:
 	if editing == "" or Roster.is_custom(editing):
 		editing = Roster.save_created(editing, e)
 	else:
-		# Keep only what's different from the original.
+		# Keep only what's different from the original (your names from
+		# Settings > Names aren't an edit: resetting them still works).
 		var edit := {}
 		var original := Roster.original(editing)
+		var named := CustomNames.wrestler(editing, original)
 		for k in e:
-			if not original.has(k) or original[k] != e[k]:
+			if not original.has(k) or (original[k] != e[k] and named[k] != e[k]):
 				edit[k] = e[k]
 		Roster.save_edit(editing, edit)
 	# Draw the sheets now, so character select doesn't have to.

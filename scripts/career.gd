@@ -1506,7 +1506,7 @@ func train(stat: String) -> bool:
 static func finisher_list() -> Array:
 	var out := []
 	for key in Finishers.TIMELINES:
-		out.append([key, Finishers.TIMELINES[key]["name"]])
+		out.append([key, Finishers.name_of(key)])
 	return out
 
 

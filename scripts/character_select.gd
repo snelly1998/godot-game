@@ -464,7 +464,7 @@ func _fill_info(i: int) -> void:
 		icon.position = Vector2(ui["name"].position.x + ui["name"].get_minimum_size().x + 10.0, ui["name"].position.y + 6.0)
 		icon.tooltip_text = Titles.NAMES[belt]
 	ui["bio"].text = d["bio"]
-	ui["best"].text = "Best at: %s\nFinisher: %s" % [d["best"], Finishers.TIMELINES[d["finisher"]]["name"].capitalize()]
+	ui["best"].text = "Best at: %s\nFinisher: %s" % [d["best"], Finishers.name_of(d["finisher"]).capitalize()]
 	var bars := Roster.stat_bars(id)
 	for stat in bars:
 		ui["bars"][stat].size.x = float(ui["bar_width"]) * bars[stat]
@@ -485,10 +485,10 @@ func _fill_team(ui: Dictionary, id: String, x: float) -> void:
 		for m in TagTeams.TEAMS[key]["members"]:
 			if m != id and Roster.has(m):
 				with.append(_card_name(m))
-		parts.append("%s (w/ %s)" % [TagTeams.TEAMS[key]["short"], " & ".join(with)])
+		parts.append("%s (w/ %s)" % [TagTeams.group(key)["short"], " & ".join(with)])
 	for key in TagTeams.stables_with(id):
 		if not TagTeams.TEAMS.has(key) or not keys.has(key):  # (Tomorrow is both: once is enough.)
-			parts.append(String(TagTeams.STABLES[key]["short"]))
+			parts.append(String(TagTeams.group(key)["short"]))
 			keys.append(key)
 	label.visible = not parts.is_empty()
 	if parts.is_empty():

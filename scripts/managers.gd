@@ -90,15 +90,15 @@ static func has(id: String) -> bool:
 
 
 static func info(id: String) -> Dictionary:
-	return MANAGERS[id]
+	return CustomNames.manager(id, MANAGERS[id])
 
 
 static func name_of(id: String) -> String:
-	return MANAGERS[id]["name"] if has(id) else id
+	return info(id)["name"] if has(id) else id
 
 
 static func tag_of(id: String) -> String:
-	return MANAGERS[id]["tag"] if has(id) else id.to_upper()
+	return info(id)["tag"] if has(id) else id.to_upper()
 
 
 static func alignment(id: String) -> String:

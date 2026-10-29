@@ -2941,7 +2941,7 @@ func _begin_show() -> void:
 	if _cinematic_signature:
 		signature_started.emit(signature_name)
 	else:
-		finisher_started.emit(_cinematic["name"])
+		finisher_started.emit(CustomNames.finisher_text(_cinematic["name"]))
 
 
 ## Standing on the mat, inside the ropes (or in the air above it)?
@@ -3212,7 +3212,7 @@ func _state_finisher(delta: float) -> void:
 		target.slammed.emit(900.0)
 		target._flash_left = 0.15
 		set_meter(meter + damage * 0.3)
-		finisher_impact.emit(_cinematic["name"])
+		finisher_impact.emit(CustomNames.finisher_text(_cinematic["name"]))
 		if ring:
 			ring.shake_ropes()
 	if _cinematic_time >= float(_cinematic["duration"]):

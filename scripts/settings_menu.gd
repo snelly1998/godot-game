@@ -1,7 +1,7 @@
 extends Control
 ## Settings screen (title menu > Settings): every game-wide option in one
 ## place, all saved straight away. Tabs down the left (Gameplay, Audio,
-## Display, Controls, Match Defaults), that tab's options on the right.
+## Display, Controls, Match Defaults, Names), that tab's options on the right.
 ## Moving onto a tab shows it; right (or picking it) goes into its options,
 ## left or Esc / B comes back out. Game Speed, Reversal Prompts and Hitboxes
 ## are in the pause menu too, and the Vs page can still change the match
@@ -11,7 +11,7 @@ extends Control
 @export_file("*.tscn") var controls_scene: String = "res://scenes/controls_menu.tscn"
 @export_file("*.tscn") var touch_layout_scene: String = "res://scenes/touch_layout.tscn"
 
-const TABS := ["Gameplay", "Audio", "Display", "Controls", "Match Defaults"]
+const TABS := ["Gameplay", "Audio", "Display", "Controls", "Match Defaults", "Names"]
 ## Volume sliders: bus -> name shown.
 const VOLUMES := {"Master": "Master Volume", "Music": "Music", "SFX": "Sound Effects",
 		"Crowd": "Crowd", "Voice": "Announcer Voice"}
@@ -162,6 +162,23 @@ func _ready() -> void:
 			GameSettings.iron_minutes = options[(options.find(GameSettings.iron_minutes) + 1) % options.size()]
 			GameSettings.save_match_defaults())
 
+	# Names: your own names for everyone, in a spreadsheet file (CustomNames).
+	p = _pages[5]
+	_cycle(p, "Export Names", "Save every wrestler, finisher, team and manager name to a spreadsheet file (CSV) to change.",
+		func(): return "Save a file...",
+		func(): CustomNames.pick_export(self, _names_done))
+	_cycle(p, "Import Names", "Load your changed file: the game uses your names from then on. A blank cell keeps the game's own name.",
+		func(): return "Load a file...",
+		func(): CustomNames.pick_import(self, _names_done))
+	_cycle(p, "Your Names", "Go back to the game's own names (your file is kept, so you can import it again).",
+		func():
+			var n := CustomNames.count()
+			return "None (the game's own)" if n == 0 else "%d changed: Reset" % n,
+		func():
+			if CustomNames.count() > 0:
+				CustomNames.reset()
+				_hint.text = "Back to the game's own names.")
+
 	var reset := _button("Reset to defaults", _reset)
 	reset.position = Vector2(370, 590)
 	reset.size = Vector2(300, 50)
@@ -217,6 +234,13 @@ func _enter_tab(i: int) -> void:
 	var rows := _pages[i].get_children()
 	if not rows.is_empty():
 		_value_of(rows[0]).grab_focus()
+
+
+## After exporting or importing names: say how it went.
+func _names_done(message: String) -> void:
+	_refresh()
+	if message != "":
+		_hint.text = message
 
 
 func _back() -> void:

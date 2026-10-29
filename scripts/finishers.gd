@@ -3022,6 +3022,11 @@ const TIMELINES := {
 }
 
 
+## Finisher `key`'s name on screen (yours, if you renamed it: CustomNames).
+static func name_of(key: String) -> String:
+	return CustomNames.finisher(key)
+
+
 ## A team finisher (one with a "partner" track) from the partner's side:
 ## whoever lands it plays their own part (TagTeams members[1] plays the
 ## "partner" track), so the attacker and partner tracks swap, and it all

@@ -131,7 +131,7 @@ static func partner_of(team: String, id: String) -> String:
 
 
 static func info(team: String) -> Dictionary:
-	return TEAMS.get(team, {})
+	return CustomNames.group(team, TEAMS.get(team, {}))
 
 
 ## The double-team finisher `a` and `b` get as `team` (`a` doing it), and
@@ -166,9 +166,10 @@ static func stablemates(a: String, b: String) -> bool:
 	return stable_of(a, b) != ""
 
 
-## A team's or a stable's name, entrance and color, whichever `key` is.
+## A team's or a stable's name, entrance and color, whichever `key` is
+## (with your names for it: CustomNames).
 static func group(key: String) -> Dictionary:
-	return TEAMS[key] if TEAMS.has(key) else STABLES.get(key, {})
+	return CustomNames.group(key, TEAMS[key] if TEAMS.has(key) else STABLES.get(key, {}))
 
 
 static func group_color(key: String) -> Color:
