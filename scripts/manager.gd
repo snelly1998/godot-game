@@ -41,7 +41,9 @@ const SLAP_DAMAGE := 4.0
 const TRIP_DAMAGE := 5.0
 const RALLY_FROM := 45.0         ## Their man's toll() before a rally does anything.
 const KNOCKED_OFF := 2.6         ## Knocked off the apron: down on the floor this long.
-const EJECT_CHANCE := 0.15       ## The ref's looking: the chance he catches them cheating.
+const EJECT_CHANCE := 0.07       ## The ref's looking: the chance he catches them cheating...
+const WARNINGS := 2              ## ...after he's let this many go with a warning.
+const DQ_WEAPON_CHANCE := 0.35   ## Standard rules (no weapons in the ring): how often they slide one in anyway.
 const HOP_TIME := 0.3            ## Up onto the apron (or down).
 const ACT_TIME := 0.55           ## How long a trick's pose lasts.
 const CHEATS := ["shot", "salt", "trip", "slap", "weapon"]
@@ -66,6 +68,7 @@ var _home := Vector2.ZERO        ## Their spot on the floor: x, depth (it moves 
 var _base_z := 0.0               ## Where it starts.
 var _timer := 0.0                ## Until the next trick.
 var _save_left := 0.0
+var _warnings := 0               ## Times the ref's caught them and let it go (WARNINGS).
 var _act := ""
 var _act_left := 0.0
 var _act_target: Wrestler = null
@@ -176,6 +179,12 @@ func _wait(delta: float) -> void:
 func _pick_trick() -> void:
 	var options: Array = (Managers.info(id)["tricks"] as Array).duplicate()
 	options.shuffle()
+	# A weapon shot's a DQ here, so nothing gets dropped in the ring (main.gd):
+	# the manager slides one in now and then, and always when the ref's busy.
+	if main.count_out != null and options.has("weapon") and _allowed("weapon") \
+			and ((main.referee and main.referee.distracted()) or randf() < DQ_WEAPON_CHANCE):
+		_start("weapon", null)
+		return
 	for kind: String in options:
 		var target := _target_for(kind)
 		if kind in ["shot", "salt", "trip", "slap"] and target == null:
@@ -194,7 +203,7 @@ func _allowed(kind: String) -> bool:
 			return main.referee != null and not main.referee.distracted() and not against
 		"weapon":
 			return not caged and ally != null and ally.item == null and ally.is_in_play() \
-					and (has_item or int(Managers.info(id)["item"]) == Item.Kind.CHAIR)
+					and (has_item or int(Managers.info(id)["item"]) == Item.Kind.CHAIR or main.count_out != null)
 		"shot":
 			return not caged and has_item
 		"salt", "trip", "slap":
@@ -391,7 +400,14 @@ func _did(kind: String) -> void:
 ## The ref saw that (if he's not busy arguing): off to the back.
 func _caught() -> bool:
 	var ref: Referee = main.referee
-	if ref == null or ref.distracted() or randf() >= EJECT_CHANCE:
+	if ref == null or ref.distracted():
+		return false
+	if _warnings < WARNINGS:
+		if randf() < EJECT_CHANCE * 3.0:  # He saw it, but it's just a warning.
+			_warnings += 1
+			_say("THE REF WARNS %s!" % Managers.tag_of(id))
+		return false
+	if randf() >= EJECT_CHANCE:
 		return false
 	ref.stop_distraction()
 	_say("THE REF SENDS %s TO THE BACK!" % Managers.tag_of(id))
