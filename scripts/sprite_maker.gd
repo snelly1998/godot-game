@@ -2,7 +2,7 @@ class_name SpriteMaker
 extends RefCounted
 ## Draws a wrestler's sprite sheet in the game, from a look (colors, hair,
 ## mask, outfit...). Create a Wrestler uses it, so a made-up wrestler gets a
-## full 164-frame sheet like the built-in ones.
+## full sheet like the built-in ones.
 ##
 ## This is the same drawing code as tools/gen_sprites.py, line for line, and
 ## the poses come from the file it writes (art/poses.json). The built-in
@@ -52,13 +52,27 @@ static func pose_index(pose_name: String) -> int:
 	return 0
 
 
-## The whole sheet: one row of frames, each 48x48.
+## How big a sheet from sheet() is.
+static func sheet_size() -> Vector2i:
+	var cols := WrestlerView.SHEET_COLS
+	return Vector2i(cols, ceili(poses().size() / float(cols))) * int(_data["size"])
+
+
+## How wide a sheet from sheet() is.
+static func sheet_width() -> int:
+	return sheet_size().x
+
+
+## The whole sheet: 48x48 frames in a grid SHEET_COLS across, in order
+## (WrestlerView.use_sheet() reads it).
 static func sheet(look: Dictionary) -> Image:
 	var list := poses()
 	var s: int = _data["size"]
-	var out := Image.create(s * list.size(), s, false, Image.FORMAT_RGBA8)
+	var cols := WrestlerView.SHEET_COLS
+	var size := sheet_size()
+	var out := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
 	for i in list.size():
-		out.blit_rect(frame(look, i), Rect2i(0, 0, s, s), Vector2i(i * s, 0))
+		out.blit_rect(frame(look, i), Rect2i(0, 0, s, s), Vector2i((i % cols) * s, (i / cols) * s))
 	return out
 
 

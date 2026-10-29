@@ -464,6 +464,64 @@ POSES += [
     ("salute",    P(head=(24, 10), fel=(31, 15), fha=(28, 7), bel=(22, 25), bha=(22, 31),
                     bkn=(21, 38), bft=(20, 45), fkn=(27, 38), fft=(28, 45))),
 ]
+POSES += [
+    # Archetypes' own moves (scripts/archetypes.gd).
+    # Cruiserweight: spinning heel kick, turning away (back of the head to us)...
+    ("spin_kick_wind", P(head=(24, 12), neck=(24, 19), hip=(24, 31), fsh=(25, 20), bsh=(22, 20), fel=(21, 24), fha=(19, 20),
+                    bel=(27, 24), bha=(29, 20), bhip=(23, 31), bkn=(21, 38), bft=(22, 45), fhip=(25, 31), fkn=(30, 33),
+                    fft=(27, 40), eye=None)),
+    # ...and coming round, leaning away, the back heel whipped out high.
+    ("spin_kick", P(head=(14, 14), neck=(18, 19), hip=(24, 30), bsh=(17, 20), fsh=(19, 19), bel=(13, 25), bha=(10, 29),
+                    fel=(15, 24), fha=(12, 20), bhip=(24, 30), bkn=(34, 24), bft=(44, 19), fhip=(24, 31), fkn=(24, 38), fft=(24, 45))),
+    # Flying knee: off the ground, knee driven up, the other leg trailing.
+    ("running_knee", P(head=(28, 10), neck=(26, 17), hip=(22, 29), fsh=(27, 18), bsh=(24, 18), fel=(22, 22), fha=(18, 18),
+                    bel=(29, 23), bha=(33, 19), bhip=(21, 30), bkn=(15, 35), bft=(9, 39), fhip=(23, 30), fkn=(33, 24), fft=(31, 33))),
+    # High Flyer: crossbody, flat out sideways, arms spread.
+    ("crossbody", P(head=(40, 24), neck=(34, 25), hip=(19, 27), bsh=(33, 24), fsh=(34, 26), fel=(36, 17), fha=(40, 11),
+                    bel=(37, 32), bha=(43, 36), bhip=(19, 27), bkn=(11, 25), bft=(4, 27), fhip=(19, 28), fkn=(12, 31),
+                    fft=(5, 32), eye=(1, -2), hair="right")),
+    # Headfirst dive, arms out in front.
+    ("dive",      P(head=(38, 28), neck=(33, 27), hip=(18, 25), bsh=(32, 26), fsh=(33, 28), fel=(39, 25), fha=(45, 24),
+                    bel=(38, 29), bha=(44, 30), bhip=(18, 25), bkn=(11, 22), bft=(4, 20), fhip=(18, 26), fkn=(11, 26),
+                    fft=(4, 25), eye=None, hair="right")),
+    # Flying forearm: leaping, forearm first, legs tucked behind.
+    ("forearm_leap", P(head=(30, 13), neck=(28, 19), hip=(21, 29), fsh=(29, 20), bsh=(26, 20), fel=(36, 19), fha=(41, 14),
+                    bel=(22, 24), bha=(19, 20), bhip=(20, 30), bkn=(14, 34), bft=(10, 41), fhip=(22, 30), fkn=(26, 36), fft=(20, 41))),
+    # Technician: European uppercut, the forearm driven up under the chin.
+    ("euro_uppercut", P(head=(26, 11), neck=(25, 18), hip=(23, 31), fsh=(27, 19), fel=(33, 19), fha=(35, 10), bsh=(23, 19),
+                    bel=(19, 24), bha=(18, 29), bkn=(20, 38), bft=(17, 45), fkn=(29, 38), fft=(32, 45))),
+    # Drop toe hold: dropped flat, reaching for their ankles.
+    ("toe_hold",  P(head=(36, 38), neck=(30, 40), hip=(17, 41), bsh=(29, 40), fsh=(30, 41), bel=(35, 43), bha=(42, 44),
+                    fel=(36, 44), fha=(44, 45), bhip=(17, 41), bkn=(10, 42), bft=(4, 40), fhip=(17, 42), fkn=(10, 44),
+                    fft=(4, 43), eye=(1, 1))),
+    # Full nelson from behind, for the dragon suplex.
+    ("full_nelson", P(head=(23, 11), neck=(23, 18), fsh=(26, 19), bsh=(22, 19), fel=(32, 20), fha=(31, 12),
+                    bel=(30, 21), bha=(29, 12), bkn=(20, 38), bft=(17, 45), fkn=(28, 38), fft=(31, 45))),
+    # Bruiser: discus lariat, spun right round, the arm trailing behind.
+    ("discus_wind", P(head=(23, 12), neck=(23, 19), hip=(24, 31), fsh=(22, 20), bsh=(25, 20), fel=(15, 21), fha=(8, 22),
+                    bel=(28, 25), bha=(31, 28), bkn=(19, 38), bft=(15, 45), fkn=(29, 38), fft=(32, 45), eye=None)),
+    # Headbutt: hands on their head, pulled back...
+    ("head_smash_wind", P(head=(21, 10), neck=(22, 17), hip=(23, 31), fsh=(25, 19), bsh=(22, 19), fel=(31, 20), fha=(37, 15),
+                    bel=(29, 21), bha=(36, 14), bkn=(19, 38), bft=(16, 45), fkn=(29, 38), fft=(32, 45))),
+    # ...and the forehead driven in.
+    ("head_smash", P(head=(33, 11), neck=(28, 17), hip=(23, 31), fsh=(29, 19), bsh=(26, 19), fel=(34, 22), fha=(38, 15),
+                    bel=(31, 22), bha=(37, 14), bkn=(18, 38), bft=(15, 45), fkn=(30, 38), fft=(33, 45))),
+    # Powerhouse: forearm cocked across the body...
+    ("forearm_wind", P(head=(23, 11), neck=(23, 18), fsh=(24, 19), fel=(18, 16), fha=(22, 12), bsh=(22, 19),
+                    bel=(28, 23), bha=(32, 20), bkn=(19, 38), bft=(16, 45), fkn=(29, 38), fft=(32, 45))),
+    # ...and clubbed across the jaw.
+    ("forearm_smash", P(head=(28, 12), neck=(26, 19), hip=(23, 31), fsh=(28, 20), fel=(36, 17), fha=(40, 22), bsh=(24, 20),
+                    bel=(20, 25), bha=(18, 29), bkn=(18, 38), bft=(14, 45), fkn=(31, 38), fft=(34, 45))),
+    # Shoulder tackle: bent low, shoulder first.
+    ("shoulder_tackle", P(head=(34, 18), neck=(30, 22), hip=(19, 31), fsh=(31, 22), bsh=(28, 23), fel=(29, 29), fha=(33, 32),
+                    bel=(25, 29), bha=(29, 33), bhip=(19, 32), bkn=(13, 38), bft=(8, 45), fhip=(20, 32), fkn=(28, 37), fft=(31, 45))),
+    # Giant: overhand chop, the arm straight up...
+    ("giant_chop_wind", P(head=(23, 11), neck=(23, 18), fsh=(25, 19), fel=(25, 11), fha=(22, 4), bsh=(22, 19),
+                    bel=(28, 24), bha=(31, 21), bkn=(20, 38), bft=(17, 45), fkn=(28, 38), fft=(31, 45))),
+    # ...and brought down on their chest.
+    ("giant_chop", P(head=(27, 12), neck=(26, 19), hip=(23, 31), fsh=(28, 20), fel=(35, 23), fha=(40, 30), bsh=(24, 20),
+                    bel=(20, 24), bha=(17, 27), bkn=(18, 38), bft=(14, 45), fkn=(31, 38), fft=(34, 45))),
+]
 
 def ink(img, a, b, col, ks=(0.25, 0.55, 0.85)):  # Tattoo ink: a few marks down a limb or the chest.
     for k in ks:
@@ -671,11 +729,20 @@ def draw(pose, trunks, boots, mask, look=None):
     return outline(img)
 
 LOOKS = {}  # Every sheet's colors and look, saved to looks.json for the in-game wrestler maker.
+# A sheet is a grid of frames COLS across (one long row is too wide for phone
+# GPUs), read in order left to right, then down (WrestlerView.use_sheet()).
+COLS = 16  # WrestlerView.SHEET_COLS
+def blank_sheet():
+    return Image.new("RGBA", (S * COLS, S * -(-len(POSES) // COLS)), (0, 0, 0, 0))
+
+def at(i):  # Where frame i goes on a sheet.
+    return ((i % COLS) * S, (i // COLS) * S)
+
 def sheet(name, trunks, boots, mask=None, look=None):
     LOOKS[name] = {"trunks": trunks, "boots": boots, "mask": mask, "look": look or {}}
-    out = Image.new("RGBA", (S * len(POSES), S), (0, 0, 0, 0))
+    out = blank_sheet()
     for i, (_, pose) in enumerate(POSES):
-        out.paste(draw(pose, trunks, boots, mask, look), (i * S, 0))
+        out.paste(draw(pose, trunks, boots, mask, look), at(i))
     out.save(f"{OUT}/{name}.png")
 
 sheet("wrestler_p1", (60, 120, 230, 255), (30, 40, 70, 255))

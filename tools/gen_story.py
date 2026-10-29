@@ -151,9 +151,9 @@ def draw(pose, look):
 
 
 def sheet(name, look):
-    out = Image.new("RGBA", (S * len(g.POSES), S), (0, 0, 0, 0))
+    out = g.blank_sheet()
     for i, (_, pose) in enumerate(g.POSES):
-        out.paste(draw(pose, look), (i * S, 0))
+        out.paste(draw(pose, look), g.at(i))
     out.save(f"{OUT}/{name}.png")
 
 
@@ -202,9 +202,9 @@ COMMENTATOR_POSES = {
 
 
 def commentator(name, look):
-    out = Image.new("RGBA", (S * len(g.POSES), S), (0, 0, 0, 0))
+    out = g.blank_sheet()
     for i, (_, pose) in enumerate(g.POSES):
-        out.paste(draw(COMMENTATOR_POSES.get(i, pose), look), (i * S, 0))
+        out.paste(draw(COMMENTATOR_POSES.get(i, pose), look), g.at(i))
     out.save(f"{OUT}/{name}.png")
 
 
@@ -216,9 +216,9 @@ commentator("commentator_b", {"top": (80, 82, 88, 255), "stripe": (235, 235, 235
                               "skin": (200, 140, 100, 255), "torso": 11, "headset": (25, 25, 28, 255)})
 
 # Cole in his ring gear for the match: red trunks, white boots.
-out = Image.new("RGBA", (S * len(g.POSES), S), (0, 0, 0, 0))
+out = g.blank_sheet()
 for i, (_, pose) in enumerate(g.POSES):
-    out.paste(g.draw(pose, (200, 35, 40, 255), (240, 240, 245, 255), None, {"hair_color": (50, 32, 24, 255)}), (i * S, 0))
+    out.paste(g.draw(pose, (200, 35, 40, 255), (240, 240, 245, 255), None, {"hair_color": (50, 32, 24, 255)}), g.at(i))
 out.save(f"{OUT}/story_hero_ring.png")
 
 # The championship belt: a gold plate on a black strap (24x10).

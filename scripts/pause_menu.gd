@@ -478,6 +478,8 @@ func _show_moves() -> void:
 	var w := _wrestler()
 	var who: String = Roster.info(w.character)["name"] if w.character != "" else w.tag
 	_moves_title.text = "MOVE LIST: " + who.to_upper()
+	if w.archetype != "":
+		_moves_title.text += " (%s)" % Archetypes.display_name(w.archetype).to_upper()
 	_switch_button.visible = not main._training
 	_switch_button.text = "Player %d's moves" % (2 - _slot)
 	for c in _rows.get_children():
@@ -492,6 +494,11 @@ func _show_moves() -> void:
 		_rows.add_child(head)
 		for entry in section[1]:
 			var e: Array = entry.duplicate()
+			var own := Archetypes.version(w.archetype, e[3])
+			if own != e[3] and Archetypes.MOVE_NAMES.has(own):
+				e[3] = own  # Their archetype's own version of it.
+				e[0] = Archetypes.MOVE_NAMES[own][0]
+				e[4] = Archetypes.MOVE_NAMES[own][1]
 			if e[3] == "combo_ender":
 				e[3] = w.combo_chain()[2]  # A kick, uppercut or hammer, by fighting style.
 				e[0] = "Combo: " + e[3].trim_prefix("combo_").capitalize()
@@ -635,7 +642,6 @@ func _label(text: String, font_size: int) -> Label:
 ## the move data in wrestler.gd, so it stays right when the numbers change.
 class MovePreview extends Control:
 	const SPRITE_PX := 2.5       ## Gameplay pixels per sprite pixel (see wrestler_view.tscn).
-	const FRAME_SIZE := 48
 	const DUMMY_GAP := 120.0     ## How far away the dummy stands.
 	const REST := 0.6            ## Pause at the end of each loop.
 	const AIR_HEIGHT := 70.0     ## Air moves start this high up.
@@ -726,7 +732,7 @@ class MovePreview extends Control:
 		var t := minf(_t, _length())
 		var air := _kind == "air"
 		var feet := _motion(m, t, air)
-		var lying := _move in ["stomp", "elbow_drop", "leg_drop"]
+		var lying := Wrestler.base_move(_move) in ["stomp", "elbow_drop", "leg_drop"]
 		var dummy_at := Vector2(DUMMY_GAP * (0.8 if lying else 1.0), 0)
 		var hurt := Wrestler.LYING_HURTBOX if lying else Wrestler.STAND_HURTBOX
 		var dummy_box := Rect2(hurt.position + dummy_at, hurt.size)
@@ -919,14 +925,15 @@ class MovePreview extends Control:
 			tint: Color = Color.WHITE, rot: float = 0.0) -> void:
 		if w == null or w.sprite_sheet == null:
 			return
-		var px := SPRITE_PX * w.sprite_scale * _scale
+		var px := SPRITE_PX * w.sprite_scale * _scale * WrestlerView.px_scale(w.sprite_sheet)
+		var size := WrestlerView.frame_px(w.sprite_sheet)
 		var center := _to_screen(feet + Vector2(0, -Wrestler.BODY_SIZE.y / 2.0))
 		var feet_screen := _to_screen(feet)
-		var dest := Rect2(feet_screen.x - FRAME_SIZE * px / 2.0, feet_screen.y - FRAME_SIZE * px, FRAME_SIZE * px, FRAME_SIZE * px)
+		var dest := Rect2(feet_screen.x - size * px / 2.0, feet_screen.y - size * px, size * px, size * px)
 		# Turn around the middle of the body, and mirror there when facing left.
 		var mirror := Transform2D(0.0, Vector2(facing, 1), 0.0, Vector2.ZERO)
 		draw_set_transform_matrix(Transform2D(rot, center) * mirror * Transform2D(0.0, -center))
-		draw_texture_rect_region(w.sprite_sheet, dest, Rect2(frame * FRAME_SIZE, 0, FRAME_SIZE, FRAME_SIZE), tint)
+		draw_texture_rect_region(w.sprite_sheet, dest, WrestlerView.frame_region(w.sprite_sheet, frame), tint)
 		draw_set_transform_matrix(Transform2D.IDENTITY)
 
 	func _draw_box(r: Rect2, color: Color, filled: bool, width: float = -1.0) -> void:

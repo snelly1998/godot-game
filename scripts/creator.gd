@@ -386,6 +386,8 @@ func _row_defs() -> Array:
 				["text", "Signature name", "signature_name"],
 				["cycle", "Finisher", func(): return _finisher_label(entry["finisher"]), func(s): _step_finisher(s)],
 				["cycle", "Fights like", func(): return _style_label(), func(s): _step_style(s)],
+				["cycle", "Archetype", func(): return Archetypes.display_name(Archetypes.of(entry)), func(s): _step_archetype(s)],
+				["info", func(): return Archetypes.info(Archetypes.of(entry))["blurb"]],
 			]
 		_:
 			var e: Dictionary = entry["entrance"]
@@ -1016,6 +1018,13 @@ func _style_label() -> String:
 func _step_style(step: int) -> void:
 	var list: Array = [""] + Roster.ORDER
 	entry["style"] = list[posmod(list.find(_style_id()) + step, list.size())]
+	_stats_changed = true
+
+
+## Cruiserweight, Giant...: their own versions of some moves (Archetypes).
+func _step_archetype(step: int) -> void:
+	var list: Array = Archetypes.ORDER
+	entry["archetype"] = list[posmod(list.find(Archetypes.of(entry)) + step, list.size())]
 	_stats_changed = true
 
 

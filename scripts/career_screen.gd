@@ -674,7 +674,7 @@ func _portrait(id: String, belt := "") -> Texture2D:
 		return ImageTexture.create_from_image(SpriteMaker.frame(look, 0))
 	var frame := AtlasTexture.new()
 	frame.atlas = Roster.sheet(id)
-	frame.region = Rect2(0, 0, 48, 48)
+	frame.region = WrestlerView.frame_region(frame.atlas, 0)
 	return frame
 
 

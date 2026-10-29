@@ -147,7 +147,7 @@ func think(me: Wrestler, _delta: float) -> void:
 				_tap("attack")  # Superplex!
 				_cooldown = _cfg["think"]
 			elif _cooldown <= 0 and me.is_on_floor():
-				if randf() < float(_cfg["air_throw"]):
+				if randf() < float(_cfg["air_throw"]) and me.can_lift(foe):
 					_tap("jump")  # Leap with them, then throw on the way up.
 					_plan(14, _pick_air_throw(me, foe), 2)
 					_cooldown = 40
@@ -799,6 +799,10 @@ func _on_ring(w: Wrestler) -> bool:
 
 ## Ground throws are on buttons: strike German suplex, heavy DDT, grab Irish
 ## whip, finisher gorilla press, shield hip toss.
+## The standing throw on each button (Wrestler._state_holding()).
+const THROW_BUTTONS := {"attack": "german_suplex", "heavy": "ddt", "finisher": "gorilla_press", "shield": "hip_toss"}
+
+
 func _pick_throw(me: Wrestler, foe: Wrestler) -> String:
 	if match_type == "rumble" and foe.toll() >= 25.0 and randf() > float(_cfg["mistakes"]):
 		_aim(_nearest_ropes(me))  # Hip toss them at the nearest ropes, and over.
@@ -809,6 +813,14 @@ func _pick_throw(me: Wrestler, foe: Wrestler) -> String:
 	var pick: String = ["attack", "heavy", "grab", "finisher", "shield"].pick_random()
 	if me.favorites.get("german_suplex", 1.0) >= 1.4 and randf() < 0.6:
 		pick = "attack"  # A German suplex fan: one more trip to Suplex City.
+	if not me.can_lift(foe) and randf() > float(_cfg["mistakes"]):
+		# A Giant: don't try picking them up (most of the time).
+		var lifts := []
+		for b in THROW_BUTTONS:
+			if Archetypes.version(me.archetype, THROW_BUTTONS[b]) in Archetypes.LIFTS:
+				lifts.append(b)
+		if pick in lifts:
+			pick = ["grab", "shield"].pick_random()
 	if pick != "grab" and randf() < THROW_AIM_CHANCE:
 		# Aim it somewhere (any of 8 ways): turn round with them first if we have to.
 		_aim(Vector2(randi_range(-1, 1), randi_range(-1, 1)))
