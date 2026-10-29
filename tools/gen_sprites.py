@@ -916,10 +916,10 @@ MO = {"skin": (236, 180, 138, 255), "skin_d": (190, 134, 98, 255), "hair": "long
         "beard": (30, 24, 22, 255), "cuffs": (30, 30, 36, 255), "pants": True, "torso": 11}
 sheet("mack_a", (110, 40, 140, 255), (30, 30, 36, 255), look=MO)
 sheet("mack_b", (30, 30, 36, 255), (110, 40, 140, 255), look=dict(MO, cuffs=(110, 40, 140, 255)))
-IRON IKE = {"skin": (232, 176, 136, 255), "skin_d": (186, 130, 96, 255), "hair": "none", "beard": (40, 32, 28, 255),
+IRON_IKE = {"skin": (232, 176, 136, 255), "skin_d": (186, 130, 96, 255), "hair": "none", "beard": (40, 32, 28, 255),
              "cuffs": (25, 25, 28, 255), "torso": 14}
-sheet("goldbrick_a", (25, 25, 28, 255), (25, 25, 28, 255), look=IRON IKE)
-sheet("goldbrick_b", (240, 200, 60, 255), (25, 25, 28, 255), look=IRON IKE)
+sheet("goldbrick_a", (25, 25, 28, 255), (25, 25, 28, 255), look=IRON_IKE)
+sheet("goldbrick_b", (240, 200, 60, 255), (25, 25, 28, 255), look=IRON_IKE)
 NIGHTWATCH = {"skin": (236, 182, 140, 255), "skin_d": (190, 136, 100, 255), "hair": "long", "hair_color": (22, 20, 24, 255),
             "paint": (240, 240, 240, 255), "eye_paint": (22, 20, 24, 255), "pants": True, "torso": 12}
 sheet("stingray_a", (25, 22, 26, 255), (25, 22, 26, 255), look=NIGHTWATCH)
@@ -944,9 +944,9 @@ GARY = {"skin": (238, 182, 140, 255), "skin_d": (192, 136, 100, 255), "hair": "l
             "torso": 11}
 sheet("flawless_a", (130, 50, 170, 255), (25, 25, 28, 255), look=GARY)
 sheet("flawless_b", (25, 25, 28, 255), (235, 100, 175, 255), look=GARY)
-BIG TAKUMI = {"skin": (200, 150, 110, 255), "skin_d": (158, 110, 78, 255), "hair": "top", "hair_color": (22, 18, 20, 255), "torso": 15}
-sheet("yokohama_a", (25, 25, 28, 255), (200, 150, 110, 255), look=BIG TAKUMI)
-sheet("yokohama_b", (200, 30, 40, 255), (200, 150, 110, 255), look=BIG TAKUMI)
+BIG_TAKUMI = {"skin": (200, 150, 110, 255), "skin_d": (158, 110, 78, 255), "hair": "top", "hair_color": (22, 18, 20, 255), "torso": 15}
+sheet("yokohama_a", (25, 25, 28, 255), (200, 150, 110, 255), look=BIG_TAKUMI)
+sheet("yokohama_b", (200, 30, 40, 255), (200, 150, 110, 255), look=BIG_TAKUMI)
 VIZIER = {"skin": (210, 150, 106, 255), "skin_d": (166, 112, 76, 255), "hair": "none", "mustache": (30, 24, 22, 255), "torso": 13}
 sheet("sheik_a", (200, 30, 40, 255), (240, 240, 240, 255), look=VIZIER)
 sheet("sheik_b", (240, 240, 240, 255), (200, 30, 40, 255), look=VIZIER)

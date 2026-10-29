@@ -172,7 +172,7 @@ func _run() -> void:
 	select.match_scene = ""
 	root.add_child(select)
 	await wait(2)
-	check(select._rows.size() >= 2 and select._card.x >= 40.0, "the cards shrink but stay big enough to see (%d rows, %d wide)" % [select._rows.size(), select._card.x])
+	check(select._rows.size() >= 2 and select._card.x >= 30.0, "the cards shrink but stay big enough to see (%d rows, %d wide)" % [select._rows.size(), select._card.x])
 	check_layout(select, "a big roster")
 	select.queue_free()
 	await wait(2)

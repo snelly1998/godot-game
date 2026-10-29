@@ -64,7 +64,7 @@ func _run() -> void:
 	var sheets_ok := true
 	for id in Managers.ids():
 		var tex := Managers.sheet(id)
-		sheets_ok = sheets_ok and tex != null and tex.get_width() == WrestlerView.Frame.size() * 48
+		sheets_ok = sheets_ok and tex != null and WrestlerView.sheet_grid(tex).x * WrestlerView.sheet_grid(tex).y >= WrestlerView.Frame.size()
 		sheets_ok = sheets_ok and Managers.sheet(id, true) != null
 	check(sheets_ok, "every manager has a full sheet (and one without their prop)")
 	check(Managers.default_for("digger") == "bearer" and Managers.default_for("bjorn") == "heyman"

@@ -102,7 +102,11 @@ func _init() -> void:
 			c = fresh()
 			c.popularity = 60 if kind != "mentor" else 20
 			if kind == "tag_gold":
-				c.partner = "duke"
+				# (Someone who isn't already a Tag champion: the champs are random.)
+				for id in ["duke", "rex", "hank", "vance"]:
+					if not c.champion_of("tag").has(id):
+						c.partner = id
+						break
 			if kind == "stable":
 				c.alignment = "heel"
 			var e := CareerOffers._make(c, kind)

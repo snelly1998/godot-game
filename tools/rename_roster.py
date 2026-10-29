@@ -446,7 +446,18 @@ TAGS = {
 def word_sub(text, old, new):
 	# Whole words only, so "Eli" leaves "Elimination" alone.
 	pattern = r"(?<![A-Za-z0-9_])" + re.escape(old) + r"(?![A-Za-z0-9_])"
-	return re.sub(pattern, lambda _m: new, text)
+	ident = re.sub(r"[^A-Za-z0-9_]", "_", new)
+
+	def swap(m):
+		# An all-caps name outside any string is a code constant (GOLDBRICK =
+		# {...} in gen_sprites.py): it can't take a space, so use underscores.
+		if new != ident and old.isupper():
+			line_start = text.rfind("\n", 0, m.start()) + 1
+			before = text[line_start:m.start()]
+			if "#" not in before and before.count('"') % 2 == 0 and before.count("'") % 2 == 0:
+				return ident
+		return new
+	return re.sub(pattern, swap, text)
 
 
 def rename(text):
