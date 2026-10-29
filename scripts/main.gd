@@ -85,6 +85,9 @@ var entrance: Entrance = null  ## The ring entrances, while they're on (scripts/
 var rating: MatchRating = null  ## The match's star rating (none in Training).
 var tournament: Tournament = null  ## Tournament mode: the bracket this bout is in (scripts/tournament.gd).
 var career: Career = null  ## Career mode: this month's show (scripts/career.gd).
+const CROWD_CHAIRS := 14         ## Career: chairs the crowd throws in after you beat The Mangler.
+const CROWD_CHAIRS_TIME := 2.5   ## ...over this long (the results wait for them).
+const SCREWJOB_DELAY := 1.2      ## Career: how long you hold Brent before the boss calls for the bell.
 var interference: Interference = null  ## Run-ins from the back (Vs and Tournament, scripts/interference.gd).
 ## The title on the line (a Titles belt), or "": the career's title match, or
 ## a Vs title match (GameSettings.title_match).
@@ -145,6 +148,8 @@ func _ready() -> void:
 		career.apply_to(wrestlers[0])  # Training, learned moves, wrestling hurt.
 		if wrestlers.size() > 1:
 			career.apply_to_foe(wrestlers[1])  # A cash-in: the champion's had a match already.
+		if career.card.get("screwjob", false) and wrestlers.size() > 1:
+			wrestlers[1].held_in_submission.connect(_on_screwjob_hold)  # The boss is at ringside.
 	_layout_hud(count)
 	if career:
 		for w in wrestlers.slice(0, 2):
@@ -1578,6 +1583,7 @@ func _win_words(how: String, team := true) -> String:
 		"BRIEFCASE": return "GRABS THE TITLE" if career and String(career.card.get("title", "")) != "" else "GRABS THE BRIEFCASE"
 		"ESCAPE": return "ESCAPES THE CAGE"
 		"CASKET": return "SHUTS THE CASKET"
+		"SCREWJOB": return "WINS: %s CALLED FOR THE BELL" % Career.name_of(Career.BOSS).to_upper()
 	return ("WIN" if team and _teams() else "WINS") + ("" if how == "" else " BY " + how)
 
 
@@ -1622,12 +1628,45 @@ func _end_career_match(winner: Wrestler, how: String) -> void:
 	var title := _title_result(winner) if how != "ELIMINATED" else ""
 	_show_message("%s %s!\n%s%s" % [who, wins, "" if title == "" else title + "\n", record])
 	match_ended.emit(winner, how)
-	await get_tree().create_timer(4.0, false).timeout
+	var wait := 4.0
+	if won and career.card.get("crowd", "") == "chairs":
+		_crowd_throws_chairs()
+		wait += CROWD_CHAIRS_TIME
+	await get_tree().create_timer(wait, false).timeout
 	if not is_inside_tree():
 		return  # Left for the career screen (or restarted) from the pause menu.
 	career.report(won, how, rating.final_stars() if rating else 0.0)
 	if career_scene != "":  # Empty in tests.
 		get_tree().change_scene_to_file(career_scene)
+
+
+## Career, Brent Hartley's storyline: you've got him in a hold, and the
+## boss at ringside calls for the bell before he can tap (or not).
+func _on_screwjob_hold() -> void:
+	await get_tree().create_timer(SCREWJOB_DELAY, false).timeout
+	if not is_inside_tree() or _game_over or wrestlers.size() < 2:
+		return
+	var you: Wrestler = wrestlers[0]
+	if you.state != Wrestler.State.SUBMITTING or you._hold_target != wrestlers[1]:
+		return
+	_last_fall = "SUBMISSION"
+	_end_match(you, "SCREWJOB")
+
+
+## Career, The Mangler's storyline: you beat him, and the crowd throws
+## their chairs into the ring.
+func _crowd_throws_chairs() -> void:
+	arena.cheer()
+	arena.camera.add_shake(0.3)
+	for i in CROWD_CHAIRS:
+		var side: float = [-1.0, 1.0].pick_random()
+		var x := ring.global_position.x + side * (ring.width / 2.0 + randf_range(120.0, 260.0))
+		var z := randf_range(ring.rope_back() + 40.0, ring.rope_front() - 40.0)
+		var chair := spawn_item(Item.Kind.CHAIR, Vector2(x, -60.0), z)
+		chair.velocity = Vector2(-side * randf_range(200.0, 380.0), -randf_range(250.0, 420.0))  # Over the ropes.
+		await get_tree().create_timer(CROWD_CHAIRS_TIME / CROWD_CHAIRS, false).timeout
+		if not is_inside_tree():
+			return
 
 
 ## The briefcase hangs over the ring until someone pulls it down; then it's

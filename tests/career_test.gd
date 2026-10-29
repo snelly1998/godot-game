@@ -17,6 +17,10 @@ func check(cond: bool, what: String) -> void:
 func fresh(level: String) -> Career:
 	var c := Career.create("hank", level)
 	c.arc_break = 999
+	c.arc = {}
+	c.event = {}
+	c.scene.clear()
+	c.pick_card()
 	return c
 
 func wait(frames: int) -> void:
@@ -401,12 +405,16 @@ func _init() -> void:
 		c.event = {}
 		c.report(true, "PINFALL")
 		guard2 += 1
-	check(c.arc.is_empty() and "betrayal" in c.arcs_done and c.arc_break >= 1, "It ends, then there's a break")
+	check("betrayal" in c.arcs_done and c.arc.get("id", "") != "betrayal", "It ends")
 	check(c.history.slice(-2).all(func(h): return h["foes"].has("duke") or h["foes"].size() == 1), "...after facing your old partner")
+	c.arc = {}
+	c.event = {}
 	c.arc_break = 0
 	c.week = 0
 	CareerStory.tick(c)
-	check(not c.arc.is_empty() and c.arc["id"] != "betrayal", "After the break, a new storyline (%s)" % c.arc.get("id", ""))
+	check(c.event.get("id", "") == "offer", "With no storyline, somebody makes you an offer (%s)" % c.event.get("kind", ""))
+	c.answer(1)
+	check(not c.arc.is_empty(), "...and saying no starts a storyline too (%s)" % c.arc.get("id", ""))
 	c.save()
 	check(Career.load_saved().arc.get("id", "") == c.arc["id"], "The storyline is saved")
 

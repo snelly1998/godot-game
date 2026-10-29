@@ -30,10 +30,17 @@ func run(level: String, stories: bool) -> Dictionary:
 	while c.year - start_year < YEARS and guard < 200:
 		guard += 1
 		if not stories:
+			# No storyline matches, but now and then an offer (a partner, a
+			# manager, a stable...), the way the old choices came up.
 			c.arc = {}
 			c.arc_break = 99
+			if c.event.is_empty() and randf() < 0.25:
+				CareerOffers.offer(c)
 		if not c.event.is_empty():
 			c.answer(randi() % 2)
+			if not stories:
+				c.arc = {}
+				c.pick_card()
 			continue
 		if c.can_cash_in() and randf() < 0.25:
 			c.cash_in(Career.CASH_INS.keys().pick_random())
