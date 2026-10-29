@@ -40,8 +40,8 @@ const MOVE_LIST := [
 		["Reverse a Throw", "Press the same button as their throw, right as it starts", "", "", "You throw them instead. One guess, and mashing doesn't count. Finishers and air throws can't be reversed. Pause: Reversal Prompts shows the button."],
 	]],
 	["OFF THE ROPES", [
-		["Running Spear", "Double-tap to run off the ropes, then {attack}", "strike", "running_spear", "A low tackle as you come off the ropes."],
-		["Running Lariat", "Double-tap to run off the ropes, then {heavy}", "strike", "running_lariat", "Hits like a truck."],
+		["Running Spear", "Double-tap (or hold {run}) to run off the ropes, then {attack}", "strike", "running_spear", "A low tackle as you come off the ropes."],
+		["Running Lariat", "Double-tap (or hold {run}) to run off the ropes, then {heavy}", "strike", "running_lariat", "Hits like a truck."],
 		["Rebound", "Run into the ropes", "", "", "They sling you back faster, and a running lariat or spear off them hits harder."],
 		["Springboard", "Push into the ropes + {jump}", "", "", "The ropes stretch, then fling you off them, high enough for a dive. Tap {jump} for a lower one."],
 		["Springboard Crossbody", "Push into the ropes + {attack}", "", "", "Fly off the ropes and land across them: they go down."],
@@ -552,10 +552,11 @@ func _fill_buttons(text: String) -> String:
 func _short_input(text: String) -> String:
 	var pad := not Input.get_connected_joypads().is_empty()
 	var gs := _settings()
+	text = text.replace("Double-tap (or hold {run}) to run off the ropes, then ", "Run: ")
 	for c in gs.CONTROLS:
 		var b: String = gs.pad_names(_slot, c) if pad else gs.key_names(_slot, c)
 		text = text.replace("{%s}" % c, b.get_slice(" / ", 0))
-	return text.replace("In the air: ", "Air: ").replace("Double-tap to run off the ropes, then ", "Run: ") \
+	return text.replace("In the air: ", "Air: ") \
 			.replace("Holding a chair: ", "Chair: ").replace("Next to them: ", "").replace("After the signature, next to them: ", "") \
 			.replace("Push into the ropes + ", "Ropes + ").replace(" next to a ladder or in a corner", " in a corner")
 

@@ -2,12 +2,14 @@ extends Control
 ## Controls screen: rebind any key or controller button, for any player.
 ## Players 1 and 2 are on the first page, 3 and 4 on the second.
 ## Pick a box, then press the new key (keyboard column) or controller button
-## (controller column). Esc cancels. Changes are saved straight away.
+## or trigger (controller column). Esc cancels. Changes are saved straight
+## away. Each player's Layout button swaps their whole controller layout
+## (GameSettings.PAD_LAYOUTS).
 
 ## Back goes to Settings (where the title menu's Controls moved to).
 @export_file("*.tscn") var menu_scene: String = "res://scenes/settings.tscn"
 
-const ROW_H := 44.0
+const ROW_H := 37.0
 ## The same colors as character select: Players 1 to 4.
 const PLAYER_COLORS := [Color(1.0, 0.35, 0.3), Color(0.4, 0.65, 1.0), Color(0.35, 0.9, 0.4), Color(1.0, 0.85, 0.25)]
 
@@ -17,6 +19,7 @@ var _hint: Label
 var _pages: Array[Control] = []   ## Players 1 & 2, then Players 3 & 4.
 var _firsts: Array[Button] = []   ## Each page's first box (for focus).
 var _page_button: Button
+var _layout_buttons: Array[Button] = []  ## Each player's Layout button.
 var _touch_button: Button
 
 
@@ -49,8 +52,13 @@ func _ready() -> void:
 		var head := _label("PLAYER %d" % (slot + 1), 24)
 		head.add_theme_color_override("font_color", PLAYER_COLORS[slot])
 		head.position = Vector2(x, 70)
-		head.size = Vector2(560, 30)
+		head.size = Vector2(300, 30)
+		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		page.add_child(head)
+		var layout_button := _button("", _next_layout.bind(slot), page)
+		layout_button.position = Vector2(x + 290, 68)
+		layout_button.size = Vector2(270, 32)
+		_layout_buttons.append(layout_button)
 		for col in 2:
 			var sub := _label("Keyboard" if col == 0 else "Controller", 16)
 			sub.add_theme_color_override("font_color", UiStyle.TEXT_DIM)
@@ -61,7 +69,7 @@ func _ready() -> void:
 		for control in GameSettings.CONTROLS:
 			var name_label := _label(GameSettings.CONTROLS[control], 18)
 			name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-			name_label.position = Vector2(x, y + 6)
+			name_label.position = Vector2(x, y + 3)
 			name_label.size = Vector2(155, 30)
 			page.add_child(name_label)
 			for col in 2:
@@ -74,13 +82,13 @@ func _ready() -> void:
 					_firsts.append(b)
 			y += ROW_H
 	_page_button = _button("Players 3 & 4", _flip_page)
-	_page_button.position = Vector2(220, 590)
+	_page_button.position = Vector2(220, 594)
 	_page_button.size = Vector2(270, 50)
 	var reset := _button("Reset to defaults", _reset)
-	reset.position = Vector2(505, 590)
+	reset.position = Vector2(505, 594)
 	reset.size = Vector2(270, 50)
 	var back := _button("Back", _back)
-	back.position = Vector2(790, 590)
+	back.position = Vector2(790, 594)
 	back.size = Vector2(270, 50)
 	# Phones and tablets: the on-screen controls (scripts/touch_controls.gd).
 	_touch_button = _button("", func():
@@ -94,7 +102,7 @@ func _ready() -> void:
 	layout.size = Vector2(230, 40)
 	_hint = _label("", 18)
 	_hint.add_theme_color_override("font_color", UiStyle.TEXT_DIM)
-	_hint.position = Vector2(0, 650)
+	_hint.position = Vector2(0, 654)
 	_hint.size = Vector2(1280, 30)
 	add_child(_hint)
 	_refresh()
@@ -123,7 +131,7 @@ func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key and key.physical_keycode == KEY_ESCAPE:
 		_finish()  # Cancel.
-	elif (_waiting[2] and key) or (not _waiting[2] and event is InputEventJoypadButton):
+	elif (_waiting[2] and key) or (not _waiting[2] and GameSettings.is_bindable_pad_input(event)):
 		GameSettings.rebind(_waiting[0], _waiting[1], event)
 		_finish()
 	else:
@@ -133,7 +141,7 @@ func _input(event: InputEvent) -> void:
 
 func _start_rebind(key: Array) -> void:
 	_waiting = key
-	_buttons[key].text = "Press a key..." if key[2] else "Press a button..."
+	_buttons[key].text = "Press a key..." if key[2] else "Press a button or trigger..."
 	_hint.text = "Esc to cancel"
 
 
@@ -142,6 +150,14 @@ func _finish() -> void:
 	_waiting = []
 	_refresh()
 	b.grab_focus()
+
+
+## Swap player `slot`'s controller to the next whole layout.
+func _next_layout(slot: int) -> void:
+	var names: Array = GameSettings.PAD_LAYOUTS.keys()
+	var now := names.find(GameSettings.layout_of(slot))  # -1 (Custom) goes to the first.
+	GameSettings.apply_layout(slot, names[(now + 1) % names.size()])
+	_refresh()
 
 
 func _reset() -> void:
@@ -155,6 +171,8 @@ func _back() -> void:
 
 func _refresh() -> void:
 	_touch_button.text = "Touch Controls: " + GameSettings.touch_mode.capitalize()
+	for slot in _layout_buttons.size():
+		_layout_buttons[slot].text = "Pad Layout: " + GameSettings.layout_of(slot)
 	for key in _buttons:
 		var slot: int = key[0]
 		var control: String = key[1]

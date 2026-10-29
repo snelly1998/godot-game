@@ -87,6 +87,9 @@ signal no_sold                              ## Shrugged off a strike (or sat str
 signal parried                              ## Tapped shield right as a strike landed: they reel.
 signal tapped_out
 signal reversal                             ## Turned a grab, a throw or a submission around.
+signal reversal_chance                      ## We've been grabbed (or a throw's starting on us): reverse it now (controllers rumble).
+signal being_counted(count: int)            ## Pinned: the referee's 1, 2 (and 3), on our side.
+signal held_in_submission                   ## Someone's put us in a submission.
 # Match types (main.gd turns these on). For the HUD, the crowd and sound:
 signal tagged_out(partner: Wrestler)        ## Tag team: we tagged our partner in.
 signal went_over_top                        ## Thrown over the top rope and hit the floor (Rumble elimination).
@@ -463,6 +466,7 @@ const ALIGN_SPEED := 400.0            ## ...this fast...
 const ALIGN_CLOSE := 18.0             ## ...until they're this close.
 const AIM_LEAN := 0.45                ## Hold up or down as a hit lands: it launches them that way (radians).
 const ROLL_UNDER_TIME := 0.35         ## Walk into the ropes this long and you roll out under them.
+const RIGHT_STICK_TIME := 0.12        ## A right-stick flick holds its direction this long (so the strike reads it).
 const DOUBLE_TAP := 0.25              ## Tap left or right twice this fast to run (at the ropes, and off them).
 const BARRICADE_DEPTH := -540.0       ## The crowd barricade behind the ring (and in front, at +540).
 const BARRICADE_X := 600.0            ## The side barricades, this far left and right of the ring's middle.
@@ -621,6 +625,13 @@ var _rope_pushed: bool = false          ## Pushed into the ropes this frame.
 var _barbed_left: float = 0.0           ## Barbed Wire: just cut on the ropes, so not again for this long.
 var _tap_dir: int = 0                   ## Last left (-1) or right (1) tap, for double-tap running...
 var _tap_left: float = 0.0              ## ...and how long a second tap still counts.
+## A human's controller stick, read once a frame (see _read_sticks()):
+var _stick := Vector2.ZERO              ## The left stick, dead zone taken out.
+var _stick8 := Vector2i.ZERO            ## ...snapped to 8 ways (or a right-stick flick, see below)...
+var _stick8_was := Vector2i.ZERO        ## ...and last frame's, for "just pushed".
+var _flick := Vector2i.ZERO             ## The right stick was flicked this way: a strike that way.
+var _flick_left: float = 0.0            ## ...for this long.
+var _rstick_was := Vector2i.ZERO
 var _reaching: bool = false
 var _last_x: float = 0.0
 var _last_depth: float = 0.0
@@ -921,6 +932,11 @@ func _state_normal(delta: float) -> void:
 			_face_opponent()  # Not walking sideways: keep squared up to them.
 
 	if not can_act:
+		return
+
+	# Hold Run (RT on a controller) and push left or right: run.
+	if is_on_floor() and item == null and _pressed("run") and _digital_x() != 0:
+		_start_running(_digital_x(), false)
 		return
 
 	# Double-tap left or right: run. Run into the ropes to bounce off them.
@@ -1856,7 +1872,7 @@ func _aim() -> String:
 		return "up"
 	if _pressed("down"):
 		return "down"
-	return "side" if _input_dir() != 0.0 else "neutral"
+	return "side" if _digital_x() != 0 else "neutral"
 
 
 func _state_running(delta: float) -> void:
@@ -2131,6 +2147,8 @@ func _check_hitbox() -> void:
 				var coming_back := target.state == State.RUNNING and target._whipped
 				_start_holding(target)
 				_fresh_grab = not coming_back
+				if _fresh_grab:
+					target.reversal_chance.emit()
 				_move_connected = true
 				if coming_back:
 					# Caught them coming off the ropes: straight into a slam.
@@ -2748,6 +2766,7 @@ func _start_submission(target: Wrestler, hold: String = "camel_clutch") -> void:
 	pose_override = h["pose"]
 	target.pose_override = h["victim"]
 	submission_started.emit()
+	target.held_in_submission.emit()
 
 
 ## Seconds this submission takes to make them tap.
@@ -2982,6 +3001,7 @@ func _state_pinning(delta: float) -> void:
 	if count > _hold_count:
 		_hold_count = count
 		pin_count.emit(count)
+		t.being_counted.emit(count)
 		if count >= 3:
 			_release_hold()
 			t.state = State.KNOCKDOWN
@@ -3382,13 +3402,15 @@ func _start_throw(throw_name: String) -> void:
 	throw_reversible = true
 	if _held:
 		_held._rev_spent = false  # A new throw: a new guess.
-	_whip_corner = signf(_depth_dir()) if throw_name == "irish_whip" else 0.0
-	_whip_x = int(signf(_input_dir())) if throw_name == "irish_whip" else 0
+	_whip_corner = float(_digital_y()) if throw_name == "irish_whip" else 0.0
+	_whip_x = _digital_x() if throw_name == "irish_whip" else 0
 	_aim_throw(throw_name)
 	if throw_name == "superplex":
 		velocity.y = jump_velocity * 0.7  # Up onto the turnbuckle with them...
 	if _throw.has("until_landing"):
 		velocity.y = maxf(velocity.y, 150.0)  # Drive them down.
+	if _held and REVERSALS.has(throw_name):
+		_held.reversal_chance.emit()
 
 
 ## 8 ways: the stick held as a throw starts picks where it lands. We turn
@@ -3400,7 +3422,7 @@ func _aim_throw(throw_name: String) -> void:
 	_throw_front = Vector2(facing, 0)
 	if throw_name in UNAIMED_THROWS:
 		return
-	var stick := Vector2(signf(_input_dir()), signf(_depth_dir()))
+	var stick := Vector2(_digital_x(), _digital_y())
 	if stick == Vector2.ZERO:
 		return
 	throw_aim = stick.normalized()
@@ -4690,10 +4712,14 @@ func is_hitlagged() -> bool:
 	return _hitlag_left > 0.0
 
 
-# All controls go through these three, so the CPU can stand in for a player.
+# All controls go through these, so the CPU can stand in for a player.
+# A controller's stick goes 8 ways (GameSettings.dir8): walking keeps how
+# far it's pushed, and every move, throw and whip reads the same 8 ways.
 func _input_dir() -> float:
 	if brain:
 		return brain.axis()
+	if _stick8 != Vector2i.ZERO:
+		return _stick8.x * _stick_push()
 	return Input.get_axis(player_prefix + "left", player_prefix + "right")
 
 
@@ -4701,13 +4727,39 @@ func _input_dir() -> float:
 func _depth_dir() -> float:
 	if brain:
 		return brain.depth_axis()
+	if _stick8 != Vector2i.ZERO:
+		return _stick8.y * _stick_push()
 	return Input.get_axis(player_prefix + "up", player_prefix + "down")
+
+
+## How far the stick is pushed (0 to 1). A flick of the right stick counts as all the way.
+func _stick_push() -> float:
+	return 1.0 if _flick_left > 0.0 else minf(_stick.length(), 1.0)
+
+
+## Left / right as -1, 0 or 1 (and up / down below), for picking moves.
+func _digital_x() -> int:
+	return (1 if _pressed("right") else 0) - (1 if _pressed("left") else 0)
+
+
+func _digital_y() -> int:
+	return (1 if _pressed("down") else 0) - (1 if _pressed("up") else 0)
+
+
+const STICK_ACTIONS := {"left": Vector2i(-1, 0), "right": Vector2i(1, 0), "up": Vector2i(0, -1), "down": Vector2i(0, 1)}
 
 
 func _pressed(action: String) -> bool:
 	if brain:
 		return brain.is_pressed(action)
+	if _stick8 != Vector2i.ZERO and STICK_ACTIONS.has(action):
+		return _stick_has(_stick8, action)
 	return Input.is_action_pressed(player_prefix + action)
+
+
+func _stick_has(dir: Vector2i, action: String) -> bool:
+	var want: Vector2i = STICK_ACTIONS[action]
+	return (want.x != 0 and dir.x == want.x) or (want.y != 0 and dir.y == want.y)
 
 
 ## A new press this frame. Buttons in BUFFERED also count if they were
@@ -4722,11 +4774,40 @@ func _just_pressed(action: String) -> bool:
 func _raw_just_pressed(action: String) -> bool:
 	if brain:
 		return brain.is_just_pressed(action)
+	if STICK_ACTIONS.has(action) and _flick_left > 0.0:
+		return false  # A right-stick flick is a strike, not a tap (no running off two of them).
+	if STICK_ACTIONS.has(action) and (_stick8 != Vector2i.ZERO or _stick8_was != Vector2i.ZERO):
+		return _stick_has(_stick8, action) and not _stick_has(_stick8_was, action)
 	return Input.is_action_just_pressed(player_prefix + action)
+
+
+## A human's sticks, once a frame. The left one walks (8 ways). Flicking
+## the right one is a strike in that direction (Settings > Controls > Right
+## Stick), like pushing the left stick that way and pressing Strike.
+func _read_sticks(delta: float) -> void:
+	if brain:
+		return
+	var gs := get_node_or_null("/root/GameSettings")
+	if gs == null:
+		return
+	var slot := clampi(player_prefix.substr(1, 1).to_int() - 1, 0, 3)
+	_stick8_was = _stick8 if _flick_left <= 0.0 else _stick8_was
+	_stick = gs.stick(slot)
+	_stick8 = gs.dir8(_stick, 0.0001)
+	_flick_left = maxf(_flick_left - delta, 0.0)
+	var right: Vector2i = gs.dir8(gs.stick(slot, true), 0.6) if gs.right_stick_strikes else Vector2i.ZERO
+	if right != Vector2i.ZERO and _rstick_was == Vector2i.ZERO:
+		_flick = right
+		_flick_left = RIGHT_STICK_TIME
+		_buffer["attack"] = INPUT_BUFFER
+	_rstick_was = right
+	if _flick_left > 0.0:
+		_stick8 = _flick
 
 
 ## Once a frame, before anything reads the buttons.
 func _read_buttons(delta: float) -> void:
+	_read_sticks(delta)
 	_shield_was_held = _shield_down
 	_shield_down = _pressed("shield")
 	# Fresh presses of the reversal buttons, and how soon after the last one.
@@ -4751,6 +4832,7 @@ func _read_buttons(delta: float) -> void:
 
 ## Keep presses for later, without reading anything else (frozen in hitlag).
 func _buffer_presses() -> void:
+	_read_sticks(get_physics_process_delta_time())
 	for action in BUFFERED:
 		if _raw_just_pressed(action):
 			_buffer[action] = INPUT_BUFFER

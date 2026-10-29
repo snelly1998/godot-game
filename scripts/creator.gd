@@ -158,13 +158,37 @@ func _ready() -> void:
 		_audio.play_music("theme_menu")
 
 
+## LB / LT (and Player 1's shield) go a tab left, RB / RT (and grab) a tab
+## right, whatever the triggers are bound to in a match.
+func _add_tab_actions() -> void:
+	if InputMap.has_action("creator_tab_prev"):
+		return
+	for pair in [["creator_tab_prev", "p1_shield", JOY_BUTTON_LEFT_SHOULDER, JOY_AXIS_TRIGGER_LEFT],
+			["creator_tab_next", "p1_grab", JOY_BUTTON_RIGHT_SHOULDER, JOY_AXIS_TRIGGER_RIGHT]]:
+		InputMap.add_action(pair[0], 0.5)
+		for e in InputMap.action_get_events(pair[1]):
+			if e is InputEventKey:
+				InputMap.action_add_event(pair[0], e.duplicate())
+		var b := InputEventJoypadButton.new()
+		b.device = -1
+		b.button_index = pair[2]
+		InputMap.action_add_event(pair[0], b)
+		var m := InputEventJoypadMotion.new()
+		m.device = -1
+		m.axis = pair[3]
+		m.axis_value = 1.0
+		InputMap.action_add_event(pair[0], m)
+
+
 func _process(delta: float) -> void:
-	# Shoulder buttons (shield / grab) flip through the tabs. Checked here, not
-	# as input events: a trigger sends a stream of them while it's pressed.
+	# Shoulder buttons and triggers (and shield / grab) flip through the tabs.
+	# Checked here, not as input events: a trigger sends a stream of them
+	# while it's pressed.
 	if _keyboard == null and not _typing():
-		if Input.is_action_just_pressed("p1_shield"):
+		_add_tab_actions()
+		if Input.is_action_just_pressed("creator_tab_prev"):
 			_show_tab(posmod(_tab - 1, TABS.size()))
-		elif Input.is_action_just_pressed("p1_grab"):
+		elif Input.is_action_just_pressed("creator_tab_next"):
 			_show_tab(posmod(_tab + 1, TABS.size()))
 	# The preview breathes, walks a few steps, then shows off.
 	_anim_time += delta
@@ -213,7 +237,9 @@ func _show_hint() -> void:
 	if Input.get_connected_joypads().is_empty():
 		_hint.text = "Esc: back    Shift / H: tabs    Left / Right: change"
 	else:
-		_hint.text = "B: back    LB / RB: tabs    Left / Right: change    A on a name: type"
+		var b := func(button: Variant) -> String: return GameSettings.button_name(button)
+		_hint.text = "%s: back    %s / %s: tabs    Left / Right: change    %s on a name: type" % [
+				b.call(JOY_BUTTON_B), b.call(JOY_BUTTON_LEFT_SHOULDER), b.call(JOY_BUTTON_RIGHT_SHOULDER), b.call(JOY_BUTTON_A)]
 
 
 # ------------------------------------------------------------ who's being edited

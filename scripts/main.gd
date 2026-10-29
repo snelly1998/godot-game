@@ -325,6 +325,18 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 			if w.brain == null: settings.rumble(slot, 0.4, minf(damage / 15.0, 1.0), 0.15))
 		w.slammed.connect(func(strength: float):
 			if w.brain == null: settings.rumble(slot, 0.2, minf(strength / 500.0, 1.0), 0.25))
+		# A long pulse when the finisher's ready, a light buzz when you can
+		# reverse something, a thump on each count of a pin you're in, and a
+		# growing shake while you're stuck in a submission.
+		w.finisher_ready_changed.connect(func(ready: bool):
+			if ready and w.brain == null: settings.rumble(slot, 0.5, 0.5, 0.4))
+		w.reversal_chance.connect(func():
+			if w.brain == null: settings.rumble(slot, 0.45, 0.0, 0.1))
+		w.being_counted.connect(func(count: int):
+			if w.brain == null: settings.rumble(slot, 0.2, 0.3 + 0.2 * count, 0.18))
+		w.pin_count.connect(func(count: int):
+			if w.brain == null: settings.rumble(slot, 0.25, 0.0, 0.1))
+		w.held_in_submission.connect(_rumble_submission.bind(w, slot))
 	w.got_hit.connect(func(damage: float): arena.camera.add_shake(damage * 0.035))
 	w.slammed.connect(func(strength: float):
 		arena.camera.add_shake(strength / 1200.0)
@@ -612,6 +624,17 @@ func _team_name(team: int) -> String:
 		if w.team == team:
 			names.append(_display_name(w))
 	return " & ".join(names)
+
+
+## Shake a human's controller while they're in a submission, harder the
+## longer it goes on, until they're out of it.
+func _rumble_submission(w: Wrestler, slot: int) -> void:
+	var gs := get_node_or_null("/root/GameSettings")
+	var held := 0.0
+	while gs and is_instance_valid(w) and w.state == Wrestler.State.SUBMITTED and w.brain == null:
+		gs.rumble(slot, minf(0.2 + held * 0.08, 0.6), minf(held * 0.1, 0.5), 0.3)
+		await get_tree().create_timer(0.25, false).timeout
+		held += 0.25
 
 
 # --- Over the Top (entrants on a timer, over the top rope eliminates) ---
