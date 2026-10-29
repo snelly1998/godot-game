@@ -157,8 +157,8 @@ func _run() -> void:
 	await tap("p1_attack"); await wait(14)
 	check(ladder.mode == Item.Mode.RESTING and ladder.shake > 0.0, "one jab just rocks the ladder")
 	await tap("p1_attack"); await wait(14)
-	await tap("p1_attack"); await wait(6)
-	check(ladder.mode == Item.Mode.TOPPLING and ladder.topple_dir == 1, "three jabs knock it over, away from you")
+	await tap("p1_attack"); await wait(12)  # (The third is the combo kick: a little slower to come out.)
+	check(ladder.mode == Item.Mode.TOPPLING and ladder.topple_dir == 1, "three strikes knock it over, away from you")
 	var crashed := [false]
 	ladder.toppled.connect(func(): crashed[0] = true)
 	await wait(60)

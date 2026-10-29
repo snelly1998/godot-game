@@ -11,13 +11,15 @@ const SETTINGS := {
 	#  think every N frames, shield chance, parry chance (a well-timed tap of shield), mash per frame, mistakes, smart throws,
 	#  recovers with knee, chance to jump with a grabbed opponent for an air throw,
 	#  chance to back off and catch a breath after an attack,
-	#  chance to take a grabbed opponent to a nearby table, chance to go and fetch a weapon
-	"easy":   {"think": 34, "shield": 0.0,  "parry": 0.03, "mash": 0.04, "mistakes": 0.5,  "smart": false, "knee": false, "air_throw": 0.1,  "rest": 0.4, "tables": 0.35, "weapons": 0.3},
-	"normal": {"think": 12, "shield": 0.25, "parry": 0.1, "mash": 0.08, "mistakes": 0.2,  "smart": false, "knee": true,  "air_throw": 0.25, "rest": 0.1, "tables": 0.8,  "weapons": 0.6},
-	"hard":   {"think": 5,  "shield": 0.55, "parry": 0.25, "mash": 0.15, "mistakes": 0.05, "smart": true,  "knee": true,  "air_throw": 0.4,  "rest": 0.0, "tables": 0.95, "weapons": 0.8},
-	"bag":    {"think": 9999, "shield": 0.0, "parry": 0.0, "mash": 0.0, "mistakes": 1.0,  "smart": false, "knee": false, "air_throw": 0.0, "rest": 0.0, "tables": 0.0, "weapons": 0.0},
+	#  chance to take a grabbed opponent to a nearby table, chance to go and fetch a weapon,
+	#  chance to follow a jab with the rest of the combo (hook, then the finisher of the string)
+	"easy":   {"think": 34, "shield": 0.0,  "parry": 0.03, "mash": 0.04, "mistakes": 0.5,  "smart": false, "knee": false, "air_throw": 0.1,  "rest": 0.4, "tables": 0.35, "weapons": 0.3, "combo": 0.2},
+	"normal": {"think": 12, "shield": 0.25, "parry": 0.1, "mash": 0.08, "mistakes": 0.2,  "smart": false, "knee": true,  "air_throw": 0.25, "rest": 0.1, "tables": 0.8,  "weapons": 0.6, "combo": 0.5},
+	"hard":   {"think": 5,  "shield": 0.55, "parry": 0.25, "mash": 0.15, "mistakes": 0.05, "smart": true,  "knee": true,  "air_throw": 0.4,  "rest": 0.0, "tables": 0.95, "weapons": 0.8, "combo": 0.8},
+	"bag":    {"think": 9999, "shield": 0.0, "parry": 0.0, "mash": 0.0, "mistakes": 1.0,  "smart": false, "knee": false, "air_throw": 0.0, "rest": 0.0, "tables": 0.0, "weapons": 0.0, "combo": 0.0},
 }
 const ATTACK_RANGE := 70.0
+const COMBO_TAP := 7          ## Frames between strike presses in a jab combo (each lands mid-hit).
 const SUB_ROPE_CLEARANCE := 220.0  ## Tap Out: only crank a hold with them at least this far from the ropes.
 const LINE_UP := 22.0       ## Get within this much of their depth before swinging.
 const TABLE_SEEK := 320.0  ## Grab someone this close to a table and we take them to it.
@@ -370,7 +372,11 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 		if r < grab_chance and foe.is_on_floor():
 			_tap("grab")
 		elif r < 0.42:
-			_tap("attack")  # Jab
+			_tap("attack")  # Jab...
+			if randf() < float(_cfg.get("combo", 0.0)):
+				_plan(COMBO_TAP, "attack", 2)  # ...hook...
+				if randf() < float(_cfg.get("combo", 0.0)) + 0.2:
+					_plan(COMBO_TAP * 2 + 2, "attack", 2)  # ...and the kick.
 		elif r < 0.54:
 			_hold(toward, 3)
 			_tap("attack")  # Big boot

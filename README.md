@@ -706,6 +706,8 @@ Like Smash, the direction you hold when you press a button picks the move.
 | Input (on the ground) | Move | What it does |
 |---|---|---|
 | Strike | Jab | Fast, weak poke. |
+| Strike again during a jab | Hook | The second hit of the jab combo. Lunges in after them. |
+| Strike a third time | Combo finisher | Ends the string and sends them off, but it's slow to recover. A kick for most, an uppercut for boxers, a clubbing hammer for the big men (set by fighting style). |
 | Side + Strike | Big Boot | A kick to the face with more reach than the jab. |
 | Up + Strike | Headbutt | Pops them up a little. Good for starting combos and hitting jumpers. |
 | Down + Strike | Leg Sweep | Kicks their legs out, so they land flat on their back. |

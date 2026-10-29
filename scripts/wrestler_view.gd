@@ -39,40 +39,49 @@ const RUN_CYCLE := [Frame.RUN_0, Frame.RUN_1, Frame.RUN_2, Frame.RUN_3, Frame.RU
 ##   walk, run  - their own walk or run cycle (WALKS, RUNS)
 ##   walk_time  - steps take this much longer (heavy) or shorter
 ##   strikes    - move -> one of STRIKE_KITS, drawn instead of the usual frames
+##                (the jab combo's "hook" and enders too)
+##   combo      - the last hit of their jab combo (Wrestler.combo_ender(): a
+##                kick unless set here, or an uppercut/hammer by stance)
 ##   kip_up     - springs up off their back instead of climbing up
 ##   sell       - how far hits snap them back (1 = normal)
 ## Roster.apply() sets wrestler.move_style; Create a Wrestler can borrow anyone's.
 const STYLES := {
-	"hank": {"stance": "brawler", "strikes": {"jab": "haymaker"}, "sell": 1.2},
+	"hank": {"stance": "brawler", "strikes": {"jab": "haymaker", "hook": "hammer"}, "sell": 1.2},
 	"duke": {"stance": "showman", "walk": "strut", "strikes": {"jab": "hammer"}},
 	"rayo": {"stance": "low", "kip_up": true, "walk_time": 0.9},
-	"boulder": {"stance": "brawler", "walk": "strut", "run": "charge", "strikes": {"jab": "haymaker"}},
+	"boulder": {"stance": "brawler", "walk": "strut", "run": "charge", "strikes": {"jab": "haymaker", "hook": "hammer"}},
 	"colossus": {"stance": "giant", "walk": "lumber", "walk_time": 1.25, "sell": 0.6,
 			"strikes": {"jab": "hammer", "signature_knockout": "haymaker"}},
 	"jacques": {"stance": "giant", "walk": "lumber", "walk_time": 1.35, "sell": 0.5, "strikes": {"jab": "hammer"}},
 	"clover": {"stance": "low", "kip_up": true, "walk_time": 0.85},
 	"silas": {"stance": "low", "walk_time": 1.2},
-	"clint": {"stance": "brawler", "strikes": {"jab": "haymaker"}},
-	"digger": {"stance": "dead", "walk": "lumber", "walk_time": 1.4, "sell": 0.7, "strikes": {"jab": "haymaker"}},
-	"rex": {"stance": "showman", "walk": "strut", "sell": 1.5, "strikes": {"jab": "chop", "signature_chop": "chop"}},
-	"mangler": {"stance": "brawler", "walk": "lumber", "walk_time": 1.1, "strikes": {"jab": "hammer"}},
-	"santos": {"stance": "showman", "strikes": {"jab": "haymaker"}},
+	"clint": {"stance": "brawler", "strikes": {"jab": "haymaker", "hook": "hammer"}},
+	"digger": {"stance": "dead", "walk": "lumber", "walk_time": 1.4, "sell": 0.7, "combo": "combo_hammer",
+			"strikes": {"jab": "haymaker", "hook": "chop"}},
+	"rex": {"stance": "showman", "walk": "strut", "sell": 1.5,
+			"strikes": {"jab": "chop", "hook": "chop", "signature_chop": "chop"}},
+	"mangler": {"stance": "brawler", "walk": "lumber", "walk_time": 1.1, "combo": "combo_hammer", "strikes": {"jab": "hammer"}},
+	"santos": {"stance": "showman", "strikes": {"jab": "haymaker", "hook": "chop", "combo_kick": "superkick"}},
 	"hayden": {"stance": "boxer", "kip_up": true, "sell": 1.6,
-			"strikes": {"jab": "chop", "big_boot": "superkick", "signature_superkick": "superkick"}},
+			"combo": "combo_kick",
+			"strikes": {"jab": "chop", "big_boot": "superkick", "combo_kick": "superkick", "signature_superkick": "superkick"}},
 	"brent": {"stance": "boxer", "sell": 1.2},
-	"hustle": {"stance": "boxer", "run": "charge", "strikes": {"jab": "shuffle"}},
-	"ronan": {"stance": "brawler", "run": "charge", "strikes": {"jab": "haymaker", "signature_superman": "superman"}},
-	"mcmann": {"stance": "showman", "walk": "strut", "walk_time": 0.9, "strikes": {"jab": "chop", "signature_slap": "chop"}},
-	"shay": {"stance": "boxer", "kip_up": true, "strikes": {"jab": "shuffle", "signature_shuffle": "shuffle"}},
-	"johnny": {"stance": "showman", "walk": "strut"},
-	"spike": {"stance": "boxer", "strikes": {"signature_roundhouse": "superkick"}},
-	"bjorn": {"stance": "brawler", "run": "charge", "sell": 0.7, "strikes": {"jab": "haymaker"}},
-	"creeper": {"stance": "low", "walk": "lumber", "walk_time": 1.15, "strikes": {"jab": "hammer", "signature_club": "hammer"}},
-	"sarge": {"stance": "brawler", "walk": "strut", "strikes": {"jab": "haymaker"}},
+	"hustle": {"stance": "boxer", "run": "charge", "strikes": {"jab": "shuffle", "hook": "shuffle"}},
+	"ronan": {"stance": "brawler", "run": "charge", "combo": "combo_kick",
+			"strikes": {"jab": "haymaker", "hook": "hammer", "combo_kick": "superkick", "signature_superman": "superman"}},
+	"mcmann": {"stance": "showman", "walk": "strut", "walk_time": 0.9,
+			"strikes": {"jab": "chop", "hook": "chop", "signature_slap": "chop"}},
+	"shay": {"stance": "boxer", "kip_up": true, "strikes": {"jab": "shuffle", "hook": "shuffle", "signature_shuffle": "shuffle"}},
+	"johnny": {"stance": "showman", "walk": "strut", "strikes": {"combo_kick": "superkick"}},
+	"spike": {"stance": "boxer", "combo": "combo_kick", "strikes": {"combo_kick": "superkick", "signature_roundhouse": "superkick"}},
+	"bjorn": {"stance": "brawler", "run": "charge", "sell": 0.7, "combo": "combo_hammer", "strikes": {"jab": "haymaker"}},
+	"creeper": {"stance": "low", "walk": "lumber", "walk_time": 1.15, "combo": "combo_hammer",
+			"strikes": {"jab": "hammer", "signature_club": "hammer"}},
+	"sarge": {"stance": "brawler", "walk": "strut", "strikes": {"jab": "haymaker", "hook": "hammer"}},
 	"vance": {"stance": "low", "walk_time": 1.15},
 	"wildfire": {"stance": "brawler", "run": "charge", "walk_time": 0.85, "sell": 0.8, "strikes": {"jab": "hammer"}},
-	"hunter": {"stance": "brawler", "walk": "strut", "strikes": {"jab": "haymaker"}},
-	"glitter": {"stance": "showman", "walk": "strut", "sell": 1.3},
+	"hunter": {"stance": "brawler", "walk": "strut", "strikes": {"jab": "haymaker", "hook": "hammer"}},
+	"glitter": {"stance": "showman", "walk": "strut", "sell": 1.3, "strikes": {"combo_kick": "superkick"}},
 }
 const NO_STYLE := {}
 const STANCES := {
@@ -96,6 +105,8 @@ const STRIKE_KITS := {
 	"haymaker": {"wind": Frame.HAYMAKER_WIND, "hit": Frame.HAYMAKER, "after": [[Frame.HAYMAKER, 0.35], [Frame.JAB_RECOVER, 1.0]]},
 	"superman": {"wind": Frame.CROUCH, "hit": Frame.HAYMAKER, "after": [[Frame.HAYMAKER, 0.35], [Frame.JAB_RECOVER, 1.0]]},
 	"superkick": {"wind": Frame.SUPERKICK_WIND, "hit": Frame.SUPERKICK, "after": [[Frame.SUPERKICK, 0.3], [Frame.BOOT_RECOVER, 1.0]]},
+	"uppercut": {"wind": Frame.UPPERCUT_WIND, "hit": Frame.UPPERCUT,
+			"after": [[Frame.UPPERCUT, 0.35], [Frame.UPPERCUT_RECOVER, 1.0]]},
 	"shuffle": {"wind": Frame.STANCE_BOXER, "hit": Frame.SHUFFLE_JAB, "after": [[Frame.SHUFFLE_JAB, 0.3], [Frame.STANCE_BOXER, 1.0]]},
 }
 const KIP_HOP := 0.18                  ## How high (m) a kip-up springs off the mat.
@@ -120,6 +131,7 @@ const THROW_POSES := {
 ## Which frame each move uses.
 const MOVE_FRAMES := {
 	"jab": Frame.JAB, "lariat": Frame.LARIAT, "running_lariat": Frame.LARIAT,
+	"hook": Frame.HAYMAKER, "combo_kick": Frame.BIG_BOOT, "combo_uppercut": Frame.UPPERCUT, "combo_hammer": Frame.HAMMER,
 	"uppercut": Frame.UPPERCUT, "grab": Frame.GRAB, "flying_elbow": Frame.JAB,
 	"elbow_drop": Frame.ELBOW_DROP, "dropkick": Frame.KICK,
 	"rising_knee": Frame.KNEE, "spear": Frame.RUN, "running_spear": Frame.RUN,
@@ -140,6 +152,8 @@ const MOVE_FRAMES := {
 ## The pose held during each move's startup, before it can hit.
 const WINDUP_FRAMES := {
 	"jab": Frame.JAB_WIND, "flying_elbow": Frame.JAB_WIND,
+	"hook": Frame.HAYMAKER_WIND, "combo_kick": Frame.BOOT_WIND, "combo_uppercut": Frame.UPPERCUT_WIND,
+	"combo_hammer": Frame.HAMMER_WIND,
 	"lariat": Frame.LARIAT_WIND, "running_lariat": Frame.LARIAT_WIND, "finisher_strike": Frame.LARIAT_WIND,
 	"uppercut": Frame.UPPERCUT_WIND, "big_boot": Frame.BOOT_WIND, "headbutt": Frame.HEADBUTT_WIND,
 	"leg_sweep": Frame.SWEEP_WIND, "spear": Frame.SPEAR_WIND, "running_spear": Frame.SPEAR_WIND,
@@ -161,7 +175,7 @@ const WINDUP_FRAMES := {
 const PASS_FRAMES := {
 	"lariat": Frame.LARIAT_PASS, "running_lariat": Frame.LARIAT_PASS, "finisher_strike": Frame.LARIAT_PASS,
 	"signature_clothesline": Frame.LARIAT_PASS, "signature_chop": Frame.LARIAT_PASS,
-	"signature_backhand": Frame.LARIAT_PASS, "uppercut": Frame.UPPERCUT_PASS,
+	"signature_backhand": Frame.LARIAT_PASS, "uppercut": Frame.UPPERCUT_PASS, "combo_uppercut": Frame.UPPERCUT_PASS,
 }
 const PASS_FROM := 0.6
 ## After the hit: the follow-through and settling back, as [pose, until this
@@ -175,6 +189,9 @@ const FOLLOW_FRAMES := {
 	"lariat": LARIAT_AFTER, "running_lariat": LARIAT_AFTER, "finisher_strike": LARIAT_AFTER,
 	"signature_clothesline": LARIAT_AFTER, "signature_chop": LARIAT_AFTER, "signature_backhand": LARIAT_AFTER,
 	"uppercut": [[Frame.UPPERCUT, 0.35], [Frame.UPPERCUT_RECOVER, 1.0]],
+	"combo_uppercut": [[Frame.UPPERCUT, 0.35], [Frame.UPPERCUT_RECOVER, 1.0]],
+	"hook": [[Frame.HAYMAKER, 0.35], [Frame.JAB_RECOVER, 1.0]],
+	"combo_kick": BOOT_AFTER, "combo_hammer": [[Frame.HAMMER, 0.45], [Frame.JAB_RECOVER, 1.0]],
 	"big_boot": BOOT_AFTER, "signature_boot": BOOT_AFTER, "signature_shin": BOOT_AFTER, "signature_superkick": BOOT_AFTER,
 	"headbutt": HEADBUTT_AFTER, "signature_giant_headbutt": HEADBUTT_AFTER,
 	"leg_sweep": SWEEP_AFTER, "signature_legsweep": SWEEP_AFTER,
