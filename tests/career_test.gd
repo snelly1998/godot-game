@@ -2,7 +2,7 @@ extends SceneTree
 # Checks Career mode: a career starts on May's TV show, a TV match and a
 # big show each month with the big shows in the right months, it saves and
 # loads, popularity, title shots and belts, rivalries, a manager, a partner,
-# McMann, turns, simmed matches, and a career match that plays the card and
+# Bigsby, turns, simmed matches, and a career match that plays the card and
 # reports back. Run with:
 #   godot --headless --fixed-fps 60 -s tests/career_test.gd
 
@@ -43,7 +43,7 @@ func _init() -> void:
 	check(Career.load_saved() == null, "No career saved to start with")
 
 	check(Career.SHOWS[1]["match"] == "rumble", "Month 2 is Over the Top")
-	check(Career.SHOWS[3]["name"] == "Rasslemadness", "Month 4 is Rasslemadness")
+	check(Career.SHOWS[3]["name"] == "The Massive Show", "Month 4 is the Massive Show")
 	check(Career.SHOWS[9]["match"] == "cash", "Month 10 is the Cash Grab")
 	check(Career.SHOWS.all(func(s): return s["match"] in gs.MATCH_TYPES), "Every show is a real match type")
 
@@ -67,7 +67,7 @@ func _init() -> void:
 	c.rival = ""
 	var pop := c.popularity
 	c.report(true, "PINFALL", 3.0)
-	check(c.is_ppv() and c.month == 5 and c.show_name() == "Blowback", "After TV comes the big show (%s)" % c.show_name())
+	check(c.is_ppv() and c.month == 5 and c.show_name() == "Aftershock", "After TV comes the big show (%s)" % c.show_name())
 	check(c.popularity == pop + 3, "A TV win and a 3-star match: +3 popularity (%d -> %d)" % [pop, c.popularity])
 	c.event = {}
 	c.rival = ""
@@ -280,13 +280,13 @@ func _init() -> void:
 	check(c.match_type() == "tag" and tag.size() == 4 and tag[2]["character"] == "rayo" and tag[2]["team"] == 0 and tag[1]["team"] == 1,
 			"November is a tag match with your partner")
 
-	# McMann: a heel who takes his hand gets backing; a face who refuses him doesn't.
+	# Bigsby: a heel who takes his hand gets backing; a face who refuses him doesn't.
 	c = fresh("normal")
 	c.event = {"id": "boss_job", "who": "rex", "text": "", "choices": ["Do as he says", "Refuse"]}
 	var before := c.losses
 	c.answer(0)
 	check(c.losses == before + 1 and c.boss_favor >= 25 and c.history[-1]["how"] == "LOST ON PURPOSE",
-			"Do as McMann says: you lose, and he likes you")
+			"Do as Bigsby says: you lose, and he likes you")
 	c.event = {"id": "boss_job", "who": "rex", "text": "", "choices": ["Do as he says", "Refuse"]}
 	c.answer(1)
 	check(c.boss_favor == 0, "Refuse him and he likes you less")
@@ -308,7 +308,7 @@ func _init() -> void:
 	check(c.history.size() == 40 and wins > 0 and wins < 40, "Simmed matches can go either way (%d of 40)" % wins)
 	check(c.history.all(func(h): return h["how"] == "SIM"), "...and say so")
 
-	# Brands: the roster is split, TV is your brand, Survivor Showdown is brand vs brand.
+	# Brands: the roster is split, TV is your brand, Last Team Standing is brand vs brand.
 	c = fresh("normal")
 	check(Roster.ids().all(func(id): return id == "hank" or c.brands.has(id)), "Everyone else is on a brand")
 	var on_brand: Array = Roster.ids().filter(func(id): return c.brand_of(id) == c.brand and id != "hank")
@@ -321,7 +321,7 @@ func _init() -> void:
 	if c.holds("tag"):
 		c.belts["tag"] = ["duke", "rayo"]
 	c.pick_card()
-	check(c.foes().all(func(id): return c.brand_of(id) != c.brand), "Survivor Showdown: against the other brand (%s)" % c.card["note"])
+	check(c.foes().all(func(id): return c.brand_of(id) != c.brand), "Last Team Standing: against the other brand (%s)" % c.card["note"])
 	c.contract = 0
 	c.event = {}
 	c.week = 0
@@ -370,7 +370,7 @@ func _init() -> void:
 	Career.hall_path = "user://career_test_hall.cfg"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Career.hall_path))
 	c = fresh("normal")
-	c.history.append({"year": 1, "month": 8, "week": 1, "show": "SummerSmash", "match": "standard", "foes": ["rex"],
+	c.history.append({"year": 1, "month": 8, "week": 1, "show": "Heatwave", "match": "standard", "foes": ["rex"],
 			"partner": "", "title": "", "won": true, "how": "PINFALL", "stars": 4.5})
 	c._year_end_awards()
 	check(c.awards.any(func(a): return a["award"] == "Match of the Year"), "A 4 1/2 star match is Match of the Year")
@@ -418,11 +418,11 @@ func _init() -> void:
 	c.save()
 	check(Career.load_saved().arc.get("id", "") == c.arc["id"], "The storyline is saved")
 
-	# The champion storylines: a face champion gets McMann's offer.
+	# The champion storylines: a face champion gets Bigsby's offer.
 	c = fresh("normal")
 	c.alignment = "face"
 	c.belts["tv"] = ["hank"]
-	check(CareerStory.champion_arc(c) == "boss_offer", "A face champion gets Mr. McMann's offer")
+	check(CareerStory.champion_arc(c) == "boss_offer", "A face champion gets Mr. Bigsby's offer")
 	c.arc_break = 0
 	CareerStory.tick(c)
 	c.pick_card()
@@ -433,7 +433,7 @@ func _init() -> void:
 	var keep := c.event.duplicate()
 	c.answer(1)
 	check(c.arc.get("id", "") == "boss_feud" and c.rival == Career.BOSS and c.alignment == "face",
-			"Refuse: Mr. McMann is your rival")
+			"Refuse: Mr. Bigsby is your rival")
 	c.event = keep
 	c.arc = {}
 	c.rival = ""

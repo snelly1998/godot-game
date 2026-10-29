@@ -15,7 +15,7 @@ extends Node
 ##  - decides when the fight is won or lost.
 
 const HERO := {"tag": "COLE", "name": "Cole Carter", "sheet": "res://art/story_hero.png", "power": 1.1, "stocks": 1}
-## The Road to Rasslemadness: one chapter per script (4 on extend StoryBout).
+## Story mode: one chapter per script (4 on extend StoryBout).
 const CHAPTERS := ["res://scripts/story_chapter_1.gd", "res://scripts/story_chapter_2.gd", "res://scripts/story_chapter_3.gd",
 		"res://scripts/story_chapter_4.gd", "res://scripts/story_chapter_5.gd", "res://scripts/story_chapter_6.gd",
 		"res://scripts/story_chapter_7.gd", "res://scripts/story_chapter_8.gd", "res://scripts/story_chapter_9.gd",
@@ -27,9 +27,9 @@ const CHAPTERS := ["res://scripts/story_chapter_1.gd", "res://scripts/story_chap
 const CHAPTER_NAMES := ["Ambushed", "Hardcore Gun Match", "The Vacant Title", "Rest in Pieces",
 		"Wee Problem", "The Big Turn", "Snake Eyes", "Robes and Regrets", "The Bodyslam Challenge",
 		"Sock It to Me", "Hey, Yo, Ladder", "One Hit Wonder", "Back Alley Beer Bash",
-		"Heartbreak Kid Gloves", "Rulebook", "Lightning in a Cage", "Lights, Camera, Boulder", "Dazzled",
-		"Acknowledge Me", "Hostile Takeover", "You're Fired", "Rasslemadness Royale"]
-const BOSS_SHEET := "res://art/mcmann_a.png"       ## Mr. McMann, who runs the place.
+		"Heartbreak Kid Gloves", "Rulebook", "Lightning in a Cage", "Lights, Camera, Tavita", "Dazzled",
+		"Bow to the Chief", "Hostile Takeover", "Pink Slip", "Massive Show Royale"]
+const BOSS_SHEET := "res://art/mcmann_a.png"       ## Mr. Bigsby, who runs the place.
 const REF_SHEET := "res://art/story_ref.png"
 const TYPE_SPEED := 45.0       ## Letters per second in the dialogue box.
 const PISTOL_PIXEL := 0.018

@@ -4,7 +4,7 @@ extends RefCounted
 ## one of them down (a team-up, a turn, a mentor: see CareerOffers), you get
 ## their story instead of the usual rivalry: The Mangler's crowd throws
 ## chairs in after you beat him the first time and it ends inside the Shed,
-## Brent Hartley's ends with the boss calling for the bell, and so on.
+## Bram Steele's ends with the boss calling for the bell, and so on.
 ##
 ## Each is "legend_" + their Roster id. Roles that are Roster ids (or a
 ## manager's id) are always that wrestler; the rest are cast as usual. The
@@ -31,13 +31,13 @@ const ARCS := {
 		"start": {"rival": "duke"},
 		"beats": [
 			{"kind": "any", "match": "standard", "foes": ["goon"], "manager": {"role": "liz", "side": "you"},
-				"note": "Lady Lizbeth is in your corner",
+				"note": "Lady Grace is in your corner",
 				"scene": [["liz", "Somebody has to be in your corner, {you}."], ["duke", "Stay away from her, {you}. Ohh yeah."]]},
 			{"kind": "any", "match": "show", "foes": ["duke"], "note": "{you} vs {duke}",
 				"scene": [["duke", "You've got jealousy in your eyes, {you}."]]},
 			{"kind": "any", "match": "standard", "foes": ["goon2"], "run_in": {"role": "duke", "side": "them"}},
 			{"kind": "ppv", "match": "show", "foes": ["duke"], "manager": {"role": "liz", "side": "you"},
-				"note": "{you} vs {duke}, with Lady Lizbeth in your corner",
+				"note": "{you} vs {duke}, with Lady Grace in your corner",
 				"after_win": [["liz", "It's over now. Both of you."]],
 				"win": {"pop": 3, "points": 2}, "loss": {"pop": 1}},
 		],
@@ -61,11 +61,11 @@ const ARCS := {
 		"start": {"rival": "boulder"},
 		"beats": [
 			{"kind": "any", "match": "standard", "foes": ["goon"], "run_in": {"role": "boulder", "side": "them"},
-				"scene": [["boulder", "It doesn't matter what you said, {you}. The Boulder says no to you."]]},
+				"scene": [["boulder", "It doesn't matter what you said, {you}. Sunny Tavita says no to you."]]},
 			{"kind": "any", "match": "show", "foes": ["boulder"], "run_in": {"role": "boss", "side": "them"},
 				"note": "{you} vs {boulder}, with the boss at ringside"},
 			{"kind": "any", "match": "standard", "foes": ["goon2"],
-				"scene": [["boulder", "{next}, the Boulder is going to lay the smack down on you."]]},
+				"scene": [["boulder", "{next}, Sunny Tavita is going to lay the smack down on you."]]},
 			{"kind": "ppv", "match": "tapout", "foes": ["boulder"], "note": "Tap Out: {you} vs {boulder}",
 				"after_win": [["boulder", "Know your role, {you}. Today it was the winner."]],
 				"win": {"pop": 4, "points": 2}, "loss": {"pop": 1}},
@@ -114,16 +114,16 @@ const ARCS := {
 		],
 	},
 	"legend_clint": {
-		"name": "Ice Cold", "legend": "clint",
+		"name": "Hard Luck", "legend": "clint",
 		"start": {"rival": "clint"},
 		"beats": [
 			{"kind": "any", "match": "standard", "foes": ["goon"], "run_in": {"role": "clint", "side": "them"},
-				"scene": [["clint", "You said no to Ice Cold Clint. So now I'm gonna stomp a mudhole in you."]]},
+				"scene": [["clint", "You said no to Hard Luck Hollis. So now I'm gonna stomp a mudhole in you."]]},
 			{"kind": "any", "match": "show", "foes": ["clint"], "note": "{you} vs {clint}"},
 			{"kind": "any", "match": "standard", "foes": ["goon2"], "run_in": {"role": "boss", "side": "them"},
-				"scene": [["boss", "I don't care what Clint thinks. I'm booking you against him again."]]},
+				"scene": [["boss", "I don't care what Hollis thinks. I'm booking you against him again."]]},
 			{"kind": "ppv", "match": "nhb", "foes": ["clint"], "note": "No Holds Barred: {you} vs {clint}",
-				"scene": [["clint", "{next}, I whip your tail. 'Cause Ice Cold said so!"]],
+				"scene": [["clint", "{next}, I whip your tail. 'Cause Hard Luck said so!"]],
 				"win": {"pop": 4, "points": 2}, "loss": {"pop": 1}},
 		],
 	},
@@ -133,9 +133,9 @@ const ARCS := {
 		"beats": [
 			{"kind": "any", "match": "standard", "foes": ["goon"], "run_in": {"role": "digger", "side": "them"},
 				"note": "The lights go out",
-				"scene": [["bearer", "The Gravedigger has been waiting for you, {you}. Ohhh yesss."]]},
+				"scene": [["bearer", "The Night Warden has been waiting for you, {you}. Ohhh yesss."]]},
 			{"kind": "any", "match": "show", "foes": ["digger"], "manager": {"role": "bearer", "side": "them"},
-				"note": "{you} vs {digger}, with Percy Pallbearer at ringside"},
+				"note": "{you} vs {digger}, with Mortimer Gloom at ringside"},
 			{"kind": "any", "match": "standard", "foes": ["goon2"], "manager": {"role": "bearer", "side": "them"},
 				"scene": [["digger", "{next}. Rest in peace."]]},
 			{"kind": "ppv", "match": "casket", "foes": ["digger"], "manager": {"role": "bearer", "side": "them"},
@@ -166,7 +166,7 @@ const ARCS := {
 			{"kind": "any", "match": "standard", "foes": ["goon"], "manager": {"role": "heenan", "side": "them"},
 				"scene": [["heenan", "My giant has never been slammed, {you}. Never been beaten."]]},
 			{"kind": "any", "match": "show", "foes": ["jacques"], "manager": {"role": "heenan", "side": "them"},
-				"note": "{you} vs {jacques}, with Bobby Keenan at ringside"},
+				"note": "{you} vs {jacques}, with Bobby Beckett at ringside"},
 			{"kind": "any", "match": "standard", "foes": ["goon", "goon2"], "note": "Handicap match",
 				"scene": [["jacques", "{next}. You and me. You won't lift me."]]},
 			{"kind": "ppv", "match": "show", "foes": ["jacques"], "note": "{you} vs {jacques}: slam the giant",
@@ -211,7 +211,7 @@ const ARCS := {
 			{"kind": "any", "match": "standard", "foes": ["goon2"],
 				"scene": [["hustle", "{next}. I don't quit. Let's see if you do."]]},
 			{"kind": "ppv", "match": "tapout", "foes": ["hustle"], "note": "Tap Out: {you} vs {hustle}",
-				"after_loss": [["hustle", "Hustle, loyalty, respect."]],
+				"after_loss": [["hustle", "Valor, loyalty, respect."]],
 				"win": {"pop": 4, "points": 2}, "loss": {"pop": 1}},
 		],
 	},
@@ -306,12 +306,12 @@ const ARCS := {
 		],
 	},
 	"legend_bjorn": {
-		"name": "Suplex City", "legend": "bjorn",
+		"name": "German suplexes", "legend": "bjorn",
 		"start": {"rival": "bjorn"},
 		"beats": [
 			{"kind": "any", "match": "standard", "foes": ["goon"], "manager": {"role": "heyman", "side": "them"},
 				"run_in": {"role": "bjorn", "side": "them"},
-				"scene": [["heyman", "{you}, my client Bjorn the Beast is taking you to Suplex City."]]},
+				"scene": [["heyman", "{you}, my client Bjorn Halvorsen is taking you to German suplexes."]]},
 			{"kind": "any", "match": "show", "foes": ["bjorn"], "manager": {"role": "heyman", "side": "them"}},
 			{"kind": "any", "match": "standard", "foes": ["goon2"], "manager": {"role": "heyman", "side": "them"},
 				"scene": [["heyman", "{next}. Eat. Sleep. Conquer. Repeat."]]},
@@ -404,7 +404,7 @@ const ARCS := {
 		"start": {"rival": "inferno"},
 		"beats": [
 			{"kind": "any", "match": "standard", "foes": ["goon"], "run_in": {"role": "inferno", "side": "them"},
-				"scene": [["bearer", "The Gravedigger has a brother, {you}. And he's here for you."]]},
+				"scene": [["bearer", "The Night Warden has a brother, {you}. And he's here for you."]]},
 			{"kind": "any", "match": "show", "foes": ["inferno"], "manager": {"role": "bearer", "side": "them"}},
 			{"kind": "any", "match": "standard", "foes": ["goon2"], "run_in": {"role": "digger", "side": "you"},
 				"scene": [["digger", "My brother is my problem. But tonight I'll help you with him."]]},
@@ -444,7 +444,7 @@ const ARCS := {
 		"beats": [
 			{"kind": "any", "match": "standard", "foes": ["jace"], "note": "{you} vs {jace}"},
 			{"kind": "any", "match": "standard", "foes": ["goon"], "run_in": {"role": "mack", "side": "them"}},
-			{"kind": "any", "match": "tag", "partner": "ally", "foes": ["jace", "mack"], "note": "{you} & {ally} vs the Harding brothers"},
+			{"kind": "any", "match": "tag", "partner": "ally", "foes": ["jace", "mack"], "note": "{you} & {ally} vs the Rush brothers"},
 			{"kind": "ppv", "match": "tlc", "foes": ["jace"], "note": "Tables, ladders and chairs: {you} vs {jace}",
 				"win": {"pop": 4, "points": 2}, "loss": {"pop": 1}},
 		],
@@ -557,7 +557,7 @@ const ARCS := {
 				"run_in": {"role": "yokohama", "side": "them"}},
 			{"kind": "any", "match": "show", "foes": ["yokohama"], "manager": {"role": "fuji", "side": "them"}},
 			{"kind": "any", "match": "standard", "foes": ["goon2"],
-				"scene": [["fuji", "{next}. Yokohama sits on you. Banzai."]]},
+				"scene": [["fuji", "{next}. Big Takumi sits on you. Banzai."]]},
 			{"kind": "ppv", "match": "show", "foes": ["yokohama"], "manager": {"role": "fuji", "side": "them"},
 				"note": "{you} vs {yokohama}",
 				"win": {"pop": 4, "points": 2}, "loss": {"pop": 1}},
@@ -593,7 +593,7 @@ const ARCS := {
 		"beats": [
 			{"kind": "any", "match": "standard", "foes": ["goon"], "run_in": {"role": "anvil", "side": "them"}},
 			{"kind": "any", "match": "show", "foes": ["anvil"], "run_in": {"role": "brent", "side": "them"}},
-			{"kind": "any", "match": "tag", "partner": "ally", "foes": ["anvil", "brent"], "note": "{you} & {ally} vs the Hart Foundation"},
+			{"kind": "any", "match": "tag", "partner": "ally", "foes": ["anvil", "brent"], "note": "{you} & {ally} vs the Family Business"},
 			{"kind": "ppv", "match": "show", "foes": ["anvil"], "note": "{you} vs {anvil}",
 				"win": {"pop": 4, "points": 2}, "loss": {"pop": 1}},
 		],
@@ -623,12 +623,12 @@ const ARCS := {
 		],
 	},
 	"legend_kojo": {
-		"name": "Kojo-Mania", "legend": "kojo",
+		"name": "Kwame-Mania", "legend": "kojo",
 		"start": {"rival": "kojo"},
 		"beats": [
 			{"kind": "any", "match": "standard", "foes": ["kojo"], "note": "{you} vs {kojo}"},
 			{"kind": "any", "match": "standard", "foes": ["goon"], "run_in": {"role": "bigeli", "side": "them"}},
-			{"kind": "any", "match": "tag", "partner": "ally", "foes": ["bigeli", "xander"], "note": "{you} & {ally} vs the New Day"},
+			{"kind": "any", "match": "tag", "partner": "ally", "foes": ["bigeli", "xander"], "note": "{you} & {ally} vs Tomorrow"},
 			{"kind": "ppv", "match": "show", "foes": ["kojo"], "title": "world_story", "note": "{you} vs {kojo}",
 				"win": {"pop": 4, "points": 2}, "loss": {"pop": 1}},
 		],

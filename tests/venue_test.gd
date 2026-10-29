@@ -2,7 +2,7 @@ extends SceneTree
 # Run:  godot --headless --fixed-fps 60 -s tests/venue_test.gd
 # Screenshots:  SHOT_DIR=/some/dir xvfb-run -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --fixed-fps 60 -s tests/venue_test.gd
 # The venues (scripts/venue.gd): a small gym, the TV arena, a big show arena
-# and the Rasslemadness stadium. Each builds, the crowd grows with the
+# and the Massive Show stadium. Each builds, the crowd grows with the
 # venue, and Career / Training / the story finale pick the right one.
 var settings
 var main
@@ -65,7 +65,7 @@ func _run() -> void:
 	check(crowds["gym"] < crowds["tv"] and crowds["tv"] < crowds["arena"] and crowds["arena"] < crowds["stadium"],
 			"the crowd grows: gym < TV < big arena < stadium")
 	await start(settings.Mode.VS, "stadium")
-	check(main.arena.has_node("ApronTitle") and main.arena.get_node("ApronTitle").text == "RASSLEMADNESS", "the stadium says Rasslemadness on the apron")
+	check(main.arena.has_node("ApronTitle") and main.arena.get_node("ApronTitle").text == "THE MASSIVE SHOW", "the stadium says the Massive Show on the apron")
 	check(main.arena.venue_set.has_node("Stars"), "stars over the open stadium")
 	await start(settings.Mode.VS, "gym")
 	check(main.arena.venue_set.find_children("Rim*", "", false, false).size() == 2, "basketball hoops at both ends of the gym")
@@ -77,9 +77,9 @@ func _run() -> void:
 		seen[Venue.pick("random")] = true
 	check(seen.size() == Venue.IDS.size(), "Random picks every venue sooner or later")
 
-	# Hell in a Cell and the cage go up in any venue.
+	# Satan's Shed and the cage go up in any venue.
 	await start(settings.Mode.VS, "stadium", "shed")
-	check(main.arena.has_node("Shed") and main.arena.venue == "stadium", "Hell in a Cell in the stadium")
+	check(main.arena.has_node("Shed") and main.arena.venue == "stadium", "Satan's Shed in the stadium")
 	await wait(30)
 	await shot("venue_stadium_shed")
 	await start(settings.Mode.VS, "gym", "cage")
@@ -91,17 +91,17 @@ func _run() -> void:
 	await start(settings.Mode.TRAINING, "stadium")
 	check(main.venue == "gym", "Training is in the gym")
 
-	# Career: TV in the TV arena, big shows in the big arena, Rasslemadness in the stadium.
+	# Career: TV in the TV arena, big shows in the big arena, the Massive Show in the stadium.
 	var c := Career.create("hank")
 	c.month = 2; c.week = 0
 	check(Venue.for_career(c) == "tv", "career: the weekly show is in the TV arena")
 	c.week = 1
 	check(Venue.for_career(c) == "arena", "career: %s is in the big arena" % c.show_name())
 	c.month = 4
-	check(Venue.for_career(c) == "stadium", "career: Rasslemadness is in the stadium")
+	check(Venue.for_career(c) == "stadium", "career: the Massive Show is in the stadium")
 
 	# The story's finale is in the stadium; the rest of the road isn't.
-	check(StoryMode.create(22).venue() == "stadium" and StoryMode.create(3).venue() == "tv", "story: the Rasslemadness Royale is in the stadium")
+	check(StoryMode.create(22).venue() == "stadium" and StoryMode.create(3).venue() == "tv", "story: the Massive Show Royale is in the stadium")
 
 	# Entrances still walk out of the tunnel (the gym's is a curtained doorway).
 	if OS.get_environment("SHOT_DIR") != "":

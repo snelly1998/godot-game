@@ -1,6 +1,6 @@
 class_name StoryChapter17
 extends StoryBout
-## Chapter 17, "Lights, Camera, Boulder": the Boulder is shooting an action
+## Chapter 17, "Lights, Camera, Tavita": Sunny Tavita is shooting an action
 ## movie backstage and stays in character the whole time. A Backstage Brawl
 ## on the set: crates, a prop car, a craft services table. Partway in,
 ## Dazzlin' Duke comes through the set and elbow drops Cole off a crate.
@@ -58,10 +58,10 @@ func _intro() -> void:
 	_bench(hero)
 	boulder.pose_override = "point"
 	_shot(_at(boulder) + Vector3(0, 1.1, 0), 3.8, {"cut": true, "tilt": 0.15})
-	await _title_card("CHAPTER 17", "LIGHTS, CAMERA, BOULDER")
+	await _title_card("CHAPTER 17", "LIGHTS, CAMERA, TAVITA")
 	await _fade_to(0.0, 0.6)
 	await _say("DIRECTOR", "Rolling... and ACTION!")
-	await _say("BOULDER", "Whoever you are out there... it doesn't MATTER who you are!")
+	await _say("TAVITA", "Whoever you are out there... it doesn't MATTER who you are!")
 	_hide_box()
 	# Cole walks onto the set.
 	_unbench(hero, Vector2(160, 60), 1)
@@ -70,7 +70,7 @@ func _intro() -> void:
 	await _until_arrived(hero, 3.0)
 	_face_each_other(hero, boulder)
 	boulder.pose_override = "point"
-	await _say("BOULDER", "Carter. You just walked into the wrong scene.")
+	await _say("TAVITA", "Carter. You just walked into the wrong scene.")
 	hero.pose_override = "point"
 	await _say("COLE", "Then let's shoot it.")
 	_hide_box()
@@ -97,7 +97,7 @@ func _duke_drops_in() -> void:
 	var duke := _roster_puppet("duke", top, -1, "point_up")
 	_music("theme_duke")
 	_shot(_between_points(top, _at(hero)) + Vector3(0, 1.0, 0), 4.8, {"cut": true, "side": 0.3, "tilt": 0.15})
-	await _say("DUKE", "OHHH YEAHHH!")
+	await _say("DUKE", "DAZZLIN'!")
 	_hide_box()
 	# Off the crate, elbow first.
 	duke.pose("elbow_drop")
@@ -126,7 +126,7 @@ func _outro() -> void:
 	_place(hero, Vector2(620, 20), 1)
 	hero.pose_override = "point"
 	_shot(_mat(690, 20) + Vector3(0, 0.9, 0), 4.0, {"cut": true, "side": 0.3, "tilt": 0.18})
-	await _say("ANNOUNCER", "Carter puts the Boulder down, on his own movie set!")
+	await _say("ANNOUNCER", "Carter puts Sunny Tavita down, on his own movie set!")
 	hero.pose_override = "idle"
 	await _say("COLE", "Duke! You want me? Next week. You and me.")
 	_hide_box()

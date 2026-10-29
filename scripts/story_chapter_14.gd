@@ -1,9 +1,9 @@
 class_name StoryChapter14
 extends StoryBout
-## Chapter 14, "Heartbreak Kid Gloves": Heartthrob Hayden and Dandy Rex
-## challenge Cole and Brent to a tag match. When Cole reaches for the tag,
-## Brent drops off the apron and walks up the ramp: 1 vs. 2 for the rest of
-## it. After the bell, Brent comes back and locks Cole in the Sharpshooter
+## Chapter 14, "Heartbreak Kid Gloves": Golden Gage and Dandy Rex
+## challenge Cole and Bram to a tag match. When Cole reaches for the tag,
+## Bram drops off the apron and walks up the ramp: 1 vs. 2 for the rest of
+## it. After the bell, Bram comes back and locks Cole in the Sharpshooter
 ## until the refs pull him off.
 
 var brent: Wrestler
@@ -32,8 +32,8 @@ func setup(main: Node) -> void:
 
 func controls_hint(p1_keys: String) -> String:
 	if walked_out:
-		return p1_keys + "     Hartley walked out. It's 2 on 1: pin Hayden or Rex."
-	return p1_keys + "     Tag team: tag Hartley at your corner (grab). Pin Hayden or Rex."
+		return p1_keys + "     Steele walked out. It's 2 on 1: pin Gage or Rex."
+	return p1_keys + "     Tag team: tag Steele at your corner (grab). Pin Gage or Rex."
 
 
 func _fight_music() -> String:
@@ -50,9 +50,9 @@ func _intro() -> void:
 	await _title_card("CHAPTER 14", "HEARTBREAK KID GLOVES")
 	await _fade_to(0.0, 0.6)
 	hayden.pose_override = "point"
-	await _say("HAYDEN", "Carter! Hartley! You two think you're a tag team? Get in here and prove it.")
+	await _say("GAGE", "Carter! Steele! You two think you're a tag team? Get in here and prove it.")
 	rex.pose_override = "strut"
-	await _say("REX", "WOOO!")
+	await _say("REX", "Ha HA!")
 	_hide_box()
 	_music("theme_brent")
 	var cole := _puppet(RING_SHEET, _stage(), -1)
@@ -61,12 +61,12 @@ func _intro() -> void:
 	_pop()
 	_walk_puppet(friend, _floor_at(1080, 220), 1.8)
 	await _walk_puppet(cole, _floor_at(1020, 260), 1.8)
-	await _say("ANNOUNCER", "Carter and Hartley accept!")
+	await _say("ANNOUNCER", "Carter and Steele accept!")
 	_hide_box()
 	cole.hide()
 	friend.hide()
 	await _fade_to(1.0, 0.4)
-	await _title_card("TAG TEAM", "Tag Hartley at your corner. Pin Hayden or Rex.")
+	await _title_card("TAG TEAM", "Tag Steele at your corner. Pin Gage or Rex.")
 
 
 func _spots() -> Dictionary:
@@ -89,7 +89,7 @@ func _reaching_for_the_tag() -> bool:
 func _the_walk_out() -> void:
 	for w in [hero, hayden, rex]:
 		_stand(w)
-	# Cole's in the corner (Brent's on the apron, or back on it).
+	# Cole's in the corner (Bram's on the apron, or back on it).
 	var spot := hero.apron_spot()
 	_place(hero, Vector2(spot.x + 60.0, Wrestler.APRON_DEPTH), -1)
 	hero.pose_override = "grab"
@@ -103,14 +103,14 @@ func _the_walk_out() -> void:
 	_shot(_at(hero) + Vector3(-0.6, 1.0, 0), 3.6, {"cut": true, "side": 0.4, "tilt": 0.18})
 	await _wait(0.8)
 	friend.facing = -1
-	await _say("ANNOUNCER", "Carter reaches for the tag... and Hartley drops off the apron!")
+	await _say("ANNOUNCER", "Carter reaches for the tag... and Steele drops off the apron!")
 	await _walk_puppet(friend, _floor_at(spot.x - 90.0, -200.0), 2.0)
 	_gasp()
 	# Down the side of the ring and out past the front.
 	_shot(_floor_at(spot.x - 60.0, 120.0) + Vector3(0, 1.1, 0), 5.0, {"cut": true, "side": 0.25, "tilt": 0.18})
 	_walk_puppet(friend, _floor_at(spot.x - 120.0, 520.0), 1.6)
 	hero.pose_override = "point"
-	await _say("COLE", "BRENT! Where are you going?!")
+	await _say("COLE", "BRAM! Where are you going?!")
 	await _say("ANNOUNCER", "He's walking out on him! Carter's on his own!")
 	_hide_box()
 	friend.hide()
@@ -142,7 +142,7 @@ func _outro() -> void:
 	_shot(_at(hero) + Vector3(0, 0.9, 0), 3.8, {"cut": true, "side": 0.4, "tilt": 0.18})
 	await _say("ANNOUNCER", "Carter beat them BOTH, on his own!")
 	_hide_box()
-	# Brent's back, and he's not here to celebrate.
+	# Bram's back, and he's not here to celebrate.
 	_music("theme_brent")
 	var friend := _roster_puppet("brent", _mat(860, 40), -1)
 	await _walk_puppet(friend, _mat(680, 30), 2.4)
@@ -162,10 +162,10 @@ func _outro() -> void:
 	ref_a.pose("grab")
 	ref_b.pose("grab")
 	friend.pose("point")
-	await _say("BRENT", "I CARRIED you for months, kid! Months!")
+	await _say("BRAM", "I CARRIED you for months, kid! Months!")
 	_hide_box()
 	await _wait(0.4)
 
 
 func _end_card() -> Array:
-	return ["CHAPTER 14 COMPLETE", "Next week: Carter vs. Hartley. A submission match."]
+	return ["CHAPTER 14 COMPLETE", "Next week: Carter vs. Steele. A submission match."]

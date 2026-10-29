@@ -128,7 +128,7 @@ func _run() -> void:
 	check(Wrestler.combo_ender("") == "combo_kick", "default finisher of the string: kick")
 	check(Wrestler.combo_ender("hustle") == "combo_uppercut", "boxers: uppercut")
 	check(Wrestler.combo_ender("colossus") == "combo_hammer", "giants: hammer")
-	check(Wrestler.combo_ender("hayden") == "combo_kick", "Hayden: superkick (a kick)")
+	check(Wrestler.combo_ender("hayden") == "combo_kick", "Gage: superkick (a kick)")
 	for style in WrestlerView.STYLES:
 		var e := Wrestler.combo_ender(style)
 		if not Wrestler.MOVES.has(e) or not WrestlerView.MOVE_FRAMES.has(e):

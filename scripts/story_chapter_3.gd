@@ -1,12 +1,12 @@
 class_name StoryChapter3
 extends StoryMode
-## Chapter 3, "The Vacant Title": with Hurricane Hank in a box, Mr. McMann
-## puts the title up for grabs: Cole Carter vs. Big Jon Hustle. The coffin
+## Chapter 3, "The Vacant Title": with Hurricane Hank in a box, Mr. Bigsby
+## puts the title up for grabs: Cole Carter vs. Cap Valor. The coffin
 ## is still sitting at ringside (nobody moved it). This one's a real title
 ## match: pin him or make him tap, twice.
 ##
 ## Then Cole holds the belt up, the lights go out, fire shoots off the
-## turnbuckles, a gong sounds... and the Gravedigger sits up in the coffin,
+## turnbuckles, a gong sounds... and the Night Warden sits up in the coffin,
 ## holding a Cash Grab briefcase.
 
 const RING_Y := 470.0
@@ -34,7 +34,7 @@ func setup(main: Node) -> void:
 	hero.sprite_sheet = load(RING_SHEET)
 	hero.stocks = FALLS
 	hustle = main.wrestlers[1]
-	hustle.tag = "HUSTLE"
+	hustle.tag = "VALOR"
 	hustle.stocks = FALLS
 	hustle.eliminated.connect(_on_hustle_beaten)
 	(main._panels[1]["name"] as Label).text = hustle.tag
@@ -57,7 +57,7 @@ func _begin() -> void:
 
 func _on_hero_beaten() -> void:
 	if phase == Phase.FIGHT:
-		_show_lost("YOU'RE FIRED!")
+		_show_lost("YOU'RE DONE HERE!")
 
 
 func _on_hustle_beaten() -> void:
@@ -105,12 +105,12 @@ func _run_intro() -> void:
 	_shot(_mat(530, 20) + Vector3(0, 1.0, 0), 4.8, {"cut": true, "side": 0.4, "tilt": 0.22})
 	await _title_card("CHAPTER 3", "THE VACANT TITLE")
 	await _fade_to(0.0, 1.0)
-	await _say("MCMANN", "With Hurricane Hank... in a box... the championship is hereby VACANT!")
+	await _say("BIGSBY", "With Hurricane Hank... in a box... the championship is hereby VACANT!")
 	_pop()
 	_shot(StoryChapter2.COFFIN_AT + Vector3(0, 0.8, 0), 3.4, {"side": -0.4, "tilt": 0.25})
 	await _wait(1.2)
 	_shot(_mat(640, 0) + Vector3(0, 1.0, 0), 5.4, {"tilt": 0.2})
-	await _say("MCMANN", "Tonight, for the title: Cole Carter... versus... BIG! JON! HUSTLE!")
+	await _say("BIGSBY", "Tonight, for the title: Cole Carter... versus... BIG! JON! VALOR!")
 	_hide_box()
 	_unbench(hustle, Vector2(900, 30), -1)
 	hustle.pose_override = "taunt"
@@ -119,11 +119,11 @@ func _run_intro() -> void:
 	await _wait(0.8)
 	_shot(_at(hustle) + Vector3(0, 0.9, 0), 3.4, {"side": -0.5, "tilt": 0.2})
 	hustle.pose_override = "jab"  # The hand wave.
-	await _say("HUSTLE", "YOU CAN'T SEE ME, COLE!")
+	await _say("VALOR", "NEVER GIVE UP, COLE!")
 	_shot(_between(hero, hustle), 5.0, {"tilt": 0.2})
 	await _say("COLE", "...I'm literally looking right at you, man.")
 	hustle.pose_override = "taunt"
-	await _say("MCMANN", "And remember, Carter. You lose tonight, you're FIRED.")
+	await _say("BIGSBY", "And remember, Carter. You lose tonight, you're FIRED.")
 	_hide_box()
 	hustle.pose_override = ""
 	_walk_puppet(boss, _mat(1060, 0) + Vector3(0, -1.5, 0), 2.6)
@@ -206,7 +206,7 @@ func _run_outro() -> void:
 	hero.facing = -hero.facing
 	_sound("gong")
 	_main.arena.camera.add_shake(0.6)
-	await _say("ANNOUNCER", "OH MY GOD! THAT'S THE GRAVEDIGGER'S GONG!")
+	await _say("ANNOUNCER", "OH MY GOD! THAT'S THE NIGHT WARDEN'S GONG!")
 	await _say("CO-HOST", "But he's been dead for years!")
 
 	# The coffin.
@@ -236,10 +236,10 @@ func _run_outro() -> void:
 	case.position = digger.position + Vector3(-0.3, 0.5, 0.08)
 	case.show()
 	_shot(digger.position + Vector3(0, 1.3, 0), 3.0, {"side": 0.3, "tilt": 0.12})
-	await _say("DIGGER", "Carter... you put a man... in MY coffin.")
+	await _say("WARDEN", "Carter... you put a man... in MY coffin.")
 	case.position = digger.position + Vector3(0.0, 1.45, 0.08)  # Up over his head.
 	digger.pose("press_up")
-	await _say("DIGGER", "And this... is my Cash Grab briefcase. REFEREE. I'm cashing in.")
+	await _say("WARDEN", "And this... is my Cash Grab briefcase. REFEREE. I'm cashing in.")
 	_shot(_at(hero) + Vector3(0, 0.9, 0), 2.6, {"side": -0.3, "speed": 5.0})
 	await _say("COLE", "Oh, fuck me.")
 	var ref := _puppet(REF_SHEET, _mat(860, -120), -1)
@@ -281,7 +281,7 @@ func _light_turnbuckles() -> void:
 			_flames.append(fire)
 
 
-## The Gravedigger's silver briefcase.
+## The Night Warden's silver briefcase.
 func _briefcase() -> Node3D:
 	var case := Node3D.new()
 	_main.arena.add_child(case)

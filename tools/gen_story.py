@@ -254,7 +254,7 @@ BLOND = (250, 225, 120, 255)
 sheet("thug_hank", {"top": (25, 25, 28, 255), "sleeves": "none", "pants": (40, 40, 45, 255), "hair": "sides",
                     "hair_color": BLOND, "mustache": BLOND, "head_rag": (20, 20, 22, 255), "brow": True,
                     "skin": (226, 158, 108, 255), "torso": 12, "shoes": (230, 230, 230, 255)})
-# The referee. (The boss, Big Jon Hustle and the Gravedigger use their roster sheets.)
+# The referee. (The boss, Cap Valor and the Night Warden use their roster sheets.)
 sheet("story_ref", {"top": (235, 235, 235, 255), "stripes": (25, 25, 28, 255), "sleeves": "short",
                     "pants": (30, 30, 34, 255), "hair": "short", "hair_color": (60, 45, 35, 255)})
 # The two commentators at the announce table, in suits and headsets. Frames
@@ -289,29 +289,29 @@ commentator("commentator_b", {"top": (80, 82, 88, 255), "stripe": (235, 235, 235
 # and the three who carry something have a second sheet without it, for
 # when they've slid it into the ring.
 MANAGERS = {
-    # Percy Pallbearer: black suit, pale, slicked-back hair, the gold urn.
+    # Mortimer Gloom: black suit, pale, slicked-back hair, the gold urn.
     "bearer": {"top": (24, 22, 26, 255), "pants": (24, 22, 26, 255), "stripe": (200, 200, 205, 255),
                "hair": "slick", "hair_color": (30, 28, 30, 255), "skin": (226, 214, 200, 255), "torso": 12, "prop": "urn"},
-    # Saul Hayman: bald, a dark suit, open collar.
+    # Nate Sterling: bald, a dark suit, open collar.
     "heyman": {"top": (40, 40, 46, 255), "pants": (40, 40, 46, 255), "stripe": (20, 20, 24, 255),
                "hair": "none", "skin": (236, 186, 150, 255), "torso": 12},
-    # Steph McMann: navy jacket and skirt, long brown hair.
+    # Bunny Bigsby: navy jacket and skirt, long brown hair.
     "steph": {"top": (30, 40, 80, 255), "skirt": (30, 40, 80, 255), "pants": (232, 176, 136, 255), "stripe": (235, 235, 240, 255),
               "hair": "long", "hair_color": (110, 72, 40, 255), "skin": (236, 182, 142, 255), "torso": 9,
               "shoes": (20, 20, 24, 255)},
-    # Lady Lizbeth: a purple dress, long dark hair.
+    # Lady Grace: a purple dress, long dark hair.
     "liz": {"top": (150, 60, 170, 255), "skirt": (150, 60, 170, 255), "pants": (238, 186, 150, 255), "sleeves": "short",
             "hair": "long", "hair_color": (60, 36, 24, 255), "skin": (238, 186, 150, 255), "torso": 9,
             "shoes": (150, 60, 170, 255)},
-    # Mr. Fujiyama: a black tuxedo, bowler hat, thin mustache and his cane.
+    # Mr. Asama: a black tuxedo, bowler hat, thin mustache and his cane.
     "fuji": {"top": (24, 24, 28, 255), "pants": (24, 24, 28, 255), "stripe": (235, 235, 240, 255), "tie": (24, 24, 28, 255),
              "hair": "short", "hair_color": (20, 18, 20, 255), "bowler": (18, 18, 20, 255), "thin_mustache": (30, 26, 24, 255),
              "skin": (214, 168, 120, 255), "torso": 11, "prop": "cane"},
-    # Jimmy Heart: a loud checked jacket, shades, curly hair and the megaphone.
+    # Lenny Loud: a loud checked jacket, shades, curly hair and the megaphone.
     "jimmy": {"top": (240, 240, 240, 255), "checks": (230, 40, 120, 255), "pants": (30, 30, 34, 255),
               "hair": "curly", "hair_color": (40, 28, 22, 255), "glasses": (20, 20, 26, 255),
               "skin": (232, 176, 136, 255), "torso": 10, "prop": "megaphone"},
-    # Bobby Keenan: a sequinned jacket and curly blond hair.
+    # Bobby Beckett: a sequinned jacket and curly blond hair.
     "heenan": {"top": (40, 120, 150, 255), "sparkle": (240, 220, 120, 255), "pants": (30, 30, 34, 255), "stripe": (235, 235, 240, 255),
                "hair": "curly", "hair_color": (236, 200, 110, 255), "skin": (234, 180, 140, 255), "torso": 11},
 }

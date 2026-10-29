@@ -1,6 +1,6 @@
 class_name StoryChapter6
 extends StoryBout
-## Chapter 6, "The Big Turn": McMann books Cole in a tag match against two
+## Chapter 6, "The Big Turn": Bigsby books Cole in a tag match against two
 ## of the Wrecking Crew, with no partner. The Colossus walks out and offers
 ## to team with him. When Cole goes for the winning pin, the Colossus breaks
 ## it up and turns on him; the Crew roll out, and it's Cole vs. the Colossus.
@@ -119,7 +119,7 @@ func _the_turn() -> void:
 	_music("theme_colossus")
 	_shot(_at(colossus) + Vector3(0, 1.0, 0), 3.4, {"side": -0.4, "tilt": 0.2})
 	colossus.pose_override = "point"
-	await _say("COLOSSUS", "Sorry, champ. Mr. McMann pays better.")
+	await _say("COLOSSUS", "Sorry, champ. Mr. Bigsby pays better.")
 	_hide_box()
 	# The Crew roll out of there: it's Carter and the Colossus now.
 	_send_off(tank)
@@ -146,21 +146,21 @@ func _outro() -> void:
 	_shot(_at(hero) + Vector3(0, 0.9, 0), 3.6, {"cut": true, "side": 0.4, "tilt": 0.18})
 	await _say("ANNOUNCER", "Carter beat the Colossus! But what was THAT about?!")
 	_hide_box()
-	# Up the ramp: the Colossus, and McMann waiting for him.
+	# Up the ramp: the Colossus, and Bigsby waiting for him.
 	var big := _roster_puppet("colossus", _floor_at(1000, 200), 1)
 	var boss := _puppet(BOSS_SHEET, _stage() + Vector3(0.6, 0, 0.2), -1)
 	_stage_shot(Vector3(-0.6, 1.3, 0), 4.6, true)
 	await _walk_puppet(big, _stage() + Vector3(-0.6, 0, 0), 1.6)
 	boss.pose("present")
 	var envelope := StorySets.box(_main.arena, Vector3(0.26, 0.16, 0.02), boss.position + Vector3(-0.35, 1.0, 0.1), Color(0.95, 0.9, 0.75))
-	await _say("MCMANN", "Money well spent.")
+	await _say("BIGSBY", "Money well spent.")
 	_hide_box()
 	envelope.queue_free()
 	await _wait(0.4)
 
 
 func _end_card() -> Array:
-	return ["CHAPTER 6 COMPLETE", "The Colossus took McMann's money."]
+	return ["CHAPTER 6 COMPLETE", "The Colossus took Bigsby's money."]
 
 
 # ------------------------------------------------------------ brains

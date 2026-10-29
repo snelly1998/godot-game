@@ -4,7 +4,7 @@ extends Node
 ## and each wrestler walks out of the tunnel, down the runway through the
 ## crowd, in through the gate in the barricade, up the ring steps (or up onto
 ## the apron) and in, and plays to the crowd while the pyro goes off and their
-## name comes up on screen. A cage, or Hell in a Cell, waits up in the rafters
+## name comes up on screen. A cage, or Satan's Shed, waits up in the rafters
 ## and comes down once they're all in.
 ##
 ## main.gd adds one of these and awaits run() before the 3-2-1 (only when
@@ -71,7 +71,7 @@ const WAYS_IN := {
 const POSES := {
 	"": "The style's own", "flex": "Double biceps", "taunt": "Arms up", "point": "Point", "point_up": "Point to the sky",
 	"sign": "Hand signs", "hulk": "Power up", "toast": "Toast", "throat_slash": "Throat slash", "shush": "Shhh",
-	"wave": "You can't see me", "jig": "Jig", "strut": "Strut", "present": "Show off the snake", "strum": "Guitar",
+	"wave": "Wave", "jig": "Jig", "strut": "Strut", "present": "Show off the snake", "strum": "Guitar",
 	"worm_eat": "Eat worms", "spit": "Water spit", "salute": "Salute",
 	"claw": "The claw", "choke_lift": "Choke", "sit_up": "Sit up",
 }

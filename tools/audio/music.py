@@ -9,52 +9,52 @@ distorted power-chord guitar, bass, drums, brass, trumpet, nylon guitar,
   theme_hank.ogg     Hurricane Hank: 80s arena rock, big and dumb (in the best way)
   theme_duke.ogg     Dazzlin' Duke: a regal glam fanfare with a strut
   theme_rayo.ogg     El Rayo: fast Latin rock, trumpets and nylon guitar
-  theme_boulder.ogg  The Boulder: heavy hip-hop rock, 808s and a nasty riff
+  theme_boulder.ogg  Sunny Tavita: heavy hip-hop rock, 808s and a nasty riff
   theme_colossus.ogg The Colossus: slow, crushing doom riff with timpani
   theme_clover.ogg   Wee Clover: a fast Irish jig on whistle and fiddle-ish lead
-  theme_silas.ogg    Silas the Serpent: slow, creeping minor-key menace and a rattle
-  theme_clint.ogg    Ice Cold Clint: glass-smash intro into a mean hard-rock riff
-  theme_digger.ogg   The Gravedigger: funeral organ, tolling bells, a slow dirge
+  theme_silas.ogg    Silas Graves: slow, creeping minor-key menace and a rattle
+  theme_clint.ogg    Hard Luck Hollis: glass-smash intro into a mean hard-rock riff
+  theme_digger.ogg   The Night Warden: funeral organ, tolling bells, a slow dirge
   theme_rex.ogg      Dandy Rex Royal: a grand, pompous orchestral fanfare
-  theme_jacques.ogg  Jacques the Giant: a slow, stomping march with tuba-ish bass
+  theme_jacques.ogg  Magnus the Mountain: a slow, stomping march with tuba-ish bass
   theme_mangler.ogg  The Mangler: unhinged, clanking industrial grind
   theme_santos.ogg   Switchblade Santos: a cool, swaggering minor groove with a whistle lead
-  theme_hustle.ogg   Big Jon Hustle: brassy, bright fanfare-rock
-  theme_ronan.ogg    Ronan the Ruler: heavy, brooding riff with war drums
-  theme_hayden.ogg   Heartthrob Hayden: a sexy, swinging guitar strut
-  theme_mcmann.ogg   Mr. McMann: a rich, self-important stomp with organ and brass
-  theme_shay.ogg     Shay McMann: punchy hip-hop beat with synth stabs
-  theme_brent.ogg    Brent Hartley: crisp, heroic 80s rock
+  theme_hustle.ogg   Cap Valor: brassy, bright fanfare-rock
+  theme_ronan.ogg    Kahu the Chief: heavy, brooding riff with war drums
+  theme_hayden.ogg   Golden Gage: a sexy, swinging guitar strut
+  theme_mcmann.ogg   Mr. Bigsby: a rich, self-important stomp with organ and brass
+  theme_shay.ogg     Chip Bigsby: punchy hip-hop beat with synth stabs
+  theme_brent.ogg    Bram Steele: crisp, heroic 80s rock
   theme_johnny.ogg   Jukebox Johnny: a hip-shaking 50s rockabilly shuffle
-  theme_spike.ogg    Second City Spike: fast, snarling punk-metal with a chugging riff
-  theme_bjorn.ogg    Bjorn the Beast: a slow, pounding industrial stomp in drop D
+  theme_spike.ogg    Lakeshore Lars: fast, snarling punk-metal with a chugging riff
+  theme_bjorn.ogg    Bjorn Halvorsen: a slow, pounding industrial stomp in drop D
   theme_creeper.ogg  The Creeper: a creeping swamp-blues stomp, organ and toms
-  theme_sarge.ogg    Sgt. Smash: a marching snare and brass call to arms
-  theme_vance.ogg    Vance the Viper: a dark, slinky minor-key groove
-  theme_wildfire.ogg The Wildfire Warrior: frantic, full-speed guitar rock
-  theme_hunter.ogg   Hunter Kingsley: a heavy, swaggering hard-rock riff
-  theme_glitter.ogg  Glitterdust: a slow, glamorous, theatrical waltz on organ and strings
+  theme_sarge.ogg    Major Mayhem: a marching snare and brass call to arms
+  theme_vance.ogg    Vance Vandal: a dark, slinky minor-key groove
+  theme_wildfire.ogg The Wildfire: frantic, full-speed guitar rock
+  theme_hunter.ogg   Royce Ransom: a heavy, swaggering hard-rock riff
+  theme_glitter.ogg  Shimmer: a slow, glamorous, theatrical waltz on organ and strings
   theme_inferno.ogg  Inferno: slow, burning doom with an organ drone and a crash of flame on every bar
-  theme_bastion.ogg  Bastion the Animal: a strutting hard-rock groove with brass stabs
-  theme_kirk.ogg     Kirk Angler: a proud Olympic fanfare on trumpets over rock drums
-  theme_jace.ogg     Jace Harding: moody alt-rock, a clean arpeggio into a heavy chorus
-  theme_mack.ogg     Mack Harding: a punchy, cocky rock riff with synth stabs
-  theme_goldbrick.ogg Goldbrick: pounding industrial metal with anvil hits
-  theme_stingray.ogg Stingray: dark, brooding grunge with tolling bells
-  theme_shin.ogg     Shin Nakamachi: sweeping strings and rock with a violin-style lead
-  theme_rusty.ogg    Rusty Rhoades: a bluesy, swaggering Texas shuffle
-  theme_ricky.ogg    Ricky Riverboat: a fiery, heroic theme with toms and brass
-  theme_billion.ogg  The Billion Dollar Man: a smug, rich man's strut with a cash-register clink
-  theme_flawless.ogg Mr. Flawless: an elegant, arrogant string line over a proud rock beat
-  theme_yokohama.ogg Yokohama: a huge, slow ceremonial march with gongs
-  theme_sheik.ogg    The Steel Sheik: a menacing Phrygian march with a reedy lead
-  theme_marty.ogg    Marty Jett: bright, cocky 80s hair metal
-  theme_anvil.ogg    The Anvil: a thick, stomping mid-tempo riff
-  theme_owen.ogg     Owen Hartley: quick, show-off rock with brass
-  theme_bulldog.ogg  Bulldog Davies: a proud, marching anthem
-  theme_kojo.ogg     Kojo Kingstown: a sunny, bouncing island-pop groove
-  theme_bigeli.ogg   Big Eli: a big, brassy gospel-funk strut
-  theme_xander.ogg   Xander Woodley: chiptune-flavored funk
+  theme_bastion.ogg  Brakus the Brute: a strutting hard-rock groove with brass stabs
+  theme_kirk.ogg     Gold Medal Gus: a proud Olympic fanfare on trumpets over rock drums
+  theme_jace.ogg     Ziggy Rush: moody alt-rock, a clean arpeggio into a heavy chorus
+  theme_mack.ogg     Mo Rush: a punchy, cocky rock riff with synth stabs
+  theme_goldbrick.ogg Iron Ike: pounding industrial metal with anvil hits
+  theme_stingray.ogg Nightwatch: dark, brooding grunge with tolling bells
+  theme_shin.ogg     Ryu Ishida: sweeping strings and rock with a violin-style lead
+  theme_rusty.ogg    Buddy Boone: a bluesy, swaggering Texas shuffle
+  theme_ricky.ogg    Kenny Kestrel: a fiery, heroic theme with toms and brass
+  theme_billion.ogg  The Big Spender: a smug, rich man's strut with a cash-register clink
+  theme_flawless.ogg Gary Gleam: an elegant, arrogant string line over a proud rock beat
+  theme_yokohama.ogg Big Takumi: a huge, slow ceremonial march with gongs
+  theme_sheik.ogg    The Grand Vizier: a menacing Phrygian march with a reedy lead
+  theme_marty.ogg    Trent Lightning: bright, cocky 80s hair metal
+  theme_anvil.ogg    The Forge: a thick, stomping mid-tempo riff
+  theme_owen.ogg     Ozzie Steele: quick, show-off rock with brass
+  theme_bulldog.ogg  Big Ben Barker: a proud, marching anthem
+  theme_kojo.ogg     Kwame Coast: a sunny, bouncing island-pop groove
+  theme_bigeli.ogg   Big Bruno: a big, brassy gospel-funk strut
+  theme_xander.ogg   Felix Ferrell: chiptune-flavored funk
   theme_team_*.ogg   The tag teams' and theme_stable_*.ogg the stables' (scripts/tag_teams.gd)
   theme_menu.ogg     Main menu: upbeat driving rock
 """

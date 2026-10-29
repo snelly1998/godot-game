@@ -59,9 +59,9 @@ const SIZES := [
 	{"name": "Big", "scale": 1.12, "body": 1.06, "weight": 1.22, "speed": 0.92, "jump": 0.96},
 	{"name": "Giant", "scale": 1.32, "body": 1.18, "weight": 1.5, "speed": 0.8, "jump": 0.88},
 ]
-const FIRST_NAMES := ["Big", "Mad Dog", "Iron", "Rowdy", "Macho", "Stone", "Captain", "Sweet", "Wild", "Diamond",
-		"The Mighty", "Hacksaw", "Rocket", "Bulldog", "Ravishing", "Million Dollar", "Nature Boy", "Hot Rod", "Kid", "Dr."]
-const LAST_NAMES := ["Vinnie", "Thunder", "Kowalski", "Brutus", "McGraw", "Savage", "Danger", "Steele", "Malone",
+const FIRST_NAMES := ["Big", "Mad Dog", "Iron", "Rowdy", "Turbo", "Stone", "Captain", "Sweet", "Wild", "Diamond",
+		"The Mighty", "Buzzsaw", "Rocket", "Bulldog", "Radiant", "Big Money", "Golden Boy", "Hot Shot", "Kid", "Dr."]
+const LAST_NAMES := ["Vinnie", "Thunder", "Kowalski", "Brutus", "McGraw", "Sterling", "Danger", "Steele", "Malone",
 		"Moose", "Cobra", "Rodriguez", "Tank", "O'Brien", "Jackhammer", "Volkov", "Dynamite", "Gunn", "Blaze", "Riley"]
 
 var editing: String = ""          ## Roster id being edited ("" = a new wrestler).

@@ -3,7 +3,7 @@
 A Smash Bros-style platform fighter with pro wrestling moves, for up to four
 players (two on one keyboard, or four controllers), or one player against the computer. Pixel-art wrestlers fight in a 3D arena
 with lighting, a crowd and a TV-style camera (the "HD-2D" look), and you can
-walk around the whole ring, like the WWE games.
+walk around the whole ring, like the console wrestling games.
 
 ## Open it
 1. Install Godot 4.3 or newer (the standard version, not .NET): https://godotengine.org/download
@@ -41,27 +41,27 @@ Make your own wrestler in **Create a Wrestler**, then pick them on the Career
 screen (it has a **Create a Wrestler** button too, which comes straight
 back). Pick how good your opponents are (**Easy**, **Normal** or **Hard**).
 
-The roster is split between two brands, **RARE** and **Smackking**. Every
+The roster is split between two brands, **Monday Mayhem** and **Friday Fury**. Every
 month there's one match on your brand's weekly show, then that month's big
 show (both brands). Play a match (**FIGHT!**) or **Sim it**: a simmed
 result comes from your popularity, the difficulty and who's in it. Win or
 lose, the career moves on, and after December a new year starts. A career
-starts in **May**, so Rasslemadness comes at the end of your first year.
+starts in **May**, so the Massive Show comes at the end of your first year.
 
 | Month | Big show | Match |
 |---|---|---|
-| January | New Year's Riot | Standard |
+| January | First Bell | Standard |
 | February | Over the Top | Over the Top (8 entrants) |
-| March | Elimination Cage | The Chamber (6 wrestlers) |
-| April | Rasslemadness | Standard |
-| May | Blowback | Standard |
-| June | King of the Canvas | Gauntlet (3 opponents) |
+| March | Steel Survival | The Chamber (6 wrestlers) |
+| April | the Massive Show | Standard |
+| May | Aftershock | Standard |
+| June | The Gauntlet | Gauntlet (3 opponents) |
 | July | Hardcore Rules | Hardcore |
-| August | SummerSmash | Standard |
-| September | No Forgiveness | Ten Count |
+| August | Heatwave | Standard |
+| September | Grudge Night | Ten Count |
 | October | Cash Grab | Cash Grab |
-| November | Survivor Showdown | Tag Team, RARE vs Smackking |
-| December | End of Days | Hell in a Cell |
+| November | Last Team Standing | Tag Team, Monday Mayhem vs Friday Fury |
+| December | End of Days | Satan's Shed |
 
 - **Popularity** (0-100): wins (more at a big show, more again for a title
   win), storylines and the match's star rating raise it; losses (a little)
@@ -78,7 +78,7 @@ starts in **May**, so Rasslemadness comes at the end of your first year.
   Hardcore title always in a Hardcore Rules match, the House and World
   titles at the big shows. You hold one of the TV, House and Hardcore titles
   at a time, and give it up when you win the World title. Once in a while a
-  big show's title match is a ladder or TLC match: the belt hangs over the
+  big show's title match is a ladder or Wood & Steel match: the belt hangs over the
   ring and whoever pulls it down is champion. Win **Over the Top** or **The Chamber** (once
   you're popular enough, 45) for a World title shot.
 - **The Cash Grab briefcase:** from 40 popularity you're in October's ladder
@@ -91,19 +91,19 @@ starts in **May**, so Rasslemadness comes at the end of your first year.
 - **Rivalries:** lose to someone (or get jumped) and it can start. Your rival
   runs in on your next TV match, then you face them at the big show. Beat
   them and it's over; lose and they run in again, then it ends in a gimmick
-  match (Cage, Backstage Brawl, Ten Count, Hell in a Cell, Tap Out, No Holds
+  match (Cage, Backstage Brawl, Ten Count, Satan's Shed, Tap Out, No Holds
   Barred, Casket, Staple Gun, Barbed Wire, Falls Count Anywhere or Hardcore).
 - **Manager:** an offer comes up once you're popular. They sometimes come
   out to help you. Brush them off too often and they run in against you.
 - **Partner:** someone offers to team up. They're with you in tag matches
   and for the Tag Team titles. Lose with them, or be on the other side
   (face/heel), and they're more likely to turn on you after a match.
-- **Mr. McMann** runs the company. A popular face he doesn't like gets
+- **Mr. Bigsby** runs the company. A popular face he doesn't like gets
   handicap matches on TV and can find him running in on a title match. A heel
   he backs gets his help instead. He'll ask you to lose on purpose sometimes.
 - **Turn heel / face** on the career screen, or through the choices. A
   manager (or a stable) from the other side walks out.
-- **Injuries:** a rough match (Cage, Backstage, Hell in a Cell, TLC, Ten
+- **Injuries:** a rough match (Cage, Backstage, Satan's Shed, Wood & Steel, Ten
   Count, Over the Top) or a loss can hurt you. **Rest** sits out the month;
   **Wrestle hurt** starts the match at 40% (simmed: worse odds), and it can
   make the injury worse.
@@ -130,23 +130,23 @@ starts in **May**, so Rasslemadness comes at the end of your first year.
   there's a break of a month or two, then a new one starts, picked to fit you:
   - **The Betrayal**: your partner (or a friend) teams with you, then turns on
     you, and it ends in a gimmick match against them.
-  - **The Boss's Problem** (a popular face): McMann's handicap matches, McMann
-    at ringside, then you against Mr. McMann in a cage.
-  - **The Boss's Man** (a heel): McMann helps you, then his son Shay comes for you.
+  - **The Boss's Problem** (a popular face): Bigsby's handicap matches, Bigsby
+    at ringside, then you against Mr. Bigsby in a cage.
+  - **The Boss's Man** (a heel): Bigsby helps you, then his son Chip comes for you.
   - **Invasion**: the other brand comes after yours, ending in a brand vs
     brand tag match.
   - **The Mentor** (on the way up): a veteran teams with you, then faces you.
   - **Road to the Gold** (a top star): contender matches, the champion
     getting involved, then a World title match.
   - **Stable War** (in a stable): your stable against another group.
-  - **When you're a champion**, McMann gets involved. A heel champion gets him
+  - **When you're a champion**, Bigsby gets involved. A heel champion gets him
     as a manager. A face champion is asked to turn heel: say yes and you turn
     and he manages you; say no and he becomes your rival, ending with you
     defending the belt against him in a cage.
   Every storyline match adds a little popularity, win or lose, and winning
   the last one adds more.
 
-Choices (an offer, McMann's orders, someone jumping you) come up between
+Choices (an offer, Bigsby's orders, someone jumping you) come up between
 matches and need an answer before the next one. Every match is one fall. In
 Over the Top (and the tag match), once you're out the match is over for you.
 **Quit** in the pause menu
@@ -162,7 +162,7 @@ A one-on-one, single-elimination bracket. On the Tournament screen pick:
 
 - **Entrants:** 4 or 8 wrestlers.
 - **Match:** every bout's match type (any one-on-one type: Standard, Steel
-  Cage, Cash Grab, Backstage Brawl, Hell in a Cell...), or **Mixed** for a
+  Cage, Cash Grab, Backstage Brawl, Satan's Shed...), or **Mixed** for a
   different one each round.
 - **Player 1 to 4:** **Human**, a CPU, or **Off** (Player 1 is always in).
 - **Other entrants:** how good the computer's wrestlers that fill up the bracket are.
@@ -212,7 +212,7 @@ They're saved in `user://highlights/`.
 Wrestling is real in here: the story never winks at the camera.
 
 Pick a chapter from **Story** on the title screen. The story is called
-**Road to Rasslemadness**: 22 chapters, one fight against each wrestler on the
+**Story**: 22 chapters, one fight against each wrestler on the
 roster, and a finale against all of them at once. Over-the-top promos, and the
 language isn't family-friendly. Every cut-scene runs under a minute.
 
@@ -230,7 +230,7 @@ Hank gets back up, with a gun.
 
 **Chapter 2: Hardcore Gun Match.** Cole wakes up in hospital a week later just
 in time to watch Hank win the title that should have been his, on TV. The boss,
-Mr. McMann, drops by: he's got no time for losers, and one more loss means
+Mr. Bigsby, drops by: he's got no time for losers, and one more loss means
 you're fired. Cole cuts a promo challenging Hank to a Hardcore Gun Match:
 - One pistol drops into the middle of the ring, empty. **Grab** picks it up.
 - **Hold grab**, standing still, to load it (3 seconds, like pulling down the
@@ -241,49 +241,49 @@ you're fired. Cole cuts a promo challenging Hank to a Hardcore Gun Match:
 - Shoot him and Cole stuffs him in a coffin at ringside.
 
 **Chapter 3: The Vacant Title.** With Hank in a box, the title's vacant: Cole
-vs. Big Jon Hustle, a proper title match (pins and submissions, two falls). The
+vs. Cap Valor, a proper title match (pins and submissions, two falls). The
 coffin's still sitting at ringside. Win, hold the belt up... and the lights go
-out, fire shoots off the turnbuckles, a gong sounds, and the Gravedigger sits up
+out, fire shoots off the turnbuckles, a gong sounds, and the Night Warden sits up
 in the coffin holding a Cash Grab briefcase.
 
-**Chapter 4: Rest in Pieces.** The Gravedigger cashes in on a hurt Cole. Pin
-him once and he sits straight up: you have to put him down twice. McMann opens
+**Chapter 4: Rest in Pieces.** The Night Warden cashes in on a hurt Cole. Pin
+him once and he sits straight up: you have to put him down twice. Bigsby opens
 a binder labelled THE GAUNTLET.
 
-**Act 2, McMann's Gauntlet (chapters 5 to 13).** Every week, someone worse:
+**Act 2, Bigsby's Gauntlet (chapters 5 to 13).** Every week, someone worse:
 - **5, Wee Problem:** Wee Clover hides under the ring and pops out somewhere else.
 - **6, The Big Turn:** a tag match with the Colossus as your partner. When you go
   for the winning pin he breaks it up, turns on you, and it's you vs. him.
-- **7, Snake Eyes:** Silas the Serpent, with a snake bag at ringside. Wee Clover
+- **7, Snake Eyes:** Silas Graves, with a snake bag at ringside. Wee Clover
   trips you from under the ring.
-- **8, Robes and Regrets:** Dandy Rex Royal cheats (fast pins, eye gouges). Jacques
-  and the Colossus run in, and Brent Hartley makes the save with a chair.
-- **9, The Bodyslam Challenge:** Over the Top tag team, you and Brent vs. Jacques
+- **8, Robes and Regrets:** Dandy Rex Royal cheats (fast pins, eye gouges). Magnus
+  and the Colossus run in, and Bram Steele makes the save with a chair.
+- **9, The Bodyslam Challenge:** Over the Top tag team, you and Bram vs. Magnus
   and the Colossus.
-- **10, Sock It to Me:** Hell in a Cell vs. the Mangler, two falls.
+- **10, Sock It to Me:** Satan's Shed vs. the Mangler, two falls.
 - **11, Hey, Yo, Ladder:** Santos and Jukebox Johnny jump you in the locker room,
   then a Cash Grab ladder match. Johnny runs in with a guitar.
-- **12, One Hit Wonder:** tag team with Brent vs. Johnny and Santos. Johnny pulls
+- **12, One Hit Wonder:** tag team with Bram vs. Johnny and Santos. Johnny pulls
   an acoustic guitar from under the ring (a weapon that breaks on the first hit).
-- **13, Back Alley Beer Bash:** a street fight with Ice Cold Clint in the chapter 1
-  alley. He drives in on a beer truck and hoses McMann down.
+- **13, Back Alley Beer Bash:** a street fight with Hard Luck Hollis in the chapter 1
+  alley. He drives in on a beer truck and hoses Bigsby down.
 
 **Act 3, The Road (chapters 14 to 21).**
-- **14, Heartbreak Kid Gloves:** tag team with Brent vs. Heartthrob Hayden and Rex.
-  When you reach for the tag, Brent walks out, and it's 2 on 1.
-- **15, Rulebook:** a submission match vs. Brent. Pins don't count.
+- **14, Heartbreak Kid Gloves:** tag team with Bram vs. Golden Gage and Rex.
+  When you reach for the tag, Bram walks out, and it's 2 on 1.
+- **15, Rulebook:** a submission match vs. Bram. Pins don't count.
 - **16, Lightning in a Cage:** a steel cage. The ref locked in with you is El Rayo.
-- **17, Lights, Camera, Boulder:** a Backstage Brawl on the Boulder's movie set.
+- **17, Lights, Camera, Tavita:** a Backstage Brawl on Sunny Tavita's movie set.
   Dazzlin' Duke elbow drops you off a crate.
 - **18, Dazzled:** Duke jumps you in the parking lot, then a Hardcore match.
-- **19, Acknowledge Me:** Ronan the Ruler and his two cousins, 1 vs. 3. Pin Ronan
-  to win. Shay McMann hits you with a chair after the bell.
-- **20, Hostile Takeover:** a Cash Grab vs. Shay for 51% of the company. The
+- **19, Bow to the Chief:** Kahu the Chief and his two cousins, 1 vs. 3. Pin Kahu
+  to win. Chip Bigsby hits you with a chair after the bell.
+- **20, Hostile Takeover:** a Cash Grab vs. Chip for 51% of the company. The
   cousins come out to hold the ladder.
-- **21, You're Fired:** a Backstage Brawl through Mr. McMann's office. Security
+- **21, You're Fired:** a Backstage Brawl through Mr. Bigsby's office. Security
   piles in.
 
-**Chapter 22: Rasslemadness Royale.** Over the Top with all 21 entrants: Cole is
+**Chapter 22: Massive Show Royale.** Over the Top with all 21 entrants: Cole is
 #1, the Wrecking Crew come in together, and Hurricane Hank is last, out of the
 coffin. Up to six are in the ring at once; when someone's thrown out, the next
 one comes out from the floor.
@@ -361,7 +361,7 @@ Top they're **Off** or **Human**: a human Player 3 or 4 comes out as entrant
   here, so an **Irish whip** sends them crashing into the wall (or a crate):
   10% and they go down. The same goes for the barricades at ringside. Pins
   and submissions count anywhere.
-- **Hell in a Cell:** a steel cell with a **roof** goes over the ring and the
+- **Satan's Shed:** a steel cell with a **roof** goes over the ring and the
   ringside floor, with a walkway round the outside. Inside, its walls are the
   walls. To get out, just **walk into the door** (front wall, on the right);
   walk into it from outside to get back in. Outside, **walk into the wall** (or jump at it) and
@@ -386,7 +386,7 @@ Top they're **Off** or **Human**: a human Player 3 or 4 comes out as entrant
   level, it's sudden death and the next fall wins.
 - **Tap Out:** pins don't count. Grab someone who's down, then **Heavy** for
   a submission. Rope breaks still save you.
-- **Tables, Ladders & Chairs:** a Cash Grab (pull down the briefcase) with a
+- **Wood & Steel:** a Cash Grab (pull down the briefcase) with a
   table and two chairs in the ring, a table and a spare ladder at ringside,
   and more tables, chairs and ladders dropping in all match.
 - **Gauntlet:** Player 1 against a line of opponents (3, 5 or 7, the rest
@@ -396,7 +396,7 @@ Top they're **Off** or **Human**: a human Player 3 or 4 comes out as entrant
   a Normal CPU if you leave them Off). The **first** pin or submission, on
   anyone, wins the match, so if two of them are pinning each other, run over
   and hit the one on top to **break it up**. CPUs do it too.
-- **Fatal 4-Way:** the same with four.
+- **Four Corners:** the same with four.
 - **Tornado Tag:** two teams of two like a Tag Team match (**Teams** picks
   who's with who), but all four are in the ring at once and there are no
   tags. The first pin or submission wins it for that team, and your partner
@@ -450,11 +450,11 @@ are still fair game. The first time you pick up a weapon you're warned, and
 CPUs leave weapons alone in these matches. Run-ins don't get anyone DQ'd.
 Every other match type is No DQ.
 
-In those matches (and Triple Threat, Fatal 4-Way, Tornado Tag and the
+In those matches (and Triple Threat, Four Corners, Tornado Tag and the
 Gauntlet) a **pin only counts in the ring**: cover someone on the floor and
 nothing happens ("PINS ONLY COUNT IN THE RING!"), so throw them back in
 first. Submissions still work anywhere. Pins count anywhere in the hardcore
-matches: Backstage Brawl, Hell in a Cell, No Holds Barred, The Chamber,
+matches: Backstage Brawl, Satan's Shed, No Holds Barred, The Chamber,
 Staple Gun, Barbed Wire, Falls Count Anywhere and Hardcore.
 
 ## Character select
@@ -482,52 +482,52 @@ the bottom, and all the human players pick at once.
 | Hurricane Hank | Big and heavy: slow, hits hard, hard to launch | Big Boot, Leg Drop |
 | Dazzlin' Duke | All-rounder | Elbow Drop (much harder), Flying Elbow |
 | El Rayo | Light and fast, with a triple jump, but flies further | Dropkick, Rising Knee |
-| The Boulder | Strong and solid | Every throw, Spear |
+| Sunny Tavita | Strong and solid | Every throw, Spear |
 | The Colossus | A giant: slowest, heaviest, biggest hurtbox | Jab, Lariat, Headbutt |
-| Jacques the Giant | Even bigger, one jump only, huge power | Headbutt, every throw |
+| Magnus the Mountain | Even bigger, one jump only, huge power | Headbutt, every throw |
 | Wee Clover | Tiny, light and fast, triple jump, small hurtbox | Leg Sweep, Dropkick, Headbutt |
-| Silas the Serpent | Steady, a bit heavy | DDT, Lariat |
-| Ice Cold Clint | Mean all-rounder | Stomp, Big Boot, Jab |
-| The Gravedigger | Big and heavy | Uppercut, every throw |
+| Silas Graves | Steady, a bit heavy | DDT, Lariat |
+| Hard Luck Hollis | Mean all-rounder | Stomp, Big Boot, Jab |
+| The Night Warden | Big and heavy | Uppercut, every throw |
 | Dandy Rex Royal | All-rounder | Lariat (the chop), Jab |
 | The Mangler | Heavy and tough | DDT, Rising Knee, Elbow Drop |
 | Switchblade Santos | Strong | Powerbomb, Jab |
-| Heartthrob Hayden | Light and quick | Big Boot (the superkick), Flying Elbow |
-| Brent Hartley | Technician | Leg Sweep, Elbow Drop, every throw |
-| Big Jon Hustle | Strong all-rounder | Spear (the shoulder), Elbow Drop |
-| Ronan the Ruler | Strong and fast | Spear, Jab |
-| Mr. McMann | The boss: weak, slow, fights in a suit | Jab (the slap), Chair Shot |
-| Shay McMann | Light, jumps high | Dropkick, Elbow Drop |
+| Golden Gage | Light and quick | Big Boot (the superkick), Flying Elbow |
+| Bram Steele | Technician | Leg Sweep, Elbow Drop, every throw |
+| Cap Valor | Strong all-rounder | Spear (the shoulder), Elbow Drop |
+| Kahu the Chief | Strong and fast | Spear, Jab |
+| Mr. Bigsby | The boss: weak, slow, fights in a suit | Jab (the slap), Chair Shot |
+| Chip Bigsby | Light, jumps high | Dropkick, Elbow Drop |
 | Jukebox Johnny | All-rounder, guitar in hand | Chair Shot, Jab, DDT |
-| Second City Spike | Quick striker, straight edge | Rising Knee, Big Boot (the roundhouse), Elbow Drop |
-| Bjorn the Beast | Big, strong and fast | German Suplex, every throw, Spear |
+| Lakeshore Lars | Quick striker, straight edge | Rising Knee, Big Boot (the roundhouse), Elbow Drop |
+| Bjorn Halvorsen | Big, strong and fast | German Suplex, every throw, Spear |
 | The Creeper | Heavy and spooky | Headbutt, Stomp, every throw |
-| Sgt. Smash | Strong and slow | Running Lariat, Lariat, Jab |
-| Vance the Viper | Quick striker | DDT, Big Boot (the punt), Stomp |
-| The Wildfire Warrior | Strong and very fast | Running Lariat, Gorilla Press, every throw |
-| Hunter Kingsley | Strong all-rounder | Rising Knee, Chair Shot, Jab |
-| Glitterdust | All-rounder | Uppercut, DDT (the bulldog), Jab |
-| Inferno | A masked giant: heavy, slow, sits up like his brother | Uppercut, Lariat, every throw |
-| Bastion the Animal | Big and strong | Spinebuster, Powerbomb, Spear |
-| Kirk Angler | Amateur wrestler, quick | German Suplex, every throw |
-| Jace Harding | Light high-flyer, triple jump | Dropkick, Leg Drop, Elbow Drop |
-| Mack Harding | All-rounder | Leg Drop, DDT, Jab |
-| Goldbrick | Big, strong and fast, shrugs things off | Spear, every throw |
-| Stingray | All-rounder, bat in hand | DDT, Chair Shot, Running Lariat |
-| Shin Nakamachi | Showman striker | Rising Knee, Big Boot |
-| Rusty Rhoades | Heavy and slow, all heart | Elbow Drop, Jab, Flying Elbow |
-| Ricky Riverboat | Quick technician | Lariat (the chop), Hip Toss (the arm drag), Flying Elbow |
-| The Billion Dollar Man | All-rounder | Jab, Elbow Drop, every throw |
-| Mr. Flawless | Technician who sells everything | Every throw, Rising Knee, Jab |
-| Yokohama | A sumo giant: slowest, heaviest, one jump | Headbutt, Leg Drop, every throw |
-| The Steel Sheik | Strong and slow | Stomp, German Suplex, every throw |
-| Marty Jett | Quick high flyer (the Rockers) | Dropkick, Big Boot (the superkick), Flying Elbow |
-| The Anvil | Big and strong (the Hart Foundation) | Spear (the shoulder tackle), Lariat, every throw |
-| Owen Hartley | Quick technician (the Hart Foundation) | Dropkick, Leg Sweep, every throw |
-| Bulldog Davies | Strong (the Hart Foundation) | Every throw, Running Lariat |
-| Kojo Kingstown | Light and fast, triple jump (the New Day) | Dropkick, Elbow Drop, Rising Knee |
-| Big Eli | Big and strong (the New Day) | Spear, every throw |
-| Xander Woodley | All-rounder (the New Day) | DDT, Rising Knee, Elbow Drop |
+| Major Mayhem | Strong and slow | Running Lariat, Lariat, Jab |
+| Vance Vandal | Quick striker | DDT, Big Boot (the punt), Stomp |
+| The Wildfire | Strong and very fast | Running Lariat, Gorilla Press, every throw |
+| Royce Ransom | Strong all-rounder | Rising Knee, Chair Shot, Jab |
+| Shimmer | All-rounder | Uppercut, DDT (the bulldog), Jab |
+| Inferno | A masked giant: heavy, slow, sits up like the Night Warden | Uppercut, Lariat, every throw |
+| Brakus the Brute | Big and strong | Spinebuster, Powerbomb, Spear |
+| Gold Medal Gus | Amateur wrestler, quick | German Suplex, every throw |
+| Ziggy Rush | Light high-flyer, triple jump | Dropkick, Leg Drop, Elbow Drop |
+| Mo Rush | All-rounder | Leg Drop, DDT, Jab |
+| Iron Ike | Big, strong and fast, shrugs things off | Spear, every throw |
+| Nightwatch | All-rounder, bat in hand | DDT, Chair Shot, Running Lariat |
+| Ryu Ishida | Showman striker | Rising Knee, Big Boot |
+| Buddy Boone | Heavy and slow, all heart | Elbow Drop, Jab, Flying Elbow |
+| Kenny Kestrel | Quick technician | Lariat (the chop), Hip Toss (the arm drag), Flying Elbow |
+| The Big Spender | All-rounder | Jab, Elbow Drop, every throw |
+| Gary Gleam | Technician who sells everything | Every throw, Rising Knee, Jab |
+| Big Takumi | A sumo giant: slowest, heaviest, one jump | Headbutt, Leg Drop, every throw |
+| The Grand Vizier | Strong and slow | Stomp, German Suplex, every throw |
+| Trent Lightning | Quick high flyer (the Heartthrobs) | Dropkick, Big Boot (the superkick), Flying Elbow |
+| The Forge | Big and strong (the Family Business) | Spear (the shoulder tackle), Lariat, every throw |
+| Ozzie Steele | Quick technician (the Family Business) | Dropkick, Leg Sweep, every throw |
+| Big Ben Barker | Strong (the Family Business) | Every throw, Running Lariat |
+| Kwame Coast | Light and fast, triple jump (Tomorrow) | Dropkick, Elbow Drop, Rising Knee |
+| Big Bruno | Big and strong (Tomorrow) | Spear, every throw |
+| Felix Ferrell | All-rounder (Tomorrow) | DDT, Rising Knee, Elbow Drop |
 
 All original parody characters, loosely inspired by wrestling legends.
 Their "best at" moves do extra damage. The stats live in `scripts/roster.gd`.
@@ -590,13 +590,13 @@ ringside and runway), but the crowd, lights and surroundings change:
 |---|---|
 | **Small Gym** | A school gym: wooden court and bleachers, a thin crowd, basketball hoops, pennants, strip lights and a curtained doorway for the entrances. A quieter crowd. |
 | **TV Arena** | The weekly show: a packed arena, a lighting truss over the ring and the big screen over the tunnel. |
-| **Big Show Arena** | Wider stands, an upper deck, side screens either side of the tunnel and colored spotlights sweeping the crowd. |
-| **Rasslemadness Stadium** | Open to the night sky: a huge stage with scaffolding towers, a giant screen, floodlight towers, a deep upper deck and "RASSLEMADNESS" on the apron and over the stage. |
+| **Big Night Arena** | Wider stands, an upper deck, side screens either side of the tunnel and colored spotlights sweeping the crowd. |
+| **Massive Show Stadium** | Open to the night sky: a huge stage with scaffolding towers, a giant screen, floodlight towers, a deep upper deck and "THE MASSIVE SHOW" on the apron and over the stage. |
 
 Pick one with **Venue** on the Vs and Tournament screens (or Random).
 Career picks by the show: weekly TV in the TV arena, big shows in the big
-arena, Rasslemadness in the stadium, with the show's name on the apron.
-Training is in the gym, and the story's Rasslemadness Royale is in the
+arena, the Massive Show in the stadium, with the show's name on the apron.
+Training is in the gym, and the story's Massive Show Royale is in the
 stadium. The venues are data in `scripts/venue.gd` (`Venue.VENUES`), so
 they're easy to tweak or add to.
 
@@ -605,7 +605,7 @@ Before a match from character select, everyone makes their entrance: the
 house lights go down, their music hits, their name comes up, and they walk
 out from the back, climb in (or flip over the top rope, or step over it if
 they're a giant) and play to the crowd while the pyro goes off. Each built-in
-wrestler has their own (the Gravedigger's gong and darkness, Clint's glass
+wrestler has their own (the Night Warden's gong and darkness, Hollis's glass
 shatter and toast, El Rayo's flip, the Colossus shaking the building, the
 boss's cheap power walk...). **Strike/Jump** skips the one coming out,
 **Start/Esc** skips the rest. Turn them off with **Entrances** on the Vs
@@ -668,7 +668,7 @@ then head back. A face runs in to help a face and a heel to help a heel; if
 everyone in the match is on the same side, someone from the other side runs
 in and goes after all of them. Run-ins can't pin anyone or be pinned, and
 never count for the win. Not in Over the Top, the Gauntlet, the Steel Cage,
-Hell in a Cell or the Chamber (`scripts/interference.gd`).
+Satan's Shed or the Chamber (`scripts/interference.gd`).
 
 ## Tag teams and stables
 Some wrestlers are real **tag teams**, and some are in bigger **stables**
@@ -677,24 +677,24 @@ who with) and stables after FACE / HEEL.
 
 | Tag team | Members | Double-team finisher |
 |---|---|---|
-| The Mega Powers | Hurricane Hank, Dazzlin' Duke | **The Mega Powers Drop**: Hank's big boot, Duke's elbow off the top, then Hank's leg drop |
-| The Rock 'n' Sock Connection | The Boulder, The Mangler | **The Rock 'n' Sock**: the Mangler holds the claw on while the Boulder runs the ropes for his elbow |
-| The Rockers | Heartthrob Hayden, Marty Jett | **Stereo Superkicks**: they tune up the band side by side, then two superkicks at once |
-| The Hart Foundation | Brent Hartley, The Anvil | **The Hart Attack**: the Anvil hoists them up, Brent's clothesline off the ropes |
-| D-Generation | Hunter Kingsley, Heartthrob Hayden | **Superkick... Pedigree!**: the sledgehammer, Hayden's superkick, Hunter's Pedigree |
-| The New Day | Big Eli, Kojo Kingstown, Xander Woodley | **The Midnight Hour**: Big Eli holds them up on his shoulders, his partner comes off the top |
+| The Superstars | Hurricane Hank, Dazzlin' Duke | **The Superstars Drop**: Hank's big boot, Duke's elbow off the top, then Hank's leg drop |
+| The Odd Fellows | Sunny Tavita, The Mangler | **The Odd Fellows**: the Mangler holds the claw on while Sunny Tavita runs the ropes for his elbow |
+| The Heartthrobs | Golden Gage, Trent Lightning | **Stereo Superkicks**: they tune up the band side by side, then two superkicks at once |
+| The Family Business | Bram Steele, The Forge | **The Slingshot Clothesline**: the Forge hoists them up, Bram's clothesline off the ropes |
+| The Degenerates | Royce Ransom, Golden Gage | **Superkick... Ransom Drop!**: the sledgehammer, Gage's superkick, Royce's Ransom Drop |
+| Tomorrow | Big Bruno, Kwame Coast, Felix Ferrell | **The Daybreak**: Big Bruno holds them up on his shoulders, his partner comes off the top |
 
 | Stable | Members |
 |---|---|
-| Evolution | Hunter Kingsley, Dandy Rex Royal, Vance the Viper, Bastion the Animal |
-| The Corporation | Mr. McMann, Shay McMann, The Boulder, Inferno, The Colossus |
-| nWo | Hurricane Hank, Switchblade Santos, Stingray |
-| The Heenan Family | Dandy Rex Royal, Jacques the Giant, Mr. Flawless |
-| The Hart Foundation | Brent Hartley, The Anvil, Owen Hartley, Bulldog Davies |
-| The New Day | Big Eli, Kojo Kingstown, Xander Woodley |
+| The Darwins | Royce Ransom, Dandy Rex Royal, Vance Vandal, Brakus the Brute |
+| The Board of Directors | Mr. Bigsby, Chip Bigsby, Sunny Tavita, Inferno, The Colossus |
+| The Takeover | Hurricane Hank, Switchblade Santos, Nightwatch |
+| The Family | Dandy Rex Royal, Magnus the Mountain, Gary Gleam |
+| The Family Business | Bram Steele, The Forge, Ozzie Steele, Big Ben Barker |
+| Tomorrow | Big Bruno, Kwame Coast, Felix Ferrell |
 
 In a **Tag Team** or **Tornado Tag** match:
-- A real team is billed by its name ("THE MEGA POWERS WIN"), and two
+- A real team is billed by its name ("THE SUPERSTARS WIN"), and two
   stablemates who aren't one of the teams go by the stable's name.
 - They come out together for the entrances, to the team's (or stable's) own
   music, under its name; the legal man heads into the ring and his partner
@@ -705,11 +705,11 @@ In a **Tag Team** or **Tornado Tag** match:
   back to the apron after. Each partner always plays their own part (Duke
   always does the elbow), whichever of them landed it. It needs both of them
   and the foe in the ring; otherwise it's their own finisher as usual. Two of
-  the New Day without Big Eli have no Midnight Hour.
+  Tomorrow without Big Bruno have no Daybreak.
 
 Anywhere: a run-in is usually a stablemate or tag partner of someone in the
 match, there to help them (when there's one not in the match), and in matches
-with more than two sides (Triple Threat, Fatal 4-Way, Over the Top) CPUs go
+with more than two sides (Triple Threat, Four Corners, Over the Top) CPUs go
 after their stablemates only once nobody else is left.
 
 A team finisher in `scripts/finishers.gd` has a third track, `"partner"`;
@@ -943,24 +943,24 @@ the pinner is drawn in front, and the ref counts past their head.
 Every wrestler moves their own way. The moves hit exactly the same for
 everyone; only the animation changes (`STYLES` in `wrestler_view.gd`):
 
-- **Stance:** brawlers hunch with their fists up (Hank, Boulder, Clint,
-  Mangler, Ronan), giants stand tall with their arms hanging wide (Colossus,
-  Jacques), boxers keep their hands at the chin (Hayden, Brent, Hustle, Shay),
-  showmen stand with their hands on their hips (Duke, Rex, Santos, McMann,
+- **Stance:** brawlers hunch with their fists up (Hank, Tavita, Hollis,
+  Mangler, Kahu), giants stand tall with their arms hanging wide (Colossus,
+  Magnus), boxers keep their hands at the chin (Gage, Bram, Valor, Chip),
+  showmen stand with their hands on their hips (Duke, Rex, Santos, Bigsby,
   Johnny), high-flyers and Silas crouch low (Rayo, Clover, Silas), and the
-  Gravedigger stands dead still with his head bowed.
-- **Walk and run:** Rex, Duke, Boulder, McMann and Johnny strut; the giants,
-  the Gravedigger and Mangler lumber with slow heavy steps; Boulder, Hustle and
-  Ronan run head down, shoulder first.
-- **Strikes:** the jab becomes a knife-edge chop for Rex and Hayden (and
-  McMann's open-hand slap), a double axe handle for Duke, the giants and
-  Mangler, a haymaker for Hank, Boulder, Clint, the Gravedigger, Santos and
-  Ronan, and a boxer's jab for Hustle and Shay. Hayden's big boot is a
-  superkick. Rex's chop, McMann's slap, Hayden's superkick, Shay's shuffle,
-  Ronan's Superman punch and Colossus's knockout punch use the same frames.
-- **Getting up:** Hayden, Rayo, Clover and Shay kip up off their backs.
-- **Selling:** Hayden and Rex fly back from every hit, Hank sells a bit;
-  the giants and the Gravedigger barely move.
+  Night Warden stands dead still with his head bowed.
+- **Walk and run:** Rex, Duke, Tavita, Bigsby and Johnny strut; the giants,
+  the Night Warden and Mangler lumber with slow heavy steps; Tavita, Valor and
+  Kahu run head down, shoulder first.
+- **Strikes:** the jab becomes a knife-edge chop for Rex and Gage (and
+  Bigsby's open-hand slap), a double axe handle for Duke, the giants and
+  Mangler, a haymaker for Hank, Tavita, Hollis, the Night Warden, Santos and
+  Kahu, and a boxer's jab for Valor and Chip. Gage's big boot is a
+  superkick. Rex's chop, Bigsby's slap, Gage's superkick, Chip's shuffle,
+  Kahu's leaping punch and Colossus's knockout punch use the same frames.
+- **Getting up:** Gage, Rayo, Clover and Chip kip up off their backs.
+- **Selling:** Gage and Rex fly back from every hit, Hank sells a bit;
+  the giants and the Night Warden barely move.
 
 Create a Wrestler's **Moves** tab has a **Fights like** row to borrow any
 wrestler's style (or Standard).
@@ -968,8 +968,8 @@ wrestler's style (or Standard).
 ### Taunts
 The **taunt** button plays to the crowd with your own poses (the ones you
 hit at the end of your entrance, sped up): Hank powers up and points, Rex struts,
-Hustle waves a hand in front of his face, Johnny plays his guitar, the
-Gravedigger sits up and draws a thumb across his throat. It takes 1.4
+Valor waves a hand in front of his face, Johnny plays his guitar, the
+Night Warden sits up and draws a thumb across his throat. It takes 1.4
 seconds and you're wide open the whole time (they can hit or grab you). Finish
 it and the crowd gives you a little meter, but only once every 6 seconds.
 CPUs taunt now and then while you're down. A made-up wrestler taunts with
@@ -980,13 +980,13 @@ Each player has a **meter** under their stocks. It fills as you deal damage
 (and a bit when you take it).
 
 1. **Meter full:** **heavy** on the ground does your **signature**, the real
-   move of the legend each wrestler is based on (Hurricane Boot, Old School,
-   Five Moves of Hustle, Flying Forearm, Rope-Hung DDT...). That spends the meter.
+   move of the legend each wrestler is based on (Hurricane Boot, Tightrope Strike,
+   the Comeback, Flying Forearm, Rope-Hung DDT...). That spends the meter.
 2. **Land the signature** (not blocked) and it plays out as its own short
    show, like a smaller finisher: thinner letterbox bars, the move's name,
    camera angles, slow motion on the big moment and a crowd pop. Hank whips
-   them off the ropes and boots them on the way back, The Boulder hits a
-   spinebuster and then the elbow off both ropes, Hayden's flying forearm
+   them off the ropes and boots them on the way back, Sunny Tavita hits a
+   spinebuster and then the elbow off both ropes, Gage's flying forearm
    ends in a kip-up, Vance hangs them in the ropes for a DDT and pounds the
    mat, and so on, one for
    every signature (`scripts/signatures.gd`). It always ends with them back
@@ -1009,52 +1009,52 @@ Each player has a **meter** under their stocks. It fills as you deal damage
 | Hurricane Hank | **Hurricane Leg Drop**: shrugs off three punches while powering up, wags a finger, three big right hands, Irish whip, big boot on the rebound, cups an ear to both sides of the crowd, runs the ropes and drops the leg (26%) |
 | Dazzlin' Duke | **Diamond Elbow from the Sky**: uppercut lays them out, struts to the corner, climbs to the top rope, points to the sky, and comes down elbow first from way up high (25%) |
 | El Rayo | **Relampago Swing**: whips them into the ropes, kicks them in the gut so they double over by the ropes, throws up the hand signs ("UNO... DOS..."), slides out to the apron, swings all the way round the top rope to kick them in the face, then springboards back in with a flipping splash (22%) |
-| The Boulder | **The Boulder Slam**: ducks their lariat, raises the eyebrow, two jabs, scoops them up across his chest, hoists them high and drives them down, then flexes for the people (24%) |
+| Sunny Tavita | **Sunny Tavita Slam**: ducks their lariat, raises the eyebrow, two jabs, scoops them up across his chest, hoists them high and drives them down, then flexes for the people (24%) |
 | The Colossus | **Colossal Chokeslam**: their punches bounce off him, "shhh", a chest chop, then by the throat, up to his full height and down (26%) |
-| Jacques the Giant | **The Giant Sit-Down**: headbutt, two-handed choke, body slam, then sits right down on them (28%) |
+| Magnus the Mountain | **The Giant Sit-Down**: headbutt, two-handed choke, body slam, then sits right down on them (28%) |
 | Wee Clover | **Shamrock Splash**: kicks their shin, dances a jig while they hop, chop-blocks them, climbs the corner and frog-splashes them (21%) |
-| Silas the Serpent | **The Serpent DDT**: short-arm clothesline, front facelock, DDT, then fetches the bag from the corner and lays the snake on them (24%) |
-| Ice Cold Clint | **Ice Cold Stunner**: kick to the gut, the Stunner, then two cans smashed together and a long drink (25%) |
-| The Gravedigger | **The Tombstone**: gets knocked flat, sits straight up, throat slash, Tombstone piledriver, arms crossed on their chest (27%) |
-| Dandy Rex Royal | **Royal Figure Four**: two chops (WOOO!), a strut, begs off, flops on his face, chop block, figure four (24%) |
+| Silas Graves | **The Serpent DDT**: short-arm clothesline, front facelock, DDT, then fetches the bag from the corner and lays the snake on them (24%) |
+| Hard Luck Hollis | **Hard Luck Drop**: kick to the gut, the Hard Luck Drop, then two cans smashed together and a long drink (25%) |
+| The Night Warden | **The Nightfall**: gets knocked flat, sits straight up, throat slash, Nightfall piledriver, arms crossed on their chest (27%) |
+| Dandy Rex Royal | **Royal Figure Four**: two chops, a strut, begs off, flops on his face, chop block, figure four (24%) |
 | The Mangler | **The Mangler Claw**: double-arm DDT, out comes the sock, claw until they pass out (25%) |
 | Switchblade Santos | **The Switchblade Edge**: jab, backhand, flicks the toothpick, crucifix lift, parades them round, powerbomb (25%) |
-| Heartthrob Hayden | **Sweet Chin Serenade**: forearm, top-rope elbow, kip-up, tunes up the band, superkick (25%) |
-| Brent Hartley | **The Sharpshooter**: backbreaker, second-rope elbow, then the Sharpshooter (25%) |
-| Big Jon Hustle | **The Hustle Adjustment**: two shoulder blocks, "now you see him...", the five-finger shuffle, then up on the shoulders and down (26%) |
-| Ronan the Ruler | **The Ruler's Spear**: Superman punch, pounds the mat, roars, spear (26%) |
-| Mr. McMann | **The Pink Slip**: the power walk, a slap that spins them round, "YOU'RE FIRED!", and a cheap elbow (22%) |
-| Shay McMann | **Coast to Coast**: shuffle punches, whips them into the corner, climbs the far corner and dropkicks them from across the ring (24%) |
-| Jukebox Johnny | **Shimmy, Rattle and Roll**: shakes his hips, serenades the crowd on his guitar, smashes it over their head, then a swinging neckbreaker (23%) |
-| Second City Spike | **Go to Sleep**: two kicks to the chest, "It's clobberin' time!", up on the shoulders, dropped face first onto his knee (25%). His own hold is the Anaconda Vise |
-| Bjorn the Beast | **The F-5**: a trip to Suplex City (three German suplexes, back and forth), then up on his shoulders, legs swung out, face first (28%). CPU Bjorn picks the German suplex most of the time |
+| Golden Gage | **Golden Boot**: forearm, top-rope elbow, kip-up, tunes up the band, superkick (25%) |
+| Bram Steele | **The Sharpshooter**: backbreaker, second-rope elbow, then the Sharpshooter (25%) |
+| Cap Valor | **The Valor Drop**: two shoulder blocks, "now you see him...", the five-finger shuffle, then up on the shoulders and down (26%) |
+| Kahu the Chief | **The Chief's Spear**: leaping punch, pounds the mat, roars, spear (26%) |
+| Mr. Bigsby | **The Pink Slip**: the power walk, a slap that spins them round, "YOU'RE DONE HERE!", and a cheap elbow (22%) |
+| Chip Bigsby | **Corner to Corner**: shuffle punches, whips them into the corner, climbs the far corner and dropkicks them from across the ring (24%) |
+| Jukebox Johnny | **Jukebox Smash**: shakes his hips, serenades the crowd on his guitar, smashes it over their head, then a swinging neckbreaker (23%) |
+| Lakeshore Lars | **Lights Out Knee**: two kicks to the chest, "It's clobberin' time!", up on the shoulders, dropped face first onto his knee (25%). His own hold is the Arm-Trap Choke |
+| Bjorn Halvorsen | **The Tornado Toss**: a trip to German suplexes (three German suplexes, back and forth), then up on his shoulders, legs swung out, face first (28%). CPU Bjorn picks the German suplex most of the time |
 | The Creeper | **Pumphandle Fallaway Slam**: eats a handful of worms, feeds them the rest, then up in the pumphandle and falls back with them (25%) |
-| Sgt. Smash | **The Cobra Clutch**: a salute, two right hands, the Sarge Cannon, then the Cobra Clutch until they fade out (25%). His own hold is the Cobra Clutch |
-| Vance the Viper | **RKO**: a kick puts them down, he coils on the mat, and when they get up, the RKO out of nowhere (25%) |
-| The Wildfire Warrior | **Press and Splash**: shakes the ropes, clothesline, Gorilla Press, drop, splash (26%). Enters with the new Sprint entrance |
-| Hunter Kingsley | **The Pedigree**: spits water into the lights, a sledgehammer to the gut, then the Pedigree (26%) |
-| Glitterdust | **The Curtain Call**: presents himself to the crowd, an uppercut, then across his back and down on top of them (24%) |
-| Inferno | **Inferno Chokeslam**: an uppercut, both arms up and down to set the ring posts on fire, then by the throat and the chokeslam (26%). Signature: the flying clothesline off the top. Sits up like the Gravedigger |
-| Bastion the Animal | **The Animal Bomb**: a clothesline, thumbs up, thumbs down, then up high and a sit-out powerbomb (26%). Signature: the spinebuster |
-| Kirk Angler | **The Olympic Slam**: "It's true! It's damn true!", up on the shoulders, spun out into the slam, then the Ankle Lock (25%). Signature: rolling German suplexes. His own hold is the Ankle Lock |
-| Jace Harding | **The Swanton Bomb**: kick to the gut, Twist of Fate, up the corner, the guns, Swanton (25%). Signature: Whisper in the Wind |
-| Mack Harding | **Twist of Fate**: kick to the gut, "DELETE!", Twist of Fate, more "DELETE!" (24%). Signature: the Side Effect |
-| Goldbrick | **The Jackhammer**: a clothesline, a snort, held upside down up there, and dropped forward. Who's next? (27%). Signature: the spear |
-| Stingray | **Scorpion Death Drop**: a right hand, "It's showtime!", the inverted DDT, then the Scorpion Deathlock (25%). Signature: the Stinger Splash in the corner. His own hold is the Scorpion Deathlock |
-| Shin Nakamachi | **Boma Ye**: a kick, the wobbly "come on!", on his knees across the ring, then a running knee to the head (25%). Signature: Good Vibrations in the corner |
-| Rusty Rhoades | **The Cosmic Elbow**: shakes it, three bionic elbows, then up the corner and an elbow off the top (24%). Signature: the Bionic Elbow |
-| Ricky Riverboat | **Dragon Crossbody**: two chops, up the corner, flying crossbody off the top (24%). Signature: three chops and an arm drag |
-| The Billion Dollar Man | **Billion Dollar Dream**: "Everybody's got a price!", the laugh, two right hands, then the sleeper from behind until they fade (25%). Signature: the fist drop. His own hold is the Billion Dollar Dream |
-| Mr. Flawless | **The Perfect-plex**: "Absolutely flawless!", a slap, then the fisherman suplex, bridged (25%). Signature: the neck snap |
-| Yokohama | **The Banzai Drop**: a clothesline, a slow climb to the second rope, and he sits on them (27%). Signature: the Samoan drop |
-| The Steel Sheik | **The Camel Clutch**: "Make him humble!", a boot to the gut, stomps, then the Camel Clutch (25%). Signature: the gutwrench suplex |
-| Marty Jett | **The Rocker Dropper**: kick to the gut, then a leg over their head and he sits out (24%). Signature: the flying forearm |
-| The Anvil | **The Anvil Crush**: clubbing blows, a long bearhug, then across his knee (25%). Signature: the short-arm clothesline |
-| Owen Hartley | **The Spinning Heel Kick**: a missile dropkick off the top, kip up, spinning heel kick (24%). Signature: the enzuigiri. His own hold is the Sharpshooter |
-| Bulldog Davies | **The Running Powerslam**: a long delayed suplex, then scooped up and run into the powerslam (25%). Signature: the spinebuster |
-| Kojo Kingstown | **Trouble in Paradise**: a dance, then a jumping spinning kick to the head (24%). Signature: the SOS |
-| Big Eli | **The Big Ending**: straps down, up on his shoulders, sit-out side slam (26%). Signature: the belly-to-belly |
-| Xander Woodley | **Lost in the Woods**: a facelock, up and round, tornado DDT (24%). Signature: the Honor Roll |
+| Major Mayhem | **The Drill Clutch**: a salute, two right hands, the Cannonball Clothesline, then the Drill Clutch until they fade out (25%). His own hold is the Drill Clutch |
+| Vance Vandal | **Snap**: a kick puts them down, he coils on the mat, and when they get up, the Snap out of nowhere (25%) |
+| The Wildfire | **Press and Splash**: shakes the ropes, clothesline, Gorilla Press, drop, splash (26%). Enters with the new Sprint entrance |
+| Royce Ransom | **The Ransom Drop**: spits water into the lights, a sledgehammer to the gut, then the Ransom Drop (26%) |
+| Shimmer | **The Final Bow**: presents himself to the crowd, an uppercut, then across his back and down on top of them (24%) |
+| Inferno | **Inferno Chokeslam**: an uppercut, both arms up and down to set the ring posts on fire, then by the throat and the chokeslam (26%). Signature: the flying clothesline off the top. Sits up like the Night Warden |
+| Brakus the Brute | **The Brute Bomb**: a clothesline, thumbs up, thumbs down, then up high and a sit-out powerbomb (26%). Signature: the spinebuster |
+| Gold Medal Gus | **The Gold Medal Slam**: "It's true! It's damn true!", up on the shoulders, spun out into the slam, then the Ankle Lock (25%). Signature: rolling German suplexes. His own hold is the Ankle Lock |
+| Ziggy Rush | **The Sky Bomb**: kick to the gut, Twister, up the corner, the guns, Sky Bomb (25%). Signature: corner somersault |
+| Mo Rush | **Twister**: kick to the gut, "GONE!", Twister, more "GONE!" (24%). Signature: the Side Slam |
+| Iron Ike | **The Jackhammer**: a clothesline, a snort, held upside down up there, and dropped forward. Who's next? (27%). Signature: the spear |
+| Nightwatch | **Night Drop**: a right hand, "It's showtime!", the inverted DDT, then the Nightlock (25%). Signature: the Night Splash in the corner. His own hold is the Nightlock |
+| Ryu Ishida | **Ishida Knee**: a kick, the wobbly "come on!", on his knees across the ring, then a running knee to the head (25%). Signature: corner shake in the corner |
+| Buddy Boone | **The Cosmic Elbow**: shakes it, three bionic elbows, then up the corner and an elbow off the top (24%). Signature: the roundhouse elbow |
+| Kenny Kestrel | **Kestrel Crossbody**: two chops, up the corner, flying crossbody off the top (24%). Signature: three chops and an arm drag |
+| The Big Spender | **Big Spender Sleeper**: "Everybody's got a price!", the laugh, two right hands, then the sleeper from behind until they fade (25%). Signature: the fist drop. His own hold is the Big Spender Sleeper |
+| Gary Gleam | **The fisherman suplex**: "Absolutely flawless!", a slap, then the fisherman suplex, bridged (25%). Signature: the neck snap |
+| Big Takumi | **The Banzai Drop**: a clothesline, a slow climb to the second rope, and he sits on them (27%). Signature: the Samoan drop |
+| The Grand Vizier | **The Camel Clutch**: "Make him humble!", a boot to the gut, stomps, then the Camel Clutch (25%). Signature: the gutwrench suplex |
+| Trent Lightning | **The Lightning Drop**: kick to the gut, then a leg over their head and he sits out (24%). Signature: the flying forearm |
+| The Forge | **The Forge Crush**: clubbing blows, a long bearhug, then across his knee (25%). Signature: the short-arm clothesline |
+| Ozzie Steele | **The Spinning Heel Kick**: a missile dropkick off the top, kip up, spinning heel kick (24%). Signature: the enzuigiri. His own hold is the Sharpshooter |
+| Big Ben Barker | **The Running Powerslam**: a long delayed suplex, then scooped up and run into the powerslam (25%). Signature: the spinebuster |
+| Kwame Coast | **Island Kick**: a dance, then a jumping spinning kick to the head (24%). Signature: the SOS |
+| Big Bruno | **The Big Finish**: straps down, up on his shoulders, sit-out side slam (26%). Signature: the belly-to-belly |
+| Felix Ferrell | **Felix Twist**: a facelock, up and round, tornado DDT (24%). Signature: the Honor Roll |
 
 Each finisher is a timeline of poses and positions in `scripts/finishers.gd`,
 with "beats" (smaller hits, rope rattles, bumps on the canvas), on-screen
@@ -1168,8 +1168,8 @@ gets them out sooner. Tune it with `HOLD_TIME...`, `HOLD_..._BONUS` and
 - **No-sells** (rare): fired up, a strike has about a one-in-three chance
   of bouncing off you (once per comeback). You stand tall, take almost no
   damage, and the striker reels long enough for a free hit. The Colossus and
-  Jacques do it now and then too, but only while they're still fresh (under
-  90%). The Gravedigger sometimes sits straight up after a knockdown instead.
+  Magnus do it now and then too, but only while they're still fresh (under
+  90%). The Night Warden sometimes sits straight up after a knockdown instead.
   15 seconds between no-sells. CPUs do all of it as well. Tune it with the
   `NO_SELL_...` and `SIT_UP_...` constants, and `"no_sell"` / `"sits_up"` in
   `roster.gd`.
@@ -1235,7 +1235,7 @@ Stars come slower near the top, so five stars takes a real match. When it
 ends, a card shows the final rating and the best moments. The final rating
 also looks at how even it was: an even fight gets a quarter star more, a
 squash loses half a star. During a match there are no control reminders on
-screen (the pause menu's move list has them); Steel Cage, Hell in a Cell,
+screen (the pause menu's move list has them); Steel Cage, Satan's Shed,
 Backstage and story fights show one line on how to win for a few seconds.
 
 ## Sound
@@ -1313,12 +1313,12 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `scripts/venue.gd` | The venues (gym, TV arena, big show arena, stadium): crowd size, lights, sky, and what's built round the stands. |
 | `scenes/wrestler_view.tscn` + `scripts/wrestler_view.gd` | One wrestler's pixel sprite, shadow, shield bubble and name tag. Picks the sprite frame from what the wrestler is doing. |
 | `scripts/story.gd` | Story mode's shared tools: dialogue box, camera shots, skipping, puppets, the TV overlay, the belt, the gunshot, end cards. |
-| `scripts/story_chapter_1.gd` / `_2.gd` / `_3.gd` | The chapters: the street ambush and the gang's "two at a time" fighting; the hospital, the Hardcore Gun Match (and Hank's CPU going for the gun) and the coffin; the vacant title and the Gravedigger. |
+| `scripts/story_chapter_1.gd` / `_2.gd` / `_3.gd` | The chapters: the street ambush and the gang's "two at a time" fighting; the hospital, the Hardcore Gun Match (and Hank's CPU going for the gun) and the coffin; the vacant title and the Night Warden. |
 | `scripts/story_bout.gd` | `StoryBout`, the base for chapters 4 to 22: the cast, falls, mid-match twists and run-ins, ringside entrances. |
-| `scripts/story_chapter_4.gd` to `_22.gd` | The rest of Road to Rasslemadness (see Story mode above). Chapter 22 re-dresses seven bodies as 21 Royale entrants. |
+| `scripts/story_chapter_4.gd` to `_22.gd` | The rest of Story (see Story mode above). Chapter 22 re-dresses seven bodies as 21 Royale entrants. |
 | `scripts/story_puppet.gd` / `scripts/story_sets.gd` | Cut-scene-only characters (a sprite that poses and walks), and the sets: hospital room, office, locker room, parking lot, coffin, turnbuckle flames, beer truck, stretcher, confetti, movie set. |
 | `scripts/street_set.gd` | The story's night street: shop fronts, a parked car, streetlamps, the wall and the fence. |
-| `tools/gen_story.py` + `tools/audio/story_sfx.py` | Draw the story's sprites (Cole, the Wrecking Crew, the boss, the ref, Big Jon Hustle, the Gravedigger, the belt, the mic, the pistol), and make the gunshot and the gong. |
+| `tools/gen_story.py` + `tools/audio/story_sfx.py` | Draw the story's sprites (Cole, the Wrecking Crew, the boss, the ref, Cap Valor, the Night Warden, the belt, the mic, the pistol), and make the gunshot and the gong. |
 | `tests/story_test.gd` / `tests/story_chapters_test.gd` / `tests/story_showcase.gd` | Test chapter 1, and chapters 2 and 3 (the scenes, loading and firing the gun, the CPU going for it, the title match, losing and trying again), and record a clip of any chapter. |
 | `tests/story_road_test.gd` / `tests/story_timing.gd` | Play chapters 4 to 22 through (opening, the match, every twist, the ending, losing and trying again), and time every cut-scene in chapters 1 to 3 (none over a minute). Pass chapter numbers to `story_road_test.gd` to run only those. |
 | `scripts/ring_camera.gd` | Follows both wrestlers, zooms out when they're apart, shakes on big hits. |
@@ -1334,7 +1334,7 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `tools/gen_weapons.py` | Draws the backstage weapon sprites (pipe, kendo stick, trash can, extinguisher, staple gun, barbed wire bat and board). |
 | `scripts/audio.gd` | All the sound: effects, crowd, announcer, music and volume buses. It's an autoload called `Audio`. Menu buttons click on their own. |
 | `scripts/match_rating.gd` | The star rating: listens to the wrestlers' signals, draws the stars in the corner and the final card. `main.gd` adds one. |
-| `scripts/match_rules.gd` | The rules for Ten Count (the referee's count), Iron Man (the clock and the falls), Tap Out, Tables Ladders & Chairs (setting up the ring), the Gauntlet (bringing out the next opponent), the Triple Threat / Fatal 4-Way / Tornado Tag (first fall wins, break-ups), No Holds Barred (the trip backstage), the Casket Match (the lid), the Chamber (the pods), the Staple Gun and Barbed Wire matches, Falls Count Anywhere (the trip backstage) and Hardcore (the weapons). `main.gd` adds one for those match types. |
+| `scripts/match_rules.gd` | The rules for Ten Count (the referee's count), Iron Man (the clock and the falls), Tap Out, Tables Ladders & Chairs (setting up the ring), the Gauntlet (bringing out the next opponent), the Triple Threat / Four Corners / Tornado Tag (first fall wins, break-ups), No Holds Barred (the trip backstage), the Casket Match (the lid), the Chamber (the pods), the Staple Gun and Barbed Wire matches, Falls Count Anywhere (the trip backstage) and Hardcore (the weapons). `main.gd` adds one for those match types. |
 | `scripts/count_out.gd` | The referee's count-out and weapon DQs in standard-rules matches (`CountOut.TYPES`), and which match types let you pin outside the ring (`CountOut.PINS_ANYWHERE`). `tests/count_out_test.gd` tests both, plus Falls Count Anywhere and Hardcore. |
 | `scripts/match_audio.gd` | Listens to a match (wrestler signals, plus watching their states) and decides what to play and how excited the crowd is. `main.gd` adds one. |
 | `audio/` + `tools/audio/` | The sound files, and the Python scripts that generated them. |
@@ -1356,13 +1356,13 @@ camera is a `depth` number on top of the 2D physics (see "Depth" below).
 | `tests/depth_showcase.gd` | Records a clip of moving around the ring, then a CPU match. |
 | `tests/arena_test.gd` | Tests the barricades and wall crashes, the announce tables, the Steel Cage (climbing, being knocked off and dragged down, climbing over, the door) and the Backstage Brawl (weapons, the extinguisher, crates, road cases), and has CPUs finish a cage match and a backstage brawl. Run it with `--fixed-fps 60`. |
 | `tests/arena_showcase.gd` | Records a clip of the arena, the Steel Cage and the Backstage Brawl. |
-| `tests/shed_test.gd` | Tests Hell in a Cell: the walls, the walk-through door, climbing onto the roof, getting thrown off it and slammed through it (and the roof holding at low %), jumping off on purpose, a pin on the roof, and a CPU match to a finish. Run it with `--fixed-fps 60`. |
-| `tests/shed_showcase.gd` | Records a clip of Hell in a Cell. |
+| `tests/shed_test.gd` | Tests Satan's Shed: the walls, the walk-through door, climbing onto the roof, getting thrown off it and slammed through it (and the roof holding at low %), jumping off on purpose, a pin on the roof, and a CPU match to a finish. Run it with `--fixed-fps 60`. |
+| `tests/shed_showcase.gd` | Records a clip of Satan's Shed. |
 | `scripts/tag_teams.gd` | The real tag teams (names, members, double-team finisher, entrance) and the stables. `tests/tag_teams_test.gd` tests them, `tests/tag_team_showcase.gd` records the finishers. |
 | `tests/match_types_test.gd` | Tests Tag Team, Over the Top, Cash Grab and 4-way matches, and has CPUs play each to a finish. Run it with `--fixed-fps 60` so the CPU matches go fast. |
 | `tests/interference_test.gd` / `tests/interference_showcase.gd` | Tests faces and heels and run-ins (the menu setting, who runs in and who they help, no pinning them, leaving, a CPU match with one), and records a clip of one. Run it with `--fixed-fps 60`. |
-| `tests/multi_man_test.gd` | Tests the Triple Threat, Fatal 4-Way and Tornado Tag: the menu filling their slots, first pin wins, breaking up a pin (by hand and by a CPU), and CPU matches of both to a finish. Run it with `--fixed-fps 60`. |
-| `tests/new_match_types_test.gd` | Tests Ten Count, Iron Man, Tap Out, Tables Ladders & Chairs and the Gauntlet, plus a CPU match of each to a finish. Run it with `--fixed-fps 60`. |
+| `tests/multi_man_test.gd` | Tests the Triple Threat, Four Corners and Tornado Tag: the menu filling their slots, first pin wins, breaking up a pin (by hand and by a CPU), and CPU matches of both to a finish. Run it with `--fixed-fps 60`. |
+| `tests/new_match_types_test.gd` | Tests Ten Count, Iron Man, Tap Out, Wood & Steel and the Gauntlet, plus a CPU match of each to a finish. Run it with `--fixed-fps 60`. |
 | `tests/hardcore_types_test.gd` | Tests No Holds Barred, the Casket Match, the Chamber, the Staple Gun and the Barbed Wire rules. `tests/hardcore_cpu_test.gd` has CPUs play each to a finish (`ONLY=casket` runs just one). Both with `--fixed-fps 60`. |
 | `tests/match_types_showcase.gd` | Records a clip of the three match types. |
 | `tests/demo_match.gd` | A scripted demo match. Record a video of it with `godot --write-movie demo.avi --fixed-fps 60 -s tests/demo_match.gd`. |
@@ -1461,6 +1461,6 @@ getting knocked over the top rope, and the winner screen, and prints PASS or FAI
 2. **More wrestlers:** give each one different `weight`, speed and a different `MOVES` table.
 3. **Top-rope moves:** let wrestlers climb the turnbuckles and dive off with a splash or a flying elbow.
 4. **Camera moves on finishers:** have `ring_camera.gd` swing in close during a suplex or powerbomb.
-5. **Signature moves** like a powerbomb, a Stunner or a spinebuster to catch someone coming off the ropes.
+5. **Signature moves** like a powerbomb, a Hard Luck Drop or a spinebuster to catch someone coming off the ropes.
 6. **Hit sparks:** spawn a particle burst in `receive_hit()` (the sounds are in, see Sound above).
 7. **Volume sliders:** a Settings screen calling `Audio.set_volume()` for each bus.

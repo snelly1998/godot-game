@@ -45,7 +45,7 @@ func _run() -> void:
 	p1.set_meter(0.0)
 	await tap("p1_taunt")
 	check(p1.state == Wrestler.State.TAUNT, "the taunt button starts a taunt")
-	check(p1.taunt_pose() == "wave", "Hustle's taunt starts with his own pose (%s)" % p1.taunt_pose())
+	check(p1.taunt_pose() == "wave", "Valor's taunt starts with his own pose (%s)" % p1.taunt_pose())
 	check(view != null and view.sprite.frame == WrestlerView.Frame.WAVE, "...and the sprite shows it")
 	check(p1.can_be_grabbed(), "you can be grabbed while taunting")
 	await wait(90)

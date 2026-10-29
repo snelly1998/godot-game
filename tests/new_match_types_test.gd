@@ -136,23 +136,23 @@ func _run() -> void:
 	t = await play_out(main, 400.0)
 	check(main._game_over, "sudden death ends on the next fall (%.0fs): %s" % [t, main.message.text.split("\n")[0]])
 
-	# --- Tables, Ladders & Chairs ---
+	# --- Wood & Steel ---
 	main = await start_match("tlc", ["CPU Hard", "CPU Hard", "Off", "Off"], true)
 	await wait(30)
 	var kinds := {}
 	for it in main.get_tree().get_nodes_in_group("items"):
 		kinds[it.kind] = kinds.get(it.kind, 0) + 1
-	check(main.briefcase != null, "TLC: the briefcase hangs over the ring")
-	check(kinds.get(Item.Kind.TABLE, 0) >= 2 and kinds.get(Item.Kind.CHAIR, 0) >= 2, "TLC: tables and chairs set up (%s)" % str(kinds))
+	check(main.briefcase != null, "Wood & Steel: the briefcase hangs over the ring")
+	check(kinds.get(Item.Kind.TABLE, 0) >= 2 and kinds.get(Item.Kind.CHAIR, 0) >= 2, "Wood & Steel: tables and chairs set up (%s)" % str(kinds))
 	await wait_for_go(main)
 	await wait(int(4.0 * 60))
 	var ladders := 0
 	for it in main.get_tree().get_nodes_in_group("items"):
 		if it.kind == Item.Kind.LADDER:
 			ladders += 1
-	check(ladders >= 2, "TLC: a ladder under the briefcase as well as the spare (%d)" % ladders)
+	check(ladders >= 2, "Wood & Steel: a ladder under the briefcase as well as the spare (%d)" % ladders)
 	t = await play_out(main, 600.0)
-	check(main._game_over and "BRIEFCASE" in main.message.text, "CPU TLC finishes (%.0fs): %s" % [t, main.message.text.split("\n")[0]])
+	check(main._game_over and "BRIEFCASE" in main.message.text, "CPU Wood & Steel finishes (%.0fs): %s" % [t, main.message.text.split("\n")[0]])
 
 	# --- Gauntlet ---
 	settings.rumble_entrants = 4

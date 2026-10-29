@@ -1,8 +1,8 @@
 class_name StoryChapter20
 extends StoryBout
-## Chapter 20, "Hostile Takeover": Shay McMann says he's taking the company
+## Chapter 20, "Hostile Takeover": Chip Bigsby says he's taking the company
 ## from his dad. A Cash Grab ladder match, and the briefcase holds 51% of
-## the company. Ronan's cousins come out to hold the ladder for Shay, and
+## the company. Kahu's cousins come out to hold the ladder for Chip, and
 ## Cole has to knock them off.
 
 const COUSIN_SHEET := StoryChapter19.COUSIN_SHEET
@@ -45,9 +45,9 @@ func _intro() -> void:
 	await _title_card("CHAPTER 20", "HOSTILE TAKEOVER")
 	await _fade_to(0.0, 0.6)
 	shay.pose_override = "point_up"
-	await _say("SHAY", "My dad's had his run. That briefcase up there? Fifty-one percent of this company.")
+	await _say("CHIP", "My dad's had his run. That briefcase up there? Fifty-one percent of this company.")
 	shay.pose_override = "point"
-	await _say("SHAY", "Whoever pulls it down owns it. Get out here, Carter.")
+	await _say("CHIP", "Whoever pulls it down owns it. Get out here, Carter.")
 	_hide_box()
 	await _fade_to(1.0, 0.4)
 	await _title_card("CASH GRAB", "Pull down the briefcase. Winner owns 51% of the company.")
@@ -88,7 +88,7 @@ func _the_cousins() -> void:
 	await _walk_puppet(a, _mat(820, 60), 3.2)
 	a.pose("grab")
 	b.pose("grab")
-	await _say("ANNOUNCER", "Ronan's cousins! They're holding the ladder for Shay!")
+	await _say("ANNOUNCER", "Kahu's cousins! They're holding the ladder for Chip!")
 	_hide_box()
 	# They're in it now: knock them off.
 	a.hide()
@@ -113,11 +113,11 @@ func _outro() -> void:
 	_shot(_at(hero) + Vector3(0, 1.1, 0), 3.8, {"cut": true, "side": 0.5, "tilt": 0.18})
 	await _say("ANNOUNCER", "Cole Carter owns fifty-one percent of the company!")
 	_hide_box()
-	# Up on the stage, McMann's seen it.
+	# Up on the stage, Bigsby's seen it.
 	_music("theme_mcmann")
 	var boss := _puppet(BOSS_SHEET, _stage(), -1, "point")
 	_stage_shot(Vector3(-0.6, 1.3, 0), 4.0, true)
-	await _say("MCMANN", "Carter! You want my company? Then come take it. My office. Next week.")
+	await _say("BIGSBY", "Carter! You want my company? Then come take it. My office. Next week.")
 	_hide_box()
 	boss.hide()
 	case.queue_free()
@@ -125,4 +125,4 @@ func _outro() -> void:
 
 
 func _end_card() -> Array:
-	return ["CHAPTER 20 COMPLETE", "Next week: Mr. McMann, in his office."]
+	return ["CHAPTER 20 COMPLETE", "Next week: Mr. Bigsby, in his office."]

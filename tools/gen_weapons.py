@@ -181,7 +181,7 @@ sheet("item_barbed_bat", 40, barbed_bat, True)
 sheet("item_barbed_board", 44, barbed_board, True)
 
 # The managers' weapons (scripts/manager.gd slides them into the ring).
-# Percy Pallbearer's urn: a gold urn with a lid, held by its base.
+# Mortimer Gloom's urn: a gold urn with a lid, held by its base.
 GOLD = (230, 190, 70, 255); GOLD_L = (255, 230, 140, 255); GOLD_D = (160, 120, 30, 255)
 def urn(img, dent):
     cx = img.size[0] // 2; bottom = img.size[1] - 2
@@ -195,7 +195,7 @@ def urn(img, dent):
         img.putpixel((cx + half - 1, y), GOLD_D)
     img.putpixel((cx, bottom - len(widths)), GOLD_D)  # The knob on the lid.
 
-# Jimmy Heart's megaphone: a white cone with a red rim, handle at the bottom.
+# Lenny Loud's megaphone: a white cone with a red rim, handle at the bottom.
 WHITE = (235, 235, 240, 255); WHITE_D = (180, 180, 190, 255); RED = (200, 40, 40, 255)
 def megaphone(img, dent):
     cx = img.size[0] // 2; bottom = img.size[1] - 2
@@ -208,7 +208,7 @@ def megaphone(img, dent):
         rect(img, cx - half, y, cx + half - 1, y, RED if k >= 12 else WHITE)
         img.putpixel((cx + half - 1, y), WHITE_D if k < 12 else RED)
 
-# Mr. Fujiyama's cane: black, with a curved handle at the top and a silver tip.
+# Mr. Asama's cane: black, with a curved handle at the top and a silver tip.
 CANE = (34, 30, 28, 255)
 def cane(img, dent):
     cx = img.size[0] // 2; bottom = img.size[1] - 2

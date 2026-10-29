@@ -1,9 +1,9 @@
 class_name StoryChapter19
 extends StoryBout
-## Chapter 19, "Acknowledge Me": Ronan the Ruler's two cousins jump Cole on
+## Chapter 19, "Bow to the Chief": Kahu the Chief's two cousins jump Cole on
 ## his way to the ring, so he starts the match hurt. A handicap match, 1 vs.
-## 3: Ronan and one cousin in the ring, the cousins tagging in and out.
-## Pin a cousin and he's done; pin Ronan to win. After the bell, Shay McMann
+## 3: Kahu and one cousin in the ring, the cousins tagging in and out.
+## Pin a cousin and he's done; pin Kahu to win. After the bell, Chip Bigsby
 ## slides in and hits Cole with a chair.
 
 const COUSIN_SHEET := "res://art/ronan_b.png"
@@ -32,7 +32,7 @@ func setup(main: Node) -> void:
 
 
 func controls_hint(p1_keys: String) -> String:
-	return p1_keys + "     Handicap, 1 vs. 3: the cousins tag in and out. Pin Ronan to win."
+	return p1_keys + "     Handicap, 1 vs. 3: the cousins tag in and out. Pin Kahu to win."
 
 
 func _fight_music() -> String:
@@ -51,7 +51,7 @@ func _intro() -> void:
 	a.modulate = Color(0.85, 0.75, 0.65)
 	b.modulate = Color(0.7, 0.8, 0.9)
 	_stage_shot(Vector3(-0.8, 1.3, 0), 4.6, true)
-	await _title_card("CHAPTER 19", "ACKNOWLEDGE ME")
+	await _title_card("CHAPTER 19", "BOW TO THE CHIEF")
 	await _fade_to(0.0, 0.6)
 	_pop()
 	_walk_puppet(cole, _floor_at(1080, 220), 1.4)
@@ -72,12 +72,12 @@ func _intro() -> void:
 	_hide_box()
 	_music("theme_ronan")
 	_shot(ruler.position + Vector3(0, 1.1, 0), 3.6, {"cut": true, "side": 0.3, "tilt": 0.15})
-	await _say("RONAN", "Acknowledge me, Carter. Or my family puts you down.")
+	await _say("KAHU", "Bow to me, Carter. Or my family puts you down.")
 	_hide_box()
 	for p in [cole, a, b, ruler]:
 		p.hide()
 	await _fade_to(1.0, 0.4)
-	await _title_card("HANDICAP MATCH", "1 vs. 3. Pin Ronan to win.")
+	await _title_card("HANDICAP MATCH", "1 vs. 3. Pin Kahu to win.")
 
 
 func _spots() -> Dictionary:
@@ -107,7 +107,7 @@ func _fight_tick() -> void:
 	_main._show_message("TAG!", 0.6)
 
 
-## Pin a cousin and he's out (Ronan's the one who counts).
+## Pin a cousin and he's out (Kahu's the one who counts).
 func _on_foe_fall(w: Wrestler) -> void:
 	if w == ronan:
 		return
@@ -135,9 +135,9 @@ func _outro() -> void:
 	hero.pose_override = "point_up"
 	_pop()
 	_shot(_at(hero) + Vector3(0, 0.9, 0), 3.8, {"cut": true, "side": 0.4, "tilt": 0.18})
-	await _say("ANNOUNCER", "Carter pins the Ruler! He beat all three of them!")
+	await _say("ANNOUNCER", "Carter pins the Chief! He beat all three of them!")
 	_hide_box()
-	# Shay, with a chair.
+	# Chip, with a chair.
 	_music("theme_shay")
 	var kid := _roster_puppet("shay", _mat(900, 30), -1, "chair_windup")
 	await _walk_puppet(kid, _at(hero) + Vector3(0.7, 0, 0), 3.4)
@@ -147,12 +147,12 @@ func _outro() -> void:
 	await _hit(kid, hero, "chair_swing", 15.0)
 	hero.pose_override = "lie_down"
 	_gasp()
-	await _say("ANNOUNCER", "SHAY McMANN! With a steel chair!")
+	await _say("ANNOUNCER", "CHIP BIGSBY! With a steel chair!")
 	kid.pose("point")
-	await _say("SHAY", "Enjoy that win, Carter. Next week, everything changes.")
+	await _say("CHIP", "Enjoy that win, Carter. Next week, everything changes.")
 	_hide_box()
 	await _wait(0.4)
 
 
 func _end_card() -> Array:
-	return ["CHAPTER 19 COMPLETE", "Next week: Shay McMann. A ladder match, for the company."]
+	return ["CHAPTER 19 COMPLETE", "Next week: Chip Bigsby. A ladder match, for the company."]

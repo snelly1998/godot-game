@@ -1,6 +1,6 @@
 extends SceneTree
 # Record it with:  godot --write-movie /full/path/shed.avi --fixed-fps 30 -s tests/shed_showcase.gd
-# Hell in a Cell: the door, the climb, off the roof and through it.
+# Satan's Shed: the door, the climb, off the roof and through it.
 var settings
 var main
 var p1: Wrestler
@@ -56,7 +56,7 @@ func _run() -> void:
 	var floor_y: float = main.get_node("Gameplay/Floor").global_position.y
 	var top: float = main.SHED_TOP
 
-	caption.text = "Hell in a Cell: walls all round, and a roof"
+	caption.text = "Satan's Shed: walls all round, and a roof"
 	await place(Vector2(900, 470), 0.0, Vector2(950, 470), 0.0)
 	p2.percent = 110.0
 	await tap("p1_heavy"); await wait(70)

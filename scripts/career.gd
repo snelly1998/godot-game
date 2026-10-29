@@ -2,8 +2,8 @@ class_name Career
 extends RefCounted
 ## Career mode: your own wrestler (from Create a Wrestler) works one weekly
 ## TV match and one big show a month. The big shows follow the wrestling
-## year: Over the Top in month 2, Rasslemadness in month 4, Cash Grab in
-## month 10. A career starts in month 5, so Rasslemadness is the end of your
+## year: Over the Top in month 2, the Massive Show in month 4, Cash Grab in
+## month 10. A career starts in month 5, so the Massive Show is the end of your
 ## first year. Any match can be played or simmed.
 ##
 ## On top of that:
@@ -29,16 +29,16 @@ extends RefCounted
 ##    storyline too (CareerStory).
 ##  - A tag partner, for tag matches and the Tag Team titles. They can turn
 ##    on you too.
-##  - Mr. McMann runs the company. Popular faces he doesn't like get handicap
+##  - Mr. Bigsby runs the company. Popular faces he doesn't like get handicap
 ##    matches and get screwed out of title matches. A heel he likes gets help.
 ##  - Face/heel turns, from the career screen or from the choices that come up.
 ##  - Injuries: a rough match can put you out. Rest a month, or wrestle hurt
 ##    (you start the match beaten up, and it can get worse).
 ##  - Training: wins earn points for Strength, Speed and Stamina, or to learn
 ##    someone else's signature move or finisher.
-##  - Brands: the roster is split between RARE and Smackking. Your weekly
+##  - Brands: the roster is split between Monday Mayhem and Friday Fury. Your weekly
 ##    show is your brand's. Contracts run a year, and the other brand makes
-##    offers once you're popular. Survivor Showdown is RARE vs Smackking.
+##    offers once you're popular. Last Team Standing is Monday Mayhem vs Friday Fury.
 ##  - Stables: join (or start) a group, and they run in for you.
 ##  - Year-end awards (Match of the Year, Wrestler of the Year), and when you
 ##    retire, a career summary and maybe the Hall of Fame (saved in HALL_FILE).
@@ -61,23 +61,23 @@ extends RefCounted
 const FILE := "user://career.cfg"
 const VERSION := 2
 const START_MONTH := 5
-const BOSS := "mcmann"  ## Mr. McMann: runs the company, never booked as a regular opponent.
+const BOSS := "mcmann"  ## Mr. Bigsby: runs the company, never booked as a regular opponent.
 const MONTH_NAMES := ["January", "February", "March", "April", "May", "June", "July",
 		"August", "September", "October", "November", "December"]
 ## One big show a month: {name, match (a GameSettings.MATCH_TYPES id), foes (how
 ## many opponents)}. A tag match's foes count both of them; you get a partner.
 const SHOWS := [
-	{"name": "New Year's Riot", "match": "standard", "foes": 1},
+	{"name": "First Bell", "match": "standard", "foes": 1},
 	{"name": "Over the Top", "match": "rumble", "foes": 7},
-	{"name": "Elimination Cage", "match": "chamber", "foes": 5},
-	{"name": "Rasslemadness", "match": "standard", "foes": 1},
-	{"name": "Blowback", "match": "standard", "foes": 1},
-	{"name": "King of the Canvas", "match": "gauntlet", "foes": 3},
+	{"name": "Steel Survival", "match": "chamber", "foes": 5},
+	{"name": "The Massive Show", "match": "standard", "foes": 1},
+	{"name": "Aftershock", "match": "standard", "foes": 1},
+	{"name": "The Gauntlet", "match": "gauntlet", "foes": 3},
 	{"name": "Hardcore Rules", "match": "hardcore", "foes": 1},
-	{"name": "SummerSmash", "match": "standard", "foes": 1},
-	{"name": "No Forgiveness", "match": "tencount", "foes": 1},
+	{"name": "Heatwave", "match": "standard", "foes": 1},
+	{"name": "Grudge Night", "match": "tencount", "foes": 1},
 	{"name": "Cash Grab", "match": "cash", "foes": 1},
-	{"name": "Survivor Showdown", "match": "tag", "foes": 2},
+	{"name": "Last Team Standing", "match": "tag", "foes": 2},
 	{"name": "End of Days", "match": "shed", "foes": 1},
 ]
 const LEVELS := ["easy", "normal", "hard"]
@@ -105,7 +105,7 @@ const SPOTS := [[0, "Opener"], [25, "Midcard"], [50, "Upper midcard"], [75, "Mai
 const RUN_IN_TYPES := ["standard", "tag", "cash", "backstage", "tencount", "iron", "tapout", "tlc", "nhb", "casket", "staple", "barbed", "fca", "hardcore"]  ## = Interference.ALLOWED
 const MANAGER_RUN_IN := 0.35  ## The chance your manager comes out to help.
 const STABLE_RUN_IN := 0.3
-const BRANDS := ["RARE", "Smackking"]
+const BRANDS := ["Monday Mayhem", "Friday Fury"]
 const CONTRACT_MONTHS := 12
 const STABLE_NAMES := ["The Syndicate", "The Order", "The Collective", "The Brotherhood", "The Faction", "The Union"]
 const STATS := ["strength", "speed", "stamina"]
@@ -166,7 +166,7 @@ var manager: String = ""
 var manager_trust: int = 3     ## 0 and they turn on you.
 var partner: String = ""       ## Your regular tag partner.
 var partner_trust: int = 3
-var boss_favor: int = 0        ## What McMann thinks of you, -100 to 100.
+var boss_favor: int = 0        ## What Bigsby thinks of you, -100 to 100.
 ## The next match: {kind ("tv"/"ppv"), match, foes, partner, title, run_in
 ## ({id, side: "you"/"them"} or empty), note}. Picked once, so a restart
 ## or a trip to the menu doesn't reroll it.
@@ -176,8 +176,8 @@ var history: Array[Dictionary] = []
 var news: Array[String] = []   ## What happened since the last match.
 ## A choice waiting for an answer: {id, who, text, choices}. Empty if none.
 var event: Dictionary = {}
-var brand: String = "RARE"     ## Your brand: your weekly show.
-var brands: Dictionary = {}    ## Everyone else's brand (Roster id -> "RARE" / "Smackking").
+var brand: String = "Monday Mayhem"     ## Your brand: your weekly show.
+var brands: Dictionary = {}    ## Everyone else's brand (Roster id -> "Monday Mayhem" / "Friday Fury").
 var contract: int = CONTRACT_MONTHS  ## Months left on your contract.
 var stable: Dictionary = {}    ## {name, members (Roster ids, not you)}, empty if you're not in one.
 var injury: int = 0            ## Months you should be out (0: fit).
@@ -252,8 +252,10 @@ static func load_saved() -> Career:
 	c.news.assign(cfg.get_value("events", "news", []))
 	for h in cfg.get_value("history", "shows", []):
 		c.history.append(h)
-	c.brand = String(cfg.get_value("brand", "brand", BRANDS[0]))
+	c.brand = _new_brand(String(cfg.get_value("brand", "brand", BRANDS[0])))
 	c.brands = cfg.get_value("brand", "roster", {})
+	for id in c.brands:
+		c.brands[id] = _new_brand(String(c.brands[id]))
 	c.contract = int(cfg.get_value("brand", "contract", CONTRACT_MONTHS))
 	c.stable = cfg.get_value("stable", "stable", {})
 	c.injury = int(cfg.get_value("injury", "months", 0))
@@ -301,6 +303,11 @@ static func load_saved() -> Career:
 
 static func has_saved() -> bool:
 	return load_saved() != null
+
+
+## Saves from before the brands were renamed (Monday Mayhem and Friday Fury).
+static func _new_brand(b: String) -> String:
+	return BRANDS[1] if b == "Smack" + "king" else (BRANDS[0] if not BRANDS.has(b) else b)
 
 
 static func delete_saved() -> void:
@@ -375,7 +382,7 @@ func is_ppv() -> bool:
 	return week == 1
 
 
-## Your brand's weekly show ("RARE" or "Smackking"), or the big show's name.
+## Your brand's weekly show ("Monday Mayhem" or "Friday Fury"), or the big show's name.
 func show_name() -> String:
 	return show()["name"] if is_ppv() else brand
 
@@ -528,7 +535,7 @@ func _book_ppv(c: Dictionary) -> void:
 		"tag":
 			_book_tag(c, true)
 			if c["title"] == "":
-				# Survivor Showdown: your brand against the other one.
+				# Last Team Standing: your brand against the other one.
 				var other: String = BRANDS[1 - BRANDS.find(brand)]
 				c["foes"] = _pick_foes(2, [c["partner"]], other)
 				c["note"] = "%s vs %s" % [brand, other]
@@ -585,7 +592,7 @@ func _book_tv(c: Dictionary) -> void:
 		return
 	if alignment == "face" and popularity >= 50 and boss_favor <= -20 and randf() < 0.5:
 		c["foes"] = _pick_foes(2, [], brand)
-		c["note"] = "Handicap match, booked by Mr. McMann"
+		c["note"] = "Handicap match, booked by Mr. Bigsby"
 		return
 	if (partner != "" or not stable.is_empty()) and (holds("tag") or randf() < 0.3):
 		_book_tag(c, false)
@@ -593,7 +600,7 @@ func _book_tv(c: Dictionary) -> void:
 	c["foes"] = _pick_foes(1, [], brand)
 
 
-## Who might run in: McMann at a title match, or your manager.
+## Who might run in: Bigsby at a title match, or your manager.
 func _add_run_in(c: Dictionary) -> void:
 	if not c["run_in"].is_empty() or not c["match"] in RUN_IN_TYPES:
 		return
@@ -1090,7 +1097,7 @@ func _roll_event() -> void:
 	if alignment == "face" and popularity >= 40 and arc.is_empty():
 		var pick: String = _pick_foes(1)[0]
 		options.append({"id": "boss_job", "who": pick,
-				"text": "Mr. McMann wants you to lose to %s." % name_of(pick), "choices": ["Do as he says", "Refuse"]})
+				"text": "Mr. Bigsby wants you to lose to %s." % name_of(pick), "choices": ["Do as he says", "Refuse"]})
 	var other: String = BRANDS[1 - BRANDS.find(brand)]
 	if contract <= 0:
 		options = [{"id": "contract_up", "who": other,
@@ -1133,15 +1140,15 @@ func answer(choice: int) -> void:
 				boss_favor = mini(boss_favor + 25, 100)
 				card["foes"] = [who]
 				report(false, "LOST ON PURPOSE")  # Saves, and books the next one.
-				news.push_front("You lost to %s, the way Mr. McMann wanted." % tag_of(who))
+				news.push_front("You lost to %s, the way Mr. Bigsby wanted." % tag_of(who))
 				save()
 				return
 			boss_favor = maxi(boss_favor - 25, -100)
-			news.append("Mr. McMann won't forget that.")
+			news.append("Mr. Bigsby won't forget that.")
 		"boss_backing":
 			boss_favor = clampi(boss_favor + (30 if yes else -10), -100, 100)
 			if yes:
-				news.append("Mr. McMann has your back.")
+				news.append("Mr. Bigsby has your back.")
 		"jumped":
 			if yes:
 				_start_rivalry(who, 1)
@@ -1157,7 +1164,7 @@ func answer(choice: int) -> void:
 				turn()
 				CareerStory.start(self, "boss_corner")
 			else:
-				news.append("You turned Mr. McMann down.")
+				news.append("You turned Mr. Bigsby down.")
 				CareerStory.start(self, "boss_feud")
 		"contract_up":
 			contract = CONTRACT_MONTHS
@@ -1177,7 +1184,7 @@ func answer(choice: int) -> void:
 	save()
 
 
-## Turn heel (or face). The crowd needs time to come round, McMann changes
+## Turn heel (or face). The crowd needs time to come round, Bigsby changes
 ## his mind about you, and a manager on the other side walks out.
 func turn() -> void:
 	alignment = "heel" if alignment == "face" else "face"
@@ -1208,11 +1215,11 @@ func _switch_brand() -> void:
 func _split_brands() -> void:
 	var ids: Array = Roster.ids().filter(func(id): return not brands.has(id) and id != wrestler)
 	ids.shuffle()
-	var count := {"RARE": 0, "Smackking": 0}
+	var count := {"Monday Mayhem": 0, "Friday Fury": 0}
 	for id in brands:
 		count[brands[id]] = int(count.get(brands[id], 0)) + 1
 	for id in ids:
-		var b: String = "RARE" if int(count["RARE"]) <= int(count["Smackking"]) else "Smackking"
+		var b: String = "Monday Mayhem" if int(count["Monday Mayhem"]) <= int(count["Friday Fury"]) else "Friday Fury"
 		brands[id] = b
 		count[b] = int(count[b]) + 1
 

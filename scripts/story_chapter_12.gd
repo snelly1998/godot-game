@@ -1,10 +1,10 @@
 class_name StoryChapter12
 extends StoryBout
 ## Chapter 12, "One Hit Wonder": Jukebox Johnny sings in the ring and calls
-## out Cole and Brent. Tag team: Cole and Brent Hartley against Johnny and
+## out Cole and Bram. Tag team: Cole and Bram Steele against Johnny and
 ## Switchblade Santos. Partway in, Johnny rolls out and pulls an acoustic
 ## guitar from under the ring (a weapon that smashes on the first hit).
-## Backstage after, Brent says he did all the work tonight; Cole's already
+## Backstage after, Bram says he did all the work tonight; Cole's already
 ## out the door.
 
 var brent: Wrestler
@@ -31,7 +31,7 @@ func setup(main: Node) -> void:
 
 
 func controls_hint(p1_keys: String) -> String:
-	return p1_keys + "     Tag team: tag Hartley at your corner (grab). Pin Johnny or Santos."
+	return p1_keys + "     Tag team: tag Steele at your corner (grab). Pin Johnny or Santos."
 
 
 func _fight_music() -> String:
@@ -50,7 +50,7 @@ func _intro() -> void:
 	await _fade_to(0.0, 0.6)
 	await _wait(1.2)
 	johnny.pose_override = "point"
-	await _say("JOHNNY", "Carter! Hartley! Get out here and see the greatest of all time!")
+	await _say("JOHNNY", "Carter! Steele! Get out here and see the greatest of all time!")
 	_hide_box()
 	# Down the ramp, together.
 	_music("theme_brent")
@@ -60,12 +60,12 @@ func _intro() -> void:
 	_pop()
 	_walk_puppet(friend, _floor_at(1080, 220), 1.8)
 	await _walk_puppet(cole, _floor_at(1020, 260), 1.8)
-	await _say("ANNOUNCER", "Carter and Hartley, together, against Jukebox Johnny and Switchblade Santos!")
+	await _say("ANNOUNCER", "Carter and Steele, together, against Jukebox Johnny and Switchblade Santos!")
 	_hide_box()
 	cole.hide()
 	friend.hide()
 	await _fade_to(1.0, 0.4)
-	await _title_card("TAG TEAM", "Tag Hartley at your corner. Pin Johnny or Santos.")
+	await _title_card("TAG TEAM", "Tag Steele at your corner. Pin Johnny or Santos.")
 
 
 func _spots() -> Dictionary:
@@ -121,10 +121,10 @@ func _outro() -> void:
 	await _wait(0.6)
 	friend.pose("idle")
 	_shot(friend.position + Vector3(0, 1.1, 0), 3.0, {"tilt": 0.15})
-	await _say("BRENT", "...I did all the work tonight.")
+	await _say("BRAM", "...I did all the work tonight.")
 	_hide_box()
 	await _wait(0.6)
 
 
 func _end_card() -> Array:
-	return ["CHAPTER 12 COMPLETE", "Next week: back to the alley, against Ice Cold Clint."]
+	return ["CHAPTER 12 COMPLETE", "Next week: back to the alley, against Hard Luck Hollis."]

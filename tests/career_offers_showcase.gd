@@ -1,7 +1,7 @@
 extends SceneTree
 # Screenshots:  SHOT_DIR=/some/dir xvfb-run godot --rendering-driver opengl3 --fixed-fps 30 -s tests/career_offers_showcase.gd
 # Career's weekly offers: the pitch, the choice, the crowd's chairs after
-# you beat The Mangler, and the boss calling for the bell on Brent Hartley.
+# you beat The Mangler, and the boss calling for the bell on Bram Steele.
 var settings
 
 func wait(n: int) -> void:
@@ -81,7 +81,7 @@ func _run() -> void:
 	main.queue_free()
 	await wait(10)
 
-	# Brent: the boss calls for the bell.
+	# Bram: the boss calls for the bell.
 	c = career()
 	CareerStory.start(c, "legend_brent")
 	c.arc["beat"] = 3

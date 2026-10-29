@@ -4,7 +4,7 @@ extends SceneTree
 # starts one (team up: your tag story; no: they're your rival, their own
 # story if they have one). Every storyline books real people, fills its
 # lines, and ends at the big show. The Mangler's crowd throws chairs in, his
-# story ends inside the Shed, and Brent Hartley's ends with the boss
+# story ends inside the Shed, and Bram Steele's ends with the boss
 # calling for the bell. Run with:
 #   godot --headless --fixed-fps 60 -s tests/career_offers_test.gd
 
@@ -86,9 +86,9 @@ func _init() -> void:
 			"managed", "client_feud": fixed = {"mgr": "heyman", "client": "bjorn"}
 			"stable_feud":
 				fixed = {"villain": "hunter", "goon": "vance"}
-				extra = {"group": "Evolution"}
+				extra = {"group": "The Darwins"}
 		if id == "stable_war":
-			c.stable = {"name": "Evolution", "members": ["rex"]}
+			c.stable = {"name": "The Darwins", "members": ["rex"]}
 		var why := walk(c, id, fixed, extra)
 		if why != "":
 			all_ok = false
@@ -190,10 +190,10 @@ func _init() -> void:
 	c.pick_card()
 	check(c.match_type() == "shed" and c.is_ppv(), "...and it ends inside the Shed, at the big show")
 
-	# Brent Hartley: the World title, and the boss calls for the bell.
+	# Bram Steele: the World title, and the boss calls for the bell.
 	c = fresh()
 	CareerStory.start(c, "legend_brent")
-	check(c.champion_of("world") == ["brent"], "Brent Hartley's storyline makes him the World champion")
+	check(c.champion_of("world") == ["brent"], "Bram Steele's storyline makes him the World champion")
 	c.arc["beat"] = 3
 	c.week = 1
 	c.month = 8
@@ -202,7 +202,7 @@ func _init() -> void:
 			"...and ends in a World title match where the boss calls for the bell")
 	var brent_card := c.card.duplicate(true)
 	c.report(true, "SCREWJOB")
-	check(c.holds("world") and c.brand_of("brent") != c.brand, "Win it: you're champion, and Brent leaves for the other brand")
+	check(c.holds("world") and c.brand_of("brent") != c.brand, "Win it: you're champion, and Bram leaves for the other brand")
 
 	# In a real match: the crowd's chairs.
 	c = fresh()
@@ -238,7 +238,7 @@ func _init() -> void:
 	await wait(2)
 	var you: Wrestler = main.wrestlers[0]
 	var brent: Wrestler = main.wrestlers[1]
-	check(brent.character == "brent" and main.title_belt == "world", "The screwjob match: you vs Brent, for the World title")
+	check(brent.character == "brent" and main.title_belt == "world", "The screwjob match: you vs Bram, for the World title")
 	brent.global_position = you.global_position + Vector2(40, 0)
 	brent.depth = you.depth
 	brent._knock_down(true, Vector2.ZERO)

@@ -55,7 +55,7 @@ func _run() -> void:
 		sides[Roster.alignment(id)] += 1
 	check(all_set, "every built-in wrestler is a face or a heel")
 	check(sides["face"] > 0 and sides["heel"] > 0, "there are both (%d faces, %d heels)" % [sides["face"], sides["heel"]])
-	check(Roster.alignment("hank") == "face" and Roster.alignment("mcmann") == "heel", "Hank's a face, McMann's a heel")
+	check(Roster.alignment("hank") == "face" and Roster.alignment("mcmann") == "heel", "Hank's a face, Bigsby's a heel")
 
 	# --- The menu ---
 	check(settings.interference == 20, "interference is 20% by default")

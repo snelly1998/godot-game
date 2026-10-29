@@ -99,7 +99,7 @@ func _show_new() -> void:
 	if mine.is_empty():
 		_status.text = "You haven't made a wrestler yet. Create one, then come back here."
 	else:
-		_status.text = "Over the Top is in February, Rasslemadness in April, Cash Grab in October."
+		_status.text = "Over the Top is in February, the Massive Show in April, Cash Grab in October."
 	var create := _button("Create a Wrestler", _create)
 	_level_button = _button("", _cycle_level)
 	_refresh_level()
@@ -250,7 +250,7 @@ func _people_line() -> String:
 		bits.append("Partner: %s" % Career.tag_of(career.partner))
 	if not career.stable.is_empty():
 		bits.append(career.stable["name"])
-	bits.append("Mr. McMann %s" % career.boss_mood())
+	bits.append("Mr. Bigsby %s" % career.boss_mood())
 	var story := CareerStory.progress(career)
 	if story != "":
 		bits.append("Storyline: " + story)

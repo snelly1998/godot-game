@@ -1,7 +1,7 @@
 class_name Venue
 extends Node3D
 ## Where the match is held: a small gym, the TV arena, a big show arena or
-## the Rasslemadness stadium. They play the same (same ring, barricades,
+## the Massive Show stadium. They play the same (same ring, barricades,
 ## runway and tunnel), but the crowd, lights and surroundings change.
 ##
 ## arena.gd reads the numbers in VENUES while it builds the ring, floor and
@@ -38,7 +38,7 @@ const VENUES := {
 		"crowd_volume": 1.0,
 	},
 	"arena": {
-		"name": "Big Show Arena", "short": "Big Show", "rows": 5, "side_rows": 6, "half_x": 13.0, "fill": 1.0, "upper": true,
+		"name": "Big Night Arena", "short": "Big Night", "rows": 5, "side_rows": 6, "half_x": 13.0, "fill": 1.0, "upper": true,
 		"upper_rows": 5, "signs": 30, "floor": Color(0.05, 0.05, 0.07), "apron": Color(0.1, 0.1, 0.12),
 		"stage": [26.0, 8.0, Color(0.03, 0.03, 0.05)], "screen": Vector2(8.0, 3.2),
 		"sky": Color(0.03, 0.02, 0.06), "ambient": Color(0.3, 0.25, 0.55), "ambient_energy": 0.25,
@@ -46,7 +46,7 @@ const VENUES := {
 		"crowd_volume": 1.0,
 	},
 	"stadium": {
-		"name": "Rasslemadness Stadium", "short": "Stadium", "rows": 5, "side_rows": 7, "half_x": 15.0, "fill": 1.0, "upper": true,
+		"name": "Massive Show Stadium", "short": "Stadium", "rows": 5, "side_rows": 7, "half_x": 15.0, "fill": 1.0, "upper": true,
 		"upper_rows": 9, "signs": 36, "floor": Color(0.1, 0.12, 0.1), "apron": Color(0.5, 0.38, 0.1),
 		"stage": [34.0, 11.0, Color(0.03, 0.03, 0.05)], "screen": Vector2(12.0, 4.6),
 		"sky": Color(0.015, 0.025, 0.07), "ambient": Color(0.3, 0.35, 0.6), "ambient_energy": 0.3,
@@ -77,11 +77,11 @@ static func pick(id: String) -> String:
 
 
 ## Career: the weekly TV show is in the TV arena, big shows in the big
-## arena, and Rasslemadness in the stadium.
+## arena, and the Massive Show in the stadium.
 static func for_career(c: Career) -> String:
 	if not c.is_ppv():
 		return "tv"
-	return "stadium" if String(c.show()["name"]) == "Rasslemadness" else "arena"
+	return "stadium" if String(c.show()["name"]) == "The Massive Show" else "arena"
 
 
 ## Builds everything round the stands. `floor_y`: the floor's 3D height.

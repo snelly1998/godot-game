@@ -53,7 +53,7 @@ func _intro() -> void:
 	cole.pose("lie_down")
 	await _wait(0.4)
 	mad.pose("point")
-	await _say("DUKE", "Your boy Hank leg dropped me on TV, yeah! You're gonna pay for him, Carter! OHHH YEAH!")
+	await _say("DUKE", "Your boy Hank leg dropped me on TV, yeah! You're gonna pay for him, Carter!")
 	_hide_box()
 	await _fade_to(1.0, 0.4)
 	cole.hide()
@@ -82,11 +82,11 @@ func _outro() -> void:
 	await _say("ANNOUNCER", "Carter survives the Dazzlin' Duke!")
 	_hide_box()
 	await _wait(0.4)
-	# Up on the stage: Ronan, watching.
+	# Up on the stage: Kahu, watching.
 	_music("theme_ronan")
 	var ruler := _roster_puppet("ronan", _stage(), -1, "point")
 	_stage_shot(Vector3(-0.6, 1.3, 0), 4.0, true)
-	await _say("RONAN", "Carter. Next week, you'll acknowledge me. Me, and my family.")
+	await _say("KAHU", "Carter. Next week, you'll acknowledge me. Me, and my family.")
 	_hide_box()
 	ruler.hide()
 	down.hide()
@@ -94,4 +94,4 @@ func _outro() -> void:
 
 
 func _end_card() -> Array:
-	return ["CHAPTER 18 COMPLETE", "Next week: Ronan the Ruler, and his cousins."]
+	return ["CHAPTER 18 COMPLETE", "Next week: Kahu the Chief, and his cousins."]

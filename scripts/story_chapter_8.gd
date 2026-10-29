@@ -2,8 +2,8 @@ class_name StoryChapter8
 extends StoryBout
 ## Chapter 8, "Robes and Regrets": Dandy Rex Royal cheats. His pins count
 ## fast (feet on the ropes) and he goes for the eyes. When Cole has him
-## beat, Jacques the Giant and the Colossus come down and stomp Cole, until
-## Brent Hartley runs in with a chair. No contest: McMann books a tag match.
+## beat, Magnus the Mountain and the Colossus come down and stomp Cole, until
+## Bram Steele runs in with a chair. No contest: Bigsby books a tag match.
 
 const GOUGE_CHANCE := 0.3
 
@@ -49,7 +49,7 @@ func _intro() -> void:
 	await _walk_puppet(dandy, _floor_at(1060, 170), 1.2)
 	_pop()
 	dandy.pose("strut")
-	await _say("REX", "WOOO! To be the man, you gotta BEAT the man!")
+	await _say("REX", "You want the title? You gotta BEAT me for it!")
 	_shot(_at(hero) + Vector3(0.6, 0.9, 0), 4.0, {"side": -0.4})
 	await _say("REX", "And you, Carter? You're a NOBODY in a nice belt.")
 	_hide_box()
@@ -82,7 +82,7 @@ func _rex_beat() -> bool:
 	return rex.percent >= 120.0
 
 
-## Jacques and the Colossus stomp Cole. Brent Hartley makes the save.
+## Magnus and the Colossus stomp Cole. Bram Steele makes the save.
 func _the_run_in() -> void:
 	for w in [hero, rex]:
 		_stand(w)
@@ -94,7 +94,7 @@ func _the_run_in() -> void:
 	_unbench(colossus, Vector2(720, 20), -1)
 	_shot(_mat(620, 20) + Vector3(0, 0.9, 0), 4.6, {"cut": true, "side": 0.4, "tilt": 0.2})
 	_music("theme_jacques")
-	await _say("ANNOUNCER", "Jacques and the Colossus! They're stomping Carter!")
+	await _say("ANNOUNCER", "Magnus and the Colossus! They're stomping Carter!")
 	for i in 3:
 		jacques.pose_override = "stomp"
 		colossus.pose_override = "stomp"
@@ -106,7 +106,7 @@ func _the_run_in() -> void:
 		colossus.pose_override = "idle"
 		await _wait(0.2)
 	hero.percent_changed.emit(hero.percent)
-	# Brent Hartley, with a chair.
+	# Bram Steele, with a chair.
 	_music("theme_brent")
 	_unbench(brent, Vector2(980, 20), -1)
 	brent.pose_override = "chair_windup"
@@ -121,7 +121,7 @@ func _the_run_in() -> void:
 	brent.pose_override = "chair_swing"
 	_sound("chair_hit_2")
 	_floor(jacques, 10.0, Vector2(-200.0, -260.0))
-	await _say("ANNOUNCER", "BRENT HARTLEY! Hartley's cleaning house!")
+	await _say("ANNOUNCER", "BRAM STEELE! Steele's cleaning house!")
 	_hide_box()
 	await _wait(0.6)
 	no_contest = true
@@ -133,8 +133,8 @@ func _outro() -> void:
 	_unbench(hero, Vector2(560, 30), 1)
 	_unbench(brent, Vector2(700, 30), -1)
 	_shot(_between(hero, brent) + Vector3(0, 0.6, 0), 4.0, {"cut": true, "side": 0.4, "tilt": 0.18})
-	await _say("BRENT", "Two on one? Not on my watch. I've got your back, kid.")
-	await _say("COLE", "...Thanks, Hartley.")
+	await _say("BRAM", "Two on one? Not on my watch. I've got your back, kid.")
+	await _say("COLE", "...Thanks, Steele.")
 	_hide_box()
 	await _fade_to(1.0, 0.4)
 	var room := _office_scene()
@@ -143,10 +143,10 @@ func _outro() -> void:
 	var boss := _puppet(BOSS_SHEET, room["desk"] + Vector3(-1.6, 0, 0.3), 1, "point")
 	_shot(room["desk"] + Vector3(-0.6, 1.3, 0), 4.2, {"cut": true, "tilt": 0.2})
 	await _fade_to(0.0, 0.4)
-	await _say("MCMANN", "Hartley wants to play hero? Fine. Carter and Hartley, against Jacques and the Colossus. Over the top!")
+	await _say("BIGSBY", "Steele wants to play hero? Fine. Carter and Steele, against Magnus and the Colossus. Over the top!")
 	_hide_box()
 	boss.hide()
 
 
 func _end_card() -> Array:
-	return ["CHAPTER 8 COMPLETE", "Brent Hartley has Cole's back."]
+	return ["CHAPTER 8 COMPLETE", "Bram Steele has Cole's back."]

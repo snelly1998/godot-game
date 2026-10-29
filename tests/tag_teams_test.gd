@@ -119,20 +119,20 @@ func _run() -> void:
 			and absf(float(swapped["rope"]) - (-150.0 + 30.0)) < 0.01,
 			"from the partner's side, the tracks swap and shift (rope %.0f)" % float(swapped["rope"]))
 
-	# --- A tag match: the Mega Powers ---
+	# --- A tag match: the Superstars ---
 	var main = await start_match("tag", ["hank", "rayo", "duke", "boulder"])
 	await wait_for_go(main)
 	var hank := by_char(main, "hank")
 	var duke := by_char(main, "duke")
 	var rayo := by_char(main, "rayo")
-	check(main.tag_team_of.get(0, "") == "mega_powers" and main._team_name(0) == "THE MEGA POWERS",
-			"Hank and Duke are billed as THE MEGA POWERS (%s)" % main._team_name(0))
-	check(main._team_name(1) != "" and not main.tag_team_of.has(1), "Rayo and the Boulder aren't a team (%s)" % main._team_name(1))
+	check(main.tag_team_of.get(0, "") == "mega_powers" and main._team_name(0) == "THE SUPERSTARS",
+			"Hank and Duke are billed as THE SUPERSTARS (%s)" % main._team_name(0))
+	check(main._team_name(1) != "" and not main.tag_team_of.has(1), "Rayo and Sunny Tavita aren't a team (%s)" % main._team_name(1))
 	check(hank.team_finisher == "mega_powers_drop" and not hank.team_swap and duke.team_swap and hank.team_partner == duke,
 			"both get the team finisher; Duke plays the partner part")
 	check(duke.state == Wrestler.State.APRON, "Duke starts on the apron")
 	var r: Array = await team_finish(main, hank, rayo)
-	check(r[0], "Hank's finisher brings Duke in off the apron for the Mega Powers Drop")
+	check(r[0], "Hank's finisher brings Duke in off the apron for the Superstars Drop")
 	check(r[1] and duke.global_position.distance_to(duke.apron_spot()) < 2.0, "Duke goes back out to the apron after")
 	check(r[2] > 15.0 and rayo.state == Wrestler.State.KNOCKDOWN, "it lands (%.0f%%) and leaves him down" % r[2])
 
@@ -165,16 +165,16 @@ func _run() -> void:
 	marty.depth = main.ring.depth_center + 30.0
 	await wait(10)
 	r = await team_finish(main, hayden, by_char(main, "rayo"))
-	check(r[0] and marty.state == Wrestler.State.NORMAL and r[2] > 15.0, "Tornado Tag: Marty comes over for the Stereo Superkicks")
+	check(r[0] and marty.state == Wrestler.State.NORMAL and r[2] > 15.0, "Tornado Tag: Trent comes over for the Stereo Superkicks")
 
 	# Stablemates who aren't a team: the stable's name, no team finisher.
 	main = await start_match("tag", ["hunter", "rayo", "rex", "santos"])
 	await wait_for_go(main)
-	check(main._team_name(0) == "EVOLUTION" and by_char(main, "hunter").team_finisher == "", "Hunter and Rex go by EVOLUTION")
-	# Big Eli's not there: Kojo and Xander are the New Day, no Midnight Hour.
+	check(main._team_name(0) == "THE DARWINS" and by_char(main, "hunter").team_finisher == "", "Royce and Rex go by THE DARWINS")
+	# Big Bruno's not there: Kwame and Felix are Tomorrow, no Daybreak.
 	main = await start_match("tag", ["kojo", "rayo", "xander", "santos"])
 	await wait_for_go(main)
-	check(main._team_name(0) == "THE NEW DAY" and by_char(main, "kojo").team_finisher == "", "Kojo and Xander: THE NEW DAY, no Midnight Hour without Big Eli")
+	check(main._team_name(0) == "TOMORROW" and by_char(main, "kojo").team_finisher == "", "Kwame and Felix: TOMORROW, no Daybreak without Big Bruno")
 
 	# --- Entrances: the team comes out together ---
 	main = await start_match("tag", ["brent", "rayo", "anvil", "santos"], true)
@@ -184,15 +184,15 @@ func _run() -> void:
 		await wait(1)
 		frames += 1
 		var e = main.entrance
-		if e and e._name_label.text == "THE HART FOUNDATION":
+		if e and e._name_label.text == "THE FAMILY BUSINESS":
 			var b := by_char(main, "brent")
 			var an := by_char(main, "anvil")
 			if b.state == Wrestler.State.FINISHED and an.state == Wrestler.State.FINISHED \
 					and b.global_position.distance_to(an.global_position) < 80.0:
 				saw_pair[0] = true
-	check(saw_pair[0], "the Hart Foundation come out together under the team's name")
+	check(saw_pair[0], "the Family Business come out together under the team's name")
 	check(main._started and by_char(main, "anvil").state == Wrestler.State.APRON and by_char(main, "brent").state == Wrestler.State.NORMAL,
-			"after the entrances: Brent in the ring, the Anvil on the apron (%d frames)" % frames)
+			"after the entrances: Bram in the ring, the Forge on the apron (%d frames)" % frames)
 
 	# --- Stablemates ---
 	settings.interference = 100
@@ -222,7 +222,7 @@ func _run() -> void:
 		w.depth = main.ring.depth_center
 		w.velocity = Vector2.ZERO
 	await wait(2)
-	check(cpu_hank.opponent == rayo, "Triple Threat: CPU Hank goes after Rayo, not his nWo buddy right next to him")
+	check(cpu_hank.opponent == rayo, "Triple Threat: CPU Hank goes after Rayo, not his The Takeover buddy right next to him")
 
 	# --- Character select: the affiliations ---
 	for c in root.get_children():
@@ -241,8 +241,8 @@ func _run() -> void:
 	select._fill_info(1)
 	var t0: String = select._info[0]["team"].text
 	var t1: String = select._info[1]["team"].text
-	check("MEGA POWERS (w/ DUKE)" in t0 and "nWo" in t0 and select._info[0]["team"].visible, "Hank's panel: %s" % t0)
-	check(t1 == "HART FOUNDATION", "Owen's panel: %s" % t1)
+	check("SUPERSTARS (w/ DUKE)" in t0 and "TAKEOVER" in t0 and select._info[0]["team"].visible, "Hank's panel: %s" % t0)
+	check(t1 == "FAMILY BUSINESS", "Ozzie's panel: %s" % t1)
 	select._cursor[0] = select._ids.find("rayo")
 	select._fill_info(0)
 	check(not select._info[0]["team"].visible, "Rayo has no affiliations: nothing shown")

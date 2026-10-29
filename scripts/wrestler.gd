@@ -50,10 +50,10 @@ signal escaped_cage          ## Steel Cage: over the top (or out the door) and d
 signal cage_climb_started    ## Steel Cage: started climbing the wall.
 signal dragged_off_cage      ## Steel Cage: someone grabbed our leg and pulled us down.
 signal sprayed               ## Let off a fire extinguisher (the 3D view puffs a cloud).
-signal shed_climb_started    ## Hell in a Cell: started climbing the outside wall.
-signal reached_shed_roof     ## Hell in a Cell: up and over, standing on the roof.
-signal through_shed_door     ## Hell in a Cell: in or out of the door.
-signal fell_from_shed(thrown: bool, through_roof: bool)  ## Hell in a Cell: came down from the roof, the hard way (or not).
+signal shed_climb_started    ## Satan's Shed: started climbing the outside wall.
+signal reached_shed_roof     ## Satan's Shed: up and over, standing on the roof.
+signal through_shed_door     ## Satan's Shed: in or out of the door.
+signal fell_from_shed(thrown: bool, through_roof: bool)  ## Satan's Shed: came down from the roof, the hard way (or not).
 signal stapled               ## Got a staple gun to the head: frozen in pain for a moment.
 signal weapon_hit(target: Wrestler)  ## We hit them with a weapon (swung, thrown or sprayed): a DQ under standard rules (CountOut).
 signal barbed_wire           ## Barbed Wire match: thrown (or whipped, or ran) into the wired ropes.
@@ -639,7 +639,7 @@ const CAGE_PULL_RANGE := 55.0         ## Grab a climber this close (sideways and
 const CAGE_PULL_HEIGHT := 140.0       ## ...while their feet are still this low (any higher: climb after them, or jump).
 const DOOR_TIME := 2.6                ## Seconds of holding grab at the door to crawl out.
 const DOOR_WIDTH := 70.0              ## The door, in the middle of the right-hand wall.
-# Hell in a Cell: a roofed steel shed over the ring and ringside (see main.gd).
+# Satan's Shed: a roofed steel shed over the ring and ringside (see main.gd).
 const SHED_CLIMB_SPEED := 210.0       ## Up the outside of the shed.
 const SHED_OVER_TIME := 0.6           ## Seconds at the top, hauling yourself onto the roof.
 const SHED_DOOR_TIME := 0.25          ## Seconds of walking into the door to go through it.
@@ -775,7 +775,7 @@ var cage_wall := Vector2.ZERO           ## Climbing the cage: which wall, as the
 var cage_over: float = 0.0              ## Seconds spent swinging over the top.
 var door_time: float = 0.0              ## Seconds spent crawling out the door.
 var _climb_push: float = 0.0           ## Seconds spent walking into a turnbuckle or the cell wall.
-## Hell in a Cell: its walls (x left to right, y depth back to front; empty when
+## Satan's Shed: its walls (x left to right, y depth back to front; empty when
 ## there's no shed), the roof's y and where the door is in the front wall.
 ## Set by main.gd.
 var shed := Rect2()
@@ -933,7 +933,7 @@ var _whip_depth_dir: float = 0.0       ## Whipped straight up or down the ring (
 var current_hold: String = ""          ## Which submission we're cranking (see SUBMISSIONS).
 var signature_hold: String = "camel_clutch"  ## Our own hold: neutral + heavy, and it's stronger. Set by Roster.apply().
 var rope_breaks: bool = false          ## Ropes break pins and submissions (standard and tag matches).
-var break_ups: bool = false            ## Triple Threat / Fatal 4-Way / Tornado Tag: anyone else can hit us off a pin or hold.
+var break_ups: bool = false            ## Triple Threat / Four Corners / Tornado Tag: anyone else can hit us off a pin or hold.
 var _in_corner: bool = false           ## Slumped in the turnbuckle after a whip there.
 var _corner_hold: bool = false         ## Grabbed them out of the corner: strike does a superplex.
 var _whip_corner: float = 0.0          ## Whipping toward a corner: -1 back, +1 front, 0 straight.
@@ -947,7 +947,7 @@ var _corner_depth: float = 0.0         ## Being whipped: the depth of the corner
 var _corner_bound: bool = false
 var _fired_up_left: float = 0.0        ## Comeback: faster and harder-hitting while this runs.
 var no_sell_chance: float = 0.0        ## Giants: the chance to shrug off a strike while still fresh. Set by Roster.apply().
-var sits_up: bool = false              ## The Gravedigger: now and then sits straight up after a knockdown. Set by Roster.apply().
+var sits_up: bool = false              ## The Night Warden: now and then sits straight up after a knockdown. Set by Roster.apply().
 var _no_sell_cooldown: float = 0.0     ## No no-selling again until this runs out.
 var _no_selling: bool = false          ## In GETUP because we no-sold, not because we were down.
 var _hold_total: float = 1.0           ## How long this hold could last when we took it.
@@ -1182,7 +1182,7 @@ func _state_normal(delta: float) -> void:
 		_start_climbing(climbable)
 		return
 	elif shed_wall_ahead != Vector2.ZERO and _just_pressed("jump"):
-		_start_shed_climb(shed_wall_ahead)  # Hell in a Cell: jump at the outside wall to climb it.
+		_start_shed_climb(shed_wall_ahead)  # Satan's Shed: jump at the outside wall to climb it.
 		return
 	elif cage and is_on_floor() and rope != Vector2.ZERO and _just_pressed("jump"):
 		_start_cage_climb(rope)  # Steel Cage: jump at the wall to climb it.
@@ -1209,7 +1209,7 @@ func _state_normal(delta: float) -> void:
 		_start_shield()
 		return
 
-	# Hell in a Cell: keep walking into the door to go through it.
+	# Satan's Shed: keep walking into the door to go through it.
 	var at_shed_door := in_shed() and _at_shed_door()
 	if at_shed_door:
 		door_time += delta
@@ -1899,7 +1899,7 @@ func is_escaping_cage() -> bool:
 	return (cage_wall != Vector2.ZERO and cage_over > 0.0) or door_time > 0.0
 
 
-# ------------------------------------------------------------ Hell in a Cell
+# ------------------------------------------------------------ Satan's Shed
 # A steel shed with a roof over the ring and ringside. Inside, its walls are
 # the walls. Go out the door (front wall, hold grab), climb the outside
 # (jump at it, push into it), and fight on the roof: get thrown off it, or
@@ -2510,7 +2510,7 @@ const SIGNATURES := {
 		"hitbox_offset": Vector2(40, -30), "hitbox_size": Vector2(60, 64), "lunge": 300.0,
 		"vertical_boost": -300.0,  # (It used to jump clean over them.)
 	},
-	"signature_chop": {  # A knife-edge chop you hear in the back row. WOOO!
+	"signature_chop": {  # A knife-edge chop you hear in the back row.
 		"type": "strike", "startup": 0.14, "active": 0.12, "recovery": 0.32,
 		"damage": 14.0, "base_knockback": 380.0, "knockback_growth": 6.0, "angle": 35.0,
 		"hitbox_offset": Vector2(44, -62), "hitbox_size": Vector2(56, 36), "lunge": 240.0,
@@ -2731,7 +2731,7 @@ const NO_SELL_COOLDOWN := 15.0        ## Seconds before anyone can no-sell again
 const NO_SELL_DAMAGE := 0.3           ## A no-sold strike still does this much of its damage.
 const NO_SELL_TIME := 0.55            ## Standing tall, chest out.
 const NO_SELL_STAGGER := 1.15         ## The striker reels this long (so there's time for a free hit).
-const SIT_UP_CHANCE := 0.2            ## The Gravedigger sits up after this many knockdowns (face up)...
+const SIT_UP_CHANCE := 0.2            ## The Night Warden sits up after this many knockdowns (face up)...
 const SIT_UP_NO_SELL_TIME := 0.7      ## ...staying sat up this long, then he gets up.
 
 ## Submissions: heavy in a ground hold, picked by the direction held.
@@ -2747,15 +2747,15 @@ const SUBMISSIONS := {
 		"time": 3.5, "damage": 1.6, "escape": 0.9},
 	"sharpshooter": {"name": "Sharpshooter", "pose": "sharpshoot", "victim": "lie_down", "at": Vector2(-26, 0),
 		"time": 4.0, "damage": 2.2, "escape": 1.1},
-	"anaconda_vise": {"name": "Anaconda Vise", "pose": "kneel_over", "victim": "lie_down", "at": Vector2(-16, -4),
+	"anaconda_vise": {"name": "Arm-Trap Choke", "pose": "kneel_over", "victim": "lie_down", "at": Vector2(-16, -4),
 		"time": 3.8, "damage": 2.0, "escape": 1.05},
-	"cobra_clutch": {"name": "Cobra Clutch", "pose": "headlock", "victim": "kneel_both", "at": Vector2(-18, 0),
+	"cobra_clutch": {"name": "Drill Clutch", "pose": "headlock", "victim": "kneel_both", "at": Vector2(-18, 0),
 		"time": 4.0, "damage": 2.1, "escape": 1.1},
 	"ankle_lock": {"name": "Ankle Lock", "pose": "sharpshoot", "victim": "lie_down", "at": Vector2(-28, 0),
 		"time": 3.8, "damage": 2.2, "escape": 1.1},
-	"scorpion_deathlock": {"name": "Scorpion Deathlock", "pose": "sharpshoot", "victim": "lie_down", "at": Vector2(-24, 0),
+	"scorpion_deathlock": {"name": "Nightlock", "pose": "sharpshoot", "victim": "lie_down", "at": Vector2(-24, 0),
 		"time": 4.0, "damage": 2.2, "escape": 1.1},
-	"billion_dream": {"name": "Billion Dollar Dream", "pose": "headlock", "victim": "kneel_both", "at": Vector2(-16, 0),
+	"billion_dream": {"name": "Big Spender Sleeper", "pose": "headlock", "victim": "kneel_both", "at": Vector2(-16, 0),
 		"time": 4.0, "damage": 2.1, "escape": 1.1},
 }
 const SIGNATURE_HOLD_BONUS := 1.3     ## Your own hold: more damage and they tap sooner.
@@ -5055,7 +5055,7 @@ func _state_knockdown(delta: float) -> void:
 		if _bounce_time > 0.1 and is_on_floor():
 			_down_on_mat = true
 			slammed.emit(80.0)  # Smaller second thud.
-			# The Gravedigger: just when you think he's done, he sits straight up.
+			# The Night Warden: just when you think he's done, he sits straight up.
 			if sits_up and down_face_up and _laid_on == null and _no_sell_cooldown <= 0.0 \
 					and randf() < SIT_UP_CHANCE:
 				_no_sell_cooldown = NO_SELL_COOLDOWN
