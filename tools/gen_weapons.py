@@ -179,3 +179,60 @@ def barbed_board(img, dent):
 sheet("item_staple_gun", 24, staple_gun, True)
 sheet("item_barbed_bat", 40, barbed_bat, True)
 sheet("item_barbed_board", 44, barbed_board, True)
+
+# The managers' weapons (scripts/manager.gd slides them into the ring).
+# Percy Pallbearer's urn: a gold urn with a lid, held by its base.
+GOLD = (230, 190, 70, 255); GOLD_L = (255, 230, 140, 255); GOLD_D = (160, 120, 30, 255)
+def urn(img, dent):
+    cx = img.size[0] // 2; bottom = img.size[1] - 2
+    widths = [2, 2, 3, 4, 4, 4, 3, 2, 1, 2, 2, 1]  # Base up to the lid.
+    for k, half in enumerate(widths):
+        y = bottom - k
+        if dent and k in (4, 5):
+            half -= 1
+        rect(img, cx - half, y, cx + half - 1, y, GOLD)
+        img.putpixel((cx - half, y), GOLD_L)
+        img.putpixel((cx + half - 1, y), GOLD_D)
+    img.putpixel((cx, bottom - len(widths)), GOLD_D)  # The knob on the lid.
+
+# Jimmy Heart's megaphone: a white cone with a red rim, handle at the bottom.
+WHITE = (235, 235, 240, 255); WHITE_D = (180, 180, 190, 255); RED = (200, 40, 40, 255)
+def megaphone(img, dent):
+    cx = img.size[0] // 2; bottom = img.size[1] - 2
+    rect(img, cx - 1, bottom - 3, cx, bottom, BLACK)  # Handle.
+    for k in range(14):
+        y = bottom - 4 - k
+        half = 1 + k // 3
+        if dent and k > 9:
+            half -= 1
+        rect(img, cx - half, y, cx + half - 1, y, RED if k >= 12 else WHITE)
+        img.putpixel((cx + half - 1, y), WHITE_D if k < 12 else RED)
+
+# Mr. Fujiyama's cane: black, with a curved handle at the top and a silver tip.
+CANE = (34, 30, 28, 255)
+def cane(img, dent):
+    cx = img.size[0] // 2; bottom = img.size[1] - 2
+    for y in range(bottom - 30, bottom + 1):
+        x = cx + (1 if dent and bottom - 20 < y < bottom - 12 else 0)
+        img.putpixel((x, y), CANE)
+    rect(img, cx - 4, bottom - 32, cx, bottom - 31, CANE)  # The crook.
+    img.putpixel((cx - 4, bottom - 30), CANE)
+    img.putpixel((cx, bottom), SILVER)
+
+# A sledgehammer: a long wooden handle and a steel head.
+def sledgehammer(img, dent):
+    cx = img.size[0] // 2; bottom = img.size[1] - 2
+    for y in range(bottom - 32, bottom + 1):
+        rect(img, cx - 1, y, cx, y, WOOD)
+        img.putpixel((cx - 1, y), WOOD_L)
+    top = bottom - 38
+    rect(img, cx - 5, top, cx + 4, top + 6, STEEL)
+    rect(img, cx - 5, top, cx + 4, top, STEEL_L)
+    rect(img, cx - 5, top + 6, cx + 4, top + 6, STEEL_D)
+    if dent:
+        rect(img, cx + 3, top + 1, cx + 4, top + 2, STEEL_D)
+
+sheet("item_urn", 20, urn, True)
+sheet("item_megaphone", 24, megaphone, True)
+sheet("item_cane", 36, cane, True)
+sheet("item_sledgehammer", 44, sledgehammer, True)

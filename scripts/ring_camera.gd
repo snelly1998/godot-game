@@ -16,6 +16,7 @@ var cinematic: bool = false               ## Move in close for a finisher (main.
 ## main.gd sets it): "" is the usual low side angle, see SHOTS for the rest.
 var cine_shot: String = ""
 var extra_points: Array = []              ## More things to keep in shot (the Cash Grab briefcase).
+var guests: Dictionary = {}               ## Anyone else to keep in shot for now: node -> point (a manager getting involved).
 var max_height: float = 3.0               ## Highest the camera follows anyone up (more on top of Hell in a Cell)...
 var max_z: float = 3.0                    ## ...and how far toward it.
 var x_center: float = 0.0                 ## The middle of where the fight is (No Holds Barred: backstage is off to the side).
@@ -75,6 +76,8 @@ func _process(delta: float) -> void:
 		if w.is_in_play():
 			points.append(Arena.to_3d(w.global_position, w.depth) + Vector3(0, 0.6, 0))
 	for p in extra_points:
+		points.append(p)
+	for p in guests.values():
 		points.append(p)
 	if points.is_empty():
 		points.append(Vector3(0, 0.6, 0))
