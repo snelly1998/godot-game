@@ -482,7 +482,9 @@ func _pick_frame(delta: float) -> int:
 		Wrestler.State.TAUNT:
 			return Frame.get(wrestler.taunt_pose().to_upper(), Frame.TAUNT)
 		Wrestler.State.GRABBED:
-			return Frame.CARRIED if wrestler.is_being_thrown() else Frame.HURT
+			if wrestler.is_being_thrown() and not wrestler._holder.is_turning_throw():
+				return Frame.CARRIED
+			return Frame.HURT
 		Wrestler.State.HITSTUN:
 			if wrestler.is_tumbling() or not wrestler.is_on_floor():
 				return Frame.HURT
@@ -494,6 +496,8 @@ func _pick_frame(delta: float) -> int:
 		Wrestler.State.HOLDING:
 			return Frame.CLINCH
 		Wrestler.State.THROWING:
+			if wrestler.is_turning_throw():
+				return Frame.CLINCH  # Turning round with them first, to aim it.
 			var t := wrestler.throw_progress()
 			for step in THROW_POSES.get(wrestler.current_throw, [[Frame.GRAB, 99.0]]):
 				if t < step[1]:
