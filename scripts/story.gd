@@ -848,5 +848,5 @@ class ScriptBrain extends CpuBrain:
 			_hold("down" if dz > 0.0 else "up", 2)
 
 	func press(action: String) -> void:
-		_plan(1, action, 3)  # Next frame, so it counts as a fresh press.
+		_plan(1, action, FULL_JUMP_FRAMES if action == "jump" else 3)  # Next frame, so it counts as a fresh press.
 

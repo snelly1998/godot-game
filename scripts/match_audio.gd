@@ -16,7 +16,7 @@ extends Node
 ## its feet, clapping and stomping.
 
 ## Moves by how big their whoosh is.
-const LIGHT_MOVES := ["jab", "headbutt", "flying_elbow", "leg_sweep", "grab"]
+const LIGHT_MOVES := ["jab", "hook", "headbutt", "flying_elbow", "leg_sweep", "grab"]
 const HEAVY_MOVES := ["lariat", "running_lariat", "spear", "uppercut", "dropkick", "leg_drop", "chair_shot"]
 ## Things the main script shows on screen, and what the announcer says.
 const MESSAGE_LINES := {"3": "three", "2": "two", "1": "one", "GO!": "go", "HIGH FLYER!": "high_flyer",

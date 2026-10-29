@@ -83,7 +83,7 @@ signal comeback                             ## Fired up after kicking out (or re
 signal no_sold                              ## Shrugged off a strike (or sat straight up after a knockdown).
 signal parried                              ## Tapped shield right as a strike landed: they reel.
 signal tapped_out
-signal reversal                             ## Escaped a submission and turned it around.
+signal reversal                             ## Turned a grab, a throw or a submission around.
 # Match types (main.gd turns these on). For the HUD, the crowd and sound:
 signal tagged_out(partner: Wrestler)        ## Tag team: we tagged our partner in.
 signal went_over_top                        ## Thrown over the top rope and hit the floor (Rumble elimination).
@@ -176,6 +176,29 @@ const MOVES := {
 		"type": "strike", "startup": 0.06, "active": 0.06, "recovery": 0.12,
 		"damage": 3.0, "base_knockback": 160.0, "knockback_growth": 1.5, "angle": 30.0,
 		"hitbox_offset": Vector2(42, -64), "hitbox_size": Vector2(40, 22),
+	},
+	# The jab combo (see COMBO_*): strike again during a jab for the hook,
+	# then once more for the finisher of the string. The lunges keep the next
+	# hit in reach as the last one pushes them back.
+	"hook": {  # Strike during a jab: a looping right hand.
+		"type": "strike", "startup": 0.07, "active": 0.06, "recovery": 0.16,
+		"damage": 3.5, "base_knockback": 150.0, "knockback_growth": 1.2, "angle": 25.0,
+		"hitbox_offset": Vector2(44, -66), "hitbox_size": Vector2(46, 24), "lunge": 150.0,
+	},
+	"combo_kick": {  # Strike during the hook: a kick that sends them off. Slow to recover.
+		"type": "strike", "startup": 0.10, "active": 0.08, "recovery": 0.42,
+		"damage": 6.0, "base_knockback": 300.0, "knockback_growth": 5.0, "angle": 32.0,
+		"hitbox_offset": Vector2(46, -60), "hitbox_size": Vector2(56, 30), "lunge": 170.0,
+	},
+	"combo_uppercut": {  # The boxers' finisher of the string: pops them up.
+		"type": "strike", "startup": 0.10, "active": 0.08, "recovery": 0.42,
+		"damage": 6.0, "base_knockback": 290.0, "knockback_growth": 5.0, "angle": 80.0,
+		"hitbox_offset": Vector2(30, -96), "hitbox_size": Vector2(44, 52), "lunge": 130.0,
+	},
+	"combo_hammer": {  # The big men's: a clubbing blow, slower but harder, sends them low.
+		"type": "strike", "startup": 0.13, "active": 0.08, "recovery": 0.46,
+		"damage": 7.5, "base_knockback": 270.0, "knockback_growth": 4.5, "angle": 15.0,
+		"hitbox_offset": Vector2(44, -70), "hitbox_size": Vector2(52, 40), "lunge": 110.0,
 	},
 	"lariat": {  # Heavy: charge forward with a clothesline. A finisher.
 		"type": "strike", "startup": 0.22, "active": 0.14, "recovery": 0.35,
@@ -344,6 +367,25 @@ const PARRY_TAP := 0.2                ## Let go of shield sooner than this and i
 const PARRY_RECOVERY := 0.35          ## ...and if nothing was parried, we're off balance this long.
 const PARRY_STAGGER := 0.75           ## A parried striker reels this long: time for a free hit.
 const PARRY_METER := 6.0              ## Meter for a parry.
+const REVERSAL_WINDOW := 0.25         ## Press a throw's button this soon after it starts and you counter it...
+const REVERSAL_WINDOW_SHARE := 0.8    ## ...but never past this far into a quick one (the whip).
+const GRAB_REVERSAL_WINDOW := 0.2     ## Press grab this soon after being grabbed and you turn it around.
+const REVERSAL_MASH_GAP := 0.25       ## A press this soon after the last one is mashing: it can't reverse.
+const REVERSAL_METER := 8.0           ## Meter for a reversal.
+const REVERSAL_BUTTONS := ["attack", "heavy", "grab", "shield", "finisher"]
+## Throws that can be reversed: [the button that picked it (press the same one
+## to reverse it), the throw we do to them instead]. Air throws, finishers
+## and counters themselves can't be reversed.
+const REVERSALS := {
+	"german_suplex": ["attack", "german_suplex"],
+	"superplex": ["attack", "german_suplex"],
+	"ddt": ["heavy", "ddt"],
+	"irish_whip": ["grab", "irish_whip"],
+	"hip_toss": ["shield", "hip_toss"],
+	"gorilla_press": ["finisher", "german_suplex"],
+	"back_body_drop": ["grab", "ddt"],
+	"spinebuster": ["grab", "ddt"],
+}
 const HOLD_DISTANCE := 46.0           ## How far in front a held opponent is.
 const MASH_POWER := 0.12              ## Seconds each button press shaves off a hold.
 const HOLD_TIME := 1.3                ## Seconds we can hold someone at 0% before they break free...
@@ -356,6 +398,14 @@ const KICK_OUT_POSE_TIME := 0.35      ## Shoulder up off the mat after kicking o
 const THROW_RECOVERY := 0.15
 const INPUT_BUFFER := 0.1             ## A button pressed this early (say, while landing) still counts.
 const BUFFERED := ["jump", "attack", "heavy", "grab", "finisher"]
+## The jab combo, like Smash: strike, strike, strike = jab, hook, then the
+## string's finisher (a kick, or the wrestler's own, see combo_chain()).
+## Press strike again any time during a hit and the next one comes out as
+## soon as this one has landed (or partway through the recovery on a whiff).
+## A parry, getting hit or a pause longer than COMBO_LINK ends the string.
+const COMBO_ENDERS := {"boxer": "combo_uppercut", "giant": "combo_hammer"}  ## By stance (WrestlerView.STYLES).
+const COMBO_LINK := 0.2               ## Strike within this long after a jab or hook ends and the string goes on.
+const COMBO_WHIFF_CANCEL := 0.5       ## Missed? The next hit waits this much of the recovery.
 const RESPAWN_DELAY := 1.0
 const RESPAWN_INVINCIBILITY := 1.5
 const PUSH_WIDTH := 40.0              ## Wrestlers can't stand closer than this.
@@ -443,6 +493,10 @@ const HIGH_DROP_START := 150.0
 const HIGH_DROP_FULL := 150.0         ## Fall this much more for the full height bonus.
 const LADDER_DIVE_BONUS := 0.5        ## Extra for diving off a ladder at all.
 const HIGH_DROP_MAX_BONUS := 1.5
+## Tap jump for a short hop, hold it for the full jump (like Smash). Let go
+## of jump this soon after leaving the ground and the jump is cut short...
+const SHORT_HOP_WINDOW := 0.12
+const SHORT_HOP_SCALE := 0.65         ## ...to this much of the jump speed (about 40% as high).
 const TAG_RANGE := 70.0               ## How close to your corner's ropes to tag your partner.
 const APRON_RECOVERY := 2.0           ## % healed per second, resting on the apron.
 const BRIEFCASE_REACH := 60.0         ## Ladder top this close (sideways) to the briefcase to reach it.
@@ -534,6 +588,7 @@ var _hit_ladder: bool = false         ## This move already hit a ladder.
 var _ladder_dive: bool = false        ## Jumped off a ladder and haven't landed yet.
 
 var _jumps_left: int = 2
+var _hop_check: float = 0.0           ## Ground jump: time left to let go of jump for a short hop.
 var _fast_falling: bool = false
 var _rising_knee_used: bool = false
 var _taunt_time: float = 0.0           ## How long we've been taunting.
@@ -556,6 +611,15 @@ var _shield_time: float = 0.0         ## How long this shield has been up.
 var _parry_tapped: bool = false       ## Let go before PARRY_TAP: a tap, not a block.
 var _shield_was_held: bool = false    ## Shield was down last frame (so this press isn't fresh).
 var _shield_down: bool = false
+var _rev_press: String = ""           ## The reversal button pressed fresh this frame ("" if none).
+var _rev_gap: float = 99.0            ## Seconds from the press before it to that one (short = mashing).
+var _since_rev_press: float = 99.0
+var _rev_was_down: Dictionary = {}
+var _rev_spent: bool = false          ## Already guessed in this reversal window: one try each.
+var _fresh_grab: bool = false         ## Holding: we grabbed them standing, so they can still turn it around.
+var _held_for: float = 0.0            ## Holding: how long we've had them.
+var _pick_after: float = 0.0          ## Holding: no picking a throw until we've had them this long.
+var throw_reversible: bool = true     ## Throwing: they can still reverse this one (counters can't be).
 
 var _held: Wrestler = null            ## Who we're holding (HOLDING/THROWING).
 var _holder: Wrestler = null          ## Who is holding us (GRABBED).
@@ -615,6 +679,9 @@ var _hold_count: int = 0
 var _escape: float = 0.0               ## Presses so far, escaping a pin or a hold.
 var _escape_needed: float = 1.0
 var current_move: String = ""         ## Name of the move in ATTACK, for picking a sprite.
+var _combo_step: int = -1             ## Where we are in combo_chain() (-1 = not in a string).
+var _combo_queued: bool = false       ## Strike pressed during this hit: throw the next one.
+var _combo_link: float = 0.0          ## Time left to carry on the string from a standstill.
 var current_throw: String = ""        ## Name of the throw in THROWING, same reason.
 var down_face_up: bool = true         ## Which way up we're lying in KNOCKDOWN.
 
@@ -656,6 +723,8 @@ func _physics_process(delta: float) -> void:
 	# Hitlag: freeze for a moment when a hit lands, then carry on.
 	if _hitlag_left > 0.0:
 		_hitlag_left -= delta
+		if state == State.ATTACK and brain == null:
+			_buffer_presses()  # Mashing through a hit still counts (the jab combo).
 		queue_redraw()
 		return
 
@@ -679,6 +748,7 @@ func _physics_process(delta: float) -> void:
 
 	if state != State.GRABBED and state != State.CLIMBING:
 		_apply_gravity(delta)
+	_check_short_hop(delta)
 
 	var previous_x := global_position.x
 	var previous_depth := depth
@@ -823,7 +893,10 @@ func _state_normal(delta: float) -> void:
 			ring.shake_ropes()
 	elif _just_pressed("jump") and _jumps_left > 0:
 		_tumbling = false
-		velocity.y = jump_velocity if is_on_floor() else double_jump_velocity
+		if is_on_floor():
+			_start_ground_jump()
+		else:
+			velocity.y = double_jump_velocity
 		_jumps_left -= 1
 		_fast_falling = false
 
@@ -873,7 +946,11 @@ func _state_normal(delta: float) -> void:
 	var aim := _aim()
 	if _just_pressed("attack"):
 		if is_on_floor():
-			_start_move({"neutral": "jab", "side": "big_boot", "up": "headbutt", "down": "leg_sweep"}[aim])
+			if aim == "neutral":
+				# Jab, or the next hit of the string if we've only just thrown one.
+				_start_combo(_combo_step + 1 if _combo_link > 0.0 and _combo_step in [0, 1] else 0)
+			else:
+				_start_move({"side": "big_boot", "up": "headbutt", "down": "leg_sweep"}[aim])
 		elif aim == "down":
 			_start_move("elbow_drop")
 		else:
@@ -1532,7 +1609,7 @@ func _state_running(delta: float) -> void:
 	if _just_pressed(back):
 		state = State.NORMAL  # Hit the brakes.
 	elif _just_pressed("jump"):
-		velocity.y = jump_velocity  # Keeps the running speed: a flying leap.
+		_start_ground_jump()  # Keeps the running speed: a flying leap (or a hop).
 		_jumps_left -= 1
 		state = State.NORMAL
 	elif _just_pressed("heavy"):
@@ -1582,6 +1659,9 @@ func _start_move(move_name: String) -> void:
 	if move_name == "chair_shot" and item and Item.WEAPONS.has(item.kind):
 		_move = _move.merged(Item.WEAPONS[item.kind]["swing"], true)  # A pipe hits harder than a chair...
 	current_move = move_name
+	_combo_step = -1
+	_combo_queued = false
+	_combo_link = 0.0
 	_tumbling = false
 	_move_time = 0.0
 	_move_connected = false
@@ -1625,8 +1705,41 @@ func _state_attack(delta: float) -> void:
 		_finisher_whiff_told = true
 		if not (_move_connected and state == State.FINISHER):
 			finisher_missed.emit()  # Whiffed or blocked: it's gone.
+	if state == State.ATTACK and _combo_step in [0, 1]:
+		# Mid-string: strike again and the next hit follows this one.
+		if _just_pressed("attack") and _aim() == "neutral":
+			_combo_queued = true
+		var cancel := 0.0 if _move_connected else float(_move["recovery"]) * COMBO_WHIFF_CANCEL
+		if _combo_queued and _move_time >= active_end + cancel:
+			_start_combo(_combo_step + 1)
+			return
 	if state == State.ATTACK and _move_time >= active_end + float(_move["recovery"]):
 		state = State.NORMAL
+		if _combo_step in [0, 1]:
+			_combo_link = COMBO_LINK
+
+
+## The three hits of the jab combo for this wrestler's fighting style.
+func combo_chain() -> Array:
+	return ["jab", "hook", combo_ender(move_style)]
+
+
+## The last hit of the string for fighting style `style`: its own "combo" in
+## WrestlerView.STYLES, or by stance, or a kick.
+static func combo_ender(style: String) -> String:
+	var s: Dictionary = WrestlerView.STYLES.get(style, {})
+	return s.get("combo", COMBO_ENDERS.get(s.get("stance", ""), "combo_kick"))
+
+
+## Throw hit `step` (0-2) of the jab combo.
+func _start_combo(step: int) -> void:
+	_start_move(combo_chain()[step])
+	_combo_step = step
+
+
+## Which hit of the jab combo we're throwing (0-2), or -1.
+func combo_step() -> int:
+	return _combo_step if state == State.ATTACK else -1
 
 
 ## Winding up at someone a little off our line? Slide toward them in depth,
@@ -1724,6 +1837,7 @@ func _check_hitbox() -> void:
 			if target.can_be_grabbed():
 				var coming_back := target.state == State.RUNNING and target._whipped
 				_start_holding(target)
+				_fresh_grab = not coming_back
 				_move_connected = true
 				if coming_back:
 					# Caught them coming off the ropes: straight into a slam.
@@ -2773,6 +2887,7 @@ func _state_stunned(delta: float) -> void:
 
 
 func _state_holding(delta: float) -> void:
+	_held_for += delta
 	var airborne := not is_on_floor()
 	if not airborne:
 		velocity.x = 0.0
@@ -2795,7 +2910,7 @@ func _state_holding(delta: float) -> void:
 	if _hold_left <= 0.0:
 		_break_hold()
 		return
-	if not can_act:
+	if not can_act or _held_for < _pick_after:
 		return
 
 	# Pick a throw with a button. In the air (after jumping with them):
@@ -2834,6 +2949,9 @@ func _start_holding(target: Wrestler, extra := 0.0) -> void:
 	_held = target
 	state = State.HOLDING
 	_hold_jumped = false
+	_fresh_grab = false
+	_held_for = 0.0
+	_pick_after = 0.0
 	velocity = Vector2.ZERO
 	depth_velocity = 0.0
 	_corner_hold = target.in_corner()
@@ -2886,6 +3004,9 @@ func _start_throw(throw_name: String) -> void:
 	_throw_released = false
 	_hold_jumped = false
 	state = State.THROWING
+	throw_reversible = true
+	if _held:
+		_held._rev_spent = false  # A new throw: a new guess.
 	_whip_corner = signf(_depth_dir()) if throw_name == "irish_whip" else 0.0
 	_whip_x = int(signf(_input_dir())) if throw_name == "irish_whip" else 0
 	if throw_name == "superplex":
@@ -3019,11 +3140,62 @@ func _state_grabbed() -> void:
 		carry_rotation = 0.0
 		state = State.NORMAL
 		return
+	# Press the same button they did, right as they do it: reversed.
+	var want := reversal_button()
+	if want != "" and _rev_press != "":
+		_rev_spent = true  # Right or wrong, that was the guess.
+		if _rev_press == want and (brain != null or _rev_gap >= REVERSAL_MASH_GAP):
+			_reverse(_holder)
+			return
 	# Mash any button to escape before the throw starts.
 	if _holder.state == State.HOLDING:
 		for action in MASH_ACTIONS:
 			if _just_pressed(action):
 				_holder._hold_left -= MASH_POWER
+
+
+## The button that would reverse what our holder is doing right now: "grab"
+## just after they grab us, or the button that picked their throw just as it
+## starts. "" when there's nothing to reverse (or we've had our guess).
+func reversal_button() -> String:
+	if state != State.GRABBED or _holder == null or _rev_spent:
+		return ""
+	var h := _holder
+	if h.state == State.HOLDING and h._fresh_grab and h._held_for <= GRAB_REVERSAL_WINDOW:
+		return "grab"
+	if h.state == State.THROWING and h.throw_reversible and not h._throw_released and REVERSALS.has(h.current_throw):
+		if h._throw_time <= minf(REVERSAL_WINDOW, float(h._throw["duration"]) * REVERSAL_WINDOW_SHARE):
+			return REVERSALS[h.current_throw][0]
+	return ""
+
+
+## Turn it around: we're holding them now, and if they'd started a throw,
+## we do one to them instead.
+func _reverse(h: Wrestler) -> void:
+	var counter := ""
+	if h.state == State.THROWING:
+		counter = REVERSALS[h.current_throw][1]
+	h._held = null
+	h._fresh_grab = false
+	h.current_throw = ""
+	h.velocity = Vector2.ZERO
+	h.state = State.NORMAL
+	_holder = null
+	carry_rotation = 0.0
+	velocity = Vector2.ZERO
+	facing = -h.facing
+	global_position = h.global_position + Vector2(HOLD_DISTANCE * h.facing, 0.0)
+	depth = h.depth
+	_clear_buttons()  # Or the press that reversed it would pick a throw too.
+	_check_comeback(h)
+	set_meter(meter + REVERSAL_METER)
+	_start_holding(h)
+	_pick_after = INPUT_BUFFER + 0.05  # The grab that reversed it isn't a whip as well.
+	h._rev_spent = true  # No reversing the reversal.
+	if counter != "":
+		_start_throw(counter)
+		throw_reversible = false
+	reversal.emit()
 
 
 # ------------------------------------------- called by the other wrestler
@@ -3469,6 +3641,26 @@ func get_knocked_loose(holder_facing: int) -> void:
 
 # ------------------------------------------------------------ helpers
 
+## A jump off the ground: full height, unless jump is let go of straight
+## away (see _check_short_hop()).
+func _start_ground_jump() -> void:
+	velocity.y = jump_velocity
+	_hop_check = SHORT_HOP_WINDOW
+
+
+## Just jumped and already let go of jump: a short hop. Air attacks out of
+## it still count (it's the jump that's cut, whatever we do next).
+func _check_short_hop(delta: float) -> void:
+	if _hop_check <= 0.0:
+		return
+	_hop_check -= delta
+	if state != State.NORMAL and not (state == State.ATTACK and current_move != "rising_knee"):
+		_hop_check = 0.0  # Got hit, grabbed, kneed upward... it isn't the jump moving us now.
+	elif not _pressed("jump"):
+		_hop_check = 0.0
+		velocity.y = maxf(velocity.y, jump_velocity * SHORT_HOP_SCALE)
+
+
 func _apply_gravity(delta: float) -> void:
 	if is_on_floor():
 		return
@@ -3486,6 +3678,10 @@ func _break_shield() -> void:
 
 
 func _update_timers(delta: float) -> void:
+	if state == State.NORMAL:
+		_combo_link = maxf(_combo_link - delta, 0.0)
+	elif state != State.ATTACK:
+		_combo_link = 0.0  # Hit, parried, grabbed...: the string is over.
 	_tap_left = maxf(_tap_left - delta, 0.0)
 	_fire_left = maxf(_fire_left - delta, 0.0)
 	_invincible_left = maxf(_invincible_left - delta, 0.0)
@@ -4051,10 +4247,28 @@ func _raw_just_pressed(action: String) -> bool:
 func _read_buttons(delta: float) -> void:
 	_shield_was_held = _shield_down
 	_shield_down = _pressed("shield")
+	# Fresh presses of the reversal buttons, and how soon after the last one.
+	_rev_press = ""
+	_since_rev_press += delta
+	for action in REVERSAL_BUTTONS:
+		var down := _pressed(action)
+		if down and not _rev_was_down.get(action, false) and _rev_press == "":
+			_rev_press = action
+		_rev_was_down[action] = down
+	if _rev_press != "":
+		_rev_gap = _since_rev_press
+		_since_rev_press = 0.0
 	for action in _buffer.keys():
 		_buffer[action] -= delta
 		if _buffer[action] <= 0.0:
 			_buffer.erase(action)
+	for action in BUFFERED:
+		if _raw_just_pressed(action):
+			_buffer[action] = INPUT_BUFFER
+
+
+## Keep presses for later, without reading anything else (frozen in hitlag).
+func _buffer_presses() -> void:
 	for action in BUFFERED:
 		if _raw_just_pressed(action):
 			_buffer[action] = INPUT_BUFFER

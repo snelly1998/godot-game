@@ -1,5 +1,6 @@
 extends SceneTree
 # Record it with:  godot --write-movie /full/path/finishers.avi --fixed-fps 60 -s tests/finisher_showcase.gd
+# Add `-- rayo hank` at the end for just those wrestlers.
 # Each wrestler fills their meter, lands their signature, then their finisher.
 var caption: Label
 
@@ -25,7 +26,10 @@ func _run() -> void:
 			"johnny": "clint", "spike": "bjorn", "bjorn": "spike",
 			"creeper": "vance", "sarge": "wildfire", "vance": "hunter", "wildfire": "sarge", "hunter": "glitter",
 			"glitter": "creeper"}
+	var only := OS.get_cmdline_user_args()  # `-- rayo hank` for just those.
 	for id in Roster.ORDER:
+		if not only.is_empty() and not only.has(id):
+			continue
 		gs.characters[0] = id; gs.characters[1] = foes[id]
 		var main = load("res://scenes/main.tscn").instantiate()
 		root.add_child(main)
@@ -42,7 +46,10 @@ func _run() -> void:
 		await wait(50)
 		p2.global_position.x = p1.global_position.x + 70 * p1.facing
 		await wait(30)
-		await tap("p1_finisher")  # ...then the finisher.
+		p1.has_finisher = true  # (In case the signature whiffed.)
+		await tap("p1_finisher")  # ...then the finisher (once the strike connects).
+		var n := 0
+		while p1.state != Wrestler.State.FINISHER and n < 60: await wait(1); n += 1
 		while p1.state == Wrestler.State.FINISHER: await wait(1)
 		await wait(70)
 		main.queue_free()

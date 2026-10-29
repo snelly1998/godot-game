@@ -8,22 +8,27 @@ extends RefCounted
 ## smart its choices are. "bag" never presses anything (training dummy).
 
 const SETTINGS := {
-	#  think every N frames, shield chance, parry chance (a well-timed tap of shield), mash per frame, mistakes, smart throws,
+	#  think every N frames, shield chance, parry chance (a well-timed tap of shield), reversal chance (once per time
+	#  we're grabbed: reverse the grab or their throw), mash per frame, mistakes, smart throws,
 	#  recovers with knee, chance to jump with a grabbed opponent for an air throw,
 	#  chance to back off and catch a breath after an attack,
-	#  chance to take a grabbed opponent to a nearby table, chance to go and fetch a weapon
-	"easy":   {"think": 34, "shield": 0.0,  "parry": 0.03, "mash": 0.04, "mistakes": 0.5,  "smart": false, "knee": false, "air_throw": 0.1,  "rest": 0.4, "tables": 0.35, "weapons": 0.3},
-	"normal": {"think": 12, "shield": 0.25, "parry": 0.1, "mash": 0.08, "mistakes": 0.2,  "smart": false, "knee": true,  "air_throw": 0.25, "rest": 0.1, "tables": 0.8,  "weapons": 0.6},
-	"hard":   {"think": 5,  "shield": 0.55, "parry": 0.25, "mash": 0.15, "mistakes": 0.05, "smart": true,  "knee": true,  "air_throw": 0.4,  "rest": 0.0, "tables": 0.95, "weapons": 0.8},
-	"bag":    {"think": 9999, "shield": 0.0, "parry": 0.0, "mash": 0.0, "mistakes": 1.0,  "smart": false, "knee": false, "air_throw": 0.0, "rest": 0.0, "tables": 0.0, "weapons": 0.0},
+	#  chance to take a grabbed opponent to a nearby table, chance to go and fetch a weapon,
+	#  chance to follow a jab with the rest of the combo (hook, then the finisher of the string)
+	"easy":   {"think": 34, "shield": 0.0,  "parry": 0.03, "reversal": 0.03, "mash": 0.04, "mistakes": 0.5,  "smart": false, "knee": false, "air_throw": 0.1,  "rest": 0.4, "tables": 0.35, "weapons": 0.3, "combo": 0.2},
+	"normal": {"think": 12, "shield": 0.25, "parry": 0.1, "reversal": 0.1, "mash": 0.08, "mistakes": 0.2,  "smart": false, "knee": true,  "air_throw": 0.25, "rest": 0.1, "tables": 0.8,  "weapons": 0.6, "combo": 0.5},
+	"hard":   {"think": 5,  "shield": 0.55, "parry": 0.25, "reversal": 0.2, "mash": 0.15, "mistakes": 0.05, "smart": true,  "knee": true,  "air_throw": 0.4,  "rest": 0.0, "tables": 0.95, "weapons": 0.8, "combo": 0.8},
+	"bag":    {"think": 9999, "shield": 0.0, "parry": 0.0, "reversal": 0.0, "mash": 0.0, "mistakes": 1.0,  "smart": false, "knee": false, "air_throw": 0.0, "rest": 0.0, "tables": 0.0, "weapons": 0.0, "combo": 0.0},
 }
 const ATTACK_RANGE := 70.0
+const COMBO_TAP := 7          ## Frames between strike presses in a jab combo (each lands mid-hit).
 const SUB_ROPE_CLEARANCE := 220.0  ## Tap Out: only crank a hold with them at least this far from the ropes.
 const LINE_UP := 22.0       ## Get within this much of their depth before swinging.
 const TABLE_SEEK := 320.0  ## Grab someone this close to a table and we take them to it.
 const WEAPON_SEEK := 420.0 ## Go and fetch a weapon lying this close.
 const TAUNT_CHANCE := 0.012 ## Each frame a CPU could taunt over a downed foe.
 const PARRY_LEAD := 0.04    ## Tap shield this long before their strike comes out.
+const FULL_JUMP_FRAMES := 10 ## Hold jump this long for a full jump (past Wrestler.SHORT_HOP_WINDOW).
+const SHORT_HOP_CHANCE := 0.1 ## Now and then, short hop and swing in the air instead of a ground move.
 
 var difficulty: String
 var match_type: String = "standard"  ## Set by main.gd: "tag", "rumble" and "cash" change the plan (Tables, Ladders & Chairs plays like "cash").
@@ -39,6 +44,8 @@ var _last_spot := Vector2.ZERO
 var _saw_attack: bool = false  ## Already decided how to react to their current attack.
 var _parry_foe: Wrestler = null   ## Going to parry this wrestler's strike: tap shield just before it lands.
 var parry_tap: bool = false       ## This shield press is a parry try (Wrestler._start_shield() reads it).
+var _was_grabbed: bool = false
+var _rev_plan: int = -1           ## This hold, we'll reverse: the grab itself (Wrestler.State.HOLDING) or their throw (THROWING).
 var _escape_wall := Vector2.ZERO  ## Steel Cage: the wall we're making for ((1, 0) right...).
 var _use_door: bool = false       ## ...or the door.
 var _go_up: bool = false          ## Hell in a Cell: taking it up to the roof...
@@ -98,16 +105,28 @@ func think(me: Wrestler, _delta: float) -> void:
 		if match_type == "casket" and foe.toll() >= 30.0 and randf() < 0.85:
 			_table = _casket(me)  # Into the casket with them!
 	_was_holding = holding
+	# Just got grabbed: one roll for the whole hold, and which part to reverse.
+	var grabbed := me.state == Wrestler.State.GRABBED
+	if grabbed and not _was_grabbed:
+		_rev_plan = -1
+		if randf() < float(_cfg.get("reversal", 0.0)) / calm:
+			_rev_plan = [Wrestler.State.HOLDING, Wrestler.State.THROWING].pick_random()
+	_was_grabbed = grabbed
 
 	match me.state:
 		Wrestler.State.SUBMITTED when me.rope_breaks and me.ring:
 			_crawl_to_ropes(me)
 			if randf() < float(_cfg["mash"]):
-				_tap(["attack", "jump", "grab"].pick_random())
+				_tap(["attack", "jump", "grab"].pick_random(), 2)
+		Wrestler.State.GRABBED when me.reversal_button() != "":
+			# A window to reverse it: if this is the one we picked, press the same button.
+			if me._holder.state == _rev_plan:
+				_rev_plan = -1
+				_plan(randi_range(1, 4), me.reversal_button(), 2)
 		Wrestler.State.GRABBED, Wrestler.State.KNOCKDOWN, Wrestler.State.PINNED, Wrestler.State.SUBMITTED, \
 				Wrestler.State.GROUND_HELD:
 			if randf() < float(_cfg["mash"]):  # Mash to escape / get up.
-				_tap(["attack", "jump", "grab"].pick_random())
+				_tap(["attack", "jump", "grab"].pick_random(), 2)
 		Wrestler.State.HOLDING:
 			if me.finisher_ready():
 				_tap("finisher")
@@ -356,6 +375,9 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	elif foe.global_position.y < me.global_position.y - 60.0:
 		_hold("up", 3)
 		_tap(["heavy", "attack"].pick_random())  # Uppercut or headbutt someone above us.
+	elif randf() < SHORT_HOP_CHANCE and me.is_on_floor() and foe.is_on_floor() and absf(dx) < ATTACK_RANGE:
+		_tap("jump", 2)  # Short hop...
+		_plan(4, ["attack", "heavy"].pick_random(), 2)  # ...flying elbow or dropkick.
 	else:
 		var r := randf()
 		# Out on the floor near a table: grab them, to put them through it.
@@ -365,7 +387,11 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 		if r < grab_chance and foe.is_on_floor():
 			_tap("grab")
 		elif r < 0.42:
-			_tap("attack")  # Jab
+			_tap("attack")  # Jab...
+			if randf() < float(_cfg.get("combo", 0.0)):
+				_plan(COMBO_TAP, "attack", 2)  # ...hook...
+				if randf() < float(_cfg.get("combo", 0.0)) + 0.2:
+					_plan(COMBO_TAP * 2 + 2, "attack", 2)  # ...and the kick.
 		elif r < 0.54:
 			_hold(toward, 3)
 			_tap("attack")  # Big boot
@@ -1057,10 +1083,14 @@ func _hold(action: String, frames: int) -> void:
 	_held[action] = maxi(int(_held.get(action, 0)), frames)
 
 
-## A tap must be released first, or it won't count as a new press.
-func _tap(action: String) -> void:
+## A tap must be released first, or it won't count as a new press. Jump is
+## held a little longer by default, so it's a full jump: tap it for a short
+## hop with _tap("jump", 2).
+func _tap(action: String, frames: int = -1) -> void:
+	if frames < 0:
+		frames = FULL_JUMP_FRAMES if action == "jump" else 2
 	if not _was_held.has(action):
-		_hold(action, 2)
+		_hold(action, frames)
 
 
 func _plan(delay: int, action: String, frames: int) -> void:

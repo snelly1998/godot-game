@@ -157,8 +157,8 @@ func _run() -> void:
 	await tap("p1_attack"); await wait(14)
 	check(ladder.mode == Item.Mode.RESTING and ladder.shake > 0.0, "one jab just rocks the ladder")
 	await tap("p1_attack"); await wait(14)
-	await tap("p1_attack"); await wait(6)
-	check(ladder.mode == Item.Mode.TOPPLING and ladder.topple_dir == 1, "three jabs knock it over, away from you")
+	await tap("p1_attack"); await wait(12)  # (The third is the combo kick: a little slower to come out.)
+	check(ladder.mode == Item.Mode.TOPPLING and ladder.topple_dir == 1, "three strikes knock it over, away from you")
 	var crashed := [false]
 	ladder.toppled.connect(func(): crashed[0] = true)
 	await wait(60)
@@ -176,7 +176,7 @@ func _run() -> void:
 	check(p2.state == Wrestler.State.CLIMBING and p2.global_position.y < 300, "P2 is up the ladder (y %.0f)" % p2.global_position.y)
 	p1.global_position.x = 530
 	await wait(2)
-	await tap("p1_jump"); await wait(8)
+	Input.action_press("p1_jump"); await wait(10); Input.action_release("p1_jump")  # (Held: a full jump.)
 	await tap("p1_heavy")
 	n = 0
 	while ladder.mode == Item.Mode.RESTING and n < 40: await wait(1); n += 1

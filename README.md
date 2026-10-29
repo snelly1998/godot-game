@@ -191,6 +191,9 @@ Press **Esc** or **P** (or **Start** / **Back** on a controller) during a match 
   goes back to the pause menu. The replay has no sound yet. **Save Highlight**
   keeps it for the menu's Highlights screen.
 - **Hitboxes: On/Off** for the match itself.
+- **Game Speed: 60% to 100%** (80% by default, saved). It slows the whole fight
+  together: walking, strikes, knockback, falls and the CPUs. Entrances, the
+  countdown and menus stay at full speed.
 - **Restart Match** and **Quit to Menu**.
 - In **Training**: drop a steel chair, table or ladder in front of you, clear
   them away, turn the random drops off, or reset the bag.
@@ -706,6 +709,8 @@ Like Smash, the direction you hold when you press a button picks the move.
 | Input (on the ground) | Move | What it does |
 |---|---|---|
 | Strike | Jab | Fast, weak poke. |
+| Strike again during a jab | Hook | The second hit of the jab combo. Lunges in after them. |
+| Strike a third time | Combo finisher | Ends the string and sends them off, but it's slow to recover. A kick for most, an uppercut for boxers, a clubbing hammer for the big men (set by fighting style). |
 | Side + Strike | Big Boot | A kick to the face with more reach than the jab. |
 | Up + Strike | Headbutt | Pops them up a little. Good for starting combos and hitting jumpers. |
 | Down + Strike | Leg Sweep | Kicks their legs out, so they land flat on their back. |
@@ -982,6 +987,21 @@ block, with no whiff. Finishers can't be parried (a parry just blocks the
 finisher strike, as a held shield does), and grabs and throws go through as
 before. CPUs parry now and then: the `"parry"` chance in `CpuBrain.SETTINGS`
 (3% of strikes on Easy, 10% Normal, 25% Hard). Tested by `tests/parry_test.gd`.
+
+**Reversals**: press grab within `GRAB_REVERSAL_WINDOW` (0.2 s) of being
+grabbed and the hold is turned around. Once you're held, press the *same
+button* that picked their throw within `REVERSAL_WINDOW` (0.25 s, or 80% of a
+quick throw like the whip) and you counter: you throw them instead
+(`Wrestler.REVERSALS`: Strike = German suplex / superplex, Heavy = DDT, Grab =
+Irish whip or the back body drop / spinebuster off the ropes, Shield = hip toss,
+Finisher = gorilla press). One guess per window: a wrong button, or a press
+within `REVERSAL_MASH_GAP` (0.25 s) of the one before (mashing), doesn't count.
+Finishers, air throws and counters can't be reversed. A reversal gives
+`REVERSAL_METER`, pops the crowd (the `reversal` signal) and can fire up a
+comeback. CPUs: the `"reversal"` chance in `CpuBrain.SETTINGS` (4% Easy, 12%
+Normal, 30% Hard, divided by story `calm`). **Reversal Prompts** (pause menu,
+saved in `user://options.cfg`) shows the button over your head during the
+window. Tested by `tests/reversal_test.gd`.
 
 ## Match rating
 Every match (not Training) gets a star rating, 0 to 5 in quarter stars, shown

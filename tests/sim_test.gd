@@ -71,9 +71,9 @@ func _run() -> void:
 	Input.action_press("p1_right"); await wait(20); Input.action_release("p1_right")
 	check(p1.global_position.x > x0 + 50, "P1 walks right (%.0f -> %.0f)" % [x0, p1.global_position.x])
 
-	# Jump + double jump
+	# Jump + double jump (hold jump for the full jump)
 	await place(Vector2(460, 470), Vector2(820, 470))
-	await tap("p1_jump"); await wait(10)
+	Input.action_press("p1_jump"); await wait(11); Input.action_release("p1_jump"); await wait(1)
 	var y1 := p1.global_position.y
 	await tap("p1_jump"); await wait(8)
 	check(p1.global_position.y < y1 - 30, "double jump goes higher (%.0f -> %.0f)" % [y1, p1.global_position.y])
@@ -81,6 +81,23 @@ func _run() -> void:
 	check(p1._jumps_left == 0, "no third jump")
 	await wait(90)
 	check(p1.is_on_floor(), "landed")
+
+	# Tap jump: short hop. Hold it: full jump.
+	var hop_peak := 1000.0
+	await tap("p1_jump")
+	for i in 40:
+		hop_peak = minf(hop_peak, p1.global_position.y); await wait(1)
+	await wait(30)
+	var full_peak := 1000.0
+	Input.action_press("p1_jump")
+	for i in 40:
+		full_peak = minf(full_peak, p1.global_position.y); await wait(1)
+	Input.action_release("p1_jump")
+	await wait(30)
+	var hop_h := 470.0 - hop_peak
+	var full_h := 470.0 - full_peak
+	check(hop_h > 30.0 and hop_h < full_h * 0.6, "tap jump = short hop (%.0f px vs %.0f px held)" % [hop_h, full_h])
+	check(p1.is_on_floor() and p1._jumps_left == p1.max_jumps, "landed from the hops")
 
 	# Jab
 	await place(Vector2(600, 470), Vector2(650, 470))
@@ -224,7 +241,8 @@ func _run() -> void:
 	Input.action_press("p1_right"); await wait(40)
 	Input.action_release("p1_right"); await wait(40)
 	check(p1.global_position.x > 1020 and absf(p1.global_position.y - 620) < 3, "rolled out to the ringside floor (%.0f, %.0f)" % [p1.global_position.x, p1.global_position.y])
-	Input.action_press("p1_left"); await tap("p1_jump"); await wait(12); await tap("p1_jump"); await wait(50); Input.action_release("p1_left")
+	Input.action_press("p1_left"); Input.action_press("p1_jump"); await wait(13); Input.action_release("p1_jump"); await wait(1)
+	await tap("p1_jump"); await wait(50); Input.action_release("p1_left")
 	await wait(20)
 	check(p1.global_position.x < 1000 and absf(p1.global_position.y - 470) < 3, "jumped back into the ring (%.0f, %.0f)" % [p1.global_position.x, p1.global_position.y])
 
