@@ -62,7 +62,7 @@ signal meter_changed(meter: float)          ## 0 to METER_MAX.
 signal taunted                               ## Started playing to the crowd.
 signal signature_landed(move_name: String)  ## We've earned a finisher (it stays until we use it).
 signal signature_started(move_name: String)  ## Our signature connected: its show starts (signatures.gd).
-signal finisher_missed                       ## Threw the finisher and didn't connect (or got blocked).
+signal finisher_missed                       ## Threw the finisher and didn't connect.
 signal finisher_ready_changed(ready: bool)
 signal finisher_started(move_name: String)
 signal finisher_impact(move_name: String)   ## The moment it lands.
@@ -112,6 +112,7 @@ signal grabbed_briefcase                    ## ...and got it. Match over.
 signal gun_loading                          ## Hardcore Gun Match: started loading the pistol...
 signal gun_loaded                           ## ...it's loaded...
 signal gun_fired                            ## ...and we pulled the trigger (story mode works out who's hit).
+signal air_dodged                           ## Heavy while knocked up in the air: slipped out of the juggle.
 
 ## Everything a wrestler can be doing. Only one at a time, which keeps the
 ## logic easy to follow: each state has its own _state_*() function below.
@@ -543,6 +544,11 @@ const THROWS := {
 
 const BODY_SIZE := Vector2(44, 100)   ## Feet are at the origin (0, 0).
 const HITLAG := 0.06                  ## Tiny freeze on hit. Makes hits feel heavy.
+## Air dodge: knocked up in the air, press Heavy (B) to slip out of the juggle.
+## Once per trip into the air, and not the instant the hit lands.
+const AIR_DODGE_AFTER := 0.12         ## This long into the hitstun before you can dodge.
+const AIR_DODGE_INVINCIBLE := 0.4     ## Nothing touches you for this long.
+const AIR_DODGE_DRIFT := 240.0        ## Hold a direction to dodge that way.
 const HITLAG_PER_DAMAGE := 0.006      ## ...plus this much per 1% it does: a lariat freezes ~0.15s.
 const SHIELD_DRAIN := 12.0            ## Shield points lost per second held.
 const SHIELD_REGEN := 8.0             ## Shield points regained per second.
@@ -681,6 +687,12 @@ const BARBED_STUN := 0.5
 const BARBED_RUN_DAMAGE := 9.0        ## ...whipped (or running) into them, you crumple to the mat.
 const BARBED_COOLDOWN := 0.7          ## (Once at a time: you don't get cut every frame you're up against them.)
 const RUN_TIME := 2.0                 ## Running gives out after this long.
+## A player running on their own (Run button, or a double-tap) sprints: it
+## builds up to this speed, steers in depth, and stops when they let go. Only
+## a rope rebound (or an Irish whip) locks them into a run.
+const SPRINT_SPEED := 560.0
+const SPRINT_ACCEL := 2600.0
+const SPRINT_DEPTH := 0.55            ## Steering toward / away from the camera, as a share of the sprint speed.
 const WHIP_RECOVER_TIME := 0.7        ## Whipped wrestlers regain control this long after the rebound.
 const PICKUP_RANGE := 48.0            ## How close you need to be to pick up a chair.
 const TURNBUCKLE_RANGE := 35.0        ## How close to a corner to climb the turnbuckle.
@@ -850,6 +862,8 @@ var _taunt_cooldown: float = 0.0       ## Taunting again before this runs out ea
 var _run_left: float = 0.0
 var _whipped: bool = false            ## Running because we got Irish whipped.
 var rebounding: bool = false          ## Running back off the ropes after running into them: faster, and hits harder.
+var _sprinting: bool = false          ## A player's own run: steerable, and it lasts as long as they hold it.
+var _sprint_button: bool = false      ## ...started with the Run button (let go of it and they slow down).
 var _rebound_move: bool = false       ## This running move came out of a rebound.
 
 var _move: Dictionary = {}            ## The move being done in ATTACK.
@@ -859,6 +873,8 @@ var _move_connected: bool = false     ## Each move only hits once.
 var _stun_left: float = 0.0
 var _hitlag_left: float = 0.0
 var _invincible_left: float = 0.0
+var _stun_time: float = 0.0           ## How long this hitstun has gone on.
+var _air_dodged: bool = false         ## Used the air dodge since we last stood on the floor.
 var _flash_left: float = 0.0
 var _shield_hp: float
 var _parry_left: float = 0.0          ## Parry window still open (see PARRY_WINDOW).
@@ -1093,6 +1109,8 @@ func _physics_process(delta: float) -> void:
 				_ladder_dive = false
 		# Launched hard and didn't do anything before landing? Splat.
 		var landed := is_on_floor() and not _was_on_floor
+		if is_on_floor():
+			_air_dodged = false
 		_was_on_floor = is_on_floor()
 		if landed and state == State.ATTACK and not _move_connected and global_position.y - fall_from >= MISSED_DIVE_DROP \
 				and _table_under_feet():
@@ -1148,9 +1166,9 @@ func _state_normal(delta: float) -> void:
 	if not can_act:
 		return
 
-	# Hold Run (RT on a controller) and push left or right: run.
+	# Hold Run (LT on a controller) and push left or right: run.
 	if is_on_floor() and item == null and _pressed("run") and _digital_x() != 0:
-		_start_running(_digital_x(), false)
+		_start_sprint(_digital_x(), true)
 		return
 
 	# Double-tap left or right: run. Run into the ropes to bounce off them.
@@ -1158,7 +1176,7 @@ func _state_normal(delta: float) -> void:
 		if is_on_floor() and _raw_just_pressed("right" if d == 1 else "left"):
 			if _tap_dir == d and _tap_left > 0.0 and item == null:
 				_tap_left = 0.0
-				_start_running(d, false)
+				_start_sprint(d, false)
 				return
 			_tap_dir = d
 			_tap_left = DOUBLE_TAP
@@ -2121,8 +2139,13 @@ func _state_running(delta: float) -> void:
 		_whipped = false
 		state = State.NORMAL
 		return
-	velocity.x = facing * (REBOUND_SPEED if rebounding else ROPE_RUN_SPEED)
-	depth_velocity = 0.0
+	if _sprinting and not rebounding:
+		_sprint(delta)
+		if state != State.RUNNING:
+			return
+	else:
+		velocity.x = facing * (REBOUND_SPEED if rebounding else ROPE_RUN_SPEED)
+		depth_velocity = 0.0
 	if _whipped and _whip_depth_dir != 0.0:
 		_run_in_depth(delta)
 	if _whipped and _corner_bound:
@@ -2150,6 +2173,32 @@ func _state_running(delta: float) -> void:
 		_start_move("running_spear")
 	elif _just_pressed("grab"):
 		_start_move("grab")
+
+
+## A player runs on their own (CPUs run the old way, locked in till the ropes).
+func _start_sprint(dir: int, with_button: bool) -> void:
+	var from := absf(velocity.x)
+	_start_running(dir, false)
+	if brain != null:
+		return
+	_sprinting = true
+	_sprint_button = with_button
+	velocity.x = dir * maxf(from, run_speed)  # Builds up from a walk.
+
+
+## A player's sprint: keep holding the way you're going (and Run, if that's
+## how it started) and it builds up speed and steers; let go and you slow
+## down to a walk.
+func _sprint(delta: float) -> void:
+	var held := _digital_x() == facing and (not _sprint_button or _pressed("run"))
+	if not held:
+		_sprinting = false
+		state = State.NORMAL  # (_state_normal eases the speed back down.)
+		return
+	_run_left = RUN_TIME  # It lasts as long as you hold it.
+	var speed := SPRINT_SPEED * wear_speed()
+	velocity.x = move_toward(velocity.x, facing * speed, SPRINT_ACCEL * delta)
+	depth_velocity = move_toward(depth_velocity, _depth_dir() * speed * SPRINT_DEPTH, SPRINT_ACCEL * delta)
 
 
 ## Start running toward `dir` (1 = right, -1 = left).
@@ -2187,6 +2236,8 @@ func _start_running(dir: int, whipped: bool) -> void:
 	velocity.x = dir * ROPE_RUN_SPEED
 	_whipped = whipped
 	_run_left = RUN_TIME
+	_sprinting = false
+	_sprint_button = false
 
 
 func _start_move(move_name: String) -> void:
@@ -2254,7 +2305,7 @@ func _state_attack(delta: float) -> void:
 	if _move_time >= active_end and current_move == "finisher_strike" and not _finisher_whiff_told:
 		_finisher_whiff_told = true
 		if not (_move_connected and state == State.FINISHER):
-			finisher_missed.emit()  # Whiffed or blocked: it's gone.
+			finisher_missed.emit()  # Whiffed: it's gone.
 	if state == State.ATTACK and _combo_step in [0, 1]:
 		# Mid-string: strike again and the next hit follows this one.
 		if _just_pressed("attack") and _aim() == "neutral":
@@ -2379,11 +2430,9 @@ func _check_hitbox() -> void:
 		if target.state in [State.PINNED, State.SUBMITTED, State.GROUND_HELD]:
 			continue  # Held down (nothing hurts them): the swing's for whoever's holding them.
 		if current_move == "finisher_strike":
-			# The finisher only happens if this connects. A shield stops it cold.
-			if target.state == State.SHIELD:
-				target.receive_hit(_move, self)
-				_move_connected = true
-			elif target.can_be_finished():
+			# The finisher only happens if this connects. A shield (or a parry)
+			# doesn't stop it: the only way out is not being there.
+			if target.can_be_finished():
 				_move_connected = true
 				_start_finisher(target)
 			return
@@ -2692,7 +2741,7 @@ const PRELUDE_DRAG_SPEED := 300.0     ## Hauling them over by the head...
 const THROW_IN_TIME := 1.65           ## ...rolling them in and climbing in after them...
 const LADDER_WAIT := 9.0              ## ...or waiting for the ladder (after this long it's just there).
 ## Finisher button with a finisher banked: a quick, telegraphed strike. Only
-## if it connects does the finisher play; whiff it or get blocked and it's gone.
+## if it connects does the finisher play (blocking won't save them); whiff it and it's gone.
 const FINISHER_STRIKE := {
 	"type": "strike", "startup": 0.16, "active": 0.14, "recovery": 0.45,
 	"damage": 3.0, "base_knockback": 120.0, "knockback_growth": 0.5, "angle": 30.0,
@@ -4087,11 +4136,33 @@ func _state_stunned(delta: float) -> void:
 	var drag := ground_accel if is_on_floor() else 250.0
 	velocity.x = move_toward(velocity.x, 0.0, drag * delta)
 	_stun_left -= delta
+	_stun_time += delta
+	if state == State.HITSTUN and not is_on_floor() and not _air_dodged and _stun_time >= AIR_DODGE_AFTER \
+			and _hitlag_left <= 0.0 and _just_pressed("heavy"):
+		_air_dodge()
+		return
 	if _stun_left <= 0.0:
 		if is_on_floor():
 			_tumbling = false  # Never left the ground, so no hard landing.
 		_in_corner = false
 		state = State.NORMAL
+
+
+## Knocked up in the air and pressed Heavy: twist out of it, untouchable for
+## a moment, and come down on your feet (no hard landing). Hold a direction
+## to drift that way.
+func _air_dodge() -> void:
+	_air_dodged = true
+	state = State.NORMAL
+	_stun_left = 0.0
+	_tumbling = false
+	_fast_falling = false
+	_jumps_left = 0  # (No double jump out of it.)
+	_invincible_left = maxf(_invincible_left, AIR_DODGE_INVINCIBLE)
+	velocity.x = _input_dir() * AIR_DODGE_DRIFT
+	velocity.y = minf(velocity.y, 0.0) * 0.3  # Kill the launch: it was the juggle carrying us up.
+	_flash_left = 0.1
+	air_dodged.emit()
 
 
 func _state_holding(delta: float) -> void:
@@ -4619,7 +4690,7 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 	last_hit_was_combo = state == State.HITSTUN or state == State.KNOCKDOWN or state == State.DIZZY
 	if is_parrying() and not is_throw and attacker != self and attacker.state == State.ATTACK \
 			and attacker.current_move != "finisher_strike":
-		# Parried (finishers can't be: a parry just blocks those, below).
+		# Parried (finishers can't be: they go straight through a shield).
 		_parry(attacker)
 		return false
 	if state == State.SHIELD and not is_throw:
@@ -4707,6 +4778,7 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 	_set_lying(false)
 	_tumbling = knockback >= TUMBLE_KNOCKBACK
 	_stun_left = 0.1 + knockback * 0.0005  # Bigger hits stun longer.
+	_stun_time = 0.0
 	if has_trait("shake_off"):
 		_stun_left *= Archetypes.SHAKE_OFF  # Bruisers shake it off.
 	_hitlag_left = HITLAG + damage * HITLAG_PER_DAMAGE
@@ -5381,7 +5453,7 @@ func _props() -> Array[StageBlock]:
 ## floor (jump up onto it), the front and back ropes work like the side ones,
 ## and the crowd barricade stops anyone who isn't flying.
 func _move_in_depth(delta: float) -> void:
-	if state != State.NORMAL:
+	if state != State.NORMAL and not (state == State.RUNNING and _sprinting):  # (A sprint steers itself.)
 		var drag := ground_accel * (0.5 if state == State.ATTACK else 1.0) if is_on_floor() else 250.0
 		depth_velocity = move_toward(depth_velocity, 0.0, drag * delta)
 	var before := depth

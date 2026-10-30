@@ -205,8 +205,9 @@ func _run() -> void:
 	check(p1.state == Wrestler.State.NORMAL and p1.global_position.x < 1000, "walking into the ropes stops you there (state %s)" % p1.state)
 	# Double-tap to run into the ropes and bounce off
 	await place(Vector2(800, 470), Vector2(300, 470))
-	await tap("p1_right", 2); await tap("p1_right", 2); await wait(26)
+	await tap("p1_right", 2); Input.action_press("p1_right"); await wait(26)
 	check(p1.state == Wrestler.State.RUNNING and p1.velocity.x < 0, "P1 bounces off the right ropes (state %s, vx %.0f)" % [p1.state, p1.velocity.x])
+	Input.action_release("p1_right")
 	check(p1.global_position.x < 1010, "ropes keep P1 in the ring (x %.0f)" % p1.global_position.x)
 	await tap("p1_heavy"); await wait(2)
 	check(p1._move == Wrestler.MOVES["running_lariat"], "heavy while running = running lariat")

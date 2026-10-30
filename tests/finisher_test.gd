@@ -99,16 +99,20 @@ func _run() -> void:
 	await wait(40)
 	check(missed[0] and p1.state != Wrestler.State.FINISHER and not p1.finisher_ready(), "too far away: it whiffs and the finisher is spent")
 
-	# Into a shield: blocked, spent.
+	# Into a shield: it goes right through (finishers can't be blocked).
 	await place(Vector2(600, 470), Vector2(670, 470))
 	p1.has_finisher = true
 	missed[0] = false
 	Input.action_press("p2_shield"); await wait(4)
 	check(p2.state == Wrestler.State.SHIELD, "P2 shields")
-	await tap("p1_finisher"); await wait(30)
+	await tap("p1_finisher")
+	var through := 0
+	while p1.state != Wrestler.State.FINISHER and through < 30: await wait(1); through += 1
 	Input.action_release("p2_shield")
-	check(missed[0] and p2.state != Wrestler.State.FINISHED and not p1.finisher_ready(), "a shield blocks it, and the finisher is spent")
-	await wait(60)
+	check(not missed[0] and p1.state == Wrestler.State.FINISHER and p2.state == Wrestler.State.FINISHED, "a shield doesn't block it: the finisher starts")
+	var done := 0
+	while p1.state == Wrestler.State.FINISHER and done < 1200: await wait(1); done += 1
+	await wait(200)
 
 	# In reach and it connects: the show.
 	await place(Vector2(600, 470), Vector2(670, 470))
