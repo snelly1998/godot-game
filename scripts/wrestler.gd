@@ -89,6 +89,7 @@ signal springboarded                        ## Jumped off the ropes.
 signal springboard_hit(move: String)        ## A springboard move landed on someone (they're down).
 signal rebounded                            ## Ran into the ropes and got slung back off them.
 signal kicked_out
+signal escaped_submission                  ## Fought out of a submission (and turned it around).
 signal rope_break                           ## Got a foot (or a hand) on the ropes: the pin or hold is broken.
 signal corner_crash                         ## Whipped into the turnbuckle: slumped in the corner.
 signal comeback                             ## Fired up after kicking out (or reversing) late in the match.
@@ -777,6 +778,7 @@ var count_out: int = 0                  ## How far the referee's counted us whil
 var run_in: bool = false                ## Ran in from the back (scripts/interference.gd): not in the match, so pinning them doesn't count.
 var submissions_only: bool = false      ## A submission match: grab on someone who's down always goes for the hold.
 var long_count: bool = false            ## Ten Count: big damage keeps you down for a long time (see LONG_COUNT_*).
+var _crawl_time: float = 0.0           ## Crawling for the ropes in a submission: how long (drives the crawl frames).
 var pin_speed: float = 1.0              ## Our pins count this much faster (a cheat with his feet on the ropes).
 var rope_break_speed: float = ROPE_BREAK_SPEED  ## Lower in the Rumble, so people fly out more.
 var briefcase: Node2D = null            ## Cash Grab: the briefcase hanging over the ring.
@@ -2748,11 +2750,11 @@ const FINISHER_STRIKE := {
 	"hitbox_offset": Vector2(46, -62), "hitbox_size": Vector2(64, 56), "lunge": 260.0,
 }
 const PIN_RANGE := 90.0               ## How close to a downed opponent to pin or submit them.
-const PIN_COUNT_TIME := 0.85          ## Seconds per count of the 3-count.
-const PIN_ESCAPE := 4.0               ## Presses to kick out at 0%...
-const PIN_ESCAPE_PER_PERCENT := 0.06  ## ...plus this many per % of damage (by toll()).
+const PIN_COUNT_TIME := 1.0           ## Seconds per count: the 3-count always takes 3 seconds.
+const PIN_ESCAPE := 4.7               ## Presses to kick out at 0%...
+const PIN_ESCAPE_PER_PERCENT := 0.07  ## ...plus this many per % of damage (by toll()).
 ## Players mash much faster than a CPU does, so a human being pinned needs more:
-const HUMAN_PIN_ESCAPE_PER_PERCENT := 0.15  ## ...this many per % instead...
+const HUMAN_PIN_ESCAPE_PER_PERCENT := 0.18  ## ...this many per % instead...
 const FINISHER_PIN_ESCAPE := 1.8      ## ...and all of it times this, pinned soon after eating a finisher...
 const FINISHER_PIN_WINDOW := 8.0      ## ...(seconds from getting dropped by it).
 ## An Easy CPU's pins stay as kickable as before (early story chapters), see pin_escape_needed().
@@ -2770,7 +2772,16 @@ const GROUND_PUNCH_DAMAGE := 2.5      ## Strike in a ground hold: a punch to the
 const GROUND_PUNCH_TIME := 0.3        ## ...this often...
 const GROUND_PUNCH_SETBACK := 1.0     ## ...and each one knocks this many presses off their escape.
 const ROPE_REACH := 50.0              ## Within this of a rope: a foot on it breaks a pin or a hold.
-const SUB_CRAWL_SPEED := 45.0         ## Stuck in a submission: hold a direction to drag yourself toward the ropes.
+const SUB_CRAWL_SPEED := 22.0         ## Stuck in a submission: hold a direction to drag yourself toward the ropes (slowly).
+const CRAWL_STEP_TIME := 0.3          ## Each frame of the crawl: reach out, then drag yourself up to it...
+const CRAWL_REACH_SPEED := 0.4        ## ...barely moving while reaching...
+const CRAWL_PULL_SPEED := 1.6         ## ...and most of the way on the pull.
+## The crawl's frames for each way of being held: face down, face up, on your knees.
+const CRAWL_CYCLES := {
+	"lie_down": ["crawl_reach", "crawl_pull", "crawl_reach_b", "crawl_pull"],
+	"lie_up": ["crawl_back_reach", "crawl_back_pull"],
+	"kneel_both": ["kneel_reach", "kneel_both"],
+}
 const CORNER_REACH := 90.0            ## Whipped into the side rope this close to a corner: you hit the turnbuckle.
 const CORNER_STUN := 1.4              ## Seconds slumped in the corner at 0%...
 const CORNER_STUN_PER_PERCENT := 0.006  ## ...plus this many per %.
@@ -3578,6 +3589,7 @@ func _start_submission(target: Wrestler, hold: String = "camel_clutch") -> void:
 	global_position = target.global_position + Vector2(at.x * facing, at.y)
 	pose_override = h["pose"]
 	target.pose_override = h["victim"]
+	target._crawl_time = 0.0
 	submission_started.emit()
 	target.held_in_submission.emit()
 
@@ -3843,14 +3855,24 @@ func _state_submitting(delta: float) -> void:
 	# Drag yourself toward the ropes (we get dragged along).
 	if rope_breaks and t.can_act and ring:
 		var crawl := Vector2(t._input_dir(), t._depth_dir())
+		var h_pose: String = SUBMISSIONS.get(current_hold, SUBMISSIONS["camel_clutch"])["victim"]
+		var cycle: Array = CRAWL_CYCLES.get(h_pose, CRAWL_CYCLES["lie_down"])
 		if crawl.length() > 0.1:
-			var step := crawl.normalized() * SUB_CRAWL_SPEED * delta
+			# Hand over hand toward the ropes: reach, then drag yourself (and them) after it.
+			t._crawl_time += delta
+			var frame: String = cycle[int(t._crawl_time / CRAWL_STEP_TIME) % cycle.size()]
+			t.pose_override = frame
+			var pull := CRAWL_PULL_SPEED if frame.ends_with("pull") or frame == "kneel_both" else CRAWL_REACH_SPEED
+			var step := crawl.normalized() * SUB_CRAWL_SPEED * pull * delta
 			var x := clampf(t.global_position.x + step.x, ring.rope_left() + 5.0, ring.rope_right() - 5.0)
 			var z := clampf(t.depth + step.y, ring.rope_back() + 5.0, ring.rope_front() - 5.0)
 			global_position.x += x - t.global_position.x
 			depth += z - t.depth
 			t.global_position.x = x
 			t.depth = z
+		elif t._crawl_time > 0.0:
+			t._crawl_time = 0.0
+			t.pose_override = h_pose  # Stopped crawling: back to lying in the hold.
 		if t.near_ropes():
 			if referee:
 				referee.call_rope_break(self)
@@ -3873,6 +3895,7 @@ func _state_submitting(delta: float) -> void:
 		t._invincible_left = 0.4
 		t.facing = -facing
 		t.reversal.emit()
+		t.escaped_submission.emit()
 		percent += 6.0
 		percent_changed.emit(percent)
 		got_hit.emit(6.0)

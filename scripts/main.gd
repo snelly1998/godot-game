@@ -1751,8 +1751,14 @@ func _connect_pins(w: Wrestler) -> void:
 	w.pin_count.connect(func(count: int):
 		arena.camera.add_shake(0.15)
 		_show_message("%d!" % count, 0.7 if count < 3 else 0.0))
+	w.being_counted.connect(func(count: int): w.set_meta("pin_count", count))
+	w.pin_started.connect(func():
+		var t := w._hold_target
+		if t: t.set_meta("pin_count", 0))
 	w.kicked_out.connect(func():
-		arena.cheer()
+		# The building comes unglued: bigger the nearer it was to 3.
+		var near: int = w.get_meta("pin_count", 0)
+		_escape_pop(0.55 + 0.2 * near)
 		_show_message("KICK OUT!", 0.8))
 	w.submission_started.connect(func(): _show_message(w.hold_name().to_upper() + "!", 0.8))
 	w.ground_strike.connect(func(): arena.camera.add_shake(0.08))
@@ -1774,8 +1780,16 @@ func _connect_pins(w: Wrestler) -> void:
 	w.reversal.connect(func():
 		arena.cheer()
 		arena.camera.add_shake(0.4))
+	w.escaped_submission.connect(_escape_pop.bind(0.8))
 	w.pin_won.connect(_on_hold_won.bind(w, "PINFALL"))
 	w.submission_won.connect(_on_hold_won.bind(w, "SUBMISSION"))
+
+
+## Escaped a pin (or a hold) at the last moment: the crowd pops, the camera jolts.
+func _escape_pop(strength: float) -> void:
+	arena.crowd_pop(minf(strength, 1.0))
+	arena.camera.punch(0.35 * strength)
+	arena.camera.add_shake(0.25 + 0.3 * strength)
 
 
 func _on_hold_won(w: Wrestler, how: String) -> void:

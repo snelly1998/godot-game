@@ -1,7 +1,7 @@
 Placeholder pixel art (made by tools/gen_sprites.py). Swap in your own!
 
 wrestler_p1.png / wrestler_p2.png
-  185 frames, each 48x48 pixels, in a grid 16 across (left to right, then down),
+  191 frames, each 48x48 pixels, in a grid 16 across (left to right, then down),
   facing RIGHT, feet on the bottom row.
   Frame order:
     0 idle       1 walk A      2 walk B     3 run        4 in the air
@@ -50,6 +50,9 @@ wrestler_p1.png / wrestler_p2.png
              178 shoulder tackle  179 overhand chop raised  180 overhand chop
    Pins: 181 pinned, near leg hooked up  182 the cover: kneeling across them, hooking the leg
              (drawn facing their legs)  183 rolled up in a cradle  184 kneeling on them for the cradle
+   Rope crawl (in a submission, head toward the ropes): 185 face down, near arm reaching
+             186 dragging up to it  187 far arm reaching  188 face up, reaching back over the head
+             189 heaving along on the back  190 kneeling, one hand reaching out
    (1 and 2, the old walk frames, and 3/4, the old run and air frames, are
    no longer used but stay so the numbering doesn't shift.)
   Keep the same size and order and the game picks them up automatically.

@@ -540,6 +540,28 @@ POSES += [
     ("pin_cradle", P(head=(33, 27), neck=(28, 30), hip=(16, 37), bsh=(27, 31), bel=(31, 35), bha=(34, 30), fsh=(28, 30),
                     fel=(33, 34), fha=(35, 28), bhip=(15, 37), bkn=(15, 45), bft=(7, 46), fhip=(17, 38), fkn=(20, 45),
                     fft=(12, 46))),
+    # Crawling for the ropes in a submission (head points the way they crawl).
+    # Face down: reach the near arm out ahead, drag up to it, then the far arm.
+    ("crawl_reach", P(head=(35, 39), neck=(29, 41), hip=(14, 43), bsh=(27, 41), bel=(28, 46), bha=(31, 46), fsh=(29, 41),
+                    fel=(37, 36), fha=(45, 40), bhip=(14, 43), bkn=(7, 43), bft=(1, 42), fhip=(15, 43), fkn=(13, 37),
+                    fft=(5, 44), eye=(2, 0), hair="top")),
+    ("crawl_pull", P(head=(39, 41), neck=(33, 43), hip=(18, 43), bsh=(31, 42), bel=(32, 46), bha=(36, 46), fsh=(33, 42),
+                    fel=(38, 36), fha=(41, 45), bhip=(18, 43), bkn=(11, 44), bft=(4, 43), fhip=(18, 44), fkn=(11, 45),
+                    fft=(4, 44), eye=None, hair="top")),
+    ("crawl_reach_b", P(head=(35, 39), neck=(29, 41), hip=(14, 43), bsh=(27, 41), bel=(36, 36), bha=(45, 40), fsh=(29, 41),
+                    fel=(30, 46), fha=(26, 46), bhip=(14, 43), bkn=(13, 37), bft=(5, 44), fhip=(15, 43), fkn=(7, 44),
+                    fft=(1, 44), eye=(2, 0), hair="top")),
+    # Face up (a leg lock): reach back over the head, then heave yourself along on your back.
+    ("crawl_back_reach", P(head=(35, 40), neck=(29, 42), hip=(15, 43), bsh=(28, 42), bel=(35, 34), bha=(42, 37), fsh=(29, 42),
+                    fel=(37, 33), fha=(45, 37), bhip=(15, 43), bkn=(12, 34), bft=(7, 44), fhip=(15, 44), fkn=(14, 35),
+                    fft=(9, 45), eye=(0, -3), hair="right")),
+    ("crawl_back_pull", P(head=(39, 39), neck=(33, 42), hip=(20, 43), bsh=(32, 42), bel=(34, 37), bha=(37, 45), fsh=(33, 42),
+                    fel=(36, 36), fha=(40, 45), bhip=(20, 43), bkn=(13, 42), bft=(6, 43), fhip=(20, 44), fkn=(13, 44),
+                    fft=(6, 45), eye=(0, -3), hair="right")),
+    # On the knees in a sleeper or a clutch: one hand stretched out for the ropes.
+    ("kneel_reach", P(head=(28, 19), neck=(25, 25), hip=(23, 37), fsh=(27, 27), bsh=(23, 27), fel=(35, 26), fha=(43, 28),
+                    bel=(29, 32), bha=(27, 26), fhip=(24, 38), fkn=(26, 45), fft=(18, 46), bhip=(22, 38),
+                    bkn=(23, 45), bft=(15, 46))),
 ]
 
 def ink(img, a, b, col, ks=(0.25, 0.55, 0.85)):  # Tattoo ink: a few marks down a limb or the chest.

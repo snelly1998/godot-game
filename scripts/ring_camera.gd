@@ -50,6 +50,10 @@ const SHOTS := {
 	"crash": {"yaw": 0.42, "lift": 0.3, "dist": 0.6, "look": 0.05},    # Slammed in on the impact.
 }
 var _snap: bool = false
+var _pin_spot := Vector3.ZERO            ## Where the cover is (kept while easing back out after it).
+var _pin_zoom: float = 0.0               ## 0 to 1: closing in on a pin as the count gets nearer 3.
+const PIN_ZOOM_START := 0.3              ## How far in we are when the cover goes on...
+const PIN_ZOOM_DIST := 0.5               ## ...and on 3 we're this much of min_distance away.
 
 
 func _ready() -> void:
@@ -97,7 +101,21 @@ func _process(delta: float) -> void:
 		# Close in, but pull back enough to keep a high flyer in the shot.
 		target_distance = min_distance * 0.62 + spread * 0.55 + maxf(high.y - low.y - 1.0, 0.0) * 0.9
 
-	var speed := follow_speed * (2.6 if cinematic else 1.0)
+	# A cover: close in on it, a little more with every count.
+	var pin_at := Vector3.ZERO
+	var pin_k := 0.0
+	for w in wrestlers:
+		if w.state == Wrestler.State.PINNING and w._hold_target:
+			pin_k = PIN_ZOOM_START + (1.0 - PIN_ZOOM_START) * w.hold_progress()
+			pin_at = Arena.to_3d(w._hold_target.global_position, w._hold_target.depth) + Vector3(0, 0.3, 0)
+	_pin_zoom = lerpf(_pin_zoom, pin_k, 1.0 - exp(-(4.0 if pin_k > _pin_zoom else 2.0) * delta))
+	if _pin_zoom > 0.01 and not cinematic:
+		if pin_k > 0.0:
+			_pin_spot = pin_at
+		center = center.lerp(_pin_spot, _pin_zoom)
+		target_distance = lerpf(target_distance, min_distance * PIN_ZOOM_DIST, _pin_zoom)
+
+	var speed := follow_speed * (2.6 if cinematic else 1.0) * (1.0 + 1.5 * _pin_zoom)
 	var target_side := 0.0
 	var target_tilt := tilt
 	if not shot.is_empty():
