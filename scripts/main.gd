@@ -1480,7 +1480,7 @@ func _process(delta: float) -> void:
 	if _training and Input.is_action_just_pressed("restart"):
 		_reset_bag()
 	elif _game_over and not tournament and not career and Input.is_action_just_pressed("restart"):
-		LoadingScreen.reload(self)
+		LoadingScreen.restart(self)
 	# F1 swaps to the flat 2D view, handy for checking hitboxes.
 	if Input.is_action_just_pressed("toggle_view"):
 		gameplay.visible = not gameplay.visible

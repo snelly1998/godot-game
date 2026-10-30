@@ -8,7 +8,7 @@ extends CanvasLayer
 ## off the root, not the old scene, so it stays up while the new scene builds
 ## its arena in _ready, then fades away.
 ##   LoadingScreen.go(self, "res://scenes/main.tscn")
-##   LoadingScreen.reload(self)   # Restart Match, the next story chapter.
+##   LoadingScreen.restart(self)   # Restart Match, the next story chapter.
 ## It plays no sound, so the menu music carries on underneath it.
 
 ## {attack} and friends become the player's own buttons (GameSettings.CONTROLS).
@@ -66,7 +66,7 @@ static func go(from: Node, scene_path: String) -> void:
 
 
 ## The same scene again, from the top (reload_current_scene, with the screen).
-static func reload(from: Node) -> void:
+static func restart(from: Node) -> void:
 	var scene := from.get_tree().current_scene
 	if scene == null or scene.scene_file_path == "":
 		from.get_tree().reload_current_scene()

@@ -20,10 +20,15 @@ func screen() -> Node:
 		if c is LoadingScreen: return c
 	return null
 
+## Up to `limit` frames, but at least 30 real seconds: headless frames run
+## far faster than the threaded load, so frames alone can run out first.
 func until_gone(limit: int) -> bool:
-	for i in limit:
+	var start := Time.get_ticks_msec()
+	var i := 0
+	while i < limit or Time.get_ticks_msec() - start < 30000:
 		if screen() == null: return true
 		await wait(1)
+		i += 1
 	return screen() == null
 
 func _initialize() -> void:
@@ -58,7 +63,7 @@ func _run() -> void:
 	check(current_scene != null and current_scene.name == "Main", "the match is the scene now")
 
 	var before = current_scene
-	LoadingScreen.reload(current_scene)
+	LoadingScreen.restart(current_scene)
 	check(await until_gone(600), "Restart Match goes through it too")
 	check(current_scene != null and current_scene.name == "Main" and current_scene != before, "...and starts a new match")
 
