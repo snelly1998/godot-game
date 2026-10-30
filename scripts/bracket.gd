@@ -202,7 +202,7 @@ func _show_next() -> void:
 	_button("Quit tournament", _quit)
 	first.grab_focus()
 	if _audio:
-		_audio.play_music("theme_menu")
+		_audio.play_menu_music()
 
 
 func _humans_left() -> bool:

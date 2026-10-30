@@ -157,7 +157,7 @@ func _ready() -> void:
 	Input.joy_connection_changed.connect(func(_id, _connected): _show_hint())
 	get_viewport().gui_focus_changed.connect(_on_focus_changed)
 	if _audio:
-		_audio.play_music("theme_menu")
+		_audio.play_menu_music()
 
 
 ## LB / LT (and Player 1's shield) go a tab left, RB / RT (and grab) a tab
