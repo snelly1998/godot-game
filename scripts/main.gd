@@ -1389,6 +1389,10 @@ func _connect_hud(w: Wrestler, percent_label: Label, stocks_label: Label) -> voi
 	w.stocks_changed.connect(_on_stocks_changed.bind(stocks_label))
 	_on_percent_changed(w.percent, percent_label)
 	_on_stocks_changed(w.stocks, stocks_label)
+	# Fired up (a comeback): flames round their percent.
+	var flame := HudFlame.new(w, percent_label)
+	percent_label.add_child(flame)
+	flame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 ## The lower third's names: "HANK VS DUKE".
