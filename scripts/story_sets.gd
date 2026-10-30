@@ -187,6 +187,7 @@ static func flame(parent: Node, pos: Vector3) -> CPUParticles3D:
 const OFFICE := Vector3(60.0, -1.5, 0.0)
 const LOCKER_ROOM := Vector3(80.0, -1.5, 0.0)
 const PARKING_LOT := Vector3(100.0, -1.5, 0.0)
+const PROMO_RING := Vector3(120.0, -1.5, 0.0)
 
 
 static func _room_light(root: Node3D, pos: Vector3, color: Color, energy: float, reach := 9.0) -> OmniLight3D:
@@ -285,6 +286,48 @@ static func parking_lot(parent: Node) -> Dictionary:
 	_room_light(root, Vector3(-1.0, 3.7, 1.6), Color(1.0, 0.75, 0.45), 2.6, 11.0)
 	_room_light(root, Vector3(4.0, 3.0, 3.0), Color(0.4, 0.5, 0.9), 0.8, 12.0)
 	return {"root": root, "car": PARKING_LOT + Vector3(-1.0, 0.0, -0.2), "door": PARKING_LOT + Vector3(3.5, 0.0, -2.4)}
+
+
+## The ring on a TV night, for a promo: the mat under a spotlight, the
+## ropes and posts, the crowd in the dark, and the big screen at the top of
+## the ramp. {"root", "center" (the middle of the mat), "door" (where
+## someone comes in, through the ropes on the right)}.
+static func promo_ring(parent: Node) -> Dictionary:
+	var root := Node3D.new()
+	root.name = "PromoRing"
+	root.position = PROMO_RING
+	parent.add_child(root)
+	box(root, Vector3(30.0, 0.1, 20.0), Vector3(0, -1.05, 0), Color(0.05, 0.05, 0.07))           # The arena floor.
+	box(root, Vector3(6.0, 1.0, 4.6), Vector3(0, -0.5, 0), Color(0.12, 0.12, 0.16))               # The apron...
+	box(root, Vector3(5.6, 0.06, 4.2), Vector3(0, -0.01, 0), Color(0.82, 0.82, 0.86))            # ...and the mat.
+	for x in [-2.8, 2.8]:
+		for z in [-2.1, 2.1]:
+			box(root, Vector3(0.14, 1.3, 0.14), Vector3(x, 0.6, z), Color(0.55, 0.55, 0.6))          # Posts...
+			box(root, Vector3(0.18, 0.36, 0.18), Vector3(x, 0.95, z), Color(0.75, 0.1, 0.12))        # ...and pads.
+	var ropes := [Color(0.85, 0.1, 0.12), Color(0.95, 0.95, 0.95), Color(0.15, 0.25, 0.75)]
+	for i in 3:
+		var y := 0.38 + i * 0.3
+		box(root, Vector3(5.6, 0.04, 0.04), Vector3(0, y, -2.1), ropes[i])  # (None on the camera's side.)
+		for x in [-2.8, 2.8]:
+			box(root, Vector3(0.04, 0.04, 4.2), Vector3(x, y, 0), ropes[i])
+	# The crowd: rows of dim heads going up into the dark.
+	for row in 6:
+		for i in 40:
+			var shade := 0.12 + 0.08 * float((i * 7 + row * 3) % 5) / 4.0
+			box(root, Vector3(0.3, 0.34, 0.2), Vector3(-12.0 + i * 0.6, -0.3 + row * 0.55, -5.0 - row * 0.7),
+					Color(shade, shade * 0.9, shade * 1.1))
+	box(root, Vector3(5.0, 2.6, 0.1), Vector3(5.5, 4.0, -8.0), Color(0.1, 0.2, 0.5), 0.8)           # The big screen.
+	label(root, "LIVE", Vector3(5.5, 4.0, -7.9), Color(1.0, 0.9, 0.5), 90)
+	var spot := SpotLight3D.new()
+	spot.position = Vector3(0, 7.0, 2.0)
+	spot.rotation_degrees = Vector3(-72, 0, 0)
+	spot.light_energy = 6.0
+	spot.spot_range = 14.0
+	spot.spot_angle = 28.0
+	spot.light_color = Color(1.0, 0.95, 0.85)
+	root.add_child(spot)
+	_room_light(root, Vector3(0, 3.0, 3.0), Color(0.8, 0.85, 1.0), 0.8, 8.0)
+	return {"root": root, "center": PROMO_RING, "door": PROMO_RING + Vector3(2.6, 0.0, -0.6)}
 
 
 ## A parked car, side on, at `at` (its middle, on the ground).

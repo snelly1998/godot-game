@@ -213,11 +213,18 @@ func _show_calendar() -> void:
 	if not career.event.is_empty():
 		_show_event()
 		return
-	_status.text = "Next:   %s   ·   %s   ·   %s   ·   %s" % [_when(), career.show_name(),
-			GameSettings.MATCH_NAMES.get(career.match_type(), career.match_type()), career.card_line()]
+	_show_next_match()
+	var details: Array[String] = [GameSettings.MATCH_NAMES.get(career.match_type(), career.match_type())]
+	var title: String = career.card.get("title", "")
+	if title != "":
+		details.append("for the %s title" % Career.BELT_SHORT.get(title, title))
 	var note: String = career.card.get("note", "")
 	if note != "":
-		_status.text += "\n" + note
+		details.append(note)
+	_status.text = "   ·   ".join(details)
+	_status.add_theme_font_size_override("font_size", 18)
+	_status.position = Vector2(0, 600)
+	_status.size = Vector2(1280, 34)
 	if career.injury > 0:
 		_status.text += "\nYou're hurt: rest, or wrestle hurt (you start the match at %d%%)." % int(Career.HURT_PERCENT)
 	var fight := _button("Wrestle hurt" if career.injury > 0 else "FIGHT!", _fight)
@@ -235,6 +242,46 @@ func _show_calendar() -> void:
 
 
 ## "May, week 2" (the TV match) or "May" (the big show).
+## The next match, up front: who it's against (with their faces), and when.
+func _show_next_match() -> void:
+	var head := _label("NEXT MATCH   ·   %s   ·   %s" % [_when(), career.show_name()], 16)
+	head.add_theme_color_override("font_color", GOLD)
+	head.position = Vector2(0, 540)
+	head.size = Vector2(1280, 22)
+	add_child(head)
+	var who := _label(career.matchup().to_upper(), 30)
+	who.position = Vector2(200, 560)
+	who.size = Vector2(880, 40)
+	who.autowrap_mode = TextServer.AUTOWRAP_OFF
+	who.clip_text = true
+	add_child(who)
+	if career.match_type() in ["rumble", "chamber", "gauntlet"]:
+		return  # (Too many faces.)
+	var side := [career.wrestler]
+	if career.match_type() == "tag" and career.card.get("partner", "") != "":
+		side.append(career.card["partner"])
+	for i in side.size():
+		_face(side[i], Vector2(40 + i * 70, 520), false)
+	var them: Array = career.foes()
+	for i in them.size():
+		_face(them[i], Vector2(1170 - i * 70, 520), true)
+
+
+func _face(id: String, at: Vector2, flip: bool) -> void:
+	if not Roster.has(id):
+		return
+	var face := TextureRect.new()
+	face.texture = _portrait(id)
+	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	face.flip_h = flip
+	face.size = Vector2(80, 110)
+	face.position = at
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(face)
+
+
 func _when() -> String:
 	return Career.month_name(career.month) + ("" if career.is_ppv() else ", TV")
 
@@ -416,7 +463,9 @@ var _scene_next: Button
 func _play_pending_scenes() -> void:
 	var lines: Array = career.scene.duplicate()
 	career.scene.clear()
+	var promo := false
 	if not career.card.get("scene_seen", true) and career.event.is_empty():
+		promo = bool(career.card.get("promo", false))
 		lines.append_array(career.card.get("scene", []))
 		career.card["scene_seen"] = true
 	if lines.is_empty():
@@ -426,6 +475,7 @@ func _play_pending_scenes() -> void:
 		# Backstage: they walk up to you and say it (an offer gets its answer there too).
 		CareerCutscene.pending = lines
 		CareerCutscene.pending_title = career.card.get("note", "") if career.card.has("arc") and career.event.is_empty() else ""
+		CareerCutscene.pending_place = "ring" if promo else ""
 		get_tree().change_scene_to_file.call_deferred(cutscene_scene)
 		return
 	_scene_lines = lines

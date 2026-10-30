@@ -59,6 +59,7 @@ var _hoisted: Array[Node3D] = []      ## The cage, or Satan's Shed: hauled up in
 var street: bool = false              ## Story mode: a back street at night (see street_set.gd). Set by main.gd.
 var venue: String = "tv"              ## Where it's held: a Venue id (scripts/venue.gd). Set by main.gd.
 var show_title: String = ""           ## The show's name, on the apron and over the tunnel ("" for none).
+var side_title: String = ""           ## On the sides of the ring (Career: your brand). "" for the show's name.
 var venue_set: Venue                  ## The gym walls, lighting rigs, stadium sky... (null backstage and in the street).
 var _venue: Dictionary = {}           ## Venue.VENUES[venue].
 var _stands: Array = []               ## Every row of seats: {center, size, row} (3D), for the venue to build under.
@@ -535,6 +536,42 @@ func _process(delta: float) -> void:
 
 # ------------------------------------------------------------ building
 
+## The ring's branding: gold trim round the top and bottom of the apron, the
+## show's name on the front and the brand down each side (the back faces the
+## stage, so nobody sees it).
+func _brand_apron(center: Vector3, width: float, height: float, ring_depth: float) -> void:
+	var gold := Color(0.95, 0.75, 0.2)
+	var top := center.y - 0.1
+	var bottom := center.y - height + 0.04
+	for y in [top, bottom]:
+		_box(Vector3(width, 0.04, 0.01), Vector3(center.x, y, center.z + ring_depth / 2.0 + 0.005), gold)
+		for side in [-1, 1]:
+			_box(Vector3(0.01, 0.04, ring_depth), Vector3(center.x + side * (width / 2.0 + 0.005), y, center.z), gold)
+	var front := show_title if show_title != "" else side_title
+	var sides := side_title if side_title != "" else show_title
+	if front != "":
+		var title := _apron_text("ApronTitle", front, 64, 0.006)
+		title.position = center + Vector3(0, -height / 2.0, ring_depth / 2.0 + 0.012)
+	if sides != "":
+		for side in [-1, 1]:
+			var label := _apron_text("ApronSide" + ("Left" if side < 0 else "Right"), sides, 56, 0.0045)
+			label.position = center + Vector3(side * (width / 2.0 + 0.012), -height / 2.0, 0)
+			label.rotation.y = side * PI / 2.0
+
+
+func _apron_text(node_name: String, text: String, font_size: int, pixel: float) -> Label3D:
+	var label := Label3D.new()
+	label.name = node_name
+	label.text = text.to_upper()
+	label.font = UiStyle.TITLE_FONT
+	label.font_size = font_size
+	label.pixel_size = pixel
+	label.outline_size = 10
+	label.modulate = Color(0.98, 0.9, 0.6)
+	label.double_sided = false
+	add_child(label)
+	return label
+
 func _build_ring(ring: StageBlock) -> void:
 	var center := to_3d(ring.global_position)  # Top-middle of the mat.
 	var width := ring.width / PIXELS_PER_METER
@@ -546,16 +583,8 @@ func _build_ring(ring: StageBlock) -> void:
 	_box(Vector3(width, 0.08, ring_depth), center + Vector3(0, -0.04, 0), Color(0.7, 0.7, 0.75))  # Mat.
 	_box(Vector3(width - 0.02, height - 0.08, ring_depth - 0.02),
 			center + Vector3(0, -0.08 - (height - 0.08) / 2.0, 0), _venue.get("apron", Color(0.45, 0.12, 0.18)))  # Apron skirt.
-	if show_title != "" and ring.width > 0.0:  # The show's name on the front of the apron.
-		var title := Label3D.new()
-		title.name = "ApronTitle"
-		title.text = show_title.to_upper()
-		title.font_size = 64
-		title.pixel_size = 0.006
-		title.outline_size = 10
-		title.modulate = Color(0.98, 0.9, 0.6)
-		title.position = center + Vector3(0, -height / 2.0, ring_depth / 2.0 + 0.01)
-		add_child(title)
+	if ring.width > 0.0:
+		_brand_apron(center, width, height, ring_depth)
 
 	var post_height := StageBlock.ROPE_HEIGHT / PIXELS_PER_METER + 0.1
 	for x in [-rope_x, rope_x]:

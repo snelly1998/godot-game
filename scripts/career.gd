@@ -231,9 +231,18 @@ static func create(id: String, cpu_level: String = "normal") -> Career:
 	for belt in BELTS:
 		c._crown(belt)
 	c._fill_rankings()
-	CareerStory.tick(c)  # The first offer, straight away.
+	c._signing()  # The boss signs you first; the offers start after your first match.
 	c.pick_card()
 	return c
+
+
+## Day one: the boss signs you to the company, in his office.
+func _signing() -> void:
+	var you := tag_of(wrestler)
+	scene = [[BOSS, "%s. I've seen your matches. I like what I see." % you],
+			[BOSS, "I'm offering you a contract. %d months, on %s, starting this week." % [CONTRACT_MONTHS, brand]],
+			[BOSS, "Do well out there, and you'll get your chances. Sign here."]]
+	event = {"id": "signing", "who": BOSS, "text": "%s offers you a contract." % name_of(BOSS), "choices": ["Sign the contract"]}
 
 
 ## The saved career, or null if there isn't one (or its wrestler's gone).
@@ -483,6 +492,10 @@ func _free(taken: Array) -> Array:
 ## are enough of them).
 func _pick_foes(n: int, taken: Array = [], on_brand: String = "") -> Array:
 	var pool := _free(taken)
+	if n < 4:  # Not last week's opponents again (fine in an Over the Top or the Chamber).
+		var fresh_pool := _free(taken + last_foes())
+		if fresh_pool.size() >= n:
+			pool = fresh_pool
 	if on_brand != "":
 		var mine: Array = pool.filter(func(id): return brand_of(id) == on_brand)
 		if mine.size() >= n:
@@ -515,7 +528,7 @@ func _book_title(c: Dictionary, title: String) -> void:
 	elif not c["match"] in SINGLES:
 		c["match"] = "standard"
 	if holds(title):
-		c["foes"] = [rival] if rival != "" and not _holds_any(rival) else _pick_foes(1, _all_champions())
+		c["foes"] = [rival] if rival != "" and not _holds_any(rival) and not rival in last_foes() else _pick_foes(1, _all_champions())
 		c["note"] = "%s title defense" % BELT_SHORT[title]
 	else:
 		c["foes"] = [champion_of(title)[0]]
@@ -1183,10 +1196,18 @@ func _rankings_result(won: bool, c: Dictionary) -> void:
 				_set_rank(belt, rank_of(belt) - 1)
 
 
+## Who you faced last week ([] after an Over the Top, the Chamber or the
+## Gauntlet: a crowd doesn't count).
+func last_foes() -> Array:
+	if history.is_empty() or String(history[-1].get("match", "")) in ["rumble", "chamber", "gauntlet"]:
+		return []
+	return history[-1].get("foes", [])
+
+
 ## Half the time, the office books you against whoever's just above you.
 func _contender_or(picked: Array) -> Array:
 	var next := next_contender()
-	if next != "" and next in _free([]) and randf() < 0.5:
+	if next != "" and next in _free([]) and not next in last_foes() and randf() < 0.5:
 		return [next]
 	return picked
 
@@ -1335,6 +1356,8 @@ func answer(choice: int) -> void:
 	var who: String = str(e.get("who", ""))
 	var yes := choice == 0
 	match String(e["id"]):
+		"signing":
+			news.append("You signed with %s. Your first match is this week." % brand)
 		"manager_offer":
 			if yes:
 				manager = who
@@ -1469,6 +1492,29 @@ func results_for(m: int) -> Dictionary:
 
 
 ## "vs HANK", "with DUKE, vs HANK & REX", "8-man Over the Top"...
+## Who's in your next match, by name: "Hurricane Hank vs Dazzlin' Duke",
+## "Hank & Duke vs ...", or "Hank in a 8-man Over the Top".
+func matchup() -> String:
+	var type := match_type()
+	var names: Array[String] = []
+	for id in foes():
+		names.append(name_of(id))
+	var you := name_of(wrestler)
+	match type:
+		"rumble", "chamber":
+			return "%s in a %d-man %s" % [you, foes().size() + 1, GameSettings.MATCH_NAMES[type]]
+		"gauntlet":
+			return "%s vs %s" % [you, ", then ".join(names)]
+		"tag":
+			var them := " & ".join(names)
+			return "%s & %s vs %s" % [you, name_of(card.get("partner", "")), them]
+	if type in MULTI:
+		return "%s vs %s" % [you, " vs ".join(names)]
+	if names.size() > 1:
+		return "%s vs %s (handicap)" % [you, " & ".join(names)]
+	return "%s vs %s" % [you, " & ".join(names)]
+
+
 func card_line() -> String:
 	var type := match_type()
 	var names: Array[String] = []
