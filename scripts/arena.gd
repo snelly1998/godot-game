@@ -47,6 +47,7 @@ var _flash_left: float = 0.0          ## Finisher: crowd camera flashes keep goi
 var _next_flash: float = 0.0
 var _spotlight_energy: float = 3.0
 var _dim: float = 0.0                 ## 0 = normal lights, 1 = dark arena with one spotlight (finishers).
+const PIN_CHEER_START := 0.3          ## How excited the crowd is as the cover goes on (1 on the 3).
 var _pop: float = 0.0                 ## A finisher's big moment: the lights flare, then settle (1 to 0).
 var _fill_energy: Dictionary = {}
 var house_lights: float = 1.0          ## Story mode turns the whole place down with this (1 = normal).
@@ -515,6 +516,10 @@ func _process(delta: float) -> void:
 			fx.camera_flash(fans.global_position + Vector3(randf_range(-0.6, 0.6), randf_range(-0.1, 0.3), 0.1))
 	# Crowd bobs a little all the time, and jumps when someone gets KO'd.
 	_cheer = maxf(_cheer - delta * 0.6, 0.0)
+	# A cover: the crowd rises with the count, wilder the nearer it gets to 3.
+	for w in camera.wrestlers:
+		if w.state == Wrestler.State.PINNING:
+			_cheer = maxf(_cheer, PIN_CHEER_START + (1.0 - PIN_CHEER_START) * w.hold_progress())
 	var t := Time.get_ticks_msec() / 1000.0
 	for i in _crowd.size():
 		var row_bob := absf(sin(t * (2.0 + _cheer * 8.0) + i * 1.7)) * (0.03 + _cheer * 0.25)

@@ -61,14 +61,18 @@ func _run() -> void:
 	var stocks := p2.stocks
 	var counts: Array[int] = []
 	var won := [false]
-	p1.pin_count.connect(func(c): counts.append(c))
+	var count_frames: Array[int] = []
+	var waited := 0
+	var clock := [0]  # (Lambdas copy plain locals: count off this.)
+	p1.pin_count.connect(func(c): counts.append(c); count_frames.append(clock[0]))
 	p1.pin_won.connect(func(): won[0] = true)
 	Input.action_press("p1_down"); await tap("p1_grab"); Input.action_release("p1_down")
 	check(p1.state == Wrestler.State.PINNING and p2.state == Wrestler.State.PINNED, "down + grab on a downed opponent = pin")
-	var waited := 0
-	while not won[0] and waited < 300: await wait(1); waited += 1
+	while not won[0] and waited < 400: await wait(1); waited += 1; clock[0] = waited
 	check(p1.referee != null, "there's a ref")
 	check(counts.size() == 3 and counts[2] == 3 and won[0], "1, 2, 3 (%s)" % [counts])
+	check(count_frames.size() == 3 and absi(count_frames[1] - count_frames[0] - 60) <= 1 and absi(count_frames[2] - count_frames[1] - 60) <= 1,
+			"a steady count: a second between each (frames %s)" % [count_frames])
 	check(main.message.text.contains("PINFALL"), "3! PINFALL! (%s)" % main.message.text.replace("\n", " "))
 	await wait(80)
 	check(p2.stocks == stocks - 1 and not main._game_over, "a 3-count takes a stock (%d -> %d)" % [stocks, p2.stocks])
@@ -197,9 +201,14 @@ func _run() -> void:
 	check(p1.state == Wrestler.State.SUBMITTING and not broke[0], "submission away from the ropes holds")
 	Input.action_press("p2_right")
 	var n := 0
-	while not broke[0] and n < 150: await wait(1); n += 1
+	var crawl_frames := {}
+	while not broke[0] and n < 220:
+		await wait(1); n += 1
+		if p2.state == Wrestler.State.SUBMITTED: crawl_frames[p2.pose_override] = true
 	Input.action_release("p2_right")
 	check(broke[0] and p1.state != Wrestler.State.SUBMITTING, "crawl to the ropes: rope break (%d frames)" % n)
+	check(n > 90, "the crawl is slow: 50 px takes over 1.5 s (%d frames)" % n)
+	check(crawl_frames.has("crawl_reach") and crawl_frames.has("crawl_pull"), "crawling shows the crawl frames (%s)" % ", ".join(crawl_frames.keys()))
 	await wait(150)
 
 	# Whip them into the corner (a diagonal on the whip), then superplex them.

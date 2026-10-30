@@ -57,6 +57,7 @@ var _present_left := 0.0         ## Holding the title up in the middle of the ri
 var _run: LadderRun = null       ## Fetching a ladder.
 var _count_time := 0.0           ## Corner count: time since he got there.
 var _counted := 0
+var _counting := false           ## Down there and counting this pin (see ready_for()).
 var _distract_left := 0.0        ## Arguing with a manager on the apron...
 var _distract_spot := Vector3.ZERO  ## ...standing here (x, feet y, depth)...
 var _distract_face := 1          ## ...facing them.
@@ -108,9 +109,14 @@ func ready_for(pinner: Wrestler) -> bool:
 	if _mode == "ladder" or distracted():
 		return false  # Back in a moment.
 	if _mode != "rope" or _call != pinner:
+		if _call != pinner or _mode != "pin":
+			_counting = false
 		_call = pinner
 		_mode = "pin"
-	return _mode == "pin" and _arrived()
+	# Once his hand's started coming down, he keeps the count going at the same
+	# pace (shuffling back into place as they shift doesn't hold it up).
+	_counting = _mode == "pin" and (_counting or _arrived())
+	return _counting
 
 
 ## Someone on the bottom of a pin or hold has a foot on the ropes: go and
