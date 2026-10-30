@@ -503,7 +503,7 @@ func _init() -> void:
 	var w: Wrestler = main.interference.run_in()
 	check(w != null and w.character == "rex" and w.team == main.wrestlers[1].team, "...and they help the other side")
 	main._end_match(main.wrestlers[0], "PINFALL")
-	await create_timer(4.5).timeout
+	await create_timer(6.0).timeout
 	check(c.is_ppv() and c.wins == 1, "Winning it moves the career on (%d-%d)" % [c.wins, c.losses])
 	check(Career.load_saved().is_ppv(), "...and saves it")
 	main.queue_free()

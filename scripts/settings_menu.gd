@@ -72,6 +72,11 @@ func _ready() -> void:
 	_toggle(p, "Controller Rumble", "Controllers shake on big hits and slams, when your finisher is ready, when you can reverse, and in pins and holds.",
 		func(): return GameSettings.rumble_on,
 		func(on): GameSettings.rumble_on = on; GameSettings.save_options())
+	_cycle(p, "Blood", "On: big hits, finishers and weapons can bust someone open. Hardcore: only weapons, tables and barbed wire.",
+		func(): return {"on": "On", "hardcore": "Hardcore Only", "off": "Off"}[GameSettings.blood],
+		func():
+			GameSettings.blood = GameSettings.BLOOD_MODES[(GameSettings.BLOOD_MODES.find(GameSettings.blood) + 1) % GameSettings.BLOOD_MODES.size()]
+			GameSettings.save_options())
 	_toggle(p, "Ring Announcer", "The announcer calls the match (introductions, big moves and the winner).",
 		func(): return _audio() != null and _audio().announcer_on,
 		func(on): if _audio(): _audio().set_announcer(on))

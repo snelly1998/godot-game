@@ -85,11 +85,15 @@ var count_out: CountOut = null  ## The ref's count-out when someone stays outsid
 var tag_team_of := {}  ## Team (0, 1) -> their TagTeams.TEAMS (or STABLES) key, when the partners are a real team (or stablemates).
 var entrance: Entrance = null  ## The ring entrances, while they're on (scripts/entrance.gd).
 var rating: MatchRating = null  ## The match's star rating (none in Training).
+var blood: Blood = null  ## Who's bleeding (scripts/blood.gd, Settings > Gameplay > Blood).
+var booker: BookerGoals = null  ## Career: what the booker wants from this match (scripts/booker_goals.gd).
+var celebration: Celebration = null  ## The winner's celebration after the bell (scripts/celebration.gd).
 var broadcast: Broadcast = null  ## The show's TV look: title card, bug, lower third (a show with a name only).
 var tournament: Tournament = null  ## Tournament mode: the bracket this bout is in (scripts/tournament.gd).
 var career: Career = null  ## Career mode: this month's show (scripts/career.gd).
 const CROWD_CHAIRS := 14         ## Career: chairs the crowd throws in after you beat The Mangler.
 const CROWD_CHAIRS_TIME := 2.5   ## ...over this long (the results wait for them).
+const CELEBRATION_TIME := 1.5   ## Extra time on the results for the winner's celebration (scripts/celebration.gd).
 const SCREWJOB_DELAY := 1.2      ## Career: how long you hold Bram before the boss calls for the bell.
 var interference: Interference = null  ## Run-ins from the back (Vs and Tournament, scripts/interference.gd).
 ## The title on the line (a Titles belt), or "": the career's title match, or
@@ -227,6 +231,17 @@ func _ready() -> void:
 		rating = MatchRating.new()
 		rating.setup(self)
 		$HUD.add_child(rating)
+		blood = Blood.new()
+		blood.setup(self, settings.blood if settings else "on")
+		add_child(blood)
+		if career:
+			booker = BookerGoals.new()
+			booker.setup(self, career)
+			$HUD.add_child(booker)
+		if not story:
+			celebration = Celebration.new()
+			celebration.setup(self)
+			add_child(celebration)
 	if (show_title != "" or side_title != "") and not _training and not story:
 		broadcast = Broadcast.new()
 		broadcast.setup(show_title if show_title != "" else side_title, "Live from the %s" % Venue.get_info(venue)["name"], _broadcast_matchup(), _broadcast_details())
@@ -545,6 +560,8 @@ func _pick_venue(settings: Node) -> String:
 	show_title = "The Massive Show" if v == "stadium" else ""
 	# Vs and Tournament: whose show each venue is (the gym's just a gym).
 	side_title = {"tv": Career.BRANDS[0], "arena": Career.BRANDS[1]}.get(v, "")
+	if RingDesign.apron_text() != "":
+		show_title = RingDesign.apron_text()  # Your own ring: your writing on the front.
 	return v
 
 
@@ -1652,7 +1669,7 @@ func _end_bout(winner: Wrestler, how: String) -> void:
 	var final := tournament.is_final()
 	_show_message("%s %s!\n%s" % [_display_name(winner), wins, "AND IS YOUR TOURNAMENT CHAMPION!" if final else "On to the next round!"])
 	match_ended.emit(winner, how)
-	await get_tree().create_timer(4.0, false).timeout
+	await get_tree().create_timer(4.0 + CELEBRATION_TIME, false).timeout
 	if not is_inside_tree():
 		return  # Left for the menu (or restarted the bout) from the pause menu.
 	tournament.report(int(winner.get_meta("entrant", -1)))
@@ -1687,7 +1704,7 @@ func _end_career_match(winner: Wrestler, how: String) -> void:
 	var title := _title_result(winner) if how != "ELIMINATED" else ""
 	_show_message("%s %s!\n%s%s" % [who, wins, "" if title == "" else title + "\n", record])
 	match_ended.emit(winner, how)
-	var wait := 4.0
+	var wait := 4.0 + (CELEBRATION_TIME if won else 0.0)
 	if won and career.card.get("crowd", "") == "chairs":
 		_crowd_throws_chairs()
 		wait += CROWD_CHAIRS_TIME
@@ -1695,6 +1712,8 @@ func _end_career_match(winner: Wrestler, how: String) -> void:
 	if not is_inside_tree():
 		return  # Left for the career screen (or restarted) from the pause menu.
 	career.card["winner"] = "" if won else winner.character  # (Who got the fall, in a Triple Threat.)
+	if booker:
+		career.card["stats"] = booker.stats()
 	career.report(won, how, rating.final_stars() if rating else 0.0)
 	if career_scene != "":  # Empty in tests.
 		LoadingScreen.go(self, career_scene)

@@ -33,7 +33,8 @@ const STORY_POP := 1           ## Popularity for every storyline match, win or l
 ## title, note, scene (lines before it: [role, text]), after_win /
 ## after_loss (lines after), win / loss (what it does: pop, points, favor,
 ## betray: the role stops being your partner, drop_manager: your manager
-## leaves you, leave: the role jumps to the other brand), end_on_loss,
+## leaves you, leave: the role jumps to the other brand, retire: that's
+## your last match, the career ends after it), end_on_loss,
 ## crowd ("chairs": the crowd throws chairs in after you win), screwjob (the
 ## boss calls for the bell as soon as you get them in a hold), prize (what
 ## hangs over the ring in a ladder match: "mask", "contract"), and news in
@@ -52,6 +53,26 @@ const STORY_POP := 1           ## Popularity for every storyline match, win or l
 ## In those, a role that's a manager's id is that manager, and "client" is
 ## one of theirs (from "clients", the first one free on the roster).
 const ARCS := {
+	# The farewell tour (Career.start_farewell): the people you've faced the
+	# most, one last time, then you retire.
+	"farewell": {
+		"name": "The Farewell Tour",
+		"beats": [
+			{"kind": "tv", "match": "standard", "foes": ["old_foe"], "note": "The farewell tour begins: {you} vs {old_foe}",
+				"scene": [["boss", "{you}. I hear this is your last run."], ["you", "One more run. Then I'm done."],
+						["boss", "Then let's give them something to remember."]]},
+			{"kind": "ppv", "match": "show", "foes": ["old_foe2"], "note": "One last time: {you} vs {old_foe2}",
+				"scene": [["old_foe2", "You and me one more time, {you}."]]},
+			{"kind": "tv", "match": "tag", "partner": "old_friend", "foes": ["villain", "goon"],
+				"note": "Teaming with {old_friend} one last time",
+				"scene": [["old_friend", "You're not leaving without one more match with me."]]},
+			{"kind": "ppv", "match": "show", "foes": ["nemesis"], "note": "{you}'s last match: vs {nemesis}",
+				"scene": [["nemesis", "It was always going to be me, {you}."], ["you", "Last time, {nemesis}."]],
+				"after_win": [["you", "Thank you. That's it for me."]],
+				"after_loss": [["nemesis", "Hell of a career, {you}."]],
+				"win": {"pop": 3, "retire": true}, "loss": {"retire": true}},
+		],
+	},
 	"betrayal": {
 		"name": "The Betrayal",
 		"beats": [
@@ -360,6 +381,7 @@ static func fitting(c: Career) -> Array[String]:
 			"gold": ok = c.popularity >= 55 and not c.holds("world")
 			"stable_war": ok = not c.stable.is_empty()
 			"boss_offer", "boss_corner", "boss_feud": ok = false  # Only through champion_arc().
+			"farewell": ok = false  # Only through Career.start_farewell().
 			"advocate": ok = c.popularity >= 25 and not Managers.has(c.manager)
 			"urn": ok = c.popularity >= 20
 			"authority": ok = c.alignment == "face" and c.popularity >= 35
@@ -434,7 +456,7 @@ static func cast_for(c: Career, id: String, fixed: Dictionary = {}) -> Dictionar
 				pick = c.partner if c.partner != "" else _find(c, taken, c.alignment, c.brand)
 			"mate":
 				pick = mates[0] if not mates.is_empty() else _find(c, taken, c.alignment, "")
-			"ally", "mentor":
+			"ally", "mentor", "old_friend":
 				pick = _find(c, taken, c.alignment, c.brand)
 			"invader", "invader2":
 				pick = _find(c, taken, "", other)
@@ -669,6 +691,8 @@ static func result(c: Career, won: bool) -> void:
 			c.news.append("%s has left for %s." % [Career.name_of(gone), other])
 	if effect.has("news"):
 		c.news.append(fill(c, effect["news"]))
+	if effect.get("retire", false):
+		c.retiring = true
 	if won and c.card.get("crowd", "") == "chairs":
 		c.news.append("The crowd threw their chairs into the ring.")
 	c.scene.append_array(lines(c, beat.get("after_win" if won else "after_loss", [])))
@@ -698,6 +722,12 @@ static func finish(c: Career) -> void:
 ## starts the next one. (`arc_break` holds them off: tests use it.)
 static func tick(c: Career) -> void:
 	if not c.arc.is_empty() or c.arc_break > 0 or not c.event.is_empty():
+		return
+	if c.age >= Career.FAREWELL_AGE and c.farewell_asked != c.year:
+		c.farewell_asked = c.year  # Once a year, the boss asks about the end.
+		c.event = {"id": "farewell", "who": Career.BOSS, "text": "Mr. Bigsby wants to talk about a farewell tour.",
+				"choices": ["Start the farewell tour", "Not yet"]}
+		c.scene.append([Career.BOSS, fill(c, "{you}, you've been at this a long time. When you're ready, we'll give you a farewell tour.")])
 		return
 	var champ := champion_arc(c)
 	if champ != "":

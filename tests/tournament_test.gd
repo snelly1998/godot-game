@@ -125,7 +125,7 @@ func _run() -> void:
 	check(main.tournament == t and main.p1.player_prefix == "p3_" and main.p1.tag == "P3", "P3 is the first wrestler out, on p3_")
 	check(main.p2.brain != null, "against a CPU")
 	main._end_match(main.p1, "PINFALL")
-	await create_timer(4.5).timeout
+	await create_timer(6.0).timeout
 	check(t.stage == 1 and t.rounds[1][0][1] == t.rounds[0][1][0], "P3 goes through to the final")
 	check(t.is_final(), "the final's next")
 	main.queue_free()

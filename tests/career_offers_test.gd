@@ -272,7 +272,7 @@ func _init() -> void:
 	you._start_submission(brent)
 	await create_timer(2.0).timeout
 	check(main._game_over and main._last_fall == "SUBMISSION", "Put him in a hold and the boss calls for the bell")
-	await create_timer(4.5).timeout
+	await create_timer(6.0).timeout
 	check(c.holds("world") and c.history[-1]["how"] == "SCREWJOB", "...and you're the World champion")
 	main.queue_free()
 	await wait(2)

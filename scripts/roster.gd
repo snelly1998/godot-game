@@ -678,6 +678,8 @@ static func sheet(id: String, alt: bool = false, belt: String = "") -> Texture2D
 		if look.get("look") == null:
 			look["look"] = {}
 		look["look"]["belt"] = belt
+		if Titles.designed(belt):
+			look["look"]["belt_design"] = Titles.design_key(belt)  # (A new sheet when the design changes.)
 		return look_texture(look)
 	if d.has(key):
 		return look_texture(d[key])
@@ -727,6 +729,8 @@ static func outfit_belt_sheet(id: String, n: int, belt: String) -> Texture2D:
 	if look.get("look") == null:
 		look["look"] = {}
 	look["look"]["belt"] = belt
+	if Titles.designed(belt):
+		look["look"]["belt_design"] = Titles.design_key(belt)
 	return look_texture(look)
 
 

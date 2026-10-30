@@ -233,7 +233,7 @@ func _play() -> void:
 		if p:
 			p.pose("idle")
 	_box.hide()
-	if not career.event.is_empty() and String(career.event.get("id", "")) in ["offer", "signing"]:
+	if not career.event.is_empty() and String(career.event.get("id", "")) in ["offer", "signing", "farewell"]:
 		await _ask()
 	await _wait(0.3)
 	_back()

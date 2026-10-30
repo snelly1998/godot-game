@@ -194,6 +194,48 @@ func _sparks(where: Vector3, count: int, dir: int, color: Color, speed: float) -
 	get_tree().create_timer(p.lifetime + 0.2, false).timeout.connect(p.queue_free)
 
 
+## Confetti coming down over `where` (a title win, a big show's main event):
+## little squares in every color, fluttering down for a few seconds.
+func confetti(where: Vector3, seconds: float = 4.0) -> void:
+	played.emit(&"confetti", [where, seconds])
+	var p := CPUParticles3D.new()
+	add_child(p)
+	p.position = where
+	p.amount = 220
+	p.lifetime = 3.0
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(3.5, 0.2, 1.8)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.1, 0.07)
+	quad.material = mat
+	p.mesh = quad
+	p.direction = Vector3(0, -1, 0)
+	p.spread = 25.0
+	p.initial_velocity_min = 0.2
+	p.initial_velocity_max = 0.8
+	p.gravity = Vector3(0, -1.2, 0)
+	p.damping_min = 0.5
+	p.damping_max = 1.0
+	p.angular_velocity_min = -360.0
+	p.angular_velocity_max = 360.0
+	p.particle_flag_rotate_y = true
+	var colors := Gradient.new()
+	colors.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
+	colors.offsets = PackedFloat32Array([0.0, 0.17, 0.34, 0.5, 0.67, 0.84])
+	colors.colors = PackedColorArray([Color(1.0, 0.85, 0.2), Color(0.95, 0.2, 0.25), Color(0.25, 0.55, 1.0),
+			Color(0.95, 0.95, 0.95), Color(0.3, 0.85, 0.4), Color(0.85, 0.35, 0.9)])
+	p.color_initial_ramp = colors
+	p.emitting = true
+	get_tree().create_timer(seconds, false).timeout.connect(func():
+		if is_instance_valid(p):
+			p.emitting = false)
+	get_tree().create_timer(seconds + p.lifetime + 0.2, false).timeout.connect(p.queue_free)
+
+
 ## A column of light shooting up from the mat, thinning out as it fades.
 func _beam(where: Vector3, color: Color, life: float) -> void:
 	var quad := _quad(_beam_tex, color, true, 1.0)

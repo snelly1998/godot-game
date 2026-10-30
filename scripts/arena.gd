@@ -545,7 +545,7 @@ func _process(delta: float) -> void:
 ## show's name on the front and the brand down each side (the back faces the
 ## stage, so nobody sees it).
 func _brand_apron(center: Vector3, width: float, height: float, ring_depth: float) -> void:
-	var gold := Color(0.95, 0.75, 0.2)
+	var gold := RingDesign.color("trim", Color(0.95, 0.75, 0.2))
 	var top := center.y - 0.1
 	var bottom := center.y - height + 0.04
 	for y in [top, bottom]:
@@ -572,7 +572,7 @@ func _apron_text(node_name: String, text: String, font_size: int, pixel: float) 
 	label.font_size = font_size
 	label.pixel_size = pixel
 	label.outline_size = 10
-	label.modulate = Color(0.98, 0.9, 0.6)
+	label.modulate = RingDesign.color("writing", Color(0.98, 0.9, 0.6))
 	label.double_sided = false
 	add_child(label)
 	return label
@@ -585,17 +585,18 @@ func _build_ring(ring: StageBlock) -> void:
 	var ring_depth := ring.depth / PIXELS_PER_METER  # Front to back.
 	var post_z := ring_depth / 2.0 - StageBlock.ROPE_INSET / PIXELS_PER_METER
 
-	_box(Vector3(width, 0.08, ring_depth), center + Vector3(0, -0.04, 0), Color(0.7, 0.7, 0.75))  # Mat.
+	_box(Vector3(width, 0.08, ring_depth), center + Vector3(0, -0.04, 0), RingDesign.color("mat", Color(0.7, 0.7, 0.75)))  # Mat.
 	_box(Vector3(width - 0.02, height - 0.08, ring_depth - 0.02),
-			center + Vector3(0, -0.08 - (height - 0.08) / 2.0, 0), _venue.get("apron", Color(0.45, 0.12, 0.18)))  # Apron skirt.
+			center + Vector3(0, -0.08 - (height - 0.08) / 2.0, 0),
+			RingDesign.color("apron", _venue.get("apron", Color(0.45, 0.12, 0.18))))  # Apron skirt (or your own ring's).
 	if ring.width > 0.0:
 		_brand_apron(center, width, height, ring_depth)
 
 	var post_height := StageBlock.ROPE_HEIGHT / PIXELS_PER_METER + 0.1
 	for x in [-rope_x, rope_x]:
 		for z in [-post_z, post_z]:
-			_cylinder(0.06, post_height, center + Vector3(x, post_height / 2.0, z), Color(0.3, 0.3, 0.35))
-			_box(Vector3(0.14, 0.14, 0.14), center + Vector3(x, post_height - 0.05, z), Color(0.95, 0.75, 0.2))
+			_cylinder(0.06, post_height, center + Vector3(x, post_height / 2.0, z), RingDesign.color("posts", Color(0.3, 0.3, 0.35)))
+			_box(Vector3(0.14, 0.14, 0.14), center + Vector3(x, post_height - 0.05, z), RingDesign.color("pads", Color(0.95, 0.75, 0.2)))
 
 	_rope_x = rope_x
 	_rope_z = post_z
@@ -677,9 +678,12 @@ func _update_ropes() -> void:
 			(pieces[k] as Node3D).transform = Transform3D(Basis(across, along, across.cross(along.normalized())), (a + b) / 2.0)
 
 
-## Barbed Wire match: the ropes are dull grey wire instead of red, white and blue.
+## Barbed Wire match: the ropes are dull grey wire instead of red, white and
+## blue (or your own ring's colors, RingDesign).
 func _rope_color(ring: StageBlock, i: int) -> Color:
-	return Color(0.42, 0.43, 0.47) if ring.barbed else ROPE_COLORS[i % ROPE_COLORS.size()]
+	if ring.barbed:
+		return Color(0.42, 0.43, 0.47)
+	return RingDesign.color(RingDesign.ROPES[i % RingDesign.ROPES.size()], ROPE_COLORS[i % ROPE_COLORS.size()])
 
 
 ## Little silver barbs all along a wired rope, from `from` along `length`.

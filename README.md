@@ -124,10 +124,34 @@ starts in **May**, so the Massive Show comes at the end of your first year.
 - **Year-end awards:** after December, Match of the Year (your best match, if
   it's 4 stars or more) and Wrestler of the Year (a big year, or the World
   title).
-- **Retire** (press it twice) shows your career: title reigns, best matches,
-  awards and record. A main-eventer, a World champion, three title reigns or
-  two awards gets you into the **Hall of Fame**, which is kept (in
-  `user://hall_of_fame.cfg`) and shown on the Career screen.
+- **Money:** every match pays a purse (more higher up the card, at the big
+  shows, for title matches and for a win), and your merchandise sells every
+  month (more the more popular you are, and for each belt you hold). It's on
+  the career screen next to your popularity. Spend it on the Training page:
+  **Hire a trainer** (a training point, a bit dearer each time), a **Physio**
+  (an injury heals a month sooner) or, once you're getting on, a **Recovery
+  program** (you don't slow down at the end of this year).
+- **The booker** wants something from most matches: a 2 1/2 star match, go
+  at least 3 minutes, win with your finisher, win by submission, win without a
+  weapon (faces), use a weapon (heels, in no-DQ matches), or a quick win. It's
+  on the Next Match line and in the corner of the match (it goes green once
+  it's done). Do it for a bonus, a little popularity and Mr. Bigsby's favor;
+  miss it and he notices. Simmed matches don't count either way.
+- **Age:** pick your **Starting age** for a new career (21, 25, 29, 33 or 37).
+  You're a year older every January. From 35 a trained stat drops each year
+  and you're a little slower and weaker; injuries come easier too.
+- **The farewell tour:** from 38, Mr. Bigsby asks once a year if you want one.
+  It's a storyline of four matches against the people you've faced most (and
+  one more tag match with the partner you've teamed with most), the last one
+  at a big show against your nemesis. After it, you retire.
+- **Head to head:** **Records** on the career screen lists your record
+  against everyone you've faced, most-faced first, and the Next Match line
+  shows it for a one-on-one match.
+- **Retire** offers the farewell tour, or retiring now (press it twice). It
+  shows your career: title reigns, best matches, awards, record, your age,
+  career earnings and your biggest rivals. A main-eventer, a World champion,
+  three title reigns or two awards gets you into the **Hall of Fame**, which
+  is kept (in `user://hall_of_fame.cfg`) and shown on the Career screen.
 
 - **Storylines** run over a few months: one beat per match (TV, then the
   big show, then TV...), each with its own booking, run-ins and a short scene
@@ -657,6 +681,12 @@ goes wild: "AND THE NEW..." (or "AND STILL...").
   saved in `user://titles.cfg`, and defends it from then on. Tournaments
   show the Vs champions too.
 
+**Ring & Belts** on the title menu designs your own belts: pick a belt, then
+its **Plate Shape** (any of the five), and the colors of its **Strap**,
+**Plate**, **Stone** and **Stitching**. It's saved in
+`user://belt_designs.cfg` and used everywhere the belt shows (held up, round
+the waist, on the HUD and the career screen). **Reset This Belt** puts it back.
+
 The belts are drawn in `scripts/titles.gd` (held up), and round the waist by
 `SpriteMaker` (a look with `"belt"` set, so every frame of the sheet has it;
 `Roster.sheet(id, alt, belt)`).
@@ -742,7 +772,7 @@ team's second member lands it. `tests/tag_teams_test.gd` tests it all, and
 ## Settings
 **Settings** on the title menu has every game-wide option in one place, all
 saved straight away:
-- **Gameplay**: Game Speed, Reversal Prompts, Hitboxes, Controller Rumble, Ring Announcer.
+- **Gameplay**: Game Speed, Reversal Prompts, Hitboxes, Controller Rumble, Blood, Ring Announcer.
 - **Audio**: Master, Music, Sound Effects, Crowd and Announcer Voice volume.
 - **Display**: Window / Full Screen (PC), Graphics (High / Medium / Low, phones
   start on Medium), V-Sync, Frame Rate Cap.
@@ -1107,6 +1137,32 @@ the canvas. Hitstop grows with damage (a lariat freezes about 0.15s), the
 camera kicks in on big hits, the one getting hit snaps back, big launches
 spin, and spears, dives and launches leave afterimages. The `struck` signal
 on Wrestler says where a hit landed.
+
+## Blood
+With **Blood** on (Settings > Gameplay), a chair shot, a table, barbed wire,
+a staple gun or a hard crash into the barricade can bust someone open, and
+so can a finisher or a really big hit (more often in the hardcore matches).
+**Hardcore Only** leaves out the finishers and big hits; **Off** turns it off.
+Once someone's cut, every hit opens it up more: a few streaks down the face
+first, then a crimson mask running down the chest. It drips onto the mat and
+sprays off them when they're hit. It's only looks (`scripts/blood.gd`).
+
+## After the bell
+The winners celebrate (`scripts/celebration.gd`): everyone stops fighting,
+and once the winners are on their feet they play to the crowd with their own
+entrance poses, then raise their arms, with the camera in close and the crowd
+cheering. A title win, a tournament final or a big show's match in Career
+brings confetti and fireworks in the winner's pyro color (a new champion
+holds the belt up instead of posing).
+
+## The ring
+**Ring & Belts** on the title menu designs your own ring: turn on **Use My
+Ring**, then pick a color for the mat, apron, apron trim, apron writing, each
+of the three ropes, the ring posts and the turnbuckle pads, and type your own
+writing for the front of the apron (Vs and Tournament; Career and Story keep
+their show's name). A drawing of the ring shows it as you go. It's saved in
+`user://ring_design.cfg` (`scripts/ring_design.gd`), and used in every venue
+while it's on (a Barbed Wire match still has wire for ropes).
 
 ## Items: chairs, tables and ladders
 Every 7 to 12 seconds an item drops into the ring (or out on the floor).

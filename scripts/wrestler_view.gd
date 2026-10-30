@@ -474,6 +474,7 @@ var _hop: float = 0.0                 ## Sprite lifted off the mat this much (a 
 
 @onready var pivot: Node3D = $Pivot
 @onready var sprite: Sprite3D = $Pivot/Sprite3D
+@onready var blood_sprite: Sprite3D = $Pivot/Sprite3D/Blood
 @onready var shield: MeshInstance3D = $Pivot/Shield
 @onready var tag: Label3D = $Tag
 @onready var stars: Label3D = $Stars
@@ -664,6 +665,7 @@ func _process(delta: float) -> void:
 	if wrestler.is_blinking():
 		color.a = 0.3
 	sprite.modulate = color * wrestler.tint
+	_update_blood(color)
 
 	# Shake in place during hitlag, and lunge into strikes.
 	var shaking := wrestler.is_hitlagged() and wrestler.state == Wrestler.State.HITSTUN
@@ -682,6 +684,21 @@ func _process(delta: float) -> void:
 
 	_update_shadow()
 	_update_hitbox_debug()
+
+
+## Busted open (scripts/blood.gd): the blood on the face, frame for frame.
+func _update_blood(color: Color) -> void:
+	var level := Blood.level_of(wrestler.blood)
+	blood_sprite.visible = level > 0
+	if level == 0:
+		return
+	var tex := Blood.overlay(level)
+	if blood_sprite.texture != tex:
+		use_sheet(blood_sprite, tex, _old_px)
+	blood_sprite.frame = sprite.frame
+	blood_sprite.flip_h = sprite.flip_h
+	blood_sprite.offset = sprite.offset
+	blood_sprite.modulate = Color(1, 1, 1, color.a) if color.r > 2.0 else color  # (Not lit up by a hit flash.)
 
 
 ## Being thrown: [2D spot, depth, turn] that puts us in the thrower's arms
