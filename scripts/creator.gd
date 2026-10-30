@@ -81,6 +81,7 @@ var _status: Label
 var _preview: TextureRect
 var _preview_name: Label
 var _preview_bars: Dictionary = {}
+var _move_preview: MovePreview    ## Their signature or finisher on a dummy, while that row is picked.
 var _points_label: Label
 var _delete_button: Button
 var _save_button: Button
@@ -154,6 +155,7 @@ func _ready() -> void:
 		_who_button.grab_focus()
 	_show_hint()
 	Input.joy_connection_changed.connect(func(_id, _connected): _show_hint())
+	get_viewport().gui_focus_changed.connect(_on_focus_changed)
 	if _audio:
 		_audio.play_music("theme_menu")
 
@@ -203,6 +205,7 @@ func _process(delta: float) -> void:
 	else:
 		pose = "flex"
 	_preview.texture = _frame(SpriteMaker.pose_index(pose))
+	_preview.visible = not _move_preview.playing()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -324,6 +327,7 @@ func _guess_build(d: Dictionary) -> Dictionary:
 
 func _show_tab(i: int) -> void:
 	_tab = i
+	_move_preview.stop()
 	for n in _tab_buttons.size():
 		_tab_buttons[n].button_pressed = n == i
 	var focused := get_viewport().gui_get_focus_owner()
@@ -382,9 +386,9 @@ func _row_defs() -> Array:
 				["cycle", "Best move", func(): return _favorite_name(0), func(s): _step_favorite(0, s)],
 				["cycle", "Second best", func(): return _favorite_name(1), func(s): _step_favorite(1, s)],
 				["cycle", "Third best", func(): return _favorite_name(2), func(s): _step_favorite(2, s)],
-				["cycle", "Signature", func(): return _signature_label(entry["signature"]), func(s): _step_signature(s)],
+				["cycle", "Signature", func(): return _signature_label(entry["signature"]), func(s): _step_signature(s), "signature"],
 				["text", "Signature name", "signature_name"],
-				["cycle", "Finisher", func(): return _finisher_label(entry["finisher"]), func(s): _step_finisher(s)],
+				["cycle", "Finisher", func(): return _finisher_label(entry["finisher"]), func(s): _step_finisher(s), "finisher"],
 				["cycle", "Fights like", func(): return _style_label(), func(s): _step_style(s)],
 				["cycle", "Archetype", func(): return Archetypes.display_name(Archetypes.of(entry)), func(s): _step_archetype(s)],
 				["info", func(): return Archetypes.info(Archetypes.of(entry))["blurb"]],
@@ -457,6 +461,8 @@ func _build_rows() -> void:
 						edit.accept_event()
 						_open_keyboard(edit, def[2]))
 				row.add_child(edit)
+				if def[2] == "signature_name":
+					edit.set_meta("preview", "signature")
 				if def[2] == "name":
 					_name_edit = edit
 				elif def[2] == "tag":
@@ -473,11 +479,10 @@ func _build_rows() -> void:
 					b.pressed.connect(_refresh)
 				row.add_child(b)
 			"cycle":
-				var b := _value_button(row, func(s: int):
-					def[3].call(s)
-					_changed()
-					_refresh(), 520)
+				var b := _value_button(row, _step_row.bind(def), 520)
 				b.set_meta("get", def[2])
+				if def.size() > 4:
+					b.set_meta("preview", def[4])  # Picked: the move plays on the dummy.
 			"color":
 				var key: String = def[2]
 				var palette: Array = def[3]
@@ -497,6 +502,15 @@ func _build_rows() -> void:
 	var list := _row_controls()
 	if focus_at >= 0 and not list.is_empty():
 		list[mini(focus_at, list.size() - 1)].grab_focus()
+
+
+## Left / Right (or a press) on a "cycle" row.
+func _step_row(s: int, def: Array) -> void:
+	def[3].call(s)
+	_changed()
+	_refresh()
+	if def.size() > 4:
+		_preview_move(def[4], true)  # The move they just picked, from the start.
 
 
 ## The buttons and name boxes in the rows that are showing, top to bottom.
@@ -1371,6 +1385,11 @@ func _build_preview() -> void:
 	_preview.position = Vector2(30, 10)
 	_preview.size = Vector2(360, 360)
 	stage.add_child(_preview)
+	_move_preview = MovePreview.new()
+	_move_preview.position = Vector2(10, 10)
+	_move_preview.size = Vector2(400, 345)
+	_move_preview.attacker_frame = _frame
+	stage.add_child(_move_preview)
 	_preview_name = _label("", 22)
 	_preview_name.position = Vector2(10, 360)
 	_preview_name.size = Vector2(400, 64)
@@ -1406,6 +1425,39 @@ func _build_preview() -> void:
 	_hint.position = Vector2(0, 586)
 	_hint.size = Vector2(420, 20)
 	stage.add_child(_hint)
+
+
+# ------------------------------------------------------------ move preview
+
+## Show their signature ("signature") or finisher ("finisher") on the dummy.
+## `again`: from the start, even if it's already the one playing (they just
+## picked another move, or the same one again).
+func _preview_move(kind: String, again: bool = false) -> void:
+	var timeline: Dictionary = {}
+	var heading := ""
+	if kind == "signature" and Signatures.TIMELINES.has(entry["signature"]):
+		timeline = Signatures.TIMELINES[entry["signature"]]
+		var sig_name: String = entry.get("signature_name", "")
+		heading = "SIGNATURE: " + (sig_name.to_upper() if sig_name != "" else _signature_label(entry["signature"]).to_upper())
+	elif kind == "finisher" and Finishers.TIMELINES.has(entry["finisher"]):
+		timeline = Finishers.TIMELINES[entry["finisher"]]
+		heading = "FINISHER: " + Finishers.name_of(entry["finisher"]).to_upper()
+	if timeline.is_empty():
+		_move_preview.stop()
+		return
+	if not again and _move_preview.playing() and _move_preview.show_data == timeline:
+		return
+	_move_preview.attacker_scale = float(SIZES[build["size"]]["scale"])
+	_move_preview.play(timeline, heading)
+
+
+## The Signature or Finisher row picked (by pad, keys, mouse or a tap): play
+## that move. Anything else: back to posing.
+func _on_focus_changed(c: Control) -> void:
+	if c and c.has_meta("preview"):
+		_preview_move(c.get_meta("preview"))
+	elif c and c != _move_preview:
+		_move_preview.stop()
 
 
 # ------------------------------------------------------------ on-screen keyboard
