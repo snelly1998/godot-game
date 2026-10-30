@@ -89,6 +89,7 @@ signal springboarded                        ## Jumped off the ropes.
 signal springboard_hit(move: String)        ## A springboard move landed on someone (they're down).
 signal rebounded                            ## Ran into the ropes and got slung back off them.
 signal kicked_out
+signal escaped_submission                  ## Fought out of a submission (and turned it around).
 signal rope_break                           ## Got a foot (or a hand) on the ropes: the pin or hold is broken.
 signal corner_crash                         ## Whipped into the turnbuckle: slumped in the corner.
 signal comeback                             ## Fired up after kicking out (or reversing) late in the match.
@@ -112,7 +113,8 @@ signal grabbed_briefcase                    ## ...and got it. Match over.
 signal gun_loading                          ## Hardcore Gun Match: started loading the pistol...
 signal gun_loaded                           ## ...it's loaded...
 signal gun_fired                            ## ...and we pulled the trigger (story mode works out who's hit).
-signal air_dodged                           ## Heavy while knocked up in the air: slipped out of the juggle.
+signal air_dodged                           ## Shield while knocked up in the air: slipped out of the juggle.
+signal dodged                               ## Shield + a direction on the ground: a roll or a spot dodge.
 
 ## Everything a wrestler can be doing. Only one at a time, which keeps the
 ## logic easy to follow: each state has its own _state_*() function below.
@@ -142,6 +144,7 @@ enum State {
 	GROUND_HELD, ## Held down on the mat. Mash to wriggle free.
 	TAUNT,       ## Playing to the crowd (their own poses). Wide open, then a little meter.
 	PARRY_WHIFF, ## Tapped shield for a parry and nothing came: off balance, wide open.
+	DODGE,       ## Shield + a direction: rolling away (side) or a spot dodge (down). Untouchable at first.
 }
 
 # @export variables show up in the Inspector, so you can tweak each wrestler
@@ -544,11 +547,18 @@ const THROWS := {
 
 const BODY_SIZE := Vector2(44, 100)   ## Feet are at the origin (0, 0).
 const HITLAG := 0.06                  ## Tiny freeze on hit. Makes hits feel heavy.
-## Air dodge: knocked up in the air, press Heavy (B) to slip out of the juggle.
+## Air dodge: knocked up in the air, press Shield to slip out of the juggle.
 ## Once per trip into the air, and not the instant the hit lands.
 const AIR_DODGE_AFTER := 0.12         ## This long into the hitstun before you can dodge.
 const AIR_DODGE_INVINCIBLE := 0.4     ## Nothing touches you for this long.
 const AIR_DODGE_DRIFT := 240.0        ## Hold a direction to dodge that way.
+
+## Ground dodges, like Smash: shielding, push a side to roll that way, or
+## down to spot dodge on the spot.
+const ROLL_TIME := 0.45               ## A roll, start to finish.
+const ROLL_SPEED := 480.0             ## How fast a roll travels.
+const SPOT_DODGE_TIME := 0.32         ## A spot dodge, start to finish.
+const DODGE_INVINCIBLE := 0.26        ## Untouchable for this much of either; the rest is open.
 const HITLAG_PER_DAMAGE := 0.006      ## ...plus this much per 1% it does: a lariat freezes ~0.15s.
 const SHIELD_DRAIN := 12.0            ## Shield points lost per second held.
 const SHIELD_REGEN := 8.0             ## Shield points regained per second.
@@ -597,7 +607,7 @@ const BEHIND_ARCS := ["over", "superplex", "nelson", "brainbuster"]
 ## Throws the stick doesn't aim: the whip has its own 8 ways, the superplex
 ## comes off the corner, and the catches off the ropes use the stick to pick.
 const UNAIMED_THROWS := ["irish_whip", "superplex", "back_body_drop", "spinebuster"]
-const INPUT_BUFFER := 0.1             ## A button pressed this early (say, while landing) still counts.
+const INPUT_BUFFER := 0.15            ## A button pressed this early (say, while landing) still counts.
 const BUFFERED := ["jump", "attack", "heavy", "grab", "finisher"]
 ## The jab combo, like Smash: strike, strike, strike = jab, hook, then the
 ## string's finisher (a kick, or the wrestler's own, see combo_chain()).
@@ -777,6 +787,7 @@ var count_out: int = 0                  ## How far the referee's counted us whil
 var run_in: bool = false                ## Ran in from the back (scripts/interference.gd): not in the match, so pinning them doesn't count.
 var submissions_only: bool = false      ## A submission match: grab on someone who's down always goes for the hold.
 var long_count: bool = false            ## Ten Count: big damage keeps you down for a long time (see LONG_COUNT_*).
+var _crawl_time: float = 0.0           ## Crawling for the ropes in a submission: how long (drives the crawl frames).
 var pin_speed: float = 1.0              ## Our pins count this much faster (a cheat with his feet on the ropes).
 var rope_break_speed: float = ROPE_BREAK_SPEED  ## Lower in the Rumble, so people fly out more.
 var briefcase: Node2D = null            ## Cash Grab: the briefcase hanging over the ring.
@@ -875,6 +886,9 @@ var _hitlag_left: float = 0.0
 var _invincible_left: float = 0.0
 var _stun_time: float = 0.0           ## How long this hitstun has gone on.
 var _air_dodged: bool = false         ## Used the air dodge since we last stood on the floor.
+var _dodge_dir: int = 0                ## Rolling -1 / 1, or 0 for a spot dodge (State.DODGE).
+var _dodge_time: float = 0.0           ## How far into the dodge we are.
+var _rs_pin_left: float = 0.0          ## Right stick down by someone lying there: pin them (buffered like a button).
 var _flash_left: float = 0.0
 var _shield_hp: float
 var _parry_left: float = 0.0          ## Parry window still open (see PARRY_WINDOW).
@@ -1077,6 +1091,7 @@ func _physics_process(delta: float) -> void:
 		State.SHIELD: _state_shield(delta)
 		State.TAUNT: _state_taunt(delta)
 		State.PARRY_WHIFF: _state_stunned(delta)
+		State.DODGE: _state_dodge(delta)
 		State.RUNNING: _state_running(delta)
 		State.HITSTUN, State.DIZZY: _state_stunned(delta)
 		State.KNOCKDOWN: _state_knockdown(delta)
@@ -1283,6 +1298,12 @@ func _state_normal(delta: float) -> void:
 	# Pick a move from the button and the direction being held, like Smash:
 	# neutral, side, up or down each give a different move.
 	var aim := _aim()
+	if _rs_pin_left > 0.0 and is_on_floor():
+		_rs_pin_left = 0.0
+		var downed := _pin_target()
+		if downed and _may_pin(downed):
+			_start_pin(downed)
+			return
 	if _just_pressed("attack"):
 		if is_on_floor():
 			if aim == "neutral":
@@ -2748,11 +2769,11 @@ const FINISHER_STRIKE := {
 	"hitbox_offset": Vector2(46, -62), "hitbox_size": Vector2(64, 56), "lunge": 260.0,
 }
 const PIN_RANGE := 90.0               ## How close to a downed opponent to pin or submit them.
-const PIN_COUNT_TIME := 0.85          ## Seconds per count of the 3-count.
-const PIN_ESCAPE := 4.0               ## Presses to kick out at 0%...
-const PIN_ESCAPE_PER_PERCENT := 0.06  ## ...plus this many per % of damage (by toll()).
+const PIN_COUNT_TIME := 1.0           ## Seconds per count: the 3-count always takes 3 seconds.
+const PIN_ESCAPE := 4.7               ## Presses to kick out at 0%...
+const PIN_ESCAPE_PER_PERCENT := 0.07  ## ...plus this many per % of damage (by toll()).
 ## Players mash much faster than a CPU does, so a human being pinned needs more:
-const HUMAN_PIN_ESCAPE_PER_PERCENT := 0.15  ## ...this many per % instead...
+const HUMAN_PIN_ESCAPE_PER_PERCENT := 0.18  ## ...this many per % instead...
 const FINISHER_PIN_ESCAPE := 1.8      ## ...and all of it times this, pinned soon after eating a finisher...
 const FINISHER_PIN_WINDOW := 8.0      ## ...(seconds from getting dropped by it).
 ## An Easy CPU's pins stay as kickable as before (early story chapters), see pin_escape_needed().
@@ -2770,7 +2791,16 @@ const GROUND_PUNCH_DAMAGE := 2.5      ## Strike in a ground hold: a punch to the
 const GROUND_PUNCH_TIME := 0.3        ## ...this often...
 const GROUND_PUNCH_SETBACK := 1.0     ## ...and each one knocks this many presses off their escape.
 const ROPE_REACH := 50.0              ## Within this of a rope: a foot on it breaks a pin or a hold.
-const SUB_CRAWL_SPEED := 45.0         ## Stuck in a submission: hold a direction to drag yourself toward the ropes.
+const SUB_CRAWL_SPEED := 22.0         ## Stuck in a submission: hold a direction to drag yourself toward the ropes (slowly).
+const CRAWL_STEP_TIME := 0.3          ## Each frame of the crawl: reach out, then drag yourself up to it...
+const CRAWL_REACH_SPEED := 0.4        ## ...barely moving while reaching...
+const CRAWL_PULL_SPEED := 1.6         ## ...and most of the way on the pull.
+## The crawl's frames for each way of being held: face down, face up, on your knees.
+const CRAWL_CYCLES := {
+	"lie_down": ["crawl_reach", "crawl_pull", "crawl_reach_b", "crawl_pull"],
+	"lie_up": ["crawl_back_reach", "crawl_back_pull"],
+	"kneel_both": ["kneel_reach", "kneel_both"],
+}
 const CORNER_REACH := 90.0            ## Whipped into the side rope this close to a corner: you hit the turnbuckle.
 const CORNER_STUN := 1.4              ## Seconds slumped in the corner at 0%...
 const CORNER_STUN_PER_PERCENT := 0.006  ## ...plus this many per %.
@@ -3578,6 +3608,7 @@ func _start_submission(target: Wrestler, hold: String = "camel_clutch") -> void:
 	global_position = target.global_position + Vector2(at.x * facing, at.y)
 	pose_override = h["pose"]
 	target.pose_override = h["victim"]
+	target._crawl_time = 0.0
 	submission_started.emit()
 	target.held_in_submission.emit()
 
@@ -3843,14 +3874,24 @@ func _state_submitting(delta: float) -> void:
 	# Drag yourself toward the ropes (we get dragged along).
 	if rope_breaks and t.can_act and ring:
 		var crawl := Vector2(t._input_dir(), t._depth_dir())
+		var h_pose: String = SUBMISSIONS.get(current_hold, SUBMISSIONS["camel_clutch"])["victim"]
+		var cycle: Array = CRAWL_CYCLES.get(h_pose, CRAWL_CYCLES["lie_down"])
 		if crawl.length() > 0.1:
-			var step := crawl.normalized() * SUB_CRAWL_SPEED * delta
+			# Hand over hand toward the ropes: reach, then drag yourself (and them) after it.
+			t._crawl_time += delta
+			var frame: String = cycle[int(t._crawl_time / CRAWL_STEP_TIME) % cycle.size()]
+			t.pose_override = frame
+			var pull := CRAWL_PULL_SPEED if frame.ends_with("pull") or frame == "kneel_both" else CRAWL_REACH_SPEED
+			var step := crawl.normalized() * SUB_CRAWL_SPEED * pull * delta
 			var x := clampf(t.global_position.x + step.x, ring.rope_left() + 5.0, ring.rope_right() - 5.0)
 			var z := clampf(t.depth + step.y, ring.rope_back() + 5.0, ring.rope_front() - 5.0)
 			global_position.x += x - t.global_position.x
 			depth += z - t.depth
 			t.global_position.x = x
 			t.depth = z
+		elif t._crawl_time > 0.0:
+			t._crawl_time = 0.0
+			t.pose_override = h_pose  # Stopped crawling: back to lying in the hold.
 		if t.near_ropes():
 			if referee:
 				referee.call_rope_break(self)
@@ -3873,6 +3914,7 @@ func _state_submitting(delta: float) -> void:
 		t._invincible_left = 0.4
 		t.facing = -facing
 		t.reversal.emit()
+		t.escaped_submission.emit()
 		percent += 6.0
 		percent_changed.emit(percent)
 		got_hit.emit(6.0)
@@ -4054,6 +4096,10 @@ func _state_shield(delta: float) -> void:
 		_break_shield()
 	elif not can_act or not is_on_floor():
 		state = State.NORMAL
+	elif held and (_raw_just_pressed("left") or _raw_just_pressed("right")):
+		_start_dodge(1 if _pressed("right") and not _pressed("left") else -1)
+	elif held and _raw_just_pressed("down"):
+		_start_dodge(0)
 	elif not held and _parry_left <= 0.0:
 		if _parry_tapped:
 			# Tapped for a parry and nothing came: caught off balance.
@@ -4061,6 +4107,38 @@ func _state_shield(delta: float) -> void:
 			_stun_left = PARRY_RECOVERY
 		else:
 			state = State.NORMAL
+
+
+## Shield + a side: roll that way (`dir` -1 or 1). Shield + down: spot
+## dodge (`dir` 0). Untouchable for DODGE_INVINCIBLE, then open until it ends.
+func _start_dodge(dir: int) -> void:
+	state = State.DODGE
+	_dodge_dir = dir
+	_dodge_time = 0.0
+	_parry_left = 0.0
+	_parry_tapped = false
+	_invincible_left = maxf(_invincible_left, DODGE_INVINCIBLE)
+	velocity.x = dir * ROLL_SPEED
+	depth_velocity = 0.0
+	_flash_left = 0.1
+	dodged.emit()
+
+
+func _state_dodge(delta: float) -> void:
+	_dodge_time += delta
+	var length := ROLL_TIME if _dodge_dir != 0 else SPOT_DODGE_TIME
+	if _dodge_dir != 0:
+		# Full speed, then slide to a stop for the open end of the roll.
+		velocity.x = _dodge_dir * ROLL_SPEED * clampf(1.0 - (_dodge_time - DODGE_INVINCIBLE) / (length - DODGE_INVINCIBLE), 0.0, 1.0)
+	else:
+		velocity.x = 0.0
+	if _dodge_time >= length or not is_on_floor():
+		state = State.NORMAL
+
+
+## A roll (or spot dodge) in progress? -1 / 1 rolling that way, 0 spot dodging.
+func dodge_dir() -> int:
+	return _dodge_dir
 
 
 ## Is a parry window open right now? (A tap of shield, see _start_shield().)
@@ -4138,7 +4216,7 @@ func _state_stunned(delta: float) -> void:
 	_stun_left -= delta
 	_stun_time += delta
 	if state == State.HITSTUN and not is_on_floor() and not _air_dodged and _stun_time >= AIR_DODGE_AFTER \
-			and _hitlag_left <= 0.0 and _just_pressed("heavy"):
+			and _hitlag_left <= 0.0 and _raw_just_pressed("shield"):
 		_air_dodge()
 		return
 	if _stun_left <= 0.0:
@@ -4148,7 +4226,7 @@ func _state_stunned(delta: float) -> void:
 		state = State.NORMAL
 
 
-## Knocked up in the air and pressed Heavy: twist out of it, untouchable for
+## Knocked up in the air and pressed Shield: twist out of it, untouchable for
 ## a moment, and come down on your feet (no hard landing). Hold a direction
 ## to drift that way.
 func _air_dodge() -> void:
@@ -6245,7 +6323,10 @@ func _read_sticks(delta: float) -> void:
 	_stick8 = gs.dir8(_stick, 0.0001)
 	_flick_left = maxf(_flick_left - delta, 0.0)
 	var right: Vector2i = gs.dir8(gs.stick(slot, true), 0.6) if gs.right_stick_strikes else Vector2i.ZERO
-	if right != Vector2i.ZERO and _rstick_was == Vector2i.ZERO:
+	var downed := _pin_target() if right == Vector2i(0, 1) and _rstick_was == Vector2i.ZERO else null
+	if downed and _may_pin(downed):
+		_rs_pin_left = INPUT_BUFFER  # Right stick down by someone on the mat: the pin, like the 2K games.
+	elif right != Vector2i.ZERO and _rstick_was == Vector2i.ZERO:
 		_flick = right
 		_flick_left = RIGHT_STICK_TIME
 		_buffer["attack"] = INPUT_BUFFER
@@ -6270,6 +6351,7 @@ func _read_buttons(delta: float) -> void:
 	if _rev_press != "":
 		_rev_gap = _since_rev_press
 		_since_rev_press = 0.0
+	_rs_pin_left = maxf(_rs_pin_left - delta, 0.0)
 	for action in _buffer.keys():
 		_buffer[action] -= delta
 		if _buffer[action] <= 0.0:
@@ -6290,6 +6372,7 @@ func _buffer_presses() -> void:
 ## Forget buffered presses (after a hit, say, so nothing old fires later).
 func _clear_buttons() -> void:
 	_buffer.clear()
+	_rs_pin_left = 0.0
 
 
 # -------------------------------------------------------------- drawing

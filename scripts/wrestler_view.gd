@@ -30,7 +30,8 @@ enum Frame { IDLE, WALK_A, WALK_B, RUN, AIR, JAB, LARIAT, UPPERCUT, KICK,
 		SLEDGE_SWING, SALUTE,
 		SPIN_KICK_WIND, SPIN_KICK, RUNNING_KNEE, CROSSBODY, DIVE, FOREARM_LEAP, EURO_UPPERCUT, TOE_HOLD,
 		FULL_NELSON, DISCUS_WIND, HEAD_SMASH_WIND, HEAD_SMASH, FOREARM_WIND, FOREARM_SMASH, SHOULDER_TACKLE,
-		GIANT_CHOP_WIND, GIANT_CHOP, PINNED, PIN_COVER, CRADLED, PIN_CRADLE }
+		GIANT_CHOP_WIND, GIANT_CHOP, PINNED, PIN_COVER, CRADLED, PIN_CRADLE,
+		CRAWL_REACH, CRAWL_PULL, CRAWL_REACH_B, CRAWL_BACK_REACH, CRAWL_BACK_PULL, KNEEL_REACH }
 
 ## Sheets come two ways: the old one row of 48-pixel frames, or the realistic
 ## art (tools/gen_sprites_hd.py), a grid of 96-pixel frames SHEET_COLS across
@@ -788,6 +789,8 @@ func _pick_frame(delta: float) -> int:
 			return Frame.BLOCK
 		Wrestler.State.PARRY_WHIFF:
 			return Frame.STAGGER  # Parried thin air: off balance.
+		Wrestler.State.DODGE:
+			return Frame.TUCK if wrestler.dodge_dir() != 0 else Frame.CROUCH  # Roll in a ball, or duck it.
 		Wrestler.State.TAUNT:
 			return Frame.get(wrestler.taunt_pose().to_upper(), Frame.TAUNT)
 		Wrestler.State.GRABBED:
@@ -975,6 +978,8 @@ func _update_ghosts(delta: float) -> void:
 			fast = BLUR_MOVES.has(wrestler.current_move)
 		Wrestler.State.HITSTUN:
 			fast = wrestler.is_tumbling()
+		Wrestler.State.DODGE:
+			fast = wrestler.dodge_dir() != 0
 		Wrestler.State.FINISHER, Wrestler.State.FINISHED, Wrestler.State.GRABBED, Wrestler.State.THROWING:
 			fast = true
 	if not fast:

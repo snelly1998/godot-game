@@ -118,7 +118,7 @@ func _run() -> void:
 	check(p1.state == Wrestler.State.PINNING, "pin the legal man")
 	foe.can_act = false  # No kicking out.
 	var foe_stocks := foe.stocks
-	await wait(260)
+	await wait(400)  # The ref gets there, then a steady 3-second count.
 	check(foe.stocks == foe_stocks - 1, "a pinfall takes a stock off the legal man (%d -> %d)" % [foe_stocks, foe.stocks])
 
 	# --- CPU tag team to a finish ---
@@ -127,7 +127,7 @@ func _run() -> void:
 	await wait_for_go(main)
 	var tag_count := [0]
 	main.tag_made.connect(func(_a, _b): tag_count[0] += 1)
-	var t := await play_out(main, 720.0)
+	var t := await play_out(main, 900.0)  # Slower pin counts and rope crawls make it longer.
 	check(main._game_over, "CPU tag match finishes (%.0fs, %d tags): %s" % [t, tag_count[0], main.message.text.split("\n")[0]])
 
 	# --- Over the Top rules ---

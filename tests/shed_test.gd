@@ -177,7 +177,7 @@ func _run() -> void:
 	p1.global_position.x = p2.global_position.x - 50.0
 	Input.action_press("p1_down"); await tap("p1_grab"); Input.action_release("p1_down")
 	p2.can_act = false
-	await wait(260)
+	await wait(400)  # The ref gets there, then a steady 3-second count.
 	p2.can_act = true
 	check(p2.stocks == stocks - 1, "a pin on the roof takes a stock (%d -> %d)" % [stocks, p2.stocks])
 
