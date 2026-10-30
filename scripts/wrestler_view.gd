@@ -788,6 +788,8 @@ func _pick_frame(delta: float) -> int:
 			return Frame.BLOCK
 		Wrestler.State.PARRY_WHIFF:
 			return Frame.STAGGER  # Parried thin air: off balance.
+		Wrestler.State.DODGE:
+			return Frame.TUCK if wrestler.dodge_dir() != 0 else Frame.CROUCH  # Roll in a ball, or duck it.
 		Wrestler.State.TAUNT:
 			return Frame.get(wrestler.taunt_pose().to_upper(), Frame.TAUNT)
 		Wrestler.State.GRABBED:
@@ -975,6 +977,8 @@ func _update_ghosts(delta: float) -> void:
 			fast = BLUR_MOVES.has(wrestler.current_move)
 		Wrestler.State.HITSTUN:
 			fast = wrestler.is_tumbling()
+		Wrestler.State.DODGE:
+			fast = wrestler.dodge_dir() != 0
 		Wrestler.State.FINISHER, Wrestler.State.FINISHED, Wrestler.State.GRABBED, Wrestler.State.THROWING:
 			fast = true
 	if not fast:

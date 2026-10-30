@@ -112,7 +112,8 @@ signal grabbed_briefcase                    ## ...and got it. Match over.
 signal gun_loading                          ## Hardcore Gun Match: started loading the pistol...
 signal gun_loaded                           ## ...it's loaded...
 signal gun_fired                            ## ...and we pulled the trigger (story mode works out who's hit).
-signal air_dodged                           ## Heavy while knocked up in the air: slipped out of the juggle.
+signal air_dodged                           ## Shield while knocked up in the air: slipped out of the juggle.
+signal dodged                               ## Shield + a direction on the ground: a roll or a spot dodge.
 
 ## Everything a wrestler can be doing. Only one at a time, which keeps the
 ## logic easy to follow: each state has its own _state_*() function below.
@@ -142,6 +143,7 @@ enum State {
 	GROUND_HELD, ## Held down on the mat. Mash to wriggle free.
 	TAUNT,       ## Playing to the crowd (their own poses). Wide open, then a little meter.
 	PARRY_WHIFF, ## Tapped shield for a parry and nothing came: off balance, wide open.
+	DODGE,       ## Shield + a direction: rolling away (side) or a spot dodge (down). Untouchable at first.
 }
 
 # @export variables show up in the Inspector, so you can tweak each wrestler
@@ -544,11 +546,18 @@ const THROWS := {
 
 const BODY_SIZE := Vector2(44, 100)   ## Feet are at the origin (0, 0).
 const HITLAG := 0.06                  ## Tiny freeze on hit. Makes hits feel heavy.
-## Air dodge: knocked up in the air, press Heavy (B) to slip out of the juggle.
+## Air dodge: knocked up in the air, press Shield to slip out of the juggle.
 ## Once per trip into the air, and not the instant the hit lands.
 const AIR_DODGE_AFTER := 0.12         ## This long into the hitstun before you can dodge.
 const AIR_DODGE_INVINCIBLE := 0.4     ## Nothing touches you for this long.
 const AIR_DODGE_DRIFT := 240.0        ## Hold a direction to dodge that way.
+
+## Ground dodges, like Smash: shielding, push a side to roll that way, or
+## down to spot dodge on the spot.
+const ROLL_TIME := 0.45               ## A roll, start to finish.
+const ROLL_SPEED := 480.0             ## How fast a roll travels.
+const SPOT_DODGE_TIME := 0.32         ## A spot dodge, start to finish.
+const DODGE_INVINCIBLE := 0.26        ## Untouchable for this much of either; the rest is open.
 const HITLAG_PER_DAMAGE := 0.006      ## ...plus this much per 1% it does: a lariat freezes ~0.15s.
 const SHIELD_DRAIN := 12.0            ## Shield points lost per second held.
 const SHIELD_REGEN := 8.0             ## Shield points regained per second.
@@ -597,7 +606,7 @@ const BEHIND_ARCS := ["over", "superplex", "nelson", "brainbuster"]
 ## Throws the stick doesn't aim: the whip has its own 8 ways, the superplex
 ## comes off the corner, and the catches off the ropes use the stick to pick.
 const UNAIMED_THROWS := ["irish_whip", "superplex", "back_body_drop", "spinebuster"]
-const INPUT_BUFFER := 0.1             ## A button pressed this early (say, while landing) still counts.
+const INPUT_BUFFER := 0.15            ## A button pressed this early (say, while landing) still counts.
 const BUFFERED := ["jump", "attack", "heavy", "grab", "finisher"]
 ## The jab combo, like Smash: strike, strike, strike = jab, hook, then the
 ## string's finisher (a kick, or the wrestler's own, see combo_chain()).
@@ -875,6 +884,9 @@ var _hitlag_left: float = 0.0
 var _invincible_left: float = 0.0
 var _stun_time: float = 0.0           ## How long this hitstun has gone on.
 var _air_dodged: bool = false         ## Used the air dodge since we last stood on the floor.
+var _dodge_dir: int = 0                ## Rolling -1 / 1, or 0 for a spot dodge (State.DODGE).
+var _dodge_time: float = 0.0           ## How far into the dodge we are.
+var _rs_pin_left: float = 0.0          ## Right stick down by someone lying there: pin them (buffered like a button).
 var _flash_left: float = 0.0
 var _shield_hp: float
 var _parry_left: float = 0.0          ## Parry window still open (see PARRY_WINDOW).
@@ -1077,6 +1089,7 @@ func _physics_process(delta: float) -> void:
 		State.SHIELD: _state_shield(delta)
 		State.TAUNT: _state_taunt(delta)
 		State.PARRY_WHIFF: _state_stunned(delta)
+		State.DODGE: _state_dodge(delta)
 		State.RUNNING: _state_running(delta)
 		State.HITSTUN, State.DIZZY: _state_stunned(delta)
 		State.KNOCKDOWN: _state_knockdown(delta)
@@ -1283,6 +1296,12 @@ func _state_normal(delta: float) -> void:
 	# Pick a move from the button and the direction being held, like Smash:
 	# neutral, side, up or down each give a different move.
 	var aim := _aim()
+	if _rs_pin_left > 0.0 and is_on_floor():
+		_rs_pin_left = 0.0
+		var downed := _pin_target()
+		if downed and _may_pin(downed):
+			_start_pin(downed)
+			return
 	if _just_pressed("attack"):
 		if is_on_floor():
 			if aim == "neutral":
@@ -4054,6 +4073,10 @@ func _state_shield(delta: float) -> void:
 		_break_shield()
 	elif not can_act or not is_on_floor():
 		state = State.NORMAL
+	elif held and (_raw_just_pressed("left") or _raw_just_pressed("right")):
+		_start_dodge(1 if _pressed("right") and not _pressed("left") else -1)
+	elif held and _raw_just_pressed("down"):
+		_start_dodge(0)
 	elif not held and _parry_left <= 0.0:
 		if _parry_tapped:
 			# Tapped for a parry and nothing came: caught off balance.
@@ -4061,6 +4084,38 @@ func _state_shield(delta: float) -> void:
 			_stun_left = PARRY_RECOVERY
 		else:
 			state = State.NORMAL
+
+
+## Shield + a side: roll that way (`dir` -1 or 1). Shield + down: spot
+## dodge (`dir` 0). Untouchable for DODGE_INVINCIBLE, then open until it ends.
+func _start_dodge(dir: int) -> void:
+	state = State.DODGE
+	_dodge_dir = dir
+	_dodge_time = 0.0
+	_parry_left = 0.0
+	_parry_tapped = false
+	_invincible_left = maxf(_invincible_left, DODGE_INVINCIBLE)
+	velocity.x = dir * ROLL_SPEED
+	depth_velocity = 0.0
+	_flash_left = 0.1
+	dodged.emit()
+
+
+func _state_dodge(delta: float) -> void:
+	_dodge_time += delta
+	var length := ROLL_TIME if _dodge_dir != 0 else SPOT_DODGE_TIME
+	if _dodge_dir != 0:
+		# Full speed, then slide to a stop for the open end of the roll.
+		velocity.x = _dodge_dir * ROLL_SPEED * clampf(1.0 - (_dodge_time - DODGE_INVINCIBLE) / (length - DODGE_INVINCIBLE), 0.0, 1.0)
+	else:
+		velocity.x = 0.0
+	if _dodge_time >= length or not is_on_floor():
+		state = State.NORMAL
+
+
+## A roll (or spot dodge) in progress? -1 / 1 rolling that way, 0 spot dodging.
+func dodge_dir() -> int:
+	return _dodge_dir
 
 
 ## Is a parry window open right now? (A tap of shield, see _start_shield().)
@@ -4138,7 +4193,7 @@ func _state_stunned(delta: float) -> void:
 	_stun_left -= delta
 	_stun_time += delta
 	if state == State.HITSTUN and not is_on_floor() and not _air_dodged and _stun_time >= AIR_DODGE_AFTER \
-			and _hitlag_left <= 0.0 and _just_pressed("heavy"):
+			and _hitlag_left <= 0.0 and _raw_just_pressed("shield"):
 		_air_dodge()
 		return
 	if _stun_left <= 0.0:
@@ -4148,7 +4203,7 @@ func _state_stunned(delta: float) -> void:
 		state = State.NORMAL
 
 
-## Knocked up in the air and pressed Heavy: twist out of it, untouchable for
+## Knocked up in the air and pressed Shield: twist out of it, untouchable for
 ## a moment, and come down on your feet (no hard landing). Hold a direction
 ## to drift that way.
 func _air_dodge() -> void:
@@ -6245,7 +6300,10 @@ func _read_sticks(delta: float) -> void:
 	_stick8 = gs.dir8(_stick, 0.0001)
 	_flick_left = maxf(_flick_left - delta, 0.0)
 	var right: Vector2i = gs.dir8(gs.stick(slot, true), 0.6) if gs.right_stick_strikes else Vector2i.ZERO
-	if right != Vector2i.ZERO and _rstick_was == Vector2i.ZERO:
+	var downed := _pin_target() if right == Vector2i(0, 1) and _rstick_was == Vector2i.ZERO else null
+	if downed and _may_pin(downed):
+		_rs_pin_left = INPUT_BUFFER  # Right stick down by someone on the mat: the pin, like the 2K games.
+	elif right != Vector2i.ZERO and _rstick_was == Vector2i.ZERO:
 		_flick = right
 		_flick_left = RIGHT_STICK_TIME
 		_buffer["attack"] = INPUT_BUFFER
@@ -6270,6 +6328,7 @@ func _read_buttons(delta: float) -> void:
 	if _rev_press != "":
 		_rev_gap = _since_rev_press
 		_since_rev_press = 0.0
+	_rs_pin_left = maxf(_rs_pin_left - delta, 0.0)
 	for action in _buffer.keys():
 		_buffer[action] -= delta
 		if _buffer[action] <= 0.0:
@@ -6290,6 +6349,7 @@ func _buffer_presses() -> void:
 ## Forget buffered presses (after a hit, say, so nothing old fires later).
 func _clear_buttons() -> void:
 	_buffer.clear()
+	_rs_pin_left = 0.0
 
 
 # -------------------------------------------------------------- drawing
