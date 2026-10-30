@@ -430,6 +430,11 @@ func foes() -> Array:
 	return card.get("foes", [])
 
 
+## A storyline beat where you run in on someone else's match (scripts/career_ambush.gd).
+func is_ambush() -> bool:
+	return String(card.get("ambush", "")) != ""
+
+
 static func month_name(m: int) -> String:
 	return MONTH_NAMES[m - 1]
 
@@ -672,7 +677,7 @@ func _book_singles(c: Dictionary, big_show: bool, on_brand: String) -> void:
 
 ## Who might run in: Bigsby at a title match, or your manager.
 func _add_run_in(c: Dictionary) -> void:
-	if not c["run_in"].is_empty() or not c["match"] in RUN_IN_TYPES:
+	if not c["run_in"].is_empty() or not c["match"] in RUN_IN_TYPES or c.has("ambush"):
 		return
 	var in_match: Array = c["foes"] + [c["partner"]]
 	if c["title"] != "" and not BOSS in in_match:
@@ -720,10 +725,15 @@ func _crown(belt: String) -> void:
 ## The match's wrestlers, the way main.gd's _lineup() wants them. You're
 ## always first (Player 1); a tag match goes you, them, your partner, them.
 func lineup() -> Array[Dictionary]:
+	var ambush := is_ambush()
 	var list: Array[Dictionary] = [{"slot": 0, "level": "", "character": wrestler, "team": 0,
-			"manager": your_manager(), "manager_against": bool(card.get("manager_against", false))}]
+			"manager": Managers.NONE if ambush else your_manager(), "manager_against": bool(card.get("manager_against", false))}]
 	var type := match_type()
 	var f := foes()
+	if ambush:  # Their match: they're on their own sides, you're in the back.
+		for i in f.size():
+			list.append({"slot": i + 1, "level": level, "character": f[i], "team": i + 1, "manager": Managers.NONE})
+		return list
 	var theirs: String = card.get("foe_manager", "")
 	for i in f.size():
 		# A storyline can put a manager in their corner; otherwise their own.
@@ -799,51 +809,59 @@ func report(won: bool, how: String, stars: float = 0.0) -> void:
 	news.clear()
 	history.append({"year": year, "month": month, "week": week, "show": show_was, "match": match_type(),
 			"foes": foes().duplicate(), "partner": c.get("partner", ""), "title": title, "won": won, "how": how,
-			"stars": stars, "cash_in": c.has("cash_in")})
-	if won:
-		wins += 1
-		streak += 1
-		points += (2 if ppv else 1) + (1 if title != "" else 0)
-	else:
-		losses += 1
-		streak = 0
-	var gain: int = POP_WIN[int(ppv)] if won else POP_LOSS[int(ppv)]
-	if won and title != "":
-		gain += POP_TITLE
-	gain += int(stars / 2.0)
-	_gain(gain)
-	if c.has("cash_in"):
-		_cash_in_result(won, c)
-		return
-
-	if title != "":
-		_title_result(title, won, c)
-	if ppv and show()["match"] == "cash":
-		_briefcase_result(won)
-	if won and match_type() in ["rumble", "chamber"] and not holds("world") and not "world" in shots:
-		if popularity >= BIG_WIN_SHOT_POP:
-			shots.append("world")
-			news.append("You've earned a World title shot.")
+			"stars": stars, "cash_in": c.has("cash_in"), "ambush": is_ambush()})
+	if is_ambush():
+		# A run-in: not on your record, but it gets you noticed.
+		if won:
+			_add_popularity(1)
+			news.append("You laid out %s in the middle of their match." % name_of(foes()[0]))
 		else:
-			_gain(3)
-			news.append("A big win, but the office doesn't think you're ready for a World title shot yet.")
-	_rivalry_result(won, c)
-	_manager_result(c)
-	_partner_result(won, c)
-	if won and c.get("prize", "") == "contract":
-		var d := division()
-		if d != "" and _rankable(d) and rank_of(d) != 1:
-			_set_rank(d, 1)
-			news.append("You pulled down the contract: you're next in line for the %s title." % BELT_SHORT[d])
-	_rankings_result(won, c)
-	if won and alignment == "heel":
-		boss_favor = mini(boss_favor + 2, 100)
-	if how != "LOST ON PURPOSE":
-		_injury_result(won)
-	if not ppv and not stable.is_empty() and randf() < 0.2:
-		var mate: String = stable["members"].pick_random()
-		news.append("You ran in to help %s, and %s has your back." % [tag_of(mate), stable["name"]])
-		_add_popularity(1)
+			news.append("%s fought you off." % name_of(foes()[0]))
+	else:
+		if won:
+			wins += 1
+			streak += 1
+			points += (2 if ppv else 1) + (1 if title != "" else 0)
+		else:
+			losses += 1
+			streak = 0
+		var gain: int = POP_WIN[int(ppv)] if won else POP_LOSS[int(ppv)]
+		if won and title != "":
+			gain += POP_TITLE
+		gain += int(stars / 2.0)
+		_gain(gain)
+		if c.has("cash_in"):
+			_cash_in_result(won, c)
+			return
+
+		if title != "":
+			_title_result(title, won, c)
+		if ppv and show()["match"] == "cash":
+			_briefcase_result(won)
+		if won and match_type() in ["rumble", "chamber"] and not holds("world") and not "world" in shots:
+			if popularity >= BIG_WIN_SHOT_POP:
+				shots.append("world")
+				news.append("You've earned a World title shot.")
+			else:
+				_gain(3)
+				news.append("A big win, but the office doesn't think you're ready for a World title shot yet.")
+		_rivalry_result(won, c)
+		_manager_result(c)
+		_partner_result(won, c)
+		if won and c.get("prize", "") == "contract":
+			var d := division()
+			if d != "" and _rankable(d) and rank_of(d) != 1:
+				_set_rank(d, 1)
+				news.append("You pulled down the contract: you're next in line for the %s title." % BELT_SHORT[d])
+		_rankings_result(won, c)
+		if won and alignment == "heel":
+			boss_favor = mini(boss_favor + 2, 100)
+		if how != "LOST ON PURPOSE":
+			_injury_result(won)
+		if not ppv and not stable.is_empty() and randf() < 0.2:
+			var mate: String = stable["members"].pick_random()
+			news.append("You ran in to help %s, and %s has your back." % [tag_of(mate), stable["name"]])
+			_add_popularity(1)
 
 	CareerStory.result(self, won)
 
@@ -1500,6 +1518,8 @@ func matchup() -> String:
 	for id in foes():
 		names.append(name_of(id))
 	var you := name_of(wrestler)
+	if is_ambush():
+		return "%s vs %s" % [names[0], names[1]] if names.size() > 1 else names[0]
 	match type:
 		"rumble", "chamber":
 			return "%s in a %d-man %s" % [you, foes().size() + 1, GameSettings.MATCH_NAMES[type]]
@@ -1521,6 +1541,8 @@ func card_line() -> String:
 	for id in foes():
 		names.append(tag_of(id))
 	var line := "vs " + " & ".join(names)
+	if is_ambush():
+		return "run in on %s" % " vs ".join(names)
 	if type == "rumble" or type == "chamber":
 		line = "%d-man %s" % [foes().size() + 1, GameSettings.MATCH_NAMES[type]]
 	elif type == "gauntlet":
@@ -1624,7 +1646,7 @@ func _year_end_awards() -> void:
 			names.append(tag_of(id))
 		_award("Match of the Year", "vs %s at %s (%s)" % [" & ".join(names), best["show"],
 				MatchRating.stars_text(float(best["stars"]))])
-	var year_matches: Array = history.filter(func(h): return int(h["year"]) == year)
+	var year_matches: Array = history.filter(func(h): return int(h["year"]) == year and not h.get("ambush", false))
 	var year_wins := year_matches.filter(func(h): return h["won"]).size()
 	if (year_matches.size() >= 8 and year_wins >= year_matches.size() * 0.7) or (holds("world") and popularity >= 70):
 		_award("Wrestler of the Year", "%d-%d" % [year_wins, year_matches.size() - year_wins])
