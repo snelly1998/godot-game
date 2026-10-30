@@ -152,7 +152,7 @@ func setup(match_node: Node) -> void:
 func _touch_on() -> bool:
 	var gs := main.get_node_or_null("/root/GameSettings")
 	var mode: String = gs.touch_mode if gs else "auto"
-	return mode == "on" or (mode == "auto" and DisplayServer.is_touchscreen_available())
+	return mode == "on" or (mode == "auto" and TouchControls.touch_screen())
 
 
 ## Pause > Touch Layout: hide the menu and drag the touch controls about.
