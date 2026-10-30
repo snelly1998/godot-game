@@ -22,6 +22,8 @@ const TEXTURES := {
 	Item.Kind.MEGAPHONE: preload("res://art/item_megaphone.png"),
 	Item.Kind.CANE: preload("res://art/item_cane.png"),
 	Item.Kind.SLEDGEHAMMER: preload("res://art/item_sledgehammer.png"),
+	Item.Kind.THUMBTACKS: preload("res://art/item_thumbtacks.png"),
+	Item.Kind.TACKS: preload("res://art/item_tacks.png"),
 }
 
 var item: Item
@@ -36,6 +38,10 @@ func _ready() -> void:
 	shaded = true
 	# Feet at the bottom middle, like the wrestlers.
 	offset = Vector2(0, texture.get_height() / 2.0)
+	if item.kind == Item.Kind.TACKS:
+		# Spilled tacks lie flat on the mat, seen from above (frame 1: fewer left).
+		offset = Vector2.ZERO
+		rotation.x = -PI / 2.0
 
 
 func _process(_delta: float) -> void:
@@ -43,6 +49,12 @@ func _process(_delta: float) -> void:
 		queue_free()
 		return
 	position = Arena.to_3d(item.global_position, item.depth)
+	if item.kind == Item.Kind.TACKS:
+		position.y += 0.01  # Just above the canvas.
+		frame = 0 if item.tacks_left > Item.TACK_BUMPS / 2 else 1
+		if item.mode == Item.Mode.BROKEN:
+			modulate.a = clampf(1.0 - item._broken_time / 0.8, 0.0, 1.0)
+		return
 	# Chairs sit just in front of the wrestlers; tables and ladders just behind,
 	# so you can see who's on them.
 	position.z += 0.05 if item.is_weapon() else -0.05

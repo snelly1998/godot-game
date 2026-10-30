@@ -57,6 +57,8 @@ signal fell_from_shed(thrown: bool, through_roof: bool)  ## Satan's Shed: came d
 signal stapled               ## Got a staple gun to the head: frozen in pain for a moment.
 signal weapon_hit(target: Wrestler)  ## We hit them with a weapon (swung, thrown or sprayed): a DQ under standard rules (CountOut).
 signal barbed_wire           ## Barbed Wire match: thrown (or whipped, or ran) into the wired ropes.
+signal tacks_spilled(where: Vector2, depth: float)  ## Poured a bag of thumbtacks out here (main.gd spawns the spill).
+signal tacked               ## Landed on a spill of thumbtacks: shot straight back up off them.
 # For the HUD, the crowd and sound effects:
 signal meter_changed(meter: float)          ## 0 to METER_MAX.
 signal taunted                               ## Started playing to the crowd.
@@ -989,6 +991,9 @@ var _no_sell_cooldown: float = 0.0     ## No no-selling again until this runs ou
 var _no_selling: bool = false          ## In GETUP because we no-sold, not because we were down.
 var _hold_total: float = 1.0           ## How long this hold could last when we took it.
 var held_by: Wrestler = null           ## Who last pinned us or held us down (see escape_meter()).
+var _bumped_by: Wrestler = null        ## Who last hit (or threw) us, for a little while: the tacks are on them (a DQ).
+var _bumped_left: float = 0.0
+var _tacks_cooldown: float = 0.0       ## Just landed on tacks: the bounce back down doesn't count again.
 var referee: Referee = null            ## The ref (main.gd adds one when pins count).
 var _cover_left: float = 0.0           ## Diving onto a cover: time left.
 var _cover_from := Vector2.ZERO
@@ -1027,6 +1032,7 @@ func _ready() -> void:
 	hurtbox_shape.shape = hurtbox_shape.shape.duplicate()  # Same story: it shrinks when lying down.
 	_set_lying(false)  # Sized for this wrestler (body_scale).
 	add_to_group("wrestlers")  # Thrown chairs look for us here.
+	slammed.connect(func(_strength: float): _check_tacks())
 	_air_peak_y = global_position.y
 	_last_x = global_position.x
 
@@ -1275,6 +1281,8 @@ func _state_normal(delta: float) -> void:
 			_start_move("chair_shot")
 		elif item.kind == Item.Kind.EXTINGUISHER and _just_pressed("heavy"):
 			_spray()
+		elif item.kind == Item.Kind.THUMBTACKS and _just_pressed("heavy"):
+			_spill_tacks()
 		elif _just_pressed("heavy"):
 			item.throw_from(self)
 			item = null
@@ -1445,6 +1453,51 @@ func _spray() -> void:
 		var empty := item
 		lose_item()
 		empty.smash()
+
+
+## A bag of thumbtacks: pour the lot out onto the mat in front of us (in
+## the ring, they stay inside the ropes). The empty bag goes.
+func _spill_tacks() -> void:
+	if not is_on_floor():
+		return
+	var at := Vector2(global_position.x + facing * Item.TACK_SPILL_OUT, global_position.y - 2.0)
+	var z := depth
+	if ring and ring.inside_ropes(global_position.x, depth) and absf(global_position.y - ring.global_position.y) < 10.0:
+		at.x = clampf(at.x, ring.rope_left() + Item.TACK_REACH.x * 0.6, ring.rope_right() - Item.TACK_REACH.x * 0.6)
+		z = clampf(z, ring.rope_back() + Item.TACK_REACH.y, ring.rope_front() - Item.TACK_REACH.y)
+	var bag := item
+	lose_item()
+	bag.smash()
+	tacks_spilled.emit(at, z)
+
+
+## Just hit the mat: on a spill of thumbtacks? They're in our back, and we
+## shoot straight back up off them. Whoever put us there gets the blame (a
+## weapon shot, so a DQ under standard rules).
+func _check_tacks() -> void:
+	if _tacks_cooldown > 0.0 or not (is_lying() or state in [State.KNOCKDOWN, State.FINISHED]):
+		return
+	for node in get_tree().get_nodes_in_group("tacks"):
+		var tacks := node as Item
+		if not tacks.tacks_under(self):
+			continue
+		_tacks_cooldown = 1.0
+		tacks.tacks_bumped()
+		percent += Item.TACK_DAMAGE
+		percent_changed.emit(percent)
+		got_hit.emit(Item.TACK_DAMAGE)
+		_flash_left = 0.15
+		_hitlag_left = HITLAG * 2.0
+		if state == State.KNOCKDOWN and _laid_on == null:
+			# Up off them like the mat's on fire, then back down.
+			velocity.y = -Item.TACK_JOLT
+			_down_on_mat = false
+			_bounce_time = 0.0
+			_down_left += Item.TACK_DOWN_TIME
+		tacked.emit()
+		if _bumped_by and is_instance_valid(_bumped_by) and _bumped_by != self:
+			_bumped_by.weapon_hit.emit(self)
+		return
 
 
 ## Can a spray (or anything else that dazes) catch us right now?
@@ -3288,6 +3341,8 @@ func _state_finisher(delta: float) -> void:
 		target.percent += damage
 		target.percent_changed.emit(target.percent)
 		target.got_hit.emit(damage)
+		target._bumped_by = self
+		target._bumped_left = 3.0
 		target.slammed.emit(900.0)
 		target._flash_left = 0.15
 		set_meter(meter + damage * 0.3)
@@ -3306,6 +3361,8 @@ func _signature_impact(target: Wrestler) -> void:
 	target.percent_changed.emit(target.percent)
 	target.got_hit.emit(damage)
 	target.struck.emit(target._contact_point(self), damage, _cinematic_facing, false)
+	target._bumped_by = self
+	target._bumped_left = 3.0
 	target.slammed.emit(500.0)
 	target._flash_left = 0.12
 	set_meter(meter + damage * METER_PER_DAMAGE_DEALT)
@@ -4811,6 +4868,9 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 	if attacker != self:
 		attacker.set_meter(attacker.meter + damage * METER_PER_DAMAGE_DEALT)
 	lose_item()  # Getting hit makes you drop your chair.
+	if attacker != self:
+		_bumped_by = attacker
+		_bumped_left = 3.0
 	ladder = null
 	cage_wall = Vector2.ZERO  # Knocked off the cage (or the shed)...
 	cage_over = 0.0
@@ -5400,6 +5460,10 @@ func _update_timers(delta: float) -> void:
 	_fired_up_left = maxf(_fired_up_left - delta, 0.0)
 	_no_sell_cooldown = maxf(_no_sell_cooldown - delta, 0.0)
 	_barbed_left = maxf(_barbed_left - delta, 0.0)
+	_tacks_cooldown = maxf(_tacks_cooldown - delta, 0.0)
+	_bumped_left = maxf(_bumped_left - delta, 0.0)
+	if _bumped_left <= 0.0:
+		_bumped_by = null
 	if state != State.SHIELD:
 		_shield_hp = minf(_shield_hp + SHIELD_REGEN * delta, max_shield)
 

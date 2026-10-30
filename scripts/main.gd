@@ -410,6 +410,8 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 		_through_a_table(1.0 if block.kind == "announce_table" else 0.8))
 	w.missed_dive.connect(func(): _show_message("MISSED! THROUGH THE TABLE!", 1.0))
 	w.sprayed.connect(func(): arena.spray_cloud(w))
+	w.tacks_spilled.connect(func(where: Vector2, z: float): spawn_item(Item.Kind.TACKS, where, z))
+	w.tacked.connect(_on_tacked.bind(w))
 	w.wall_crash.connect(func(hard: bool):
 		arena.camera.add_shake(0.8 if hard else 0.4)
 		if hard:
@@ -1236,6 +1238,18 @@ func _through_a_table(big: float) -> void:
 		_slow_motion(0.35, 0.3 + big * 0.2)
 
 
+## Slammed onto the thumbtacks: a big pop, a glint of tacks flying, and
+## (with the blood setting, scripts/blood.gd) maybe a cut.
+func _on_tacked(w: Wrestler) -> void:
+	_through_a_table(0.4)
+	_show_message("ONTO THE THUMBTACKS!", 0.9)
+	if arena.fx:
+		arena.fx._sparks(Arena.to_3d(w.global_position + Vector2(0, -10), w.depth), 14, 0, Color(0.85, 0.88, 0.95), 1.6)
+	var cuts: Object = get("blood")
+	if cuts and cuts.has_method("_try_cut"):
+		cuts.call("_try_cut", w, "staple")
+
+
 ## Slow the whole game to `speed` for `seconds` of real time. Several can
 ## overlap: they play one after another, slowest first.
 func _slow_motion(speed: float, seconds: float) -> void:
@@ -1501,9 +1515,11 @@ func _update_item_spawns(delta: float) -> void:
 	# Chairs are the most common. Only one table and one ladder at a time.
 	var kinds := [Item.Kind.CHAIR, Item.Kind.CHAIR, Item.Kind.TABLE, Item.Kind.LADDER]
 	if match_type == "backstage":
-		kinds = [Item.Kind.CHAIR, Item.Kind.PIPE, Item.Kind.KENDO, Item.Kind.TRASH_CAN, Item.Kind.EXTINGUISHER, Item.Kind.TABLE]
+		kinds = [Item.Kind.CHAIR, Item.Kind.PIPE, Item.Kind.KENDO, Item.Kind.TRASH_CAN, Item.Kind.EXTINGUISHER, Item.Kind.TABLE,
+				Item.Kind.THUMBTACKS]
 	if match_type in ["shed", "nhb", "hardcore"]:
-		kinds = [Item.Kind.CHAIR, Item.Kind.CHAIR, Item.Kind.PIPE, Item.Kind.KENDO, Item.Kind.TRASH_CAN, Item.Kind.TABLE]
+		kinds = [Item.Kind.CHAIR, Item.Kind.CHAIR, Item.Kind.PIPE, Item.Kind.KENDO, Item.Kind.TRASH_CAN, Item.Kind.TABLE,
+				Item.Kind.THUMBTACKS]
 	if match_type == "staple":
 		kinds = [Item.Kind.STAPLE_GUN, Item.Kind.STAPLE_GUN, Item.Kind.CHAIR, Item.Kind.TABLE]
 	if match_type == "barbed":

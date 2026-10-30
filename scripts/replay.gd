@@ -253,6 +253,7 @@ func _hook_moments(view: WrestlerView) -> void:
 		return
 	w.finisher_impact.connect(func(move: String): _big_moment("%s: %s" % [_name_of(w), move]))
 	w.table_broken.connect(func(): _big_moment("%s goes through a table" % _name_of(w)))
+	w.tacked.connect(func(): _big_moment("%s lands on the thumbtacks" % _name_of(w)))
 	w.prop_broken.connect(func(_block): _big_moment("%s goes through %s" % [_name_of(w),
 			"the crates" if main.arena.backstage else "the announce table"]))
 	w.fell_from_shed.connect(func(_thrown, through_roof: bool): _big_moment("%s falls %s the Cell" % [_name_of(w),
