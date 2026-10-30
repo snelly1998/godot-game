@@ -788,8 +788,9 @@ ways, each one a 45-degree slice, so a stick that's a bit crooked still picks
 straight up (or a clean diagonal) for moves, aimed throws and whips.
 
 The Controls screen has a **Pad Layout** button for each player that swaps
-their whole controller layout: **Standard** (above), **Wrestling** (strike X,
-grab A, heavy B, jump RB, block RT, run LT or LB) or **Smash Classic** (the
+their whole controller layout: **Standard** (above), **Wrestling** (like the
+2K games: strike X, heavy A, grab B, block Y, finisher RT, run LT, jump RB,
+taunt LB) or **Smash Classic** (the
 old one: shield on LB and both triggers, run on L3). Any button or trigger
 can be rebound there too.
 
@@ -1234,11 +1235,25 @@ strike goes straight through a shield; you have to dodge it), and grabs and thro
 before. CPUs parry now and then: the `"parry"` chance in `CpuBrain.SETTINGS`
 (3% of strikes on Easy, 10% Normal, 25% Hard). Tested by `tests/parry_test.gd`.
 
-**Air dodge**: knocked up into the air (being juggled), press **Heavy** (B on a
-pad) to twist out of it: `AIR_DODGE_INVINCIBLE` (0.4 s) where nothing touches
+**Air dodge**: knocked up into the air (being juggled), press **Shield** to twist
+out of it: `AIR_DODGE_INVINCIBLE` (0.4 s) where nothing touches
 you, and you land on your feet. Hold a direction to drift that way. Once per
 trip into the air, and not before `AIR_DODGE_AFTER` (0.12 s) into the hit.
 Tested by `tests/air_dodge_test.gd`.
+
+**Ground dodges**: holding shield, push a side to **roll** that way
+(`ROLL_TIME` 0.45 s, `ROLL_SPEED` 480) or down to **spot dodge** on the spot
+(`SPOT_DODGE_TIME` 0.32 s). Both are `State.DODGE`: untouchable for
+`DODGE_INVINCIBLE` (0.26 s), then open until they end, so a read punishes
+them. Already holding the direction when you put shield up is just a block,
+like Smash. CPUs don't dodge yet. Tested by `tests/dodge_test.gd`.
+
+**Right stick pin**: flick the right stick down next to someone lying on the
+mat and it's the pin (like the 2K games); anywhere else it's still the leg
+sweep. Down + Grab still pins too.
+
+Buttons pressed up to `INPUT_BUFFER` (0.15 s) early, say while landing or
+coming out of a move, still count.
 
 **Sprinting**: running on your own (hold Run, or double-tap) is a sprint, not
 an Irish whip: it builds up speed, steers toward or away from the camera, and

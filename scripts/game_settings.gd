@@ -225,10 +225,10 @@ const PAD_LAYOUTS := {
 		"grab": [JOY_BUTTON_RIGHT_SHOULDER], "shield": [JOY_BUTTON_LEFT_SHOULDER],
 		"finisher": [JOY_BUTTON_Y], "taunt": [JOY_BUTTON_RIGHT_STICK, "RT"], "run": ["LT"],
 	},
-	"Wrestling": {  # Like the big wrestling games: strike on X, grab on A, block on RT.
-		"jump": [JOY_BUTTON_RIGHT_SHOULDER], "attack": [JOY_BUTTON_X], "heavy": [JOY_BUTTON_B],
-		"grab": [JOY_BUTTON_A], "shield": ["RT"], "finisher": [JOY_BUTTON_Y],
-		"taunt": [JOY_BUTTON_RIGHT_STICK], "run": ["LT", JOY_BUTTON_LEFT_SHOULDER],
+	"Wrestling": {  # Like the 2K wrestling games: strike X, heavy A, grab B, block / reverse Y, finisher RT.
+		"jump": [JOY_BUTTON_RIGHT_SHOULDER], "attack": [JOY_BUTTON_X], "heavy": [JOY_BUTTON_A],
+		"grab": [JOY_BUTTON_B], "shield": [JOY_BUTTON_Y], "finisher": ["RT"],
+		"taunt": [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_STICK], "run": ["LT"],
 	},
 	"Smash Classic": {  # The old layout: shield on both triggers and LB, run with L3.
 		"jump": [JOY_BUTTON_X], "attack": [JOY_BUTTON_A], "heavy": [JOY_BUTTON_B],

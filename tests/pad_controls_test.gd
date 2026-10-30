@@ -78,7 +78,7 @@ func _run() -> void:
 
 	# Layouts.
 	settings.apply_layout(1, "Wrestling")
-	check(settings.pad_names(1, "grab") == "A" and settings.pad_names(1, "attack") == "X" and settings.pad_names(1, "shield") == "RT",
+	check(settings.pad_names(1, "grab") == "B" and settings.pad_names(1, "attack") == "X" and settings.pad_names(1, "shield") == "Y" and settings.pad_names(1, "finisher") == "RT",
 			"Wrestling layout (grab %s, strike %s, block %s)" % [settings.pad_names(1, "grab"), settings.pad_names(1, "attack"), settings.pad_names(1, "shield")])
 	check(settings.layout_of(1) == "Wrestling" and settings.layout_of(0) == "Custom", "layout_of knows it (and P1's is Custom now)")
 	settings.apply_layout(1, "Smash Classic")

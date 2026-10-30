@@ -1,5 +1,5 @@
 extends SceneTree
-# Air dodge: knocked up in the air (a juggle), press Heavy to slip out of it,
+# Air dodge: knocked up in the air (a juggle), press Shield to slip out of it,
 # untouchable for a moment. Once per trip into the air. Run from this folder with:
 #   godot --headless --fixed-fps 60 -s tests/air_dodge_test.gd
 
@@ -61,8 +61,8 @@ func _run() -> void:
 	check(p2.state == Wrestler.State.HITSTUN and not p2.is_on_floor(), "P2 is flying (state %d)" % p2.state)
 	var dodged := [0]
 	p2.air_dodged.connect(func(): dodged[0] += 1)
-	await tap("p2_heavy")
-	check(dodged[0] == 1 and p2.state == Wrestler.State.NORMAL, "Heavy in the air: an air dodge (state %d)" % p2.state)
+	await tap("p2_shield")
+	check(dodged[0] == 1 and p2.state == Wrestler.State.NORMAL, "Shield in the air: an air dodge (state %d)" % p2.state)
 	check(p2._invincible_left > 0.0, "and nothing touches them for a moment")
 	var percent := p2.percent
 	check(not p2.receive_hit(Wrestler.MOVES["jab"], p1) and p2.percent == percent, "a follow-up hit goes right through")
@@ -74,19 +74,27 @@ func _run() -> void:
 	# Once per trip into the air.
 	await place()
 	await launch()
-	await tap("p2_heavy")
+	await tap("p2_shield")
 	p2.state = Wrestler.State.HITSTUN; p2._stun_left = 1.0; p2._stun_time = 0.0
 	p2._invincible_left = 0.0
 	await wait(10)
 	dodged[0] = 0
-	await tap("p2_heavy")
+	await tap("p2_shield")
 	check(dodged[0] == 0 and p2.state == Wrestler.State.HITSTUN, "no second dodge before landing")
 
-	# On the ground, Heavy in hitstun does nothing.
+	# Heavy (B) is an attack, not a dodge.
 	await place()
+	await launch()
+	dodged[0] = 0
+	await tap("p2_heavy")
+	check(dodged[0] == 0 and p2.state == Wrestler.State.HITSTUN, "Heavy in the air: no air dodge (state %d)" % p2.state)
+
+	# On the ground, Shield in hitstun does nothing.
+	await place()
+	dodged[0] = 0
 	p2.state = Wrestler.State.HITSTUN; p2._stun_left = 0.5; p2._stun_time = 0.0
 	await wait(10)
-	await tap("p2_heavy")
+	await tap("p2_shield")
 	check(dodged[0] == 0, "no air dodge on the ground")
 
 	print("air_dodge_test: %d failed" % fails)

@@ -36,6 +36,9 @@ const MOVE_LIST := [
 	["DEFENSE", [
 		["Block", "Hold {shield}", "", "", "Blocks strikes (not grabs). The shield shrinks while held and when hit; if it breaks you're dizzy."],
 		["Parry", "Tap {shield} just as a strike lands", "", "", "No damage, and they reel: a free hit. Tap too early and you're off balance for a moment. Finishers can't be parried."],
+		["Roll", "Hold {shield}, then push a side", "", "", "Roll away, untouchable at first. The end of it is open, so don't spam it."],
+		["Spot Dodge", "Hold {shield}, then push Down", "", "", "Duck it on the spot, untouchable for a moment."],
+		["Air Dodge", "Knocked into the air: {shield}", "", "", "Twist out of a juggle and land on your feet. Once per trip into the air."],
 		["Reverse a Grab", "Press {grab} right as they grab you", "", "", "Turn it around: you're the one holding them."],
 		["Reverse a Throw", "Press the same button as their throw, right as it starts", "", "", "You throw them instead. One guess, and mashing doesn't count. Finishers and air throws can't be reversed. Pause: Reversal Prompts shows the button."],
 	]],
@@ -81,7 +84,7 @@ const MOVE_LIST := [
 		["Sky Toss", "Grab, {jump}, then {finisher}", "air_throw", "sky_toss", "Straight up. Chase them with the rising knee."],
 	]],
 	["ON A DOWNED OPPONENT", [
-		["Pin", "Next to them: Down + {grab}", "pin", "", "Cover them for the 3-count. They mash to kick out."],
+		["Pin", "Next to them: Down + {grab} (or right stick down)", "pin", "", "Cover them for the 3-count. They mash to kick out."],
 		["Ground Hold", "Next to them: {grab}", "ground_hold", "", "By the head or the legs (whichever end you're at). Walk to drag them. They mash to wriggle free."],
 		["Pull Up", "In a ground hold: {grab}", "pull_up", "", "Drag them to their feet in a normal hold, ready for a throw."],
 		["Ground Strike", "In a ground hold: {attack}", "", "", "Punch them while they're down. Each one sets back their escape."],
