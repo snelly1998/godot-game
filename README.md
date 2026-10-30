@@ -769,9 +769,9 @@ saved straight away:
 | Strike | F | Numpad 1 or , | A / Cross |
 | Heavy | G | Numpad 2 or . | B / Circle |
 | Grab | H | Numpad 3 or / | RB / R1 |
-| Shield (hold to block, tap to parry) | Shift | Numpad - | RT / R2 or LB / L1 |
+| Shield (hold to block, tap to parry) | Shift | Numpad - | LB / L1 |
 | Finisher (when it's ready; see below) | R | Numpad 5 or L | Y / Triangle |
-| Taunt (your own poses; see below) | T | Numpad 7 | R3 (click the right stick) |
+| Taunt (your own poses; see below) | T | Numpad 7 | RT / R2 (or click the right stick) |
 | Directional strike (up = headbutt, down = leg sweep, side = big boot) | - | - | Flick the right stick |
 | Play again (or reset the bag in Training) | R / Enter | R / Enter | Pause, then Restart Match (or Reset Bag) |
 | Pause (move list, hitboxes, quit) | Esc or P | Esc or P | Start / Options or Back / Share |

@@ -1,6 +1,6 @@
 extends SceneTree
-# Controller controls: the default pad layout (shield on LB and RT, run on LT,
-# taunt on R3), button names for Xbox / PlayStation / Switch pads, the round
+# Controller controls: the default pad layout (shield on LB, run on LT,
+# taunt on RT or R3), button names for Xbox / PlayStation / Switch pads, the round
 # stick dead zone and 8-way aiming, Run, right-stick strikes, rebinding the
 # triggers, whole pad layouts, and the reversal rumble cue.
 # Run from this folder with:
@@ -39,17 +39,17 @@ func _run() -> void:
 	settings.pad_style = "xbox"
 
 	# The default layout.
-	check(settings.pad_names(0, "shield") == "LB / RT", "shield on LB and RT (%s)" % settings.pad_names(0, "shield"))
+	check(settings.pad_names(0, "shield") == "LB", "shield on LB (%s)" % settings.pad_names(0, "shield"))
 	check(settings.pad_names(0, "run") == "LT", "run on LT (%s)" % settings.pad_names(0, "run"))
-	check(settings.pad_names(0, "taunt") == "R3", "taunt on R3 (%s)" % settings.pad_names(0, "taunt"))
+	check(settings.pad_names(0, "taunt") in ["R3 / RT", "RT / R3"], "taunt on RT and R3 (%s)" % settings.pad_names(0, "taunt"))
 	check(settings.key_names(0, "run") == "Q" and settings.key_names(1, "run") == "Num4", "run keys: Q / Num4 (%s, %s)" % [settings.key_names(0, "run"), settings.key_names(1, "run")])
-	check(settings.pad_names(2, "run") == "LT" and settings.pad_names(2, "shield") == "LB / RT", "player 3 gets run on LT and shield on RT too")
+	check(settings.pad_names(2, "run") == "LT" and settings.pad_names(2, "taunt") in ["R3 / RT", "RT / R3"], "player 3 gets run on LT and taunt on RT too")
 	check(settings.layout_of(0) == "Standard", "default layout is Standard (%s)" % settings.layout_of(0))
 
 	# Button names by pad.
 	settings.pad_style = "playstation"
-	check(settings.pad_names(0, "attack") == "Cross" and settings.pad_names(0, "run") == "L2" and settings.pad_names(0, "shield") == "L1 / R2",
-			"PlayStation names (%s, %s, %s)" % [settings.pad_names(0, "attack"), settings.pad_names(0, "run"), settings.pad_names(0, "shield")])
+	check(settings.pad_names(0, "attack") == "Cross" and settings.pad_names(0, "run") == "L2" and settings.pad_names(0, "taunt") in ["R3 / R2", "R2 / R3"],
+			"PlayStation names (%s, %s, %s)" % [settings.pad_names(0, "attack"), settings.pad_names(0, "run"), settings.pad_names(0, "taunt")])
 	settings.pad_style = "switch"
 	check(settings.pad_names(0, "attack") == "B" and settings.pad_names(0, "heavy") == "A" and settings.pad_names(0, "run") == "ZL",
 			"Switch names (%s, %s, %s)" % [settings.pad_names(0, "attack"), settings.pad_names(0, "heavy"), settings.pad_names(0, "run")])
@@ -74,7 +74,7 @@ func _run() -> void:
 	InputMap.load_from_project_settings()
 	settings.add_extra_player_actions()
 	settings.load_controls()
-	check(settings.pad_names(0, "grab") == "LT" and settings.pad_names(0, "shield") == "LB / RT", "trigger rebinds are saved (%s, %s)" % [settings.pad_names(0, "grab"), settings.pad_names(0, "shield")])
+	check(settings.pad_names(0, "grab") == "LT" and settings.pad_names(0, "taunt") in ["R3 / RT", "RT / R3"], "trigger rebinds are saved (%s, %s)" % [settings.pad_names(0, "grab"), settings.pad_names(0, "taunt")])
 
 	# Layouts.
 	settings.apply_layout(1, "Wrestling")
@@ -93,7 +93,7 @@ func _run() -> void:
 	old.set_value("p1_attack", "keys", [KEY_K]); old.set_value("p1_attack", "buttons", [JOY_BUTTON_A])
 	old.save(settings.CONTROLS_FILE)
 	settings.load_controls()
-	check(settings.pad_names(0, "shield") in ["LB / RT", "RT / LB"] and settings.pad_names(0, "run") == "LT" and settings.key_names(0, "attack") == "K",
+	check(settings.pad_names(0, "shield") == "LB" and settings.pad_names(0, "run") == "LT" and settings.key_names(0, "attack") == "K",
 			"an old controls file loads fine (%s, %s)" % [settings.pad_names(0, "shield"), settings.pad_names(0, "run")])
 	settings.reset_controls()
 
@@ -139,7 +139,7 @@ func _match_checks() -> void:
 	check(absf(p1.velocity.x) < 1.0 and p1.depth_velocity < -1.0, "a slightly crooked up goes straight up (vx %.0f, vz %.0f)" % [p1.velocity.x, p1.depth_velocity])
 	check(p1._aim() == "up", "and moves read it as up (%s)" % p1._aim())
 
-	# Hold Run (RT / Q) and a direction: run.
+	# Hold Run (LT / Q) and a direction: run.
 	await place()
 	Input.action_press("p1_run")
 	Input.action_press("p1_left")
