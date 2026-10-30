@@ -28,8 +28,9 @@ signal cage_escaped(w: Wrestler)                     ## Steel Cage: they got out
 @export var rumble_interval: float = 12.0      ## Over the Top: seconds between entrants.
 @export var rumble_rope_break: float = 560.0   ## Over the Top: hits this hard send you over the ropes.
 
-## Every message shown in the middle of the screen ("3", "GO!", "K.O.!"...).
-## MatchAudio listens to this for the announcer.
+## Every message shown, big in the middle of the screen ("3", "GO!", "KICK
+## OUT!"...) or small on the ticker ("ROPE BREAK!"). MatchAudio listens to
+## this for the announcer.
 signal message_shown(text: String)
 
 const WRESTLER_SCENE := preload("res://scenes/wrestler.tscn")
@@ -45,6 +46,8 @@ var briefcase: Node2D = null           ## Cash Grab.
 var _game_over: bool = false
 var _started: bool = false
 var _message_id: int = 0  # Lets an old message timer know it's been replaced.
+var ticker: MatchTicker                ## The small callouts, bottom left (scripts/match_ticker.gd).
+var last_message: String = ""          ## The latest message, big or on the ticker.
 var _training: bool = false
 var _combo: int = 0
 var _best_combo: int = 0
@@ -183,6 +186,9 @@ func _ready() -> void:
 		commentators = Commentators.new(self, desk)  # Two guys in headsets at the front announce table.
 		add_child(commentators)
 	_add_managers(settings)
+	ticker = MatchTicker.new()
+	ticker.setup(self)
+	$HUD.add_child(ticker)
 	_build_cinematic_overlay()
 	_build_struggle_bar()
 	# The ring's four corners: climb the turnbuckle and dive off the top.
@@ -408,7 +414,7 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 	w.table_broken.connect(func(): _through_a_table(0.75))
 	w.prop_broken.connect(func(block: StageBlock):
 		_through_a_table(1.0 if block.kind == "announce_table" else 0.8))
-	w.missed_dive.connect(func(): _show_message("MISSED! THROUGH THE TABLE!", 1.0))
+	w.missed_dive.connect(func(): _show_message("MISSED! THROUGH THE TABLE", 1.0))
 	w.sprayed.connect(func(): arena.spray_cloud(w))
 	w.wall_crash.connect(func(hard: bool):
 		arena.camera.add_shake(0.8 if hard else 0.4)
@@ -775,7 +781,7 @@ func _bring_out_entrant(at := Vector2.INF, at_depth := 0.0) -> void:
 	w.can_act = true
 	w._invincible_left = 1.5
 	arena.cheer()
-	_show_message("%s!" % _display_name(w), 1.0)  # The name starts with their number.
+	_show_message("%s ENTERS!" % _display_name(w), 1.4)  # The name starts with their number.
 	entrant_entered.emit(w, i + 1)
 
 
@@ -1196,7 +1202,7 @@ func _build_cinematic_overlay() -> void:
 		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		$HUD.add_child(bar)
 	_banner = Label.new()
-	_banner.position = Vector2(0, 600)
+	_banner.position = Vector2(0, 636)
 	_banner.size = Vector2(1280, 80)
 	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner.add_theme_font_size_override("font_size", 46)
@@ -1206,15 +1212,18 @@ func _build_cinematic_overlay() -> void:
 	_banner.hide()
 	$HUD.add_child(_banner)
 	_banner.pivot_offset = _banner.size / 2.0
+	# The callouts go in the top letterbox bar, off the action.
 	_call = Label.new()
-	_call.position = Vector2(0, 250)
-	_call.size = Vector2(1280, 90)
+	_call.position = Vector2(0, 8)
+	_call.size = Vector2(1280, 74)
 	_call.pivot_offset = _call.size / 2.0
 	_call.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_call.add_theme_font_size_override("font_size", 58)
+	_call.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_call.add_theme_font_override("font", UiStyle.TITLE_FONT)
+	_call.add_theme_font_size_override("font_size", 44)
 	_call.add_theme_color_override("font_color", Color(1, 1, 1))
 	_call.add_theme_color_override("font_outline_color", Color(0.6, 0.05, 0.1))
-	_call.add_theme_constant_override("outline_size", 16)
+	_call.add_theme_constant_override("outline_size", 8)
 	_call.hide()
 	$HUD.add_child(_call)
 	_flash = ColorRect.new()
@@ -1323,7 +1332,7 @@ func _slam_banner() -> void:
 func _callout(text: String) -> void:
 	_call.text = text
 	_call.show()
-	_call.scale = Vector2.ONE * 1.8
+	_call.scale = Vector2.ONE * 1.4
 	_call.modulate.a = 1.0
 	_call.rotation = randf_range(-0.06, 0.06)
 	_call_left = 0.9
@@ -1354,7 +1363,11 @@ func _play_cinematic(move_name: String, duration: float, signature := false) -> 
 	arena.camera.cinematic = true
 	_banner.text = move_name + "!"
 	_banner.add_theme_font_size_override("font_size", 34 if signature else 46)
-	_banner.position.y = 625.0 if signature else 600.0
+	_banner.position.y = 650.0 if signature else 636.0  # In the bottom bar.
+	# The callouts fit in the top bar (thinner for a signature).
+	_call.position.y = 0.0 if signature else 8.0
+	_call.size.y = 60.0 if signature else 74.0
+	_call.add_theme_font_size_override("font_size", 34 if signature else 44)
 	_banner.show()
 	_slam_banner()
 	message.hide()
@@ -1437,7 +1450,7 @@ func _countdown() -> void:
 	for w in wrestlers:
 		w.can_act = true
 	_started = true
-	_show_message("GO!", 0.6)
+	_big_message("GO!", 0.6)
 	if broadcast:
 		broadcast.lower_third()
 	if _training:
@@ -1582,7 +1595,7 @@ func _on_stock_lost(w: Wrestler) -> void:
 	if _game_over:
 		return
 	if match_type == "rumble" or match_type == "chamber":
-		_show_message("%s IS ELIMINATED!" % _display_name(w), 1.0)
+		_big_message("%s IS ELIMINATED!" % _display_name(w), 1.0)
 		wrestler_eliminated.emit(w)
 	elif w.stocks > 0 and not w.infinite_stocks and not story:
 		_show_message("%s LOSES A STOCK!" % _display_name(w), 1.0)
@@ -1747,10 +1760,11 @@ var _struggle_hold: ColorRect
 
 
 func _connect_pins(w: Wrestler) -> void:
-	w.pin_started.connect(func(): _show_message("COVER!", 0.6))
+	w.pin_started.connect(func(): _show_message("COVER!", 0.6, "pin"))
 	w.pin_count.connect(func(count: int):
 		arena.camera.add_shake(0.15)
-		_show_message("%d!" % count, 0.7 if count < 3 else 0.0))
+		ticker.forget("pin")
+		_big_message("%d!" % count, 0.7 if count < 3 else 0.0))
 	w.being_counted.connect(func(count: int): w.set_meta("pin_count", count))
 	w.pin_started.connect(func():
 		var t := w._hold_target
@@ -1759,11 +1773,15 @@ func _connect_pins(w: Wrestler) -> void:
 		# The building comes unglued: bigger the nearer it was to 3.
 		var near: int = w.get_meta("pin_count", 0)
 		_escape_pop(0.55 + 0.2 * near)
-		_show_message("KICK OUT!", 0.8))
-	w.submission_started.connect(func(): _show_message(w.hold_name().to_upper() + "!", 0.8))
+		if near >= 2:
+			ticker.forget("pin")
+			_big_message("KICK OUT!", 0.8)  # A near fall: the big moment.
+		else:
+			_show_message("KICK OUT!", 0.8, "pin"))
+	w.submission_started.connect(func(): _show_message(w.hold_name().to_upper() + "!", 0.8, "hold"))
 	w.ground_strike.connect(func(): arena.camera.add_shake(0.08))
-	w.rope_break.connect(func(): _show_message("ROPE BREAK!", 0.8))
-	w.pin_refused.connect(func(): _show_message("PINS ONLY COUNT IN THE RING!", 0.9))
+	w.rope_break.connect(func(): _show_message("ROPE BREAK!", 0.8, "hold"))
+	w.pin_refused.connect(func(): _show_message("PINS ONLY COUNT IN THE RING", 0.9))
 	w.corner_crash.connect(func():
 		arena.camera.add_shake(0.25))
 	w.corner_splash.connect(func():
@@ -1795,13 +1813,13 @@ func _escape_pop(strength: float) -> void:
 func _on_hold_won(w: Wrestler, how: String) -> void:
 	arena.cheer()
 	if _training:
-		_show_message("3! PINFALL!" if how == "PINFALL" else "TAP OUT!", 1.2)
+		_big_message("3! PINFALL!" if how == "PINFALL" else "TAP OUT!", 1.2)
 		await get_tree().create_timer(1.2, false).timeout
 		_reset_bag()
 		return
 	# Pinned or tapped: that's a stock gone (the only way to lose one). Leave
 	# them lying there a moment first.
-	_show_message("3! PINFALL!" if how == "PINFALL" else "TAP OUT!", 1.0)
+	_big_message("3! PINFALL!" if how == "PINFALL" else "TAP OUT!", 1.0)
 	var loser := w.last_victim
 	_last_fall = how
 	await get_tree().create_timer(1.0, false).timeout
@@ -1889,8 +1907,25 @@ func apply_hitbox_setting() -> void:
 			w.show_hitboxes = gs.show_hitboxes
 
 
-## Show text in the middle of the screen. With a duration, it hides itself.
-func _show_message(text: String, duration: float = 0.0) -> void:
+## A callout. With a duration it's a small one, on the ticker (bottom left):
+## lines with the same `key` replace each other, and `shown` is what the
+## ticker says instead of `text` ("REF'S COUNT: 3" for "3!"). Without one
+## it stays big in the middle of the screen (the countdown, the result).
+func _show_message(text: String, duration: float = 0.0, key := "", shown := "", tone := "") -> void:
+	if duration <= 0.0 or ticker == null:
+		_big_message(text, duration)
+		return
+	last_message = text
+	message_shown.emit(text)
+	ticker.push(shown if shown != "" else text, duration + 0.6, key, tone)
+
+
+## Big in the middle of the screen, for the moments that matter: the count,
+## a near fall, the finish. With a duration, it hides itself.
+func _big_message(text: String, duration: float = 0.0) -> void:
+	last_message = text
+	if duration <= 0.0 and ticker:
+		ticker.clear()  # The result (or the countdown) gets the screen to itself.
 	_message_id += 1
 	var my_id := _message_id
 	message.text = text

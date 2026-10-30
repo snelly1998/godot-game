@@ -160,7 +160,7 @@ func _run_intro() -> void:
 	_hide_box()
 	for n in ["ONE!", "TWO!", "THREE!"]:
 		await _wait(0.75)
-		_main._show_message(n, 0.6)
+		_main._big_message(n, 0.6)
 		_sound("mat_slap_1")
 	await _wait(0.4)
 	_sound("bell_end")
@@ -284,7 +284,7 @@ func _start_fight() -> void:
 			w.gun_fired.connect(_on_fired.bind(w))
 			w.gun_loaded.connect(func(): _main._show_message("%s: LOCKED AND LOADED!" % w.tag, 0.9))
 	_main._started = true
-	_main._show_message("FIGHT!", 0.8)
+	_main._big_message("FIGHT!", 0.8)
 	_counter.show()
 	var audio := get_node_or_null("/root/Audio")
 	if audio:

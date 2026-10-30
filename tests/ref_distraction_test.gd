@@ -178,7 +178,7 @@ func _run() -> void:
 	main.count_out._disqualify(p2, p1)
 	await wait(seconds(1.5))
 	check(not main._game_over and p1.is_in_play(), "a weapon shot behind his back: no DQ")
-	check("DIDN'T SEE" in main.message.text, "\"%s\"" % main.message.text.split("\n")[0])
+	check("DIDN'T SEE" in main.last_message, "\"%s\"" % main.last_message)
 	ref.stop_distraction()
 	await wait(seconds(CountOut.COUNT_TIME * 1.5))
 	check(main.count_out.number_now() > before, "and the count picks up again (%d)" % main.count_out.number_now())

@@ -86,7 +86,7 @@ func _process(delta: float) -> void:
 		if number >= COUNT_TO:
 			_ten(out)
 		elif number >= 7:
-			main._show_message("%d!" % number, 0.6)  # Getting close: big on screen.
+			main._big_message("%d!" % number, 0.6)  # Getting close: big on screen.
 
 
 ## A player's just picked up a weapon: tell them what it'll cost (once).
@@ -94,7 +94,7 @@ func _warn_players() -> void:
 	for w: Wrestler in main.wrestlers:
 		if w.brain == null and w.item and w.item.is_weapon() and not _warned.has(w):
 			_warned[w] = true
-			main._show_message("HIT THEM WITH THAT AND IT'S A DQ!", 1.2)
+			main._show_message("WEAPONS ARE A DQ IN HERE", 1.2, "", "", "warn")
 
 
 ## `attacker` hit `victim` with a weapon: disqualified.
@@ -102,11 +102,11 @@ func _disqualify(victim: Wrestler, attacker: Wrestler) -> void:
 	if _dq_pending or main._game_over or not is_counted(attacker) or not attacker.is_foe(victim):
 		return
 	if _ref_distracted():
-		main._show_message("THE REF DIDN'T SEE IT!", 0.9)
+		main._show_message("THE REF DIDN'T SEE IT!", 0.9, "", "", "warn")
 		return
 	_dq_pending = true
 	main.arena.camera.add_shake(0.3)
-	main._show_message("DING DING DING! %s IS DISQUALIFIED!" % main._display_name(attacker), 1.4)
+	main._big_message("DING DING DING! %s IS DISQUALIFIED!" % main._display_name(attacker), 1.4)
 	if main.referee:
 		main.referee._call_for_bell("wave")
 	await get_tree().create_timer(1.0, false).timeout
@@ -175,7 +175,7 @@ func _ten(out: Array[Wrestler]) -> void:
 		if is_counted(w) and not w in out:
 			inside.append(w)
 	if inside.is_empty():
-		main._show_message("10! THEY'RE BOTH OUT THERE...\nTHE REF WANTS A WINNER: BACK IN THE RING!", 1.6)
+		main._show_message("BOTH OUT AT 10: THE REF WANTS THEM BACK IN THE RING", 1.6)
 		count = 0.0
 		return
 	_stop()
@@ -184,7 +184,7 @@ func _ten(out: Array[Wrestler]) -> void:
 	var names: Array[String] = []
 	for w in out:
 		names.append(main._display_name(w))
-	main._show_message("10! %s %s COUNTED OUT!" % [" & ".join(names), "IS" if out.size() == 1 else "ARE"], 1.2)
+	main._big_message("10! %s %s COUNTED OUT!" % [" & ".join(names), "IS" if out.size() == 1 else "ARE"], 1.2)
 	for w in out:
 		var winner: Wrestler = null
 		for other in inside:
