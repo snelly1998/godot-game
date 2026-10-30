@@ -331,6 +331,23 @@ const ARCS := {
 				"win": {"pop": 3, "points": 2}, "loss": {"pop": 1}},
 		],
 	},
+	# An old rival comes back a year or more after your feud ended
+	# (Career.returning_rival(): only through tick()).
+	"rival_return": {
+		"name": "{rival} Is Back",
+		"start": {"rival": "rival"},
+		"beats": [
+			{"kind": "tv", "match": "standard", "foes": ["goon"], "run_in": {"role": "rival", "side": "them"},
+				"note": "{rival} is back",
+				"scene": [["rival", "Remember me, {you}? It's been a while."],
+						["rival", "You're {h2h} against me. I'm here to change that."]]},
+			{"kind": "tv", "ambush": true, "foes": ["rival", "goon2"], "note": "Run in on {rival}'s match",
+				"scene": [["you", "{rival} wants one more go. Fine by me."]]},
+			{"kind": "ppv", "match": "gimmick", "foes": ["rival"], "note": "{you} vs {rival}: one more time",
+				"after_win": [["you", "Stay gone this time, {rival}."]],
+				"win": {"pop": 3, "points": 2}, "loss": {"pop": 1}},
+		],
+	},
 	"stable_war": {
 		"name": "Stable War",
 		"beats": [
@@ -362,6 +379,7 @@ static func fitting(c: Career) -> Array[String]:
 			"gold": ok = c.popularity >= 55 and not c.holds("world")
 			"stable_war": ok = not c.stable.is_empty()
 			"boss_offer", "boss_corner", "boss_feud": ok = false  # Only through champion_arc().
+			"rival_return": ok = false  # Only through tick(), when there's an old rival.
 			"advocate": ok = c.popularity >= 25 and not Managers.has(c.manager)
 			"urn": ok = c.popularity >= 20
 			"authority": ok = c.alignment == "face" and c.popularity >= 35
@@ -646,6 +664,9 @@ static func fill(c: Career, text: String) -> String:
 	text = text.replace("{stable}", c.stable.get("name", "your stable")).replace("{next}", next_show)
 	text = text.replace("{belt}", Career.BELT_SHORT.get(story_belt(c), "World")).replace("{group}", c.arc.get("group", "them"))
 	text = text.replace("{shed}", GameSettings.MATCH_NAMES["shed"])
+	if "{h2h}" in text:
+		var r: Array = c.record_against(who(c, "rival"))
+		text = text.replace("{h2h}", "%d-%d" % [r[0], r[1]])
 	for role in c.arc.get("cast", {}):
 		text = text.replace("{%s}" % role, Career.tag_of(who(c, role)))
 	return text
@@ -694,6 +715,7 @@ static func finish(c: Career) -> void:
 	var arc := info(c.arc["id"])
 	c.news.append("That's the end of the storyline: %s." % arc["name"])
 	if arc.get("start", {}).get("rival", "") != "" and c.rival == who(c, arc["start"]["rival"]):
+		c.end_feud(c.rival)
 		c.rival = ""
 	c.arcs_done.append(c.arc["id"])
 	c.arc = {}
@@ -708,6 +730,11 @@ static func tick(c: Career) -> void:
 	var champ := champion_arc(c)
 	if champ != "":
 		start(c, champ)
+		return
+	var back := c.returning_rival()
+	if back != "" and randf() < Career.RIVAL_RETURN:
+		c.old_rivals = c.old_rivals.filter(func(r): return r["id"] != back)
+		start(c, "rival_return", {"rival": back})
 		return
 	CareerOffers.offer(c)
 

@@ -1686,8 +1686,26 @@ func _career_player_out() -> bool:
 	return true
 
 
+## Career: a match on the show you watched (scripts/career_show.gd). Its
+## result counts, then it's back to the calendar.
+func _end_watched_match(winner: Wrestler, how: String) -> void:
+	var who := _team_name(winner.team) if _teams() else _display_name(winner)
+	var title := _title_result(winner)
+	_show_message("%s %s!%s" % [who, _win_words(how), "" if title == "" else "\n" + title])
+	match_ended.emit(winner, how)
+	await get_tree().create_timer(4.0, false).timeout
+	if not is_inside_tree():
+		return
+	CareerShow.watched(career, winner.team == 0, rating.final_stars() if rating else 0.0)
+	if career_scene != "":  # Empty in tests.
+		LoadingScreen.go(self, career_scene)
+
+
 ## Career: write the result down, then it's back to the calendar.
 func _end_career_match(winner: Wrestler, how: String) -> void:
+	if career.card.has("watch"):
+		_end_watched_match(winner, how)
+		return
 	var won := winner.team == 0
 	var wins := _win_words(how)
 	var who := _team_name(winner.team) if _teams() else _display_name(winner)

@@ -20,6 +20,8 @@ func fresh(level: String) -> Career:
 	c.arc = {}
 	c.event = {}
 	c.scene.clear()
+	for g in CareerGoals.GOALS:
+		c.goals_done[g["id"]] = ""  # (Goals add popularity: career_show_test checks them.)
 	c.pick_card()
 	return c
 
@@ -91,7 +93,9 @@ func _init() -> void:
 	c.event = {}
 	c.card = {"kind": "tv", "match": "standard", "foes": [above], "partner": "", "title": "", "run_in": {}, "note": ""}
 	c.report(true, "PINFALL")
-	check(c.rank_of("tv") == 2 and c.rankings["tv"][2] == above, "Beat number two and you take their place")
+	# (A title change on the show can move people around: you're above them, at two or better.)
+	var below: int = c.rankings["tv"].find(above)
+	check(c.rank_of("tv") <= 2 and (below == -1 or below == c.rank_of("tv")), "Beat number two and you take their place")
 	c.event = {}
 	c.card = {"kind": "tv", "match": "standard", "foes": c.champion_of("tv").duplicate(), "partner": "", "title": "", "run_in": {}, "note": ""}
 	c.report(true, "PINFALL")
