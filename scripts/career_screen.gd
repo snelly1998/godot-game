@@ -616,16 +616,20 @@ func _show_training() -> void:
 	var signatures := Career.signature_list()
 	var fin: Array = finishers[_finisher_pick % finishers.size()]
 	var sig: Array = signatures[_signature_pick % signatures.size()]
-	var now_fin: String = Finishers.name_of(career.moves.get("finisher", "")) if Finishers.TIMELINES.has(career.moves.get("finisher", "")) else "your own"
+	var now_fin: String = Finishers.name_of(career.current_finisher()) if career.current_finisher() != "" else "your own"
 	var now_sig: String = career.moves.get("signature_name", "your own")
 	col.add_child(_label("Finisher: %s   ·   Signature: %s" % [now_fin, now_sig], 18))
-	_row_button(col, "Finisher to learn:  %s   (change)" % fin[1], func():
+	var tier: Array = Career.FINISHER_TIERS[Career.tier_of(fin[0])]
+	var unlocked := career.finisher_unlocked(fin[0])
+	_row_button(col, "Finisher to learn:  %s   (%s power, change)" % [fin[1], tier[2]], func():
 		_finisher_pick += 1
 		_show_training())
-	var learn_fin := _row_button(col, "Learn it for %d points" % Career.FINISHER_COST, func():
+	var learn_text := "Learn it for %d points" % Career.FINISHER_COST if unlocked \
+			else "Locked: needs %d popularity (you've reached %d)" % [int(tier[0]), career.peak]
+	var learn_fin := _row_button(col, learn_text, func():
 		career.learn_finisher(fin[0])
 		_show_training())
-	learn_fin.disabled = career.points < Career.FINISHER_COST
+	learn_fin.disabled = not unlocked or career.points < Career.FINISHER_COST
 	_row_button(col, "Signature to learn:  %s   (change)" % sig[1], func():
 		_signature_pick += 1
 		_show_training())

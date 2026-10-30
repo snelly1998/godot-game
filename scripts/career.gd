@@ -133,6 +133,13 @@ const STATS := ["strength", "speed", "stamina"]
 const MAX_STAT := 5
 const FINISHER_COST := 5
 const SIGNATURE_COST := 3
+## Finishers unlock by popularity (your best so far, so they stay unlocked):
+## [popularity needed, most finisher damage (Finishers.TIMELINES "damage"), name].
+## You start with only the low ones; your own finisher waits for its tier.
+const FINISHER_TIERS := [[0, 24.0, "Low"], [30, 25.0, "Medium"], [50, 26.0, "High"], [70, 1000.0, "Top"]]
+## Your finisher while your own is still locked, by archetype (all Low).
+const STARTER_FINISHERS := {"giant": "boulder_slam", "powerhouse": "boulder_slam", "bruiser": "twist_of_fate",
+		"technician": "royal_figure_four", "flyer": "dragon_crossbody", "cruiser": "relampago_swing"}
 ## Match types rough enough to hurt someone more often.
 const BRUTAL := ["cage", "backstage", "shed", "tlc", "tencount", "rumble", "nhb", "staple", "barbed", "chamber", "fca", "hardcore"]
 const HURT_PERCENT := 40.0  ## Wrestling hurt: you start the match at this %.
@@ -874,8 +881,20 @@ func _gain(n: int) -> void:
 
 
 func _add_popularity(n: int) -> void:
+	var was := peak
 	popularity = clampi(popularity + n, 0, 100)
 	peak = maxi(peak, popularity)
+	_finisher_unlocks(was)
+
+
+## Tell them about any finisher tier the new peak popularity just opened up.
+func _finisher_unlocks(was: int) -> void:
+	for tier in FINISHER_TIERS:
+		if was < int(tier[0]) and peak >= int(tier[0]):
+			news.append("The crowd's behind you: %s power finishers unlocked in Training." % tier[2])
+			var own := own_finisher()
+			if not moves.has("finisher") and own != "" and tier_of(own) == FINISHER_TIERS.find(tier):
+				news.append("You can hit your own finisher again: %s." % Finishers.name_of(own))
 
 
 ## On to next month's TV show: contracts run down, injuries heal, and after
@@ -1568,8 +1587,44 @@ static func signature_list() -> Array:
 	return out
 
 
+## Which of FINISHER_TIERS a finisher is in (by its damage).
+static func tier_of(key: String) -> int:
+	var damage := float(Finishers.TIMELINES.get(key, {}).get("damage", 0.0))
+	for i in FINISHER_TIERS.size():
+		if damage <= float(FINISHER_TIERS[i][1]):
+			return i
+	return FINISHER_TIERS.size() - 1
+
+
+## The popularity a finisher needs.
+static func finisher_pop(key: String) -> int:
+	return int(FINISHER_TIERS[tier_of(key)][0])
+
+
+func finisher_unlocked(key: String) -> bool:
+	return peak >= finisher_pop(key)
+
+
+## Your wrestler's own finisher (Roster), or "".
+func own_finisher() -> String:
+	var own := str(Roster.info(wrestler).get("finisher", ""))
+	return own if Finishers.TIMELINES.has(own) else ""
+
+
+## The finisher you hit in the match: one you learned, else your own once
+## it's unlocked, else a Low one that suits your archetype.
+func current_finisher() -> String:
+	if Finishers.TIMELINES.has(moves.get("finisher", "")):
+		return moves["finisher"]
+	var own := own_finisher()
+	if own == "" or finisher_unlocked(own):
+		return own
+	var starter: String = STARTER_FINISHERS.get(Archetypes.of(Roster.info(wrestler)), "twist_of_fate")
+	return starter if Finishers.TIMELINES.has(starter) else own
+
+
 func learn_finisher(key: String) -> bool:
-	if points < FINISHER_COST or not Finishers.TIMELINES.has(key):
+	if points < FINISHER_COST or not Finishers.TIMELINES.has(key) or not finisher_unlocked(key):
 		return false
 	points -= FINISHER_COST
 	moves["finisher"] = key
@@ -1593,8 +1648,9 @@ func apply_to(w: Wrestler) -> void:
 	w.power *= 1.0 + 0.06 * int(stats["strength"])
 	w.run_speed *= 1.0 + 0.03 * int(stats["speed"])
 	w.weight *= 1.0 + 0.04 * int(stats["stamina"])
-	if moves.has("finisher"):
-		w.finisher = moves["finisher"]
+	var fin := current_finisher()
+	if fin != "":
+		w.finisher = fin
 	if moves.has("signature"):
 		w.signature = moves["signature"]
 		w.signature_name = moves.get("signature_name", w.signature_name)
