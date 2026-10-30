@@ -129,7 +129,7 @@ func _create() -> void:
 	GameSettings.creator_return = scene_file_path
 	if _audio:
 		_audio.play("ui_lock")
-	get_tree().change_scene_to_file(creator_scene)
+	LoadingScreen.go(self, creator_scene)
 
 
 func _start(id: String) -> void:
@@ -379,7 +379,7 @@ func _fight() -> void:
 	if _audio:
 		_audio.play("ui_lock")
 	if match_scene != "":  # Empty in tests.
-		get_tree().change_scene_to_file(match_scene)
+		LoadingScreen.go(self, match_scene)
 
 
 ## Press twice: it deletes the save.

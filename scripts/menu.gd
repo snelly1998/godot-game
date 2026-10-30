@@ -60,11 +60,11 @@ func _ready() -> void:
 	_button(_main_page, "Story", _show_story)
 	_button(_main_page, "Career", func():
 		GameSettings.mode = GameSettings.Mode.CAREER
-		get_tree().change_scene_to_file(career_scene))
+		LoadingScreen.go(self, career_scene))
 	_button(_main_page, "Training", _on_training)
 	_button(_main_page, "Vs", _show_vs)
 	_button(_main_page, "Tournament", _show_tournament)
-	_button(_main_page, "Create a Wrestler", func(): get_tree().change_scene_to_file(creator_scene))
+	_button(_main_page, "Create a Wrestler", func(): LoadingScreen.go(self, creator_scene))
 	_button(_main_page, "Highlights", func(): get_tree().change_scene_to_file(highlights_scene))
 	_button(_main_page, "Settings", func(): get_tree().change_scene_to_file(settings_scene))
 	_button(_main_page, "Quit", func(): get_tree().quit())
@@ -196,7 +196,7 @@ func _on_story(chapter: int) -> void:
 	GameSettings.mode = GameSettings.Mode.STORY
 	GameSettings.story_chapter = chapter
 	GameSettings.story_retry = false
-	get_tree().change_scene_to_file(match_scene)
+	LoadingScreen.go(self, match_scene)
 
 
 func _on_training() -> void:

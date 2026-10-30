@@ -316,7 +316,7 @@ func _maybe_start() -> void:
 	await get_tree().create_timer(0.7).timeout
 	var next := bracket_scene if tournament else match_scene
 	if next != "":  # Empty in tests.
-		get_tree().change_scene_to_file(next)
+		LoadingScreen.go(self, next)
 
 
 ## Scroll the grid (if it scrolls) so slot `i`'s card is in view.
