@@ -107,7 +107,7 @@ static func count() -> int:
 ## Back to the game's own names.
 static func reset() -> void:
 	_load()
-	_set({})
+	_use_names({})
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 
 
@@ -227,7 +227,7 @@ static func import_text(text: String) -> Dictionary:
 				skipped += 1
 	if not found:
 		return {"ok": false, "message": "That file has no names in it (is it the one you exported?).", "changed": 0, "skipped": skipped}
-	_set(names)
+	_use_names(names)
 	_save()
 	var n := count()
 	var msg := "Imported: %d name%s changed." % [n, "" if n == 1 else "s"] if n > 0 else "Imported: every name is the game's own."
@@ -296,7 +296,7 @@ static func use_save_file(path: String) -> void:
 	_load()
 
 
-static func _set(names: Dictionary) -> void:
+static func _use_names(names: Dictionary) -> void:
 	_wrestlers = names.get("wrestlers", {})
 	_finishers = names.get("finishers", {})
 	_groups = names.get("groups", {})
@@ -307,12 +307,12 @@ static func _load() -> void:
 	if _loaded:
 		return
 	_loaded = true
-	_set({})
+	_use_names({})
 	if not FileAccess.file_exists(save_path):
 		return
 	var data = JSON.parse_string(FileAccess.get_file_as_string(save_path))
 	if data is Dictionary:
-		_set(data)
+		_use_names(data)
 	else:
 		push_warning("CustomNames: couldn't read " + save_path)
 

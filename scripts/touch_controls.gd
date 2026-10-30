@@ -119,9 +119,17 @@ func should_show() -> bool:
 	var mode := _mode()
 	if mode == "off":
 		return false
-	if mode == "auto" and (not DisplayServer.is_touchscreen_available() or _pad_in_use):
+	if mode == "auto" and (not touch_screen() or _pad_in_use):
 		return false
 	return _wrestler == null or _wrestler.get("brain") == null
+
+
+## A touchscreen the controls show on by themselves (touch mode Auto). The
+## Steam Deck has one, but it has real buttons too, so not there (the same
+## check as GameSettings.on_steam_deck, which this script can't reach in tests).
+static func touch_screen() -> bool:
+	var deck := OS.has_feature("steamdeck") or OS.get_environment("SteamDeck") == "1"
+	return DisplayServer.is_touchscreen_available() and not deck
 
 
 func _update_visible() -> void:

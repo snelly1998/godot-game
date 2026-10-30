@@ -37,6 +37,13 @@ const SAME_SOUND_GAP := 0.045        ## Seconds before the same effect can play 
 const DUCK_DB := -7.0                ## Music and crowd dip this much under the announcer.
 var announcer_on := false            ## The announcer is switched off for now (Jared, 2026-10-28). True brings him back.
 
+## What the menus play (Settings > Audio > Menu Music): "themes" shuffles
+## through the wrestlers' entrance themes, "menu" is the old menu song.
+const MENU_MUSIC_MODES := ["themes", "menu", "off"]
+const MENU_THEME_TIME := 45.0        ## Seconds of each theme before the next one (about two loops).
+const MENU_THEME_DB := -4.0          ## Themes sit a bit under the menu clicks.
+var menu_music := "themes"
+
 ## How excited the crowd is, 0..1. Set it every frame (MatchAudio does); the
 ## crowd eases toward it. ~0.3 = cheering, ~0.85+ = clapping and stomping in time.
 var heat: float = 0.0
@@ -54,6 +61,9 @@ var _voice_priority := 0
 var _music: Array[AudioStreamPlayer] = []
 var _music_on := 0                   ## Which of the two music players is the current one.
 var _music_name := ""
+var _menu_shuffle := false           ## The menus' shuffle of entrance themes is what's on.
+var _menu_left := 0.0                ## Seconds until the shuffle moves on.
+var _menu_bag: Array = []            ## Themes still to come before the shuffle starts over.
 var _crowd_loops := {}               ## "bed"/"hype"/"chant" -> AudioStreamPlayer
 var _crowd_on := false
 var _crowd_level := 0.0              ## Smoothed heat.
@@ -105,13 +115,18 @@ func _process(delta: float) -> void:
 	# The announcer ducks the music and crowd while talking.
 	_duck = move_toward(_duck, 1.0 if _voice.playing else 0.0, delta * (6.0 if _voice.playing else 1.5))
 	var duck_db := DUCK_DB * _duck
-	_music[_music_on].volume_db = move_toward(_music[_music_on].volume_db, duck_db, delta * 60.0)
+	var music_db := duck_db + (MENU_THEME_DB if _menu_shuffle else 0.0)
+	_music[_music_on].volume_db = move_toward(_music[_music_on].volume_db, music_db, delta * 60.0)
 	var old := _music[1 - _music_on]
 	if old.playing:
 		old.volume_db = move_toward(old.volume_db, -80.0, delta * 60.0)
 		if old.volume_db <= -79.0:
 			old.stop()
 	_update_crowd(delta, duck_db)
+	if _menu_shuffle:
+		_menu_left -= delta
+		if _menu_left <= 0.0:
+			_next_menu_theme()
 
 
 # ---------------------------------------------------------------- effects
@@ -210,6 +225,7 @@ func _on_voice_finished() -> void:
 ## the track that's already on does nothing, so it's safe to call every time
 ## a screen opens.
 func play_music(track: String, fade: float = 0.6) -> void:
+	_menu_shuffle = false
 	if track == _music_name and _music[_music_on].playing:
 		return
 	var stream := MyMusic.stream(track) if MyMusic.is_song(track) else _loop_stream(MUSIC_DIR + track + ".ogg")
@@ -224,6 +240,7 @@ func play_music(track: String, fade: float = 0.6) -> void:
 
 
 func stop_music() -> void:
+	_menu_shuffle = false
 	_music_name = ""
 	_music_on = 1 - _music_on  # The old one fades out in _process.
 	_music[_music_on].stop()
@@ -231,6 +248,56 @@ func stop_music() -> void:
 
 func music_playing() -> String:
 	return _music_name
+
+
+## Music for a menu screen, as Settings > Audio > Menu Music says: a shuffle
+## of the wrestlers' entrance themes (the default), the menu song, or nothing.
+## Going from one menu to another keeps the shuffle going.
+func play_menu_music() -> void:
+	match menu_music:
+		"off":
+			stop_music()
+		"menu":
+			play_music("theme_menu")
+		_:
+			if _menu_shuffle and _music[_music_on].playing:
+				return
+			_next_menu_theme()
+
+
+func set_menu_music(mode: String) -> void:
+	menu_music = mode if mode in MENU_MUSIC_MODES else "themes"
+	var cfg := ConfigFile.new()
+	cfg.load(SETTINGS_FILE)
+	cfg.set_value("music", "menu", menu_music)
+	cfg.save(SETTINGS_FILE)
+
+
+## Every entrance theme the shuffle can pick: the roster's (created
+## wrestlers' imported songs too), each once.
+func menu_themes() -> Array:
+	var out := []
+	for id in Roster.ids():
+		var t := Roster.theme(str(id))
+		if t in out:
+			continue
+		if MyMusic.is_song(t) or ResourceLoader.exists(MUSIC_DIR + t + ".ogg"):
+			out.append(t)
+	return out
+
+
+func _next_menu_theme() -> void:
+	if _menu_bag.is_empty():
+		_menu_bag = menu_themes()
+		_menu_bag.shuffle()
+		if _menu_bag.size() > 1 and _menu_bag[0] == _music_name:
+			_menu_bag.push_back(_menu_bag.pop_front())  # No playing the same one twice in a row.
+	if _menu_bag.is_empty():
+		play_music("theme_menu")
+		return
+	play_music(str(_menu_bag.pop_front()), 1.0)
+	_menu_shuffle = true
+	_menu_left = MENU_THEME_TIME
 
 
 # ----------------------------------------------------------------- crowd
@@ -330,6 +397,7 @@ func reset_volumes() -> void:
 		_apply_volume(b)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SETTINGS_FILE))
 	set_announcer(false)
+	set_menu_music("themes")
 
 
 func get_volume(bus: String) -> float:
@@ -351,6 +419,9 @@ func _load_volumes() -> void:
 		for b in (cfg.get_section_keys("volume") if cfg.has_section("volume") else PackedStringArray()):
 			_volumes[b] = float(cfg.get_value("volume", b, 1.0))
 		announcer_on = bool(cfg.get_value("announcer", "on", announcer_on))
+		menu_music = str(cfg.get_value("music", "menu", menu_music))
+		if not menu_music in MENU_MUSIC_MODES:
+			menu_music = "themes"
 	for b in ["Master"] + BUSES.keys():
 		_apply_volume(b)
 

@@ -143,14 +143,14 @@ var touch_mode: String = "auto"
 const TOUCH_MODES := ["auto", "on", "off"]
 ## Settings screen (scripts/settings_menu.gd), all saved to OPTIONS_FILE:
 var rumble_on: bool = true    ## Controller rumble.
-var fullscreen: bool = false  ## PC only: phones are always full screen.
+var fullscreen: bool = on_steam_deck()  ## PC only: phones are always full screen. On by default on a Steam Deck.
 var vsync: bool = true
 var max_fps: int = 0          ## 0 = no cap. 30 saves a phone's battery.
 const MAX_FPS_STEPS := [0, 30, 60, 120]
 ## "high" = everything (shadows, depth of field, smoothed edges), "medium"
 ## drops the blur and edge smoothing, "low" drops the shadows too and draws
 ## the 3D at 70% size. Phones start on medium.
-var graphics: String = "medium" if OS.has_feature("mobile") else "high"
+var graphics: String = "medium" if OS.has_feature("mobile") or on_steam_deck() else "high"
 const GRAPHICS_LEVELS := ["high", "medium", "low"]
 ## The Settings screen's Touch Layout sets this, so the layout editor's Done
 ## comes back to Settings ("" = the Controls screen).
@@ -222,8 +222,8 @@ var fake_sticks := {}
 const PAD_LAYOUTS := {
 	"Standard": {
 		"jump": [JOY_BUTTON_X], "attack": [JOY_BUTTON_A], "heavy": [JOY_BUTTON_B],
-		"grab": [JOY_BUTTON_RIGHT_SHOULDER], "shield": [JOY_BUTTON_LEFT_SHOULDER],
-		"finisher": [JOY_BUTTON_Y], "taunt": [JOY_BUTTON_RIGHT_STICK, "LT"], "run": ["RT"],
+		"grab": [JOY_BUTTON_RIGHT_SHOULDER], "shield": [JOY_BUTTON_LEFT_SHOULDER, "RT"],
+		"finisher": [JOY_BUTTON_Y], "taunt": [JOY_BUTTON_RIGHT_STICK], "run": ["LT"],
 	},
 	"Wrestling": {  # Like the big wrestling games: strike on X, grab on A, block on RT.
 		"jump": [JOY_BUTTON_RIGHT_SHOULDER], "attack": [JOY_BUTTON_X], "heavy": [JOY_BUTTON_B],
@@ -243,12 +243,22 @@ func _ready() -> void:
 	load_controls()
 	load_story()
 	load_options()
+	# The Deck's screen is 16:10: show more of the arena above and below
+	# instead of black bars (the 3D camera and the anchored menus grow to fit).
+	if on_steam_deck():
+		get_tree().root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	apply_display()
 	# Lights and cameras made later (every match) get the graphics level too.
 	get_tree().node_added.connect(_apply_graphics)
 	# Plugging a controller in (or out) changes the device numbers, so re-map.
 	Input.joy_connection_changed.connect(func(_id, _connected): apply_pad_mapping())
 	apply_pad_mapping()
+
+
+## Running on a Steam Deck: the Steam Deck export preset adds the "steamdeck"
+## feature, and Steam sets SteamDeck=1 on the Deck for any Linux build.
+static func on_steam_deck() -> bool:
+	return OS.has_feature("steamdeck") or OS.get_environment("SteamDeck") == "1"
 
 
 ## A test script (`-s tests/...`) is the main loop: keep its timings at full speed.
@@ -328,10 +338,10 @@ func reset_options() -> void:
 	pad_style = "auto"
 	stick_deadzone = 0.2
 	right_stick_strikes = true
-	fullscreen = false
+	fullscreen = on_steam_deck()
 	vsync = true
 	max_fps = 0
-	graphics = "medium" if OS.has_feature("mobile") else "high"
+	graphics = "medium" if OS.has_feature("mobile") or on_steam_deck() else "high"
 	items = true
 	entrances = true
 	venue = "tv"

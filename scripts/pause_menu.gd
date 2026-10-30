@@ -17,7 +17,7 @@ const MAX_DROPPED := 6   ## Training: dropping more than this clears the oldest.
 
 ## Every move, as [name, input, preview, move, description]. In the input,
 ## {attack} and friends become "Strike [J]" (with that player's real buttons).
-## The preview is what plays on the right (see MovePreview): "strike",
+## The preview is what plays on the right (see MoveListPreview): "strike",
 ## "air" (a strike that starts in the air), "chair", "throw", "air_throw",
 ## "signature", "finisher", "pin", "submission", "ground_hold", "pull_up", or "" for none.
 const MOVE_LIST := [
@@ -119,7 +119,7 @@ var _moves_title: Label
 var _switch_button: Button
 var _rows: VBoxContainer
 var _scroll: ScrollContainer
-var _preview: MovePreview
+var _preview: MoveListPreview
 var _move_name: Label
 var _move_input: Label
 var _move_desc: Label
@@ -152,7 +152,7 @@ func setup(match_node: Node) -> void:
 func _touch_on() -> bool:
 	var gs := main.get_node_or_null("/root/GameSettings")
 	var mode: String = gs.touch_mode if gs else "auto"
-	return mode == "on" or (mode == "auto" and DisplayServer.is_touchscreen_available())
+	return mode == "on" or (mode == "auto" and TouchControls.touch_screen())
 
 
 ## Pause > Touch Layout: hide the menu and drag the touch controls about.
@@ -255,10 +255,10 @@ func _build_main_page() -> void:
 	if not training:
 		_button(col, "Restart Match", func():
 			get_tree().paused = false
-			get_tree().reload_current_scene())
+			LoadingScreen.restart(self))
 	_button(col, "Quit to Menu", func():
 		get_tree().paused = false
-		get_tree().change_scene_to_file(main.menu_scene))
+		LoadingScreen.go(self, main.menu_scene))
 
 	if training:
 		var col2 := VBoxContainer.new()
@@ -445,7 +445,7 @@ func _build_moves_page() -> void:
 	panel.position = Vector2(610, 72)
 	panel.size = Vector2(630, 390)
 	_moves_page.add_child(panel)
-	_preview = MovePreview.new()
+	_preview = MoveListPreview.new()
 	_preview.position = panel.position
 	_preview.size = panel.size
 	_moves_page.add_child(_preview)
@@ -640,7 +640,7 @@ func _label(text: String, font_size: int) -> Label:
 ## sprite doing the move on a loop, with the hitbox drawn while it's out,
 ## against a training dummy so you can see the reach. Everything comes from
 ## the move data in wrestler.gd, so it stays right when the numbers change.
-class MovePreview extends Control:
+class MoveListPreview extends Control:
 	const SPRITE_PX := 2.5       ## Gameplay pixels per sprite pixel (see wrestler_view.tscn).
 	const DUMMY_GAP := 120.0     ## How far away the dummy stands.
 	const REST := 0.6            ## Pause at the end of each loop.

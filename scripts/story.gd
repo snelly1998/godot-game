@@ -358,7 +358,7 @@ func _retry() -> void:
 	var gs := get_node_or_null("/root/GameSettings")
 	if gs:
 		gs.story_retry = true
-	get_tree().reload_current_scene()
+	LoadingScreen.restart(self)
 
 
 func _next_chapter() -> void:
@@ -366,11 +366,11 @@ func _next_chapter() -> void:
 	if gs:
 		gs.story_chapter = chapter + 1
 		gs.story_retry = false
-	get_tree().reload_current_scene()
+	LoadingScreen.restart(self)
 
 
 func _back_to_menu() -> void:
-	get_tree().change_scene_to_file(_main.menu_scene)
+	LoadingScreen.go(self, _main.menu_scene)
 
 
 func _wait(seconds: float) -> void:

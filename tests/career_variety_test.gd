@@ -56,6 +56,21 @@ func _init() -> void:
 	check(gimmicks >= 20 and seen.size() >= 6, "...and other match types now and then (%d, %d kinds)" % [gimmicks, seen.size()])
 	check(int(seen.get("standard", 0)) >= 100, "Still mostly one-on-one")
 
+	# Never the same opponent two weeks running (the office's bookings).
+	c = fresh()
+	var repeats := []
+	for i in 120:
+		c.event = {}
+		c.arc = {}
+		var before: Array = c.last_foes()
+		c.pick_card()
+		if not c.match_type() in ["rumble", "chamber", "gauntlet"] and not c.card.has("cash_in"):
+			for f in c.foes():
+				if f in before:
+					repeats.append("%s (%s, %s)" % [f, c.match_type(), c.card.get("note", "")])
+		c.report(randf() < 0.5, "PINFALL")
+	check(repeats.is_empty(), "No opponent two weeks in a row (%s)" % [repeats])
+
 	# Everyone for themselves: their own teams in the lineup.
 	c.card = card_of("triple", ["duke", "rayo"])
 	var teams := []
@@ -131,6 +146,38 @@ func _init() -> void:
 	c.card = hair
 	c.report(true, "PINFALL")
 	check(c.news.any(func(n): return "mask" in n), "Win it and he takes off his mask (%s)" % [c.news])
+
+	# Who's next, by name.
+	c = fresh()
+	c.card = card_of("triple", ["duke", "rayo"])
+	check(c.matchup() == "%s vs %s vs %s" % [Career.name_of(c.wrestler), Career.name_of("duke"), Career.name_of("rayo")],
+			"The next match, by name: %s" % c.matchup())
+	c.card = card_of("tag", ["duke", "rayo"])
+	c.card["partner"] = "boulder"
+	check(c.matchup().begins_with("%s & %s vs " % [Career.name_of(c.wrestler), Career.name_of("boulder")]), "...a tag match: %s" % c.matchup())
+
+	# The go-home show: a promo in the ring with whoever you meet at the big show.
+	c = fresh()
+	CareerStory.start(c, "legend_mangler")
+	c.arc["beat"] = 2
+	var home := card_of("standard", [])
+	CareerStory.book(c, home)
+	check(home.get("promo", false) and home["scene"][0][0] == c.wrestler and home["scene"][1][0] == "mangler",
+			"The Mangler's go-home show: you call him out, he comes down (%s)" % [home["scene"].slice(0, 2)])
+	check(home["scene"].all(func(l): return not "{" in l[1]), "...every promo line filled in")
+	c = fresh()
+	CareerStory.start(c, "tag_team", {"friend": "boulder"}, {"belt": "tag"})
+	c.arc["beat"] = 2
+	var tag_home := card_of("standard", [])
+	CareerStory.book(c, tag_home)
+	var speakers := []
+	for l in tag_home["scene"]:
+		speakers.append(l[0])
+	check(tag_home.get("promo", false) and "boulder" in speakers, "A tag story's promo: your partner talks too")
+	var first_card := card_of("standard", [])
+	c.arc["beat"] = 0
+	CareerStory.book(c, first_card)
+	check(not first_card.get("promo", false), "...and no promo before the earlier matches")
 
 	# In a real match: a Triple Threat, and someone else gets the fall.
 	gs.mode = gs.Mode.CAREER

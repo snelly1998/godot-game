@@ -202,7 +202,7 @@ func _show_next() -> void:
 	_button("Quit tournament", _quit)
 	first.grab_focus()
 	if _audio:
-		_audio.play_music("theme_menu")
+		_audio.play_menu_music()
 
 
 func _humans_left() -> bool:
@@ -218,7 +218,7 @@ func _fight() -> void:
 	if _audio:
 		_audio.play("ui_lock")
 	if match_scene != "":  # Empty in tests.
-		get_tree().change_scene_to_file(match_scene)
+		LoadingScreen.go(self, match_scene)
 
 
 ## A computer-only bout: toss a coin and move on.

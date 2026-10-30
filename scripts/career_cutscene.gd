@@ -16,6 +16,8 @@ extends Node3D
 static var pending: Array = []
 ## The title over the scene (the storyline, or "" for none).
 static var pending_title: String = ""
+## Where it happens, if not the usual (place_for): "ring" for a storyline's promo.
+static var pending_place: String = ""
 
 const TYPE_SPEED := 45.0      ## Letters per second.
 const WALK_SPEED := 1.7       ## Meters a second.
@@ -85,10 +87,12 @@ func _build_world() -> void:
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.environment = e
 	add_child(env)
-	_where = place_for(career, lines)
+	_where = pending_place if pending_place != "" else place_for(career, lines)
+	pending_place = ""
 	match _where:
 		"office": _set = StorySets.office(self)
 		"parking_lot": _set = StorySets.parking_lot(self)
+		"ring": _set = StorySets.promo_ring(self)
 		_: _set = StorySets.locker_room(self)
 	_camera = Camera3D.new()
 	_camera.fov = 40.0
@@ -105,11 +109,14 @@ func _your_spot() -> Vector3:
 	match _where:
 		"office": return _set["desk"] + Vector3(-0.6, 0, 1.3)
 		"parking_lot": return _set["car"] + Vector3(-0.4, 0, 1.0)
+		"ring": return _set["center"] + Vector3(-0.7, 0, 0.6)
 	return _set["bench"] + Vector3(0.2, 0, 0.6)
 
 
 ## Where people come in from: the door (to your right).
 func _entrance() -> Vector3:
+	if _where == "ring":
+		return _set["door"]
 	return _set["door"] + Vector3(0.4, 0, 0.9)
 
 
@@ -226,7 +233,7 @@ func _play() -> void:
 		if p:
 			p.pose("idle")
 	_box.hide()
-	if not career.event.is_empty() and String(career.event.get("id", "")) == "offer":
+	if not career.event.is_empty() and String(career.event.get("id", "")) in ["offer", "signing"]:
 		await _ask()
 	await _wait(0.3)
 	_back()
@@ -316,7 +323,7 @@ func _back() -> void:
 	if career:
 		career.save()
 	if career_scene != "" and is_inside_tree():
-		get_tree().change_scene_to_file(career_scene)
+		LoadingScreen.go(self, career_scene)
 
 
 # --- The letterbox and the dialogue box ---
