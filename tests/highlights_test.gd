@@ -1,7 +1,7 @@
 extends SceneTree
 # Checks saved highlights: Save Highlight in the instant replay writes a clip
-# to user://highlights, finishers save themselves (at most a few a match, and
-# not when that's turned off), the oldest go once there are too many, and the
+# to user://highlights, finishers don't save themselves, the oldest go once
+# there are too many, and the
 # menu's Highlights screen lists them, plays one back and deletes it. Run
 # from this folder with:
 #   godot --headless -s tests/highlights_test.gd
@@ -46,7 +46,7 @@ func clear_highlights() -> void:
 
 func _run() -> void:
 	clear_highlights()
-	check(HighlightStore.list().is_empty() and HighlightStore.auto_save(), "no highlights to start, big moments save by default")
+	check(HighlightStore.list().is_empty(), "no highlights to start")
 	settings.mode = settings.Mode.VS
 	settings.match_type = "standard"
 	settings.entrances = false
@@ -60,7 +60,6 @@ func _run() -> void:
 	main.items_enabled = false
 	root.add_child(main)
 	var replay: Replay = main.replay
-	HighlightStore.set_auto_save(false)  # (Not the CPUs' own finishers while they fight.)
 	await wait_ms(9000)
 
 	# Save Highlight from the instant replay.
@@ -74,7 +73,7 @@ func _run() -> void:
 	check(list.size() == 1, "Save Highlight keeps one (%d)" % list.size())
 	check(replay._save_button.text == "Saved!" and replay._save_button.disabled, "...and says so")
 	if list.size() > 0:
-		check(list[0]["title"] == "Instant Replay" and not list[0]["auto"], "titled Instant Replay, saved by you")
+		check(list[0]["title"] == "Instant Replay", "titled Instant Replay")
 		check(list[0]["match"] == "Sunny Tavita vs El Rayo", "says who was in it (%s)" % list[0]["match"])
 		check(list[0]["length"] > 5.0, "the whole replay (%.1f s)" % list[0]["length"])
 		check(FileAccess.file_exists(HighlightStore.path(list[0]["id"])), "the clip's file is there")
@@ -83,37 +82,11 @@ func _run() -> void:
 	await press("menu")
 	await wait(3)
 	check(not paused, "back to the match")
-	main.p1.brain = null; main.p2.brain = null  # Stand still now: only the test's big moments.
-	HighlightStore.set_auto_save(true)
-
-	# A finisher lands: it saves itself a few seconds later (with the run-up).
+	# Big moments don't save themselves (that stalled the match for a moment).
 	main.p1.finisher_impact.emit("Test Bomb")
-	await wait_ms(int(Replay.AUTO_AFTER * 1000) + 1500)
-	list = HighlightStore.list()
-	check(list.size() == 2 and list[0]["auto"] and list[0]["title"] == "Sunny Tavita: Test Bomb",
-			"a finisher saves itself (%s)" % (list[0]["title"] if list.size() > 0 else "none"))
-	if list.size() == 2:
-		check(list[0]["length"] > Replay.AUTO_BEFORE and list[0]["length"] <= Replay.AUTO_BEFORE + Replay.AUTO_AFTER + 0.1,
-				"with the moments before and after (%.1f s)" % list[0]["length"])
-	# Two at once only save once; and only so many a match.
 	main.p2.table_broken.emit()
-	main.p1.table_broken.emit()
-	await wait_ms(int(Replay.AUTO_AFTER * 1000) + 1500)
-	check(HighlightStore.list().size() == 3 and HighlightStore.list()[0]["title"] == "El Rayo goes through a table",
-			"a table spot saves itself, once")
-	main.p1.finisher_impact.emit("Test Bomb")
-	await wait_ms(int(Replay.AUTO_AFTER * 1000) + 1500)
-	main.p1.finisher_impact.emit("Test Bomb")
-	await wait_ms(int(Replay.AUTO_AFTER * 1000) + 1500)
-	check(HighlightStore.list().size() == 1 + Replay.AUTO_PER_MATCH, "at most %d save themselves a match" % Replay.AUTO_PER_MATCH)
-
-	# Turned off: nothing saves itself.
-	HighlightStore.set_auto_save(false)
-	replay._auto_saved = 0
-	main.p1.finisher_impact.emit("Test Bomb")
-	await wait_ms(int(Replay.AUTO_AFTER * 1000) + 1500)
-	check(HighlightStore.list().size() == 1 + Replay.AUTO_PER_MATCH, "...and none when that's turned off")
-	HighlightStore.set_auto_save(true)
+	await wait_ms(4500)
+	check(HighlightStore.list().size() == 1, "finishers and table spots don't save themselves (%d)" % HighlightStore.list().size())
 	main.queue_free()
 	await wait(5)
 
@@ -122,13 +95,13 @@ func _run() -> void:
 	root.add_child(screen)
 	await wait(5)
 	var rows: Array = screen._list.get_children()
-	check(rows.size() == 1 + Replay.AUTO_PER_MATCH, "the Highlights screen lists them all (%d)" % rows.size())
+	check(rows.size() == 1, "the Highlights screen lists it (%d)" % rows.size())
 	check(not screen._empty.visible, "no empty message")
 	var mine: Button = null
 	for r in rows:
 		if (r.get_child(0) as Button).text.begins_with("Instant Replay"):
 			mine = r.get_child(0)
-	check(mine != null and mine.has_focus() == false, "the one you saved is there")
+	check(mine != null, "the one you saved is there")
 	mine.pressed.emit()
 	await wait(5)
 	var hl: Replay = screen._replay
@@ -166,31 +139,23 @@ func _run() -> void:
 	var row: Control = screen._list.get_child(0)
 	var del: Button = row.get_child(1)
 	del.pressed.emit()
-	check(HighlightStore.list().size() == 1 + Replay.AUTO_PER_MATCH and del.text == "Sure?", "Delete asks first")
+	check(HighlightStore.list().size() == 1 and del.text == "Sure?", "Delete asks first")
 	del.pressed.emit()
 	await wait(3)
-	check(HighlightStore.list().size() == Replay.AUTO_PER_MATCH, "...then deletes it")
-	screen._auto_button.pressed.emit()
-	check(not HighlightStore.auto_save() and screen._auto_button.text.ends_with("Off"), "the screen turns big-moment saving off")
-	screen._auto_button.pressed.emit()
+	check(HighlightStore.list().is_empty(), "...then deletes it")
 	screen.queue_free()
 	await wait(3)
 
-	# Too many: the oldest that saved themselves go first.
-	var keep: String = ""
-	for info in HighlightStore.list():
-		if not info["auto"]:
-			keep = info["id"]
-	for i in HighlightStore.MAX_CLIPS:
+	# Too many: the oldest go.
+	for i in HighlightStore.MAX_CLIPS + 3:
 		var n := Node3D.new()
 		var ps := PackedScene.new()
 		ps.pack(n)
 		n.free()
 		ps.set_meta("info", {"title": "Filler %d" % i, "match": "", "length": 1.0})
-		HighlightStore.write(ps, true)
+		HighlightStore.write(ps)
 	list = HighlightStore.list()
 	check(list.size() == HighlightStore.MAX_CLIPS, "never more than %d (%d)" % [HighlightStore.MAX_CLIPS, list.size()])
-	check(list.any(func(i): return i["id"] == keep), "the one you saved yourself is kept")
 	clear_highlights()
 	print("DONE, %d failures" % fails)
 	quit(fails)
