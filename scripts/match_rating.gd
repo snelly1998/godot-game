@@ -34,6 +34,7 @@ var _shown: float = 0.0              ## Stars on screen (catches up with stars()
 var _pulse: float = 0.0
 var _moments := []                   ## [value, text] for the highlights.
 var _card: Control
+var show_card := true                ## main.gd's results card shows the rating itself.
 var _number: Label                   ## "3 1/4" beside the stars.
 
 
@@ -235,7 +236,8 @@ func _on_match_ended(_winner: Wrestler, _how: String) -> void:
 		highlights.append("%d different moves" % _uses.size())
 	_shown = final
 	_number.text = stars_text(final)
-	_show_card(final)
+	if show_card:
+		_show_card(final)
 
 
 func _show_card(final: float) -> void:

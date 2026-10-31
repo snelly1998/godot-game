@@ -104,6 +104,44 @@ static func _plate(fill: Color, edge: Color, width: int) -> StyleBoxFlat:
 	return s
 
 
+## A wrestler's standing frame (frame 0 of their sheet) cropped to `crop`,
+## in 48 px frame units: FULL_BODY for the whole of them, HEAD for a close-up.
+const FULL_BODY := Rect2(12, 0, 24, 48)
+const HEAD := Rect2(12, 1, 24, 24)
+
+static func portrait(sheet: Texture2D, crop := FULL_BODY) -> AtlasTexture:
+	var frame := AtlasTexture.new()
+	frame.atlas = sheet
+	var full := WrestlerView.frame_region(sheet, 0)
+	var scale := full.size.x / 48.0
+	frame.region = Rect2(full.position + crop.position * scale, crop.size * scale)
+	return frame
+
+
+## A crisp (pixel art) picture of `tex`, `dims` big, that ignores the mouse.
+static func picture(tex: Texture2D, dims: Vector2) -> TextureRect:
+	var rect := TextureRect.new()
+	rect.texture = tex
+	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rect.size = dims
+	rect.custom_minimum_size = dims
+	return rect
+
+
+## A dark glass card with a coloured edge along the top, like the select screen's.
+static func card(edge := GOLD, fill := Color(0.08, 0.06, 0.13, 0.92)) -> StyleBoxFlat:
+	var s := _box(fill, Color(1, 1, 1, 0.1), 2, 6)
+	s.border_color = edge
+	s.border_width_left = 0
+	s.border_width_right = 0
+	s.border_width_bottom = 0
+	s.border_width_top = 4
+	return s
+
+
 static func _box(fill: Color, edge: Color, width: int, corner: int) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = fill

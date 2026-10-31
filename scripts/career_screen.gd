@@ -13,6 +13,7 @@ extends Control
 @export_file("*.tscn") var cutscene_scene: String = "res://scenes/career_cutscene.tscn"  ## Storyline scenes play backstage ("" for the old card).
 
 const BOX := Vector2(280, 78)
+const BACKDROP := preload("res://scripts/ui_backdrop.gd")
 const GOLD := Color(1.0, 0.8, 0.25)
 const WIN := Color(0.4, 0.9, 0.45)
 const LOSS := Color(1.0, 0.4, 0.35)
@@ -362,8 +363,8 @@ func _month_box(m: int) -> void:
 	box.size = BOX
 	box.position = Vector2(50 + ((m - 1) % 4) * (BOX.x + 20), 134 + ((m - 1) / 4) * (BOX.y + 10))
 	add_child(box)
-	var month := _label(Career.month_name(m).to_upper(), 14)
-	month.modulate = Color(1, 1, 1, 0.55)
+	var month := _label(Career.month_name(m).to_upper(), 16)
+	month.modulate = Color(1, 1, 1, 0.65)
 	month.position = Vector2(0, 4)
 	month.size = Vector2(BOX.x, 18)
 	box.add_child(month)
@@ -378,7 +379,7 @@ func _month_box(m: int) -> void:
 		line = "TV %s   ·   Show %s" % [_result_text(results["tv"]), _result_text(show_result)]
 	elif now:
 		line += "   ·   NEXT"
-	var info := _label(line, 15)
+	var info := _label(line, 17)
 	info.position = Vector2(0, 52)
 	info.size = Vector2(BOX.x, 20)
 	if show_result != null:
@@ -546,31 +547,50 @@ func _end_scene() -> void:
 
 # --- Rankings ---
 
-## Each singles belt: the champion, then the top contenders (you in gold).
+## Each singles belt on its own card: the belt, the champion (standing),
+## then the top contenders with their faces (you in gold).
 func _show_rankings() -> void:
 	var page := _overlay("RANKINGS")
 	var row := HBoxContainer.new()
-	row.position = Vector2(40, 130)
+	row.position = Vector2(40, 112)
 	row.size = Vector2(1200, 0)
-	row.add_theme_constant_override("separation", 20)
+	row.add_theme_constant_override("separation", 16)
 	page.add_child(row)
 	for belt in Career.RANKED:
+		var card := PanelContainer.new()
+		card.custom_minimum_size = Vector2(288, 430)
+		card.add_theme_stylebox_override("panel", UiStyle.card(GOLD if career.holds(belt) else Color(1, 1, 1, 0.25)))
+		row.add_child(card)
 		var col := VBoxContainer.new()
-		col.custom_minimum_size = Vector2(285, 0)
-		col.add_theme_constant_override("separation", 8)
-		row.add_child(col)
+		col.add_theme_constant_override("separation", 4)
+		card.add_child(col)
 		var head := _label("%s TITLE" % Career.BELT_SHORT[belt].to_upper(), 24)
 		head.add_theme_color_override("font_color", GOLD)
 		col.add_child(head)
-		col.add_child(_label("Champion: %s" % career.champion_line(belt), 20))
+		var icon := UiStyle.picture(Titles.held_texture(belt), Vector2(96, 36))
+		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		col.add_child(icon)
+		var champs: Array = career.champion_of(belt)
+		var pics := HBoxContainer.new()
+		pics.alignment = BoxContainer.ALIGNMENT_CENTER
+		pics.custom_minimum_size = Vector2(0, 120)
+		col.add_child(pics)
+		for id in champs:
+			if Roster.has(id):
+				pics.add_child(UiStyle.picture(UiStyle.portrait(Roster.sheet(id)), Vector2(60, 120)))
+		var champ := _label("Champion: %s" % career.champion_line(belt), 20)
+		if career.holds(belt):
+			champ.add_theme_color_override("font_color", GOLD)
+		col.add_child(champ)
+		var gap := Control.new()
+		gap.custom_minimum_size = Vector2(0, 6)
+		col.add_child(gap)
 		var list: Array = career.rankings.get(belt, [])
 		for i in list.size():
 			var id: String = list[i]
-			var l := _label("%d.  %s" % [i + 1, "YOU" if id == career.wrestler else Career.name_of(id)], 20)
-			if id == career.wrestler:
-				l.add_theme_color_override("font_color", GOLD)
-			col.add_child(l)
+			col.add_child(_ranked_line(i + 1, id))
 	var how := _label("Beat someone ranked above you to take their place. Beat a champion and you're next in line.\nNumber one, and the champion comes to see you.", 18)
+	how.modulate = Color(1, 1, 1, 0.75)
 	how.position = Vector2(0, 560)
 	how.size = Vector2(1280, 60)
 	page.add_child(how)
@@ -581,6 +601,24 @@ func _show_rankings() -> void:
 	back.pressed.connect(func(): get_tree().reload_current_scene())
 	page.add_child(back)
 	back.grab_focus()
+
+
+## "2.  [face]  SHIMMER" in the rankings (you in gold).
+func _ranked_line(n: int, id: String) -> Control:
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 8)
+	var number := _label("%d." % n, 19)
+	number.custom_minimum_size = Vector2(30, 0)
+	number.modulate = Color(1, 1, 1, 0.6)
+	line.add_child(number)
+	if Roster.has(id):
+		line.add_child(UiStyle.picture(UiStyle.portrait(Roster.sheet(id), UiStyle.HEAD), Vector2(30, 30)))
+	var name_label := _label("YOU" if id == career.wrestler else Career.name_of(id), 19)
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if id == career.wrestler:
+		name_label.add_theme_color_override("font_color", GOLD)
+	line.add_child(name_label)
+	return line
 
 
 # --- Training ---
@@ -713,19 +751,40 @@ func _section(heading: String, items: Array) -> Array[String]:
 	return out
 
 
-## Everyone who's retired, newest first.
+## Everyone who's retired, newest first, one line each on a card.
 func _show_hall() -> void:
 	var page := _overlay("HALL OF FAME")
-	var lines: Array[String] = []
 	var careers := Career.hall_of_fame()
 	careers.reverse()
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UiStyle.card())
+	card.position = Vector2(190, 112)
+	card.custom_minimum_size = Vector2(900, 440)
+	page.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+	if careers.is_empty():
+		var none := _label("Nobody's retired yet.", 22)
+		none.modulate = Color(1, 1, 1, 0.6)
+		none.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		none.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		col.add_child(none)
 	for h in careers.slice(0, 12):
-		lines.append("%s   ·   %s   ·   %d years   ·   %d title reigns   ·   %s" % [h["name"], h["record"],
-				int(h["years"]), h["reigns"].size(), "Inducted" if h["hall"] else "Retired"])
-	var text := _label("\n".join(lines), 19)
-	text.position = Vector2(0, 110)
-	text.size = Vector2(1280, 480)
-	page.add_child(text)
+		var line := _label("%s   ·   %s   ·   %d years   ·   %d title reigns" % [h["name"], h["record"],
+				int(h["years"]), h["reigns"].size()], 20)
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var tag := _label("INDUCTED" if h["hall"] else "Retired", 18)
+		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		tag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if h["hall"]:
+			tag.add_theme_color_override("font_color", GOLD)
+		else:
+			tag.modulate = Color(1, 1, 1, 0.6)
+		var row := HBoxContainer.new()
+		row.add_child(line)
+		row.add_child(tag)
+		col.add_child(row)
 	var back := Button.new()
 	back.text = "Back"
 	back.custom_minimum_size = Vector2(240, 50)
@@ -740,15 +799,21 @@ func _show_hall() -> void:
 func _overlay(heading: String) -> Control:
 	_overlay_open = true
 	_buttons.hide()  # So keyboard and pad focus stay on this page.
+	# Solid, with the menus' arena behind it: the calendar doesn't show through.
 	var page := ColorRect.new()
-	page.color = Color(0.07, 0.05, 0.12, 0.97)
+	page.color = UiStyle.INK
 	page.size = Vector2(1280, 720)
 	add_child(page)
-	var title := _label(heading, 44)
-	title.add_theme_color_override("font_color", GOLD)
-	title.position = Vector2(0, 30)
-	title.size = Vector2(1280, 60)
+	var backdrop: Control = BACKDROP.new()
+	backdrop.size = page.size
+	page.add_child(backdrop)
+	var title := _label(heading, 52)
+	title.theme_type_variation = &"Title"
+	title.position = Vector2(0, 24)
+	title.size = Vector2(1280, 76)
 	page.add_child(title)
+	if get_node_or_null("/root/UiFx"):
+		get_node("/root/UiFx").fade_in(0.14)
 	return page
 
 

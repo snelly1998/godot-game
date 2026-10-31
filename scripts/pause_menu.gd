@@ -514,7 +514,7 @@ func _show_moves() -> void:
 			row.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			row.custom_minimum_size = Vector2(0, ROW_H)
 			row.add_theme_font_size_override("font_size", 17)
-			var keys := _label(_short_input(e[1]), 15)
+			var keys := _label(_short_input(e[1]), 16)
 			keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			keys.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
 			keys.set_anchors_preset(Control.PRESET_FULL_RECT)
