@@ -78,7 +78,7 @@ func _process(delta: float) -> void:
 	var points: Array[Vector3] = []
 	for w in wrestlers:
 		if w.is_in_play():
-			points.append(Arena.to_3d(w.global_position, w.depth) + Vector3(0, 0.6, 0))
+			points.append(Arena.to_3d(w.smooth_position(), w.smooth_depth()) + Vector3(0, 0.6, 0))
 	for p in extra_points:
 		points.append(p)
 	for p in guests.values():

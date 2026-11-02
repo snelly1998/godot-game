@@ -33,6 +33,10 @@ signal stocks_changed(stocks: int)
 signal stock_lost
 signal eliminated  ## Emitted when the last stock is gone.
 signal got_hit(damage: float)  ## The 3D camera shakes on this.
+signal locked_up  ## Grabbed each other at the same moment: a lock-up.
+signal lockup_won  ## Won the lock-up: we've got hold of them.
+signal rolled_up  ## Caught them with a roll-up (a quick pin out of nowhere).
+signal woke_up(how: String)  ## Got up with a wake-up choice: "kick", "roll" or "stayed".
 signal lift_failed  ## Tried to lift a Giant (Archetypes "too_big"): they didn't budge.
 signal slammed(strength: float)  ## Hit the canvas: dust, rope rattle, camera shake.
 ## A strike connected with us at `contact` (2D, global): the hit flash goes
@@ -145,6 +149,7 @@ enum State {
 	TAUNT,       ## Playing to the crowd (their own poses). Wide open, then a little meter.
 	PARRY_WHIFF, ## Tapped shield for a parry and nothing came: off balance, wide open.
 	DODGE,       ## Shield + a direction: rolling away (side) or a spot dodge (down). Untouchable at first.
+	LOCKUP,      ## Both grabbed at once: collar and elbow, shoving for position. Mash to win it.
 }
 
 # @export variables show up in the Inspector, so you can tweak each wrestler
@@ -400,6 +405,11 @@ const MOVES := {
 		"damage": 6.5, "base_knockback": 230.0, "knockback_growth": 4.0, "angle": 70.0,
 		"hitbox_offset": Vector2(34, -84), "hitbox_size": Vector2(40, 40),
 	},
+	"getup_kick": {  # Heavy as you get up off the mat: a sweeping kick from the canvas to clear them off you.
+		"type": "strike", "startup": 0.05, "active": 0.12, "recovery": 0.45,
+		"damage": 4.0, "base_knockback": 260.0, "knockback_growth": 2.0, "angle": 30.0,
+		"hitbox_offset": Vector2(38, -16), "hitbox_size": Vector2(72, 32),
+	},
 	"drop_toe_hold": {  # Down + Strike: drop and hook their ankles, so they fall flat.
 		"like": "leg_sweep", "type": "strike", "startup": 0.07, "active": 0.12, "recovery": 0.3,
 		"damage": 4.5, "base_knockback": 100.0, "knockback_growth": 1.0, "angle": 10.0,
@@ -596,6 +606,16 @@ const DRAG_SPEED := 0.45              ## Dragging someone: this fraction of our 
 const COVER_TIME := 0.22              ## The dive onto a pin.
 const COVER_BACK := 7.5               ## The cover kneels this far back from them (toward their legs)...
 const CRADLE_BACK := 5.0              ## ...the cradle this far.
+## Lock-ups: both grab at once and you tie up collar-and-elbow. Each press
+## (mash anything) shoves; shove them all the way back, or be ahead when
+## time's up, and you've got hold of them for a throw.
+const LOCKUP_TIME := 2.2              ## Longest a lock-up lasts.
+const LOCKUP_PUSH := 0.085            ## How far each press moves it (0 = even, 1 = won).
+const LOCKUP_GAP := 40.0              ## Chest to chest this far apart.
+const LOCKUP_SLIDE := 70.0            ## The pair shuffles the way it's going this fast.
+const SMOOTH_SNAP := 90.0             ## Moved further than this in a tick: drawn there straight away (see smooth_position()).
+const ROLL_UP_RANGE := 80.0           ## Down + Grab this close to someone left open (stunned, whiffed, back turned): roll them up...
+const ROLL_UP_ESCAPE := 0.6           ## ...a pin that takes this much of a normal one's presses to kick out of.
 const CRADLE_CHANCE := 0.4            ## Coming in from their feet: this often it's a cradle, not a cover.
 const KICK_OUT_POSE_TIME := 0.35      ## Shoulder up off the mat after kicking out.
 const THROW_RECOVERY := 0.15
@@ -680,6 +700,10 @@ const LONG_COUNT_PER_PERCENT := 0.12  ## ...this many extra seconds per 1%...
 const LONG_COUNT_MAX := 14.0          ## ...up to this long...
 const LONG_COUNT_MASH := 0.4          ## ...and mashing does less to get you up.
 const GETUP_TIME := 0.35
+## Wake-up choices, getting up off the mat: Heavy kicks out from the canvas
+## as you rise (getup_kick), Shield + a side rolls away that way, and
+## holding Shield while down keeps you lying there (to time your getup).
+const STAY_DOWN_MAX := 2.0            ## Lie still this much longer at most.
 const DIZZY_PERCENT := 100.0          ## Get up at this toll() or more (150% on screen) and you're groggy.
 const DIZZY_AFTER_GETUP := 0.9
 const MASH_ACTIONS := ["attack", "heavy", "grab", "jump", "shield", "left", "right", "up", "down"]
@@ -882,6 +906,18 @@ var _move_time: float = 0.0
 var _move_connected: bool = false     ## Each move only hits once.
 
 var _stun_left: float = 0.0
+## How worn down each body part is (damage taken there this fall): see BodyParts.
+var hurt: Dictionary = {"head": 0.0, "body": 0.0, "legs": 0.0}
+var _prev_pos := Vector2.ZERO         ## Where we were at the start of this physics tick...
+var _prev_depth: float = 0.0          ## ...and how deep.
+var _lock_with: Wrestler = null       ## Locked up with them (State.LOCKUP)...
+var _lock_lead: bool = false          ## ...and we keep score (the one whose grab connected)...
+var _lock_tug: float = 0.0            ## ...-1 they're winning, 1 we are...
+var _lock_time: float = 0.0
+var _lock_presses: int = 0            ## Presses since the leader last counted them.
+var _stayed_down: float = 0.0         ## Seconds spent playing possum this knockdown (STAY_DOWN_MAX).
+var _finished_part: String = "body" ## Where the last finisher on us landed (for the kick-out).
+var _hold_bonus: float = 1.0           ## Our submission's on a worn part: it taps them this much faster.
 var _hitlag_left: float = 0.0
 var _invincible_left: float = 0.0
 var _stun_time: float = 0.0           ## How long this hitstun has gone on.
@@ -1029,6 +1065,11 @@ func _ready() -> void:
 	add_to_group("wrestlers")  # Thrown chairs look for us here.
 	_air_peak_y = global_position.y
 	_last_x = global_position.x
+	_prev_pos = global_position
+	_prev_depth = depth
+	# Before anyone moves this tick (holders move whoever they hold), note
+	# where we are, to draw us in between (smooth_position()).
+	get_tree().physics_frame.connect(_note_tick_start)
 
 
 func _physics_process(delta: float) -> void:
@@ -1057,6 +1098,10 @@ func _physics_process(delta: float) -> void:
 			_check_assist()  # Our partner moves us.
 		elif state == State.FINISHER:
 			_state_finisher(delta)  # Moves both of us (and our partner, in a team finisher).
+		queue_redraw()
+		return
+	if state == State.LOCKUP:
+		_state_lockup(delta)
 		queue_redraw()
 		return
 	if state in [State.PINNING, State.PINNED, State.SUBMITTING, State.SUBMITTED, State.GROUND_HOLD, State.GROUND_HELD]:
@@ -1338,8 +1383,11 @@ func _state_normal(delta: float) -> void:
 		var table := carryable_near() if brain == null or brain.carrying else null
 		var downed := _pin_target()
 		var climber := _cage_climber_in_reach()
+		var mark := roll_up_target() if _pressed("down") else null
 		if climber:
 			climber.drag_off_cage(self)  # Grab their leg and yank them down.
+		elif mark and not downed:
+			_start_roll_up(mark)  # Caught them open: roll them up!
 		elif downed:
 			# Grab someone who's down: hold them on the mat (then pick what
 			# to do with them). Hold down too to go straight for the pin.
@@ -2463,6 +2511,11 @@ func _check_hitbox() -> void:
 			_move_connected = true
 			_start_signature(target)
 			return
+		if _move["type"] == "grab" and target.state == State.ATTACK and target.current_move == "grab" \
+				and not target._move_connected and target.facing == -facing and target.is_on_floor() and is_on_floor():
+			_move_connected = true
+			_start_lockup(target)  # They went for us at the same time: tie up.
+			return
 		if _move["type"] == "grab":
 			if target.can_be_grabbed():
 				var coming_back := target.state == State.RUNNING and target._whipped
@@ -3284,7 +3337,9 @@ func _state_finisher(delta: float) -> void:
 		_signature_impact(target)
 	elif not _cinematic_hit and _cinematic_time >= float(_cinematic["impact"]):
 		_cinematic_hit = true
-		var damage := float(_cinematic["damage"]) * power * DAMAGE_SCALE
+		var part := BodyParts.finisher_part("" if _cinematic_helper else finisher)
+		var damage := target._hurt(part, float(_cinematic["damage"]) * power * DAMAGE_SCALE)
+		target._finished_part = part
 		target.percent += damage
 		target.percent_changed.emit(target.percent)
 		target.got_hit.emit(damage)
@@ -3300,8 +3355,8 @@ func _state_finisher(delta: float) -> void:
 
 ## Our signature lands: its damage, and the finisher's ready.
 func _signature_impact(target: Wrestler) -> void:
-	var damage := float(SIGNATURES[current_move]["damage"]) * _power_now() \
-			* float(favorites.get(current_move, 1.0)) * DAMAGE_SCALE
+	var damage := target._hurt(BodyParts.part_of(current_move), float(SIGNATURES[current_move]["damage"]) * _power_now() \
+			* float(favorites.get(current_move, 1.0)) * DAMAGE_SCALE)
 	target.percent += damage
 	target.percent_changed.emit(target.percent)
 	target.got_hit.emit(damage)
@@ -3501,6 +3556,91 @@ func in_team_finisher() -> bool:
 	return state == State.FINISHER and _cinematic_helper != null
 
 
+# ------------------------------------------------------ lock-ups
+
+func _start_lockup(target: Wrestler) -> void:
+	for w in [self, target]:
+		w.state = State.LOCKUP
+		w.velocity = Vector2.ZERO
+		w.depth_velocity = 0.0
+		w._lock_tug = 0.0
+		w._lock_time = 0.0
+		w._lock_presses = 0
+		w._move_connected = true
+		w.pose_override = "clinch"
+		w._clear_buttons()
+	_lock_with = target
+	target._lock_with = self
+	_lock_lead = true
+	target._lock_with = self
+	target._lock_lead = false
+	target.depth = depth
+	target.facing = -facing
+	target.global_position = Vector2(global_position.x + facing * LOCKUP_GAP, global_position.y)
+	locked_up.emit()
+
+
+## How hard each of our shoves counts: power, and a little weight behind it.
+func lockup_strength() -> float:
+	return _power_now() * sqrt(clampf(weight, 0.5, 2.5))
+
+
+## -1 to 1: who's winning the lock-up, from our side.
+func lockup_tug() -> float:
+	if state != State.LOCKUP:
+		return 0.0
+	return _lock_tug if _lock_lead else -_lock_with._lock_tug if _lock_with and is_instance_valid(_lock_with) else 0.0
+
+
+func _state_lockup(delta: float) -> void:
+	var o := _lock_with
+	if o == null or not is_instance_valid(o) or o.state != State.LOCKUP or o._lock_with != self:
+		# They got knocked out of it (or the match moved on): let go.
+		_lock_with = null
+		pose_override = ""
+		state = State.NORMAL
+		return
+	if can_act:
+		for action in MASH_ACTIONS:
+			if _raw_just_pressed(action):
+				_lock_presses += 1
+				if brain == null:
+					break  # One press a frame, however many buttons.
+	if not _lock_lead:
+		return  # The leader keeps score and moves the both of us.
+	_lock_time += delta
+	_lock_tug += (_lock_presses * lockup_strength() - o._lock_presses * o.lockup_strength()) * LOCKUP_PUSH
+	_lock_presses = 0
+	o._lock_presses = 0
+	_lock_tug = clampf(_lock_tug, -1.0, 1.0)
+	# Shuffle the way the shoving's going (staying inside the ropes).
+	var slide := facing * _lock_tug * LOCKUP_SLIDE * delta
+	if ring and ring.inside_ropes(global_position.x, depth):
+		var lo := ring.rope_left() + 30.0
+		var hi := ring.rope_right() - 30.0
+		var x0 := global_position.x + slide
+		var x1 := x0 + facing * LOCKUP_GAP
+		if minf(x0, x1) < lo or maxf(x0, x1) > hi:
+			slide = 0.0
+	global_position.x += slide
+	o.global_position = Vector2(global_position.x + facing * LOCKUP_GAP, global_position.y)
+	o.depth = depth
+	o.facing = -facing
+	if absf(_lock_tug) >= 1.0 or _lock_time >= LOCKUP_TIME:
+		var we_win := _lock_tug > 0.0 or (_lock_tug == 0.0 and randf() < 0.5)
+		var winner: Wrestler = self if we_win else o
+		var loser: Wrestler = o if we_win else self
+		for w in [self, o]:
+			w._lock_with = null
+			w.pose_override = ""
+			w.state = State.NORMAL
+		winner._start_holding(loser, 0.3)
+		winner._fresh_grab = false  # Won fair and square: no reversing it.
+		winner._pick_after = INPUT_BUFFER  # (Not the last mash press as a throw.)
+		winner._clear_buttons()
+		winner.lockup_won.emit()
+
+
 # ------------------------------------------------------ pins and submissions
 
 ## Standing next to an opponent who's flat on the mat?
@@ -3550,6 +3690,61 @@ func _start_pin(target: Wrestler) -> void:
 	pin_started.emit()
 
 
+## Could we pin `o` right now, as a roll-up? (Pins count here, and both of
+## us are in the ring if they only count in the ring.)
+func can_roll_up(o: Wrestler) -> bool:
+	if not pins_allowed or submissions_only or o.run_in or o.brawling or run_in or brawling:
+		return false
+	return not (pins_in_ring and _has_ring() and not (_in_ring(o) and _in_ring(self)))
+
+
+## Someone standing right by us and left open for a roll-up: stunned or
+## dizzy, off balance from a whiffed parry or move, taunting, or with their
+## back to us. Null if nobody is.
+func roll_up_target() -> Wrestler:
+	if not is_on_floor() or item:
+		return null
+	for o in foes():
+		if not o.is_on_floor() or o.is_lying() or o.is_tumbling() or o._invincible_left > 0.0 \
+				or absf(o.global_position.x - global_position.x) > ROLL_UP_RANGE \
+				or absf(o.depth - depth) > HIT_DEPTH or not can_roll_up(o):
+			continue
+		var whiffed := o.state == State.ATTACK and not o._move_connected and not o._move.is_empty() \
+				and o._move_time > float(o._move["startup"]) + float(o._move["active"])
+		var side := 1 if global_position.x > o.global_position.x else -1
+		var back_turned := o.state in [State.NORMAL, State.RUNNING] and o.facing == -side and not o._whipped
+		if o.state in [State.DIZZY, State.PARRY_WHIFF, State.TAUNT, State.HITSTUN] or whiffed or back_turned:
+			return o
+	return null
+
+
+## A roll-up (small package): catch them off guard and roll them back onto
+## their shoulders, straight into a pin. Easy to kick out of unless they're hurt.
+func _start_roll_up(target: Wrestler) -> void:
+	var away := 1 if target.global_position.x >= global_position.x else -1
+	if target._held:
+		target._held = null
+	target._holder = null
+	target.lose_item()
+	target.carry_rotation = 0.0
+	target._tumbling = false
+	target._whipped = false
+	target._stun_left = 0.0
+	target.global_position.y = global_position.y
+	target._set_lying(true)
+	target._down_on_mat = true
+	target.down_face_up = true
+	_cover_from = global_position
+	_begin_hold(target, State.PINNING, State.PINNED, pin_escape_needed(target) * ROLL_UP_ESCAPE)
+	target.facing = away  # Rolled back with their head away from us.
+	_cradle = true
+	_cover_left = COVER_TIME
+	pose_override = "splash"
+	target.pose_override = "cradled"
+	pin_started.emit()
+	rolled_up.emit()
+
+
 ## Presses `target` needs to kick out of our pin. CPUs keep the old rate; a
 ## player needs a lot more as the damage piles up, and far more again right
 ## after a finisher. An Easy CPU's pins stay as before (early story chapters).
@@ -3558,7 +3753,7 @@ func pin_escape_needed(target: Wrestler) -> float:
 		return PIN_ESCAPE + target.toll() * PIN_ESCAPE_PER_PERCENT
 	var needed := PIN_ESCAPE + target.toll() * HUMAN_PIN_ESCAPE_PER_PERCENT
 	if target._finished_left > 0.0:
-		needed *= FINISHER_PIN_ESCAPE
+		needed *= FINISHER_PIN_ESCAPE * (1.0 + BodyParts.FINISH_KICK_OUT * BodyParts.worn(target.hurt[target._finished_part]))
 	return needed
 
 
@@ -3596,14 +3791,19 @@ func escape_meter() -> float:
 			return maxf(escape_ratio(), timed)
 		State.PINNED, State.SUBMITTED:
 			return escape_ratio()
+		State.LOCKUP:
+			return (lockup_tug() + 1.0) / 2.0  # Who's winning the shove.
 	return -1.0
 
 
 func _start_submission(target: Wrestler, hold: String = "camel_clutch") -> void:
 	current_hold = hold if SUBMISSIONS.has(hold) else "camel_clutch"
 	var h: Dictionary = SUBMISSIONS[current_hold]
+	# On a part we've worn down: harder to get out of, and quicker to tap.
+	var worn := BodyParts.worn(target.hurt[BodyParts.part_of(current_hold)])
+	_hold_bonus = 1.0 + BodyParts.HOLD_TAP * worn
 	_begin_hold(target, State.SUBMITTING, State.SUBMITTED,
-			(SUB_ESCAPE + target.toll() * SUB_ESCAPE_PER_PERCENT) * float(h["escape"]))
+			(SUB_ESCAPE + target.toll() * SUB_ESCAPE_PER_PERCENT) * float(h["escape"]) * (1.0 + BodyParts.HOLD_ESCAPE * worn))
 	var at: Vector2 = h["at"]
 	global_position = target.global_position + Vector2(at.x * facing, at.y)
 	pose_override = h["pose"]
@@ -3615,7 +3815,7 @@ func _start_submission(target: Wrestler, hold: String = "camel_clutch") -> void:
 
 ## Seconds this submission takes to make them tap.
 func sub_time() -> float:
-	var t := float(SUBMISSIONS.get(current_hold, SUBMISSIONS["camel_clutch"])["time"])
+	var t := float(SUBMISSIONS.get(current_hold, SUBMISSIONS["camel_clutch"])["time"]) / _hold_bonus
 	return t / SIGNATURE_HOLD_BONUS if current_hold == signature_hold else t
 
 
@@ -3709,7 +3909,8 @@ func _state_ground_hold(delta: float) -> void:
 ## them back a bit in their struggle to get free.
 func _ground_punch(t: Wrestler) -> void:
 	_punch_left = GROUND_PUNCH_TIME
-	var damage := GROUND_PUNCH_DAMAGE * _power_now() * float(favorites.get("ground_strike", 1.0))
+	var damage := t._hurt("legs" if ground_grip == "legs" else "head",
+			GROUND_PUNCH_DAMAGE * _power_now() * float(favorites.get("ground_strike", 1.0)))
 	t.percent += damage
 	t.percent_changed.emit(t.percent)
 	t.got_hit.emit(damage)
@@ -3900,9 +4101,9 @@ func _state_submitting(delta: float) -> void:
 			return
 	# It hurts the whole time.
 	var h: Dictionary = SUBMISSIONS.get(current_hold, SUBMISSIONS["camel_clutch"])
-	var hurt := float(h["damage"]) * (SIGNATURE_HOLD_BONUS if current_hold == signature_hold else 1.0) * _power_now()
+	var ache := float(h["damage"]) * (SIGNATURE_HOLD_BONUS if current_hold == signature_hold else 1.0) * _power_now()
 	var before := int(t.percent)
-	t.percent += hurt * delta
+	t.percent += t._hurt(BodyParts.part_of(current_hold), ache * delta)
 	if int(t.percent) != before:
 		t.percent_changed.emit(t.percent)
 	if t._escape >= t._escape_needed:
@@ -4027,7 +4228,7 @@ func _start_no_sell(seconds: float, pose: String, pose_time: float = 0.0) -> voi
 func wear_speed() -> float:
 	if is_fired_up():
 		return COMEBACK_BOOST
-	return lerpf(1.0, WEAR_SLOWEST, clampf(toll() / WEAR_PERCENT, 0.0, 1.0))
+	return lerpf(1.0, WEAR_SLOWEST, clampf(toll() / WEAR_PERCENT, 0.0, 1.0)) * BodyParts.limp_speed(hurt["legs"])
 
 
 func _release_hold() -> void:
@@ -4736,6 +4937,12 @@ func _reverse(h: Wrestler) -> void:
 	_clear_buttons()  # Or the press that reversed it would pick a throw too.
 	_check_comeback(h)
 	set_meter(meter + REVERSAL_METER)
+	h._rev_spent = true
+	if _pressed("down") and can_roll_up(h):
+		# Holding Down as we turn it around: roll them up out of it.
+		reversal.emit()
+		_start_roll_up(h)
+		return
 	_start_holding(h)
 	_pick_after = INPUT_BUFFER + 0.05  # The grab that reversed it isn't a whip as well.
 	h._rev_spent = true  # No reversing the reversal.
@@ -4753,6 +4960,8 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 		return false
 	if state == State.GRABBED and not is_throw:
 		return false
+	if state == State.LOCKUP:
+		pose_override = ""  # Hit out of the lock-up (they'll let go: see _state_lockup).
 	if (break_ups or attacker.brawling) and state in [State.PINNING, State.SUBMITTING, State.GROUND_HOLD] and _hold_target \
 			and attacker != _hold_target:
 		# A third wrestler breaks it up: we're off them, and we take the hit.
@@ -4801,6 +5010,8 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 		attacker.move_landed.emit(attacker.current_move, damage)
 		return true
 
+	if attacker != self:
+		damage = _hurt(BodyParts.part_of(attacker.current_throw if is_throw else attacker.current_move), damage)
 	percent += damage
 	percent_changed.emit(percent)
 	got_hit.emit(damage)
@@ -4859,6 +5070,7 @@ func receive_hit(move: Dictionary, attacker: Wrestler, is_throw: bool = false) -
 	_stun_time = 0.0
 	if has_trait("shake_off"):
 		_stun_left *= Archetypes.SHAKE_OFF  # Bruisers shake it off.
+	_stun_left *= 1.0 + BodyParts.HEAD_STUN * BodyParts.worn(hurt["head"])  # Rung bell: slower to shake it off.
 	_hitlag_left = HITLAG + damage * HITLAG_PER_DAMAGE
 	_flash_left = 0.12
 	_fast_falling = false
@@ -4887,7 +5099,7 @@ func _contact_point(attacker: Wrestler) -> Vector2:
 
 ## A slam (suplex, DDT, press): bounce off the canvas and stay down.
 func get_slammed(throw: Dictionary, attacker: Wrestler) -> void:
-	var damage: float = float(throw["damage"]) * DAMAGE_SCALE
+	var damage: float = _hurt(BodyParts.part_of(attacker.current_throw), float(throw["damage"]) * DAMAGE_SCALE)
 	last_hit_was_combo = false
 	percent += damage
 	percent_changed.emit(percent)
@@ -5157,10 +5369,12 @@ func _knock_down(face_up: bool, bounce: Vector2) -> void:
 	_whipped = false
 	_down_on_mat = false
 	_bounce_time = 0.0
+	_stayed_down = 0.0
 	# The core rule: the more damage you've taken, the longer you stay down.
 	_down_left = minf(DOWN_TIME + toll() * DOWN_TIME_PER_PERCENT, DOWN_TIME_MAX)
 	if long_count:
 		_down_left = minf(_down_left + maxf(toll() - LONG_COUNT_FROM, 0.0) * LONG_COUNT_PER_PERCENT, LONG_COUNT_MAX)
+	_down_left += BodyParts.BODY_DOWN_TIME * BodyParts.worn(hurt["body"])  # Bad back: slow to get up.
 	_set_lying(true)
 	lose_item()
 	ladder = null
@@ -5226,6 +5440,12 @@ func _state_knockdown(delta: float) -> void:
 				_no_sell_cooldown = NO_SELL_COOLDOWN
 				_start_no_sell(SIT_UP_NO_SELL_TIME + GETUP_TIME, "sit_up", SIT_UP_NO_SELL_TIME)
 		return
+	if can_act and _pressed("shield") and _stayed_down < STAY_DOWN_MAX and not long_count:
+		# Playing possum: lie still and pick our moment to get up.
+		if _stayed_down == 0.0:
+			woke_up.emit("stayed")
+		_stayed_down += delta
+		return
 	_down_left -= delta
 	if can_act:
 		for action in MASH_ACTIONS:
@@ -5243,14 +5463,38 @@ func _state_getup(delta: float) -> void:
 	_getup_left -= delta
 	if _getup_left > 0.0:
 		return
+	if _wake_up_choice():
+		return
 	if _no_selling:
 		_no_selling = false
 		state = State.NORMAL
-	elif toll() >= DIZZY_PERCENT:
+	elif toll() >= DIZZY_PERCENT - BodyParts.HEAD_DIZZY_DROP * BodyParts.worn(hurt["head"]):
 		state = State.DIZZY  # Groggy: a free hit for whoever is waiting.
 		_stun_left = DIZZY_AFTER_GETUP
 	else:
 		state = State.NORMAL
+
+
+## On our feet: Heavy (pressed while rising) kicks out from the mat, and
+## Shield + a side rolls away. Either way, no groggy getup. True if we did one.
+func _wake_up_choice() -> bool:
+	if not can_act or not is_on_floor() or _laid_on or corner_held_by:
+		return false
+	if _just_pressed("heavy"):
+		_no_selling = false
+		state = State.NORMAL
+		_face_opponent_now()
+		_start_move("getup_kick")
+		woke_up.emit("kick")
+		return true
+	var side := _digital_x()
+	if _pressed("shield") and side != 0:
+		_no_selling = false
+		state = State.NORMAL
+		_start_dodge(side)
+		woke_up.emit("roll")
+		return true
+	return false
 
 
 ## Lying down shrinks the hurtbox, so only low attacks connect.
@@ -5352,7 +5596,7 @@ func get_knocked_loose(holder_facing: int) -> void:
 ## A jump off the ground: full height, unless jump is let go of straight
 ## away (see _check_short_hop()).
 func _start_ground_jump() -> void:
-	velocity.y = jump_velocity
+	velocity.y = jump_velocity * (1.0 if is_fired_up() else BodyParts.limp_jump(hurt["legs"]))
 	_hop_check = SHORT_HOP_WINDOW
 
 
@@ -5687,7 +5931,7 @@ func _into_barbed_wire(side: Vector2) -> bool:
 
 
 func _is_busy() -> bool:
-	return state in [State.HOLDING, State.THROWING, State.GRABBED, State.RESPAWNING, State.OUT]
+	return state in [State.HOLDING, State.THROWING, State.GRABBED, State.RESPAWNING, State.OUT, State.LOCKUP]
 
 
 ## Launched up into the roof: bump off it and fall back down. (Anywhere else
@@ -5736,6 +5980,7 @@ func _respawn() -> void:
 	if partner and partner.is_in_play() and state == State.RESPAWNING:
 		# Tag team: our partner's fighting now, so we come back on the apron.
 		percent = 0.0
+		_heal_parts()
 		percent_changed.emit(percent)
 		go_to_apron()
 		return
@@ -5744,6 +5989,7 @@ func _respawn() -> void:
 	depth = 0.0
 	depth_velocity = 0.0
 	percent = 0.0
+	_heal_parts()
 	percent_changed.emit(percent)
 	_shield_hp = max_shield
 	_jumps_left = max_jumps
@@ -5753,6 +5999,31 @@ func _respawn() -> void:
 	_tumbling = false
 	_set_lying(false)
 	state = State.NORMAL
+
+
+## `damage` landing on our `part` (BodyParts): more on a part that's already
+## worn down, and it wears it down further. Returns the damage to take.
+func _hurt(part: String, damage: float) -> float:
+	if not hurt.has(part):
+		part = "body"
+	var d := damage * BodyParts.bonus(hurt[part])
+	hurt[part] = float(hurt[part]) + d
+	return d
+
+
+## A fresh fall: every part good as new.
+func _heal_parts() -> void:
+	for part in BodyParts.PARTS:
+		hurt[part] = 0.0
+
+
+## The part of us that's most worn down, or "" if none is worn much.
+func worst_part() -> String:
+	var best := ""
+	for part in BodyParts.PARTS:
+		if BodyParts.worn(hurt[part]) >= 0.25 and (best == "" or hurt[part] > hurt[best]):
+			best = part
+	return best
 
 
 ## How beaten up we really are, for anything that scales with damage (see TOUGHNESS).
@@ -6223,6 +6494,26 @@ func _rival_on_ladder() -> Wrestler:
 	return null
 
 
+func _note_tick_start() -> void:
+	_prev_pos = global_position
+	_prev_depth = depth
+
+
+## Where to draw us this frame: between the last two physics ticks, so we
+## move smoothly on screens faster than 60 Hz (and at Game Speed under 100%,
+## which runs fewer ticks a second). A jump (a respawn) isn't smoothed.
+func smooth_position() -> Vector2:
+	if _prev_pos.distance_squared_to(global_position) > SMOOTH_SNAP * SMOOTH_SNAP:
+		return global_position
+	return _prev_pos.lerp(global_position, Engine.get_physics_interpolation_fraction())
+
+
+func smooth_depth() -> float:
+	if absf(_prev_depth - depth) > SMOOTH_SNAP:
+		return depth
+	return lerpf(_prev_depth, depth, Engine.get_physics_interpolation_fraction())
+
+
 func is_flashing() -> bool:
 	return _flash_left > 0.0
 
@@ -6358,7 +6649,8 @@ func _read_buttons(delta: float) -> void:
 			_buffer.erase(action)
 	for action in BUFFERED:
 		if _raw_just_pressed(action):
-			_buffer[action] = INPUT_BUFFER
+			# Pressed while getting up: kept until we're on our feet.
+			_buffer[action] = INPUT_BUFFER + (_getup_left if state == State.GETUP else 0.0)
 
 
 ## Keep presses for later, without reading anything else (frozen in hitlag).

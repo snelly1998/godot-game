@@ -34,7 +34,14 @@ const TAUNT_CHANCE := 0.012 ## Each frame a CPU could taunt over a downed foe.
 const THROW_AIM_CHANCE := 0.35 ## Aim a throw (8 ways) instead of throwing it the way we face.
 const PARRY_LEAD := 0.04    ## Tap shield this long before their strike comes out.
 const FULL_JUMP_FRAMES := 10 ## Hold jump this long for a full jump (past Wrestler.SHORT_HOP_WINDOW).
-const SHORT_HOP_CHANCE := 0.1 ## Now and then, short hop and swing in the air instead of a ground move.
+const SHORT_HOP_CHANCE := 0.1
+## Chance, getting up with the foe right there, to do something about it:
+## kick out from the mat or roll away (Wrestler._wake_up_choice()).
+const WAKE_UP := {"easy": 0.1, "normal": 0.35, "hard": 0.6}
+const WAKE_UP_RANGE := 150.0
+## Chance, when we see them left open right next to us, to roll them up.
+const ROLL_UP := {"easy": 0.04, "normal": 0.1, "hard": 0.18}
+const ROLL_UP_FRAMES := 20.0  ## (Spread over about this many frames of them being open.) ## Now and then, short hop and swing in the air instead of a ground move.
 
 var difficulty: String
 var match_type: String = "standard"  ## Set by main.gd: "tag", "rumble" and "cash" change the plan (Wood & Steel plays like "cash").
@@ -52,6 +59,7 @@ var _saw_attack: bool = false  ## Already decided how to react to their current 
 var _parry_foe: Wrestler = null   ## Going to parry this wrestler's strike: tap shield just before it lands.
 var parry_tap: bool = false       ## This shield press is a parry try (Wrestler._start_shield() reads it).
 var _was_grabbed: bool = false
+var _woke: bool = false           ## Already picked how to get up this time.
 var _rev_plan: int = -1           ## This hold, we'll reverse: the grab itself (Wrestler.State.HOLDING) or their throw (THROWING).
 var _escape_wall := Vector2.ZERO  ## Steel Cage: the wall we're making for ((1, 0) right...).
 var _use_door: bool = false       ## ...or the door.
@@ -129,7 +137,11 @@ func think(me: Wrestler, _delta: float) -> void:
 			_rev_plan = [Wrestler.State.HOLDING, Wrestler.State.THROWING].pick_random()
 	_was_grabbed = grabbed
 
+	if me.state != Wrestler.State.GETUP:
+		_woke = false
 	match me.state:
+		Wrestler.State.GETUP when not _woke:
+			_wake_up(me, foe)
 		Wrestler.State.SUBMITTED when me.rope_breaks and me.ring:
 			_crawl_to_ropes(me)
 			if randf() < float(_cfg["mash"]):
@@ -140,7 +152,7 @@ func think(me: Wrestler, _delta: float) -> void:
 				_rev_plan = -1
 				_plan(randi_range(1, 4), me.reversal_button(), 2)
 		Wrestler.State.GRABBED, Wrestler.State.KNOCKDOWN, Wrestler.State.PINNED, Wrestler.State.SUBMITTED, \
-				Wrestler.State.GROUND_HELD:
+				Wrestler.State.GROUND_HELD, Wrestler.State.LOCKUP:
 			if randf() < float(_cfg["mash"]):  # Mash to escape / get up.
 				_tap(["attack", "jump", "grab"].pick_random(), 2)
 		Wrestler.State.HOLDING:
@@ -195,6 +207,22 @@ func think(me: Wrestler, _delta: float) -> void:
 			_climb(me)
 
 
+## Getting up with them standing over us: sometimes kick out from the mat
+## (if they're in front of us) or roll away from them.
+func _wake_up(me: Wrestler, foe: Wrestler) -> void:
+	_woke = true
+	var dx := foe.global_position.x - me.global_position.x
+	if absf(dx) > WAKE_UP_RANGE or absf(foe.depth - me.depth) > 40.0 or not foe.is_in_play() \
+			or foe.is_lying() or randf() >= float(WAKE_UP.get(difficulty, 0.0)) / calm:
+		return
+	if absf(dx) < 100.0 and randf() < 0.55:
+		_hold("heavy", 3)  # Kick them off us as we come up.
+	else:
+		var frames := int(me._getup_left * 60.0) + 4  # (Held until we're up.)
+		_hold("shield", frames)
+		_hold("right" if dx < 0.0 else "left", frames)  # Roll away from them.
+
+
 func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	var dx := foe.global_position.x - me.global_position.x
 	var dz := foe.depth - me.depth
@@ -206,6 +234,14 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	if foe.state == Wrestler.State.KNOCKDOWN and foe._down_left > Wrestler.TAUNT_TIME + 0.3 \
 			and me.state == Wrestler.State.NORMAL and me.is_on_floor() and absf(dx) > 50.0 and randf() < TAUNT_CHANCE:
 		_tap("taunt")
+		return
+
+	# Left open right in front of us: now and then, roll them up.
+	if me.state == Wrestler.State.NORMAL and _cooldown <= 0 and me.roll_up_target() == foe \
+			and randf() < float(ROLL_UP.get(difficulty, 0.0)) / ROLL_UP_FRAMES / calm:
+		_hold("down", 3)
+		_tap("grab")
+		_cooldown = _cfg["think"]
 		return
 
 	# 0. Stood on one spot for two seconds (walking into a wall, after

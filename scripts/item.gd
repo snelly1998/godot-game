@@ -148,6 +148,20 @@ var propped: Item = null               ## A table (or ladder) stood up in a corn
 var rope_lean := Vector2.ZERO          ## A ladder leaning on the ropes: which ones (+x right, +y the front).
 
 
+## Where to draw it: carried, it moves smoothly with whoever's carrying it
+## (Wrestler.smooth_position()).
+func smooth_position() -> Vector2:
+	if holder and is_instance_valid(holder):
+		return global_position + holder.smooth_position() - holder.global_position
+	return global_position
+
+
+func smooth_depth() -> float:
+	if holder and is_instance_valid(holder):
+		return depth + holder.smooth_depth() - holder.depth
+	return depth
+
+
 func _ready() -> void:
 	if WEAPONS.has(kind):
 		hits_left = WEAPONS[kind]["hits"]

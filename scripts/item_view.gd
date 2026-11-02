@@ -42,7 +42,7 @@ func _process(_delta: float) -> void:
 	if not is_instance_valid(item):
 		queue_free()
 		return
-	position = Arena.to_3d(item.global_position, item.depth)
+	position = Arena.to_3d(item.smooth_position(), item.smooth_depth())
 	# Chairs sit just in front of the wrestlers; tables and ladders just behind,
 	# so you can see who's on them.
 	position.z += 0.05 if item.is_weapon() else -0.05
