@@ -15,6 +15,7 @@ var subtitle: String = ""      ## Under the show's name: "Live from the TV Arena
 var matchup: String = ""       ## "HANK VS DUKE".
 var details: String = ""       ## "Triple Threat  ·  for the TV title".
 var _bug: Control
+var _lower_third: Control  ## The lower third while it's on screen.
 var _skip := false
 
 
@@ -110,6 +111,7 @@ func lower_third() -> void:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.position = Vector2(-700, 560)
 	add_child(box)
+	_lower_third = box
 	box.add_child(_slant(Vector2.ZERO, Vector2(660, 48), BAR, 18.0))
 	box.add_child(_slant(Vector2(0, 46), Vector2(660, 30), Color(UiStyle.GOLD, 0.95), 18.0))
 	var who := _text(matchup.to_upper(), 30, UiStyle.TITLE_FONT, Color.WHITE)
@@ -130,6 +132,11 @@ func lower_third() -> void:
 	tw.tween_interval(LOWER_THIRD_TIME)
 	tw.tween_property(box, "position:x", -700.0, 0.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	tw.tween_callback(box.queue_free)
+
+
+## Is the lower third on screen? (The match ticker sits above it meanwhile.)
+func lower_third_up() -> bool:
+	return _lower_third != null and is_instance_valid(_lower_third) and not _lower_third.is_queued_for_deletion()
 
 
 func _live_tag() -> Control:

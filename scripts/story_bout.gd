@@ -209,7 +209,7 @@ func _start_fight() -> void:
 	_fight_started()
 	_update_falls()
 	_main._started = true
-	_main._show_message("FIGHT!", 0.8)
+	_main._big_message("FIGHT!", 0.8)
 	_sound("bell_start")
 	var audio := get_node_or_null("/root/Audio")
 	if audio:

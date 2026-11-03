@@ -165,7 +165,7 @@ func _start_fight() -> void:
 		w.brain = b
 	_pick_left = 0.0
 	_main._started = true
-	_main._show_message("FIGHT!", 0.8)
+	_main._big_message("FIGHT!", 0.8)
 	_counter.show()
 	_update_counter()
 	var audio := get_node_or_null("/root/Audio")

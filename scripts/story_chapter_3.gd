@@ -152,7 +152,7 @@ func _start_fight() -> void:
 	b.match_type = "standard"
 	hustle.brain = b
 	_main._started = true
-	_main._show_message("FIGHT!", 0.8)
+	_main._big_message("FIGHT!", 0.8)
 	var audio := get_node_or_null("/root/Audio")
 	if audio:
 		audio.play("bell_start")

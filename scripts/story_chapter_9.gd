@@ -46,7 +46,7 @@ func _brain_for(_id: String, w: Wrestler) -> CpuBrain:
 func _on_over_top(w: Wrestler) -> void:
 	if phase != Phase.FIGHT or _interrupting or w.stocks <= 0:
 		return
-	_main._show_message("%s IS ELIMINATED!" % w.tag, 1.0)
+	_main._big_message("%s IS ELIMINATED!" % w.tag, 1.0)
 	_main.arena.cheer()
 	w._lose_stock()
 
