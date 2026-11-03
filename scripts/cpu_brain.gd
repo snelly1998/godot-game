@@ -36,6 +36,7 @@ const PARRY_LEAD := 0.04    ## Tap shield this long before their strike comes ou
 const FULL_JUMP_FRAMES := 10 ## Hold jump this long for a full jump (past Wrestler.SHORT_HOP_WINDOW).
 const SHORT_HOP_CHANCE := 0.1 ## Now and then, short hop and swing in the air instead of a ground move.
 
+var _tacks_target: Item = null   ## The thumbtacks we're dragging someone over to (see _tacks_plan()).
 var difficulty: String
 var match_type: String = "standard"  ## Set by main.gd: "tag", "rumble" and "cash" change the plan (Wood & Steel plays like "cash").
 var calm: float = 1.0      ## Over 1: waits longer between attacks and backs off more (early story chapters).
@@ -147,6 +148,8 @@ func think(me: Wrestler, _delta: float) -> void:
 			if me.finisher_ready():
 				_tap("finisher")
 			elif _table and _table_plan(me, foe):
+				pass
+			elif _tacks_plan(me, foe):
 				pass
 			elif me._corner_hold and _cooldown <= 0:
 				_tap("attack")  # Superplex!
@@ -371,8 +374,13 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 			and absf(dz) < Wrestler.HIT_DEPTH and signf(dx) == me.facing and foe.can_be_dazed() and randf() < 0.08:
 		_tap("heavy")
 		return
+	# A bag of thumbtacks: pour them out when they're close, then put them on them.
+	if me.item and me.item.kind == Item.Kind.THUMBTACKS and absf(dx) < 260.0 and absf(dz) < 80.0 \
+			and _tacks_near(me) == null and randf() < 0.25:
+		_tap("heavy")
+		return
 	# Carrying a chair and they're far off: throw it at them sometimes.
-	if me.item and me.item.kind != Item.Kind.EXTINGUISHER and absf(dx) > 220.0 and absf(dx) < 480.0 and absf(foe.global_position.y - me.global_position.y) < 30.0 \
+	if me.item and me.item.kind != Item.Kind.EXTINGUISHER and me.item.kind != Item.Kind.THUMBTACKS and absf(dx) > 220.0 and absf(dx) < 480.0 and absf(foe.global_position.y - me.global_position.y) < 30.0 \
 			and signf(dx) == me.facing and randf() < 0.03:
 		_tap("heavy")
 		return
@@ -830,6 +838,9 @@ func _on_ring(w: Wrestler) -> bool:
 ## Ground throws are on buttons: strike German suplex, heavy DDT, grab Irish
 ## whip, finisher gorilla press, shield hip toss.
 ## The standing throw on each button (Wrestler._state_holding()).
+const TACKS_REACH := 220.0      ## A tack spill this close: throw them onto it...
+const TACKS_THROW_CHANCE := 0.8 ## ...this often...
+const TACKS_THROW_FROM := 70.0  ## ...once we've dragged them this close to it.
 const THROW_BUTTONS := {"attack": "german_suplex", "heavy": "ddt", "finisher": "gorilla_press", "shield": "hip_toss"}
 
 
@@ -859,6 +870,43 @@ func _pick_throw(me: Wrestler, foe: Wrestler) -> String:
 		# Aim it somewhere (any of 8 ways): turn round with them first if we have to.
 		_aim(Vector2(randi_range(-1, 1), randi_range(-1, 1)))
 	return pick
+
+
+## Holding them with thumbtacks on the mat nearby: drag them over, then
+## powerbomb them (aimed that way) onto the tacks.
+func _tacks_plan(me: Wrestler, foe: Wrestler) -> bool:
+	var tacks := _tacks_near(me)
+	if tacks == null or me.hold_left_ratio() < 0.15 or not me.is_on_floor() or not me.can_lift(foe):
+		return false
+	if _tacks_target != tacks:
+		_tacks_target = tacks
+		if randf() > TACKS_THROW_CHANCE:
+			_tacks_target = null  # Not this time.
+	if _tacks_target == null:
+		return false
+	var to := Vector2(tacks.global_position.x - me.global_position.x, tacks.depth - me.depth)
+	if to.length() < TACKS_THROW_FROM:
+		if _cooldown <= 0:
+			_aim(Vector2(signf(roundf(to.x / 25.0)), signf(roundf(to.y / 25.0))))
+			_tap("heavy")  # The powerbomb lands them just in front of us.
+			_tacks_target = null
+			_cooldown = _cfg["think"]
+		return true
+	if absf(to.x) > 10.0:
+		_hold("right" if to.x > 0.0 else "left", 2)
+	if absf(to.y) > 10.0:
+		_hold("down" if to.y > 0.0 else "up", 2)
+	return true
+
+
+## A tack spill close enough to throw someone onto.
+func _tacks_near(me: Wrestler) -> Item:
+	for node in me.get_tree().get_nodes_in_group("tacks"):
+		var t := node as Item
+		if t.mode == Item.Mode.RESTING and absf(t.global_position.x - me.global_position.x) < TACKS_REACH \
+				and absf(t.depth - me.depth) < TACKS_REACH and absf(t.global_position.y - me.global_position.y) < 30.0:
+			return t
+	return null
 
 
 ## Hold the stick this way (x: left/right, y: up/down the ring) as we pick

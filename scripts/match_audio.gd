@@ -75,6 +75,10 @@ func _listen_to(w: Wrestler) -> void:
 	w.got_hit.connect(_on_got_hit.bind(w))
 	w.slammed.connect(_on_slammed.bind(w))
 	w.table_broken.connect(func(): _play("table_break", w))
+	w.tacks_spilled.connect(func(_at: Vector2, _z: float): _play("chair_drop", w, -4.0, 1.9))  # A tinkle of tacks.
+	w.tacked.connect(func():
+		_play("chair_drop", w, 0.0, 1.7)
+		_play("ko", w, -3.0))
 	w.stock_lost.connect(_on_stock_lost.bind(w))
 	w.signature_landed.connect(_on_signature.bind(w))
 	w.finisher_started.connect(_on_finisher_started.bind(w))

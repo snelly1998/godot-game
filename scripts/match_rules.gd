@@ -159,7 +159,7 @@ func setup(match_main: Node) -> void:
 			_set_up_nhb()
 		"hardcore":
 			_set_up_weapons([Item.Kind.CHAIR, Item.Kind.KENDO, Item.Kind.TRASH_CAN, Item.Kind.PIPE,
-					Item.Kind.GUITAR, Item.Kind.EXTINGUISHER, Item.Kind.CHAIR])
+					Item.Kind.GUITAR, Item.Kind.EXTINGUISHER, Item.Kind.CHAIR, Item.Kind.THUMBTACKS])
 			main.max_items = 9
 		"casket":
 			for block in main.props:

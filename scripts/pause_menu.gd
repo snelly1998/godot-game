@@ -377,17 +377,17 @@ func _drop(kind: Item.Kind) -> void:
 
 var _next_backstage := 0
 
-## The lead pipe, kendo stick, trash can, fire extinguisher, staple gun and
-## barbed wire bat and board, in turn.
+## The lead pipe, kendo stick, trash can, fire extinguisher, staple gun,
+## barbed wire bat and board, and the bag of thumbtacks, in turn.
 func _drop_backstage_weapon() -> void:
 	var kinds := [Item.Kind.PIPE, Item.Kind.KENDO, Item.Kind.TRASH_CAN, Item.Kind.EXTINGUISHER,
-			Item.Kind.STAPLE_GUN, Item.Kind.BARBED_BAT, Item.Kind.BARBED_BOARD]
+			Item.Kind.STAPLE_GUN, Item.Kind.BARBED_BAT, Item.Kind.BARBED_BOARD, Item.Kind.THUMBTACKS]
 	_drop(kinds[_next_backstage % kinds.size()])
 	_next_backstage += 1
 
 
 func _clear_items() -> void:
-	for it in get_tree().get_nodes_in_group("items"):
+	for it in get_tree().get_nodes_in_group("items") + get_tree().get_nodes_in_group("tacks"):
 		_free_item(it)
 	_dropped.clear()
 	_status.text = "Weapons cleared."
