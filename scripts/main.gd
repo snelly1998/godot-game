@@ -21,6 +21,7 @@ signal cage_escaped(w: Wrestler)                     ## Steel Cage: they got out
 @export_file("*.tscn") var menu_scene: String = "res://scenes/menu.tscn"
 @export_file("*.tscn") var tournament_scene: String = "res://scenes/bracket.tscn"  ## Where a tournament bout goes back to.
 @export_file("*.tscn") var career_scene: String = "res://scenes/career.tscn"  ## Where a career match goes back to.
+@export_file("*.tscn") var select_scene: String = "res://scenes/character_select.tscn"  ## The results card's Change Wrestlers.
 @export var use_roster: bool = true           ## Off in scripted tests: default stats, no character picks.
 @export var items_enabled: bool = true         ## Chairs, tables and ladders drop in (menu can turn this off).
 @export var item_spawn_time := Vector2(7.0, 12.0)  ## Seconds between drops (random in this range).
@@ -44,6 +45,8 @@ var match_type: String = "standard"  ## See GameSettings.MATCH_TYPES.
 var wrestlers: Array[Wrestler] = []    ## Everyone in the match (Over the Top: everyone who's come out so far).
 var briefcase: Node2D = null           ## Cash Grab.
 var _game_over: bool = false
+var match_time: float = 0.0  ## Seconds since the bell (for the results card).
+var results: ResultsCard = null  ## The card that comes up when the match is over.
 var _started: bool = false
 var _message_id: int = 0  # Lets an old message timer know it's been replaced.
 var ticker: MatchTicker                ## The small callouts, bottom left (scripts/match_ticker.gd).
@@ -241,6 +244,7 @@ func _ready() -> void:
 	if not _training:
 		# The star rating in the top-right corner (scripts/match_rating.gd).
 		rating = MatchRating.new()
+		rating.show_card = false  # The results card shows it (_show_results).
 		rating.setup(self)
 		$HUD.add_child(rating)
 		blood = Blood.new()
@@ -975,6 +979,22 @@ func _connect_panel(w: Wrestler, i: int) -> void:
 	_connect_hud(w, panel["percent"], panel["stocks"])
 	_connect_finisher(w, i)
 	_belt_icon(w, panel["name"])
+	_hud_face(w, panel, i)
+
+
+## Their face beside the percent (scripts/hud_face.gd), four wrestlers or fewer.
+func _hud_face(w: Wrestler, panel: Dictionary, i: int) -> void:
+	if _panels.size() > 4:
+		return
+	var face: HudFace = panel.get("face")
+	if face == null:
+		face = HudFace.new()
+		$HUD.add_child(face)
+		$HUD.move_child(face, 0)  # Under the labels.
+		panel["face"] = face
+	var edge: Color = w.body_color.lightened(0.2) if i >= 2 or _teams() else PLAYER_COLORS[i]
+	face.setup(w.sprite_sheet if w.character != "" or story else null, edge, panel["center"])
+	face.show()
 
 
 ## A champion's belt over their name on the HUD.
@@ -1003,6 +1023,8 @@ func _placeholder_panel(i: int, _info: Dictionary) -> void:
 	(panel["percent"] as Label).text = "-"
 	(panel["percent"] as Label).modulate = Color(1, 1, 1, 0.25)
 	(panel["stocks"] as Label).hide()
+	if panel.has("face"):
+		(panel["face"] as Control).hide()
 
 
 ## Dim whoever's on the apron or out of the match.
@@ -1016,6 +1038,8 @@ func _update_panels() -> void:
 			alpha = 0.3
 		(_panels[i]["name"] as Label).modulate.a = alpha
 		(_panels[i]["percent"] as Label).modulate.a = alpha
+		if _panels[i].has("face"):
+			(_panels[i]["face"] as Control).modulate.a = alpha
 
 
 ## "HANK (CPU1)", or just "P1" without a roster pick (scene run on its own).
@@ -1052,6 +1076,8 @@ func _update_controls_label() -> void:
 	var pad := not Input.get_connected_joypads().is_empty()
 	var b := func(control: String) -> String:
 		return gs.pad_names(0, control) if pad else gs.key_names(0, control)
+	label.add_theme_stylebox_override("normal", _strip_style())
+	label.modulate = Color.WHITE
 	if _training:
 		label.offset_top = 616.0
 		label.add_theme_font_size_override("font_size", 16)
@@ -1080,10 +1106,22 @@ func _update_controls_label() -> void:
 	label.text = goal
 	label.visible = goal != ""
 	if goal != "":
-		label.offset_top = 676.0
-		label.add_theme_font_size_override("font_size", 15)
+		label.offset_top = 664.0
+		label.add_theme_font_size_override("font_size", 19)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_fade_goal(label)
+
+
+## A dark band behind the controls / goal text, so it reads over the ring.
+static func _strip_style() -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(0.04, 0.02, 0.08, 0.7)
+	s.set_corner_radius_all(6)
+	s.content_margin_left = 12
+	s.content_margin_right = 12
+	s.content_margin_top = 4
+	s.content_margin_bottom = 4
+	return s
 
 
 ## The match's goal stays up for a few seconds after the bell, then goes.
@@ -1525,6 +1563,7 @@ func _process(delta: float) -> void:
 	_update_time_scale(delta)
 	_update_item_spawns(delta)
 	if _started and not _game_over:
+		match_time += delta
 		if match_type == "rumble":
 			_update_rumble(delta)
 		elif match_type == "cash" or match_type == "tlc":
@@ -1685,8 +1724,8 @@ func _end_match(winner: Wrestler, how: String) -> void:
 	if _teams():
 		who = _team_name(winner.team)
 	var title := _title_result(winner)
-	_show_message("%s %s!\n%sR: play again     Esc: pause" % [who, _win_words(how), "" if title == "" else title + "\n"])
 	match_ended.emit(winner, how)
+	_show_results(winner, who, _win_words(how), title, "", true)
 
 
 ## "WINS BY PINFALL", "ESCAPES THE CAGE"... (`team`: "WIN" for a tag team).
@@ -1711,8 +1750,9 @@ func _win_words(how: String, team := true) -> String:
 func _end_bout(winner: Wrestler, how: String) -> void:
 	var wins := _win_words(how, false)
 	var final := tournament.is_final()
-	_show_message("%s %s!\n%s" % [_display_name(winner), wins, "AND IS YOUR TOURNAMENT CHAMPION!" if final else "On to the next round!"])
 	match_ended.emit(winner, how)
+	_show_results(winner, _display_name(winner), wins, "AND IS YOUR TOURNAMENT CHAMPION!" if final else "",
+			"" if final else "On to the next round...")
 	await get_tree().create_timer(4.0 + CELEBRATION_TIME, false).timeout
 	if not is_inside_tree():
 		return  # Left for the menu (or restarted the bout) from the pause menu.
@@ -1741,9 +1781,9 @@ func _career_player_out() -> bool:
 func _end_watched_match(winner: Wrestler, how: String) -> void:
 	var who := _team_name(winner.team) if _teams() else _display_name(winner)
 	var title := _title_result(winner)
-	_show_message("%s %s!%s" % [who, _win_words(how), "" if title == "" else "\n" + title])
 	match_ended.emit(winner, how)
-	await get_tree().create_timer(4.0, false).timeout
+	_show_results(winner, who, _win_words(how), title, "")
+	await get_tree().create_timer(4.0 + CELEBRATION_TIME, false).timeout
 	if not is_inside_tree():
 		return
 	CareerShow.watched(career, winner.team == 0, rating.final_stars() if rating else 0.0)
@@ -1767,8 +1807,8 @@ func _end_career_match(winner: Wrestler, how: String) -> void:
 		record = "(Not on your record)"
 
 	var title := _title_result(winner) if how != "ELIMINATED" else ""
-	_show_message("%s %s!\n%s%s" % [who, wins, "" if title == "" else title + "\n", record])
 	match_ended.emit(winner, how)
+	_show_results(wrestlers[0] if how == "ELIMINATED" else winner, who, wins, title, record)
 	var wait := 4.0 + (CELEBRATION_TIME if won else 0.0)
 	if won and career.card.get("crowd", "") == "chairs":
 		_crowd_throws_chairs()
@@ -1976,6 +2016,29 @@ func apply_hitbox_setting() -> void:
 	if gs:
 		for w in [p1, p2]:
 			w.show_hitboxes = gs.show_hitboxes
+
+
+## The match is over: the results card (scripts/results_card.gd). The old
+## centre message keeps the same words (hidden), for anything listening.
+func _show_results(winner: Wrestler, who: String, wins: String, title: String, footer: String, buttons := false) -> void:
+	_message_id += 1
+	message.text = "%s %s!%s%s" % [who, wins, "" if title == "" else "\n" + title, "" if footer == "" else "\n" + footer]
+	message.hide()
+	last_message = message.text
+	if ticker:
+		ticker.clear()
+	message_shown.emit(message.text)
+	results = ResultsCard.new()
+	results.main = self
+	results.winners = wrestlers.filter(func(w: Wrestler): return w.team == winner.team and (_teams() or w == winner))
+	results.who = who
+	results.how = wins
+	results.title_line = title
+	results.footer = footer
+	results.with_buttons = buttons
+	$HUD.add_child(results)
+
+
 
 
 ## A callout. With a duration it's a small one, on the ticker (bottom left):
