@@ -39,7 +39,8 @@ const STORY_POP := 1           ## Popularity for every storyline match, win or l
 ## boss calls for the bell as soon as you get them in a hold), prize (what
 ## hangs over the ring in a ladder match: "mask", "contract"), and news in
 ## win / loss (a line for the news). Matches "triple" and "fatal4" are
-## everyone for themselves, with two or three foes.
+## everyone for themselves, with two or three foes. ambush (true): it's the
+## two foes' match, and you run in on the first one (scripts/career_ambush.gd).
 ##
 ## title: a belt, "held" (a defense of the one you hold), "chase" (the
 ## storyline's belt) or "world_story" (a World title defense if you hold it,
@@ -122,8 +123,9 @@ const ARCS := {
 				"note": "Mr. Bigsby is in your corner",
 				"after_win": [["boss", "That's my guy."]],
 				"win": {"favor": 20}},
-			{"kind": "tv", "match": "standard", "foes": ["goon"], "run_in": {"role": "shay", "side": "them"},
-				"scene": [["shay", "My father's picked his favourite."], ["shay", "I'm going to fix that."]]},
+			{"kind": "tv", "ambush": true, "foes": ["shay", "goon"], "note": "Run in on {shay}'s match",
+				"scene": [["shay", "My father's picked his favourite."], ["shay", "I'm going to fix that."],
+						["boss", "{shay} has a match tonight, {you}. Go out there and remind him who I picked."]]},
 			{"kind": "ppv", "match": "backstage", "foes": ["shay"], "note": "{you} vs Chip Bigsby",
 				"scene": [["boss", "Take care of my son, {you}. Nothing personal."]],
 				"after_loss": [["shay", "Tell my father I said hello."]],
@@ -173,7 +175,7 @@ const ARCS := {
 				"end_on_loss": true},
 			{"kind": "ppv", "match": "show", "foes": ["goon2"], "run_in": {"role": "champ", "side": "them"},
 				"note": "The champion is watching", "end_on_loss": true},
-			{"kind": "tv", "match": "standard", "foes": ["goon"],
+			{"kind": "tv", "ambush": true, "foes": ["champ", "goon"], "note": "Run in on {champ}'s match",
 				"scene": [["you", "{champ}, I've beaten everyone you've put in front of me."],
 						["you", "{next}. You and me. For the title."]]},
 			{"kind": "ppv", "match": "show", "foes": ["champ"], "title": "world", "note": "World title match",
@@ -260,8 +262,8 @@ const ARCS := {
 			{"kind": "ppv", "match": "show", "foes": ["client"], "manager": {"role": "bearer", "side": "them"},
 				"note": "{you} vs {client}, with Mortimer Gloom at ringside",
 				"scene": [["bearer", "Tonight, {client} puts you to rest."]]},
-			{"kind": "tv", "match": "standard", "foes": ["goon2"], "manager": {"role": "bearer", "side": "them"},
-				"scene": [["you", "Gloom. I'm taking that urn off you."]]},
+			{"kind": "tv", "ambush": true, "foes": ["client", "goon2"], "note": "Run in on {client}'s match",
+				"scene": [["you", "{client} has a match tonight. I'll be there too."]]},
 			{"kind": "ppv", "match": "casket", "foes": ["client"], "manager": {"role": "bearer", "side": "them"},
 				"note": "Casket match: {you} vs {client}",
 				"scene": [["bearer", "Bring the casket."]],
@@ -311,8 +313,8 @@ const ARCS := {
 				"scene": [["fuji", "{client} is the biggest man in this company. You are next."]]},
 			{"kind": "ppv", "match": "show", "foes": ["client"], "manager": {"role": "fuji", "side": "them"},
 				"note": "{you} vs {client}, with Mr. Asama at ringside"},
-			{"kind": "tv", "match": "standard", "foes": ["goon2"], "manager": {"role": "fuji", "side": "them"},
-				"scene": [["you", "Asama. Next time, you stay out of it."]]},
+			{"kind": "tv", "ambush": true, "foes": ["client", "goon2"], "note": "Run in on {client}'s match",
+				"scene": [["you", "{client} came after me in my match. Tonight I go after him in his."]]},
 			{"kind": "ppv", "match": "gimmick", "foes": ["client"], "manager": {"role": "fuji", "side": "them"},
 				"note": "{you} vs {client}: the rematch",
 				"scene": [["fuji", "Banzai."]],
@@ -350,6 +352,23 @@ const ARCS := {
 				"win": {"pop": 3, "points": 2}, "loss": {"pop": 1}},
 		],
 	},
+	# An old rival comes back a year or more after your feud ended
+	# (Career.returning_rival(): only through tick()).
+	"rival_return": {
+		"name": "{rival} Is Back",
+		"start": {"rival": "rival"},
+		"beats": [
+			{"kind": "tv", "match": "standard", "foes": ["goon"], "run_in": {"role": "rival", "side": "them"},
+				"note": "{rival} is back",
+				"scene": [["rival", "Remember me, {you}? It's been a while."],
+						["rival", "You're {h2h} against me. I'm here to change that."]]},
+			{"kind": "tv", "ambush": true, "foes": ["rival", "goon2"], "note": "Run in on {rival}'s match",
+				"scene": [["you", "{rival} wants one more go. Fine by me."]]},
+			{"kind": "ppv", "match": "gimmick", "foes": ["rival"], "note": "{you} vs {rival}: one more time",
+				"after_win": [["you", "Stay gone this time, {rival}."]],
+				"win": {"pop": 3, "points": 2}, "loss": {"pop": 1}},
+		],
+	},
 	"stable_war": {
 		"name": "Stable War",
 		"beats": [
@@ -358,7 +377,7 @@ const ARCS := {
 						["villain", "We're taking you apart, one at a time."]]},
 			{"kind": "ppv", "match": "tag", "partner": "mate", "foes": ["villain", "goon"],
 				"note": "{stable} vs {villain} & {goon}"},
-			{"kind": "tv", "match": "standard", "foes": ["goon"], "run_in": {"role": "mate", "side": "you"},
+			{"kind": "tv", "ambush": true, "foes": ["villain", "goon2"], "note": "Run in on {villain}'s match",
 				"scene": [["mate", "They want a war? They've got one."]]},
 			{"kind": "ppv", "match": "tag", "partner": "mate", "foes": ["villain", "goon"],
 				"note": "Stable war: the last battle",
@@ -382,6 +401,7 @@ static func fitting(c: Career) -> Array[String]:
 			"stable_war": ok = not c.stable.is_empty()
 			"boss_offer", "boss_corner", "boss_feud": ok = false  # Only through champion_arc().
 			"farewell": ok = false  # Only through Career.start_farewell().
+			"rival_return": ok = false  # Only through tick(), when there's an old rival.
 			"advocate": ok = c.popularity >= 25 and not Managers.has(c.manager)
 			"urn": ok = c.popularity >= 20
 			"authority": ok = c.alignment == "face" and c.popularity >= 35
@@ -573,6 +593,10 @@ static func book(c: Career, card: Dictionary) -> void:
 			id = c._pick_foes(1, foes + [card.get("partner", "")])[0]
 		foes.append(id)
 	card["foes"] = foes
+	if beat.get("ambush", false) and foes.size() >= 2:
+		card["match"] = "standard"  # Their match. You run in on the first foe (scripts/career_ambush.gd).
+		type = "standard"
+		card["ambush"] = foes[0]
 	card["partner"] = who(c, beat["partner"]) if beat.get("partner", "") != "" else ""
 	var r: Dictionary = beat.get("run_in", {})
 	card["run_in"] = {"id": who(c, r["role"]), "side": r["side"]} if not r.is_empty() and type in Career.RUN_IN_TYPES else {}
@@ -662,6 +686,9 @@ static func fill(c: Career, text: String) -> String:
 	text = text.replace("{stable}", c.stable.get("name", "your stable")).replace("{next}", next_show)
 	text = text.replace("{belt}", Career.BELT_SHORT.get(story_belt(c), "World")).replace("{group}", c.arc.get("group", "them"))
 	text = text.replace("{shed}", GameSettings.MATCH_NAMES["shed"])
+	if "{h2h}" in text:
+		var r: Array = c.record_against(who(c, "rival"))
+		text = text.replace("{h2h}", "%d-%d" % [r[0], r[1]])
 	for role in c.arc.get("cast", {}):
 		text = text.replace("{%s}" % role, Career.tag_of(who(c, role)))
 	return text
@@ -712,6 +739,7 @@ static func finish(c: Career) -> void:
 	var arc := info(c.arc["id"])
 	c.news.append("That's the end of the storyline: %s." % arc["name"])
 	if arc.get("start", {}).get("rival", "") != "" and c.rival == who(c, arc["start"]["rival"]):
+		c.end_feud(c.rival)
 		c.rival = ""
 	c.arcs_done.append(c.arc["id"])
 	c.arc = {}
@@ -732,6 +760,11 @@ static func tick(c: Career) -> void:
 	var champ := champion_arc(c)
 	if champ != "":
 		start(c, champ)
+		return
+	var back := c.returning_rival()
+	if back != "" and randf() < Career.RIVAL_RETURN:
+		c.old_rivals = c.old_rivals.filter(func(r): return r["id"] != back)
+		start(c, "rival_return", {"rival": back})
 		return
 	CareerOffers.offer(c)
 

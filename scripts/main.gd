@@ -99,6 +99,7 @@ const CROWD_CHAIRS_TIME := 2.5   ## ...over this long (the results wait for them
 const CELEBRATION_TIME := 1.5   ## Extra time on the results for the winner's celebration (scripts/celebration.gd).
 const SCREWJOB_DELAY := 1.2      ## Career: how long you hold Bram before the boss calls for the bell.
 var interference: Interference = null  ## Run-ins from the back (Vs and Tournament, scripts/interference.gd).
+var ambush_node: CareerAmbush = null  ## Career: you run in on someone else's match (scripts/career_ambush.gd).
 ## The title on the line (a Titles belt), or "": the career's title match, or
 ## a Vs title match (GameSettings.title_match).
 var title_belt: String = ""
@@ -217,12 +218,17 @@ func _ready() -> void:
 		rules = MatchRules.new()
 		rules.setup(self)
 		add_child(rules)
-	if CountOut.TYPES.has(match_type) and not _training and not story and not _no_ring():
+	var ambush := career != null and career.is_ambush()
+	if CountOut.TYPES.has(match_type) and not _training and not story and not _no_ring() and not ambush:
 		count_out = CountOut.new()
 		count_out.setup(self)
 		add_child(count_out)
 	var booked: Dictionary = career.run_in() if career else {}
-	if settings and not story and not _training and (settings.interference > 0 or not booked.is_empty()) \
+	if ambush:
+		ambush_node = CareerAmbush.new()  # Career: you run in on their match.
+		ambush_node.setup(self)
+		add_child(ambush_node)
+	elif settings and not story and not _training and (settings.interference > 0 or not booked.is_empty()) \
 			and Interference.ALLOWED.has(match_type) and use_roster:
 		interference = Interference.new()
 		interference.setup(self, settings.interference, booked)  # Career: the booked run-in, if any.
@@ -1473,7 +1479,10 @@ func _countdown() -> void:
 		if preview:  # Create a Wrestler's "Watch entrance": just theirs, then back.
 			for w in wrestlers.slice(1):
 				w.state = Wrestler.State.OUT
-		await entrance.run(wrestlers.slice(0, 1) if preview else wrestlers.duplicate())
+		var walking := wrestlers.slice(0, 1) if preview else wrestlers.duplicate()
+		if ambush_node:
+			walking = wrestlers.slice(1)  # You're waiting in the back.
+		await entrance.run(walking)
 		entrance = null
 		if preview:
 			get_node("/root/GameSettings").entrance_preview = false
@@ -1692,6 +1701,8 @@ func _win_words(how: String, team := true) -> String:
 			return "GRABS THE BRIEFCASE"
 		"ESCAPE": return "ESCAPES THE CAGE"
 		"CASKET": return "SHUTS THE CASKET"
+		"AMBUSH": return "LAYS OUT %s" % Career.tag_of(String(career.card.get("ambush", ""))).to_upper() if career else "LAYS THEM OUT"
+		"FOUGHT OFF": return "FIGHTS OFF THE AMBUSH"
 		"SCREWJOB": return "WINS: %s CALLED FOR THE BELL" % Career.name_of(Career.BOSS).to_upper()
 	return ("WIN" if team and _teams() else "WINS") + ("" if how == "" else " BY " + how)
 
@@ -1725,8 +1736,26 @@ func _career_player_out() -> bool:
 	return true
 
 
+## Career: a match on the show you watched (scripts/career_show.gd). Its
+## result counts, then it's back to the calendar.
+func _end_watched_match(winner: Wrestler, how: String) -> void:
+	var who := _team_name(winner.team) if _teams() else _display_name(winner)
+	var title := _title_result(winner)
+	_show_message("%s %s!%s" % [who, _win_words(how), "" if title == "" else "\n" + title])
+	match_ended.emit(winner, how)
+	await get_tree().create_timer(4.0, false).timeout
+	if not is_inside_tree():
+		return
+	CareerShow.watched(career, winner.team == 0, rating.final_stars() if rating else 0.0)
+	if career_scene != "":  # Empty in tests.
+		LoadingScreen.go(self, career_scene)
+
+
 ## Career: write the result down, then it's back to the calendar.
 func _end_career_match(winner: Wrestler, how: String) -> void:
+	if career.card.has("watch"):
+		_end_watched_match(winner, how)
+		return
 	var won := winner.team == 0
 	var wins := _win_words(how)
 	var who := _team_name(winner.team) if _teams() else _display_name(winner)
@@ -1734,6 +1763,9 @@ func _end_career_match(winner: Wrestler, how: String) -> void:
 		who = _display_name(wrestlers[0])
 		wins = "IS ELIMINATED"
 	var record := "Record: %d-%d" % [career.wins + (1 if won else 0), career.losses + (0 if won else 1)]
+	if career.is_ambush():
+		record = "(Not on your record)"
+
 	var title := _title_result(winner) if how != "ELIMINATED" else ""
 	_show_message("%s %s!\n%s%s" % [who, wins, "" if title == "" else title + "\n", record])
 	match_ended.emit(winner, how)
@@ -1747,7 +1779,7 @@ func _end_career_match(winner: Wrestler, how: String) -> void:
 	career.card["winner"] = "" if won else winner.character  # (Who got the fall, in a Triple Threat.)
 	if booker:
 		career.card["stats"] = booker.stats()
-	career.report(won, how, rating.final_stars() if rating else 0.0)
+	career.report(won, how, rating.final_stars() if rating and not career.is_ambush() else 0.0)
 	if career_scene != "":  # Empty in tests.
 		LoadingScreen.go(self, career_scene)
 

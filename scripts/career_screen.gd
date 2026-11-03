@@ -256,6 +256,21 @@ func _show_calendar() -> void:
 		_status.text += "\nYou're hurt: rest, or wrestle hurt (you start the match at %d%%)." % int(Career.HURT_PERCENT)
 	var fight := _button("Wrestle hurt" if career.injury > 0 else "FIGHT!", _fight)
 	_button("Sim it", _sim)
+	if career.can_pick_match():
+		_button("Pick match", _show_pick_match)
+	# Up in the corner (the row's full): the show's card and the goals.
+	var corner := VBoxContainer.new()
+	corner.position = Vector2(1090, 10)
+	corner.size = Vector2(170, 0)
+	corner.add_theme_constant_override("separation", 6)
+	add_child(corner)
+	for b in [["Show card", _show_card], ["Goals %d/%d" % [career.goals_done.size(), CareerGoals.GOALS.size()], _show_goals]]:
+		var button := Button.new()
+		button.text = b[0]
+		button.custom_minimum_size = Vector2(170, 38)
+		button.add_theme_font_size_override("font_size", 17)
+		button.pressed.connect(b[1])
+		corner.add_child(button)
 	if career.injury > 0 and not career.card.has("cash_in"):
 		_button("Rest", _rest)
 	if career.can_cash_in():
@@ -649,6 +664,133 @@ func _show_rankings() -> void:
 	back.grab_focus()
 
 
+# --- The show's card, picking your match, goals ---
+
+## Tonight's card (watch any of the other matches) and the last show's results.
+func _show_card() -> void:
+	var page := _overlay("THE CARD")
+	for side in 2:
+		var col := VBoxContainer.new()
+		col.position = Vector2(30 + side * 620, 110)
+		col.size = Vector2(600, 0)
+		col.add_theme_constant_override("separation", 8)
+		page.add_child(col)
+		var head := _label("", 22)
+		head.add_theme_color_override("font_color", GOLD)
+		col.add_child(head)
+		if side == 0:
+			head.text = "TONIGHT: %s  (%s)" % [career.show_name().to_upper(), _when()]
+			var you := _label("Your match: %s" % career.matchup(), 18)
+			you.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			you.custom_minimum_size = Vector2(600, 0)
+			col.add_child(you)
+			for i in career.undercard.size():
+				var m: Dictionary = career.undercard[i]
+				var done := CareerShow.result(m)
+				if done != "":
+					_card_row(col, CareerShow.line(m), done)
+				else:
+					var b := _row_button(col, "Watch:  " + CareerShow.line(m), _watch.bind(i))
+					b.custom_minimum_size = Vector2(600, 44)
+					b.add_theme_font_size_override("font_size", 17)
+			if career.undercard.is_empty():
+				col.add_child(_label("Nothing else on the card.", 18))
+		else:
+			var last: Dictionary = career.last_show
+			if last.is_empty():
+				head.text = "LAST SHOW"
+				col.add_child(_label("Nothing yet.", 18))
+				continue
+			head.text = "LAST SHOW: %s  (%s)" % [String(last["show"]).to_upper(), last["when"]]
+			for m in last["matches"]:
+				_card_row(col, ("Your match: " if m.get("you", false) else "") + CareerShow.line(m), CareerShow.result(m))
+	var how := _label("Watch a match and its result counts. The rest happen while you're in yours.", 17)
+	how.modulate = Color(1, 1, 1, 0.7)
+	how.position = Vector2(0, 590)
+	how.size = Vector2(1280, 30)
+	page.add_child(how)
+	_back_button(page)
+
+
+func _card_row(col: Control, text: String, result: String) -> void:
+	var l := _label(text + ("\n" + result if result != "" else ""), 17)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(600, 0)
+	col.add_child(l)
+
+
+func _back_button(page: Control) -> void:
+	var back := Button.new()
+	back.text = "Back"
+	back.custom_minimum_size = Vector2(200, 50)
+	back.position = Vector2(540, 640)
+	back.pressed.connect(func(): get_tree().reload_current_scene())
+	page.add_child(back)
+	back.grab_focus()
+
+
+func _watch(i: int) -> void:
+	CareerShow.watch(career, i)
+	GameSettings.mode = GameSettings.Mode.CAREER
+	GameSettings.career = career
+	GameSettings.entrance_pending = true
+	if _audio:
+		_audio.play("ui_lock")
+	if match_scene != "":  # Empty in tests.
+		LoadingScreen.go(self, match_scene)
+
+
+## Your title match at the big show: you pick what kind it is.
+func _show_pick_match() -> void:
+	var page := _overlay("PICK THE MATCH")
+	var sub := _label(career.matchup() + "   ·   for the %s title" % Career.BELT_SHORT[career.card["title"]], 20)
+	sub.position = Vector2(0, 92)
+	sub.size = Vector2(1280, 30)
+	page.add_child(sub)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.position = Vector2(240, 150)
+	grid.add_theme_constant_override("h_separation", 20)
+	grid.add_theme_constant_override("v_separation", 10)
+	page.add_child(grid)
+	var first: Button = null
+	for type in Career.STIPULATIONS:
+		var text: String = GameSettings.MATCH_NAMES[type]
+		if type == career.match_type():
+			text += "   (booked)"
+		var b := _row_button(grid, text, func():
+			career.pick_match(type)
+			if _audio:
+				_audio.play("ui_lock")
+			get_tree().reload_current_scene())
+		b.custom_minimum_size = Vector2(390, 44)
+		if first == null or type == career.match_type():
+			first = b
+	_back_button(page)
+	first.grab_focus()
+
+
+## The career goals: what's done (and when), and what's left.
+func _show_goals() -> void:
+	var page := _overlay("GOALS  (%d of %d)" % [career.goals_done.size(), CareerGoals.GOALS.size()])
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.position = Vector2(60, 120)
+	grid.add_theme_constant_override("h_separation", 40)
+	grid.add_theme_constant_override("v_separation", 12)
+	page.add_child(grid)
+	for g in CareerGoals.GOALS:
+		var done: bool = career.goals_done.has(g["id"])
+		var l := _label("%s\n%s" % [g["name"].to_upper(),
+				("Done: %s" % career.goals_done[g["id"]]) if done else g["text"]], 18)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		l.custom_minimum_size = Vector2(560, 0)
+		if done:
+			l.add_theme_color_override("font_color", GOLD)
+		grid.add_child(l)
+	_back_button(page)
+
+
 # --- Training ---
 
 var _training: Control
@@ -826,6 +968,9 @@ func _show_retirement(summary: Dictionary) -> void:
 	lines.append_array(_section("Best matches", summary["best"]))
 	lines.append_array(_section("Awards", summary["awards"]))
 	lines.append_array(_section("Biggest rivals", summary.get("rivals", [])))
+	var goals: Array = summary.get("goals", [])
+	lines.append_array(_section("Goals (%d of %d)" % [goals.size(), CareerGoals.GOALS.size()],
+			[", ".join(goals)] if not goals.is_empty() else []))
 	if summary["hall"]:
 		lines.append("Inducted into the Hall of Fame.")
 	var text := _label("\n".join(lines), 17)

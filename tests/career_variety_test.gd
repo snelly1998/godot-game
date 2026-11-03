@@ -121,12 +121,12 @@ func _init() -> void:
 					multi += 1
 	check(multi >= 25, "Storylines have Triple Threats and Fatal 4-Ways (%d beats)" % multi)
 	c = fresh()
-	CareerStory.start(c, "spurned", {"rival": "duke"})
+	CareerStory.start(c, "mentor", {"villain": "duke"})
 	c.arc["beat"] = 2
 	var t3 := card_of("standard", [])
 	CareerStory.book(c, t3)
 	check(t3["match"] == "triple" and t3["foes"].size() == 2 and t3["foes"].has("duke") and t3["foes"][0] != t3["foes"][1],
-			"You Said No: a Triple Threat with your rival in it (%s)" % [t3["foes"]])
+			"The Mentor: a Triple Threat with the villain in it (%s)" % [t3["foes"]])
 
 	# El Rayo: his mask over the ring, then Mask vs Hair.
 	c = fresh()
