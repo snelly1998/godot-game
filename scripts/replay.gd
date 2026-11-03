@@ -11,17 +11,13 @@ extends CanvasLayer
 ## frame, then puts everything back how it was when you return to the menu.
 ##
 ## main.gd makes one of these and calls setup(). "Save Highlight" keeps the
-## clip on disk, and big moments (finishers, tables, falls off the Cell) save
-## themselves; the menu's Highlights screen plays them back with
+## clip on disk; the menu's Highlights screen plays them back with
 ## setup_clip() (see scripts/highlight_store.gd).
 
 const SECONDS := 12.0          ## How much of the match is kept (real seconds).
 const KEEP_AFTER_END := 4.0    ## After the match ends, record this much more, then stop (keeps the winning fall).
 const SPEEDS := [1.0, 0.5, 0.25]
 const CAMERAS := ["TV", "Ringside", "Close-Up", "Overhead"]
-const AUTO_BEFORE := 6.0       ## A saved big moment starts this long before it...
-const AUTO_AFTER := 3.0        ## ...and runs on this long after.
-const AUTO_PER_MATCH := 3      ## At most this many big moments save themselves each match.
 const SAVE_FPS := 30.0         ## Frames kept per second in a saved clip (playback blends between them).
 
 var main: Node                 ## The match (null when watching a saved highlight).
@@ -45,9 +41,6 @@ var _pending_ghosts: Array = []
 var _ghosts: Array = []        ## The match's own afterimages (hidden while the replay plays).
 var _fx: ImpactFx
 var _cam: Camera3D
-var _moment: Array = []        ## A big moment waiting to be saved: [save at (_clock), title], or empty.
-var _auto_saved: int = 0
-var _packing: Array[Node3D] = []  ## Arena copies being saved (freed if the match ends first).
 
 # Playback.
 var _t: float = 0.0
@@ -126,7 +119,6 @@ func _watch(node: Node) -> void:
 	if node is WrestlerView:
 		_view_ids.append(node.get_instance_id())
 		_track_tree(node)
-		_hook_moments(node)
 	elif node is ItemView:
 		_tracked.append(node.get_instance_id())
 	elif node is TableView or node is LadderView or node is Splinters:
@@ -152,12 +144,6 @@ func _track_extra_tree(node: Node) -> void:
 	_track_extra(node)
 	for c in node.get_children():
 		_track_extra_tree(c)
-
-
-func _exit_tree() -> void:
-	for stage in _packing:
-		stage.free()
-	_packing.clear()
 
 
 func _process(delta: float) -> void:
@@ -191,9 +177,6 @@ func _record(delta: float) -> void:
 	var cam: Camera3D = _cam
 	_frames.append({"t": _clock, "n": states, "c": [cam.global_transform, cam.fov, cam.h_offset, cam.v_offset],
 			"r": main.arena.rope_state()})
-	if not _moment.is_empty() and _clock >= _moment[0]:
-		_save_in_steps(_moment[1], AUTO_BEFORE + AUTO_AFTER)
-		_moment.clear()
 	while _frames.size() > 2 and _clock - _frames[1]["t"] > SECONDS:
 		_frames.pop_front()
 	var start: float = _frames[0]["t"]
@@ -245,33 +228,10 @@ func _ghost_look(g: Sprite3D) -> Dictionary:
 
 # ----------------------------------------------------------- highlights
 
-## Big moments save themselves: a finisher landing, going through a table,
-## coming down off the Cell.
-func _hook_moments(view: WrestlerView) -> void:
-	var w: Wrestler = view.wrestler
-	if w == null or main == null:
-		return
-	w.finisher_impact.connect(func(move: String): _big_moment("%s: %s" % [_name_of(w), move]))
-	w.table_broken.connect(func(): _big_moment("%s goes through a table" % _name_of(w)))
-	w.tacked.connect(func(): _big_moment("%s lands on the thumbtacks" % _name_of(w)))
-	w.prop_broken.connect(func(_block): _big_moment("%s goes through %s" % [_name_of(w),
-			"the crates" if main.arena.backstage else "the announce table"]))
-	w.fell_from_shed.connect(func(_thrown, through_roof: bool): _big_moment("%s falls %s the Cell" % [_name_of(w),
-			"through" if through_roof else "off"]))
-
-
 func _name_of(w: Wrestler) -> String:
 	if Roster.has(w.character):
 		return Roster.info(w.character).get("name", w.tag)
 	return w.tag
-
-
-func _big_moment(what: String) -> void:
-	if not _recording() or not _moment.is_empty() or _auto_saved >= AUTO_PER_MATCH \
-			or not HighlightStore.auto_save():
-		return  # (One already waiting to save covers this one too.)
-	_auto_saved += 1
-	_moment = [_clock + AUTO_AFTER, what]
 
 
 ## Who's in it: "Tavita vs El Rayo".
@@ -286,26 +246,16 @@ func _match_name() -> String:
 
 ## Keep the last `seconds` (all of it by default) on disk. Returns the
 ## highlight's id ("" if there was nothing to save).
-func save_highlight(what: String = "", auto: bool = false, seconds: float = INF) -> String:
-	var scene: PackedScene = await _pack_highlight(what, seconds, false)
-	return HighlightStore.write(scene, auto) if scene else ""
-
-
-## The same, for the ones that save themselves mid-match: the work is spread
-## over a few frames, so the match doesn't stutter.
-func _save_in_steps(what: String, seconds: float) -> void:
-	var scene: PackedScene = await _pack_highlight(what, seconds, true)
-	if scene == null or not is_inside_tree():
-		return
-	await get_tree().process_frame
-	HighlightStore.write(scene, true)
+func save_highlight(what: String = "", seconds: float = INF) -> String:
+	var scene: PackedScene = _pack_highlight(what, seconds)
+	return HighlightStore.write(scene) if scene else ""
 
 
 ## The highlight as a scene: a copy of the whole arena with its scripts
 ## taken out (so it looks exactly like the match did), with the recording on
 ## it. Each node is named by its path in that copy instead of its id, and
 ## each texture by its number in a list (so the frames pack into bytes).
-func _pack_highlight(what: String, seconds: float, in_steps: bool) -> PackedScene:
+func _pack_highlight(what: String, seconds: float) -> PackedScene:
 	if main == null or not has_footage():
 		return null
 	var source: Array = _frames.duplicate()  # (The frames themselves never change once saved.)
@@ -331,7 +281,6 @@ func _pack_highlight(what: String, seconds: float, in_steps: bool) -> PackedScen
 	var source_events: Array = _events.duplicate()
 	var info := {"title": what if what != "" else "Instant Replay", "match": _match_name()}
 	var stage := _copy_arena(keys)
-	_packing.append(stage)
 	var textures: Array[Texture2D] = []
 	var tex_of := func(t: Texture2D) -> int:
 		if t == null:
@@ -344,8 +293,6 @@ func _pack_highlight(what: String, seconds: float, in_steps: bool) -> PackedScen
 	var frames: Array = []
 	var last := -INF
 	for i in source.size():
-		if in_steps and i % 120 == 119:
-			await get_tree().process_frame
 		var f: Dictionary = source[i]
 		if f["t"] < t0 or (f["t"] - last < 1.0 / SAVE_FPS - 0.001 and i < source.size() - 1):
 			continue
@@ -366,8 +313,6 @@ func _pack_highlight(what: String, seconds: float, in_steps: bool) -> PackedScen
 				data = data.duplicate()
 				data["texture"] = tex_of.call(data["texture"])
 			events.append([e[0] - t0, e[1], data])
-	if in_steps:
-		await get_tree().process_frame
 	var bytes := var_to_bytes([frames, events])
 	info["length"] = frames[-1]["t"]
 	stage.set_meta("highlight", {
@@ -375,11 +320,8 @@ func _pack_highlight(what: String, seconds: float, in_steps: bool) -> PackedScen
 		"frames": bytes.compress(FileAccess.COMPRESSION_ZSTD), "size": bytes.size(),
 		"title": info["title"],
 	})
-	if in_steps:
-		await get_tree().process_frame
 	var scene := PackedScene.new()
 	var ok := scene.pack(stage) == OK
-	_packing.erase(stage)
 	stage.free()
 	if not ok:
 		return null
@@ -787,7 +729,7 @@ func _build_screen() -> void:
 		_refresh_buttons())
 	if main:
 		_save_button = _button(row, "Save Highlight", func():
-			var id: String = await save_highlight()
+			var id: String = save_highlight()
 			_save_button.text = "Saved!" if id != "" else "Couldn't Save"
 			_save_button.disabled = id != "")
 	_button(row, "Back", stop)

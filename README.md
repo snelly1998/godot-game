@@ -229,12 +229,8 @@ Press **Esc** or **P** (or **Start** / **Back** on a controller) during a match 
 
 ### Highlights
 **Highlights** on the main menu plays back the instant replays you saved, with
-the same buttons (timeline, slow motion, cameras). Big moments save
-themselves too: a finisher landing, someone going through a table or the
-announce table, or coming down off the Cell. Each one keeps the 6 seconds
-before it and 3 after, and up to 3 save themselves each match (turn that off
-at the bottom of the Highlights screen). Up to 30 are kept; past that the
-oldest one that saved itself goes first. Delete one by pressing Delete twice.
+the same buttons (timeline, slow motion, cameras). Up to 30 are kept; past
+that the oldest goes. Delete one by pressing Delete twice.
 They're saved in `user://highlights/`.
 
 ## Story mode
