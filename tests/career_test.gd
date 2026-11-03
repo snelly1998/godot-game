@@ -23,6 +23,7 @@ func fresh(level: String) -> Career:
 	for g in CareerGoals.GOALS:
 		c.goals_done[g["id"]] = ""  # (Goals add popularity: career_show_test checks them.)
 	c.pick_card()
+	c.card["goal"] = {}  # (A booker's goal adds popularity too: booker tests check it.)
 	return c
 
 func wait(frames: int) -> void:

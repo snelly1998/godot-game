@@ -1007,7 +1007,9 @@ func _body_icon(w: Wrestler, panel: Dictionary) -> void:
 	var label: Label = panel["percent"]
 	$HUD.add_child(icon)
 	var small := _panels.size() > 4
-	icon.position = Vector2(label.offset_left + (6.0 if small else 18.0), label.offset_top + (4.0 if small else 8.0))
+	# Four wrestlers or fewer: their face is left of the percent (_hud_face), so this goes right of it.
+	var x: float = label.offset_left + 6.0 if small else float(panel["center"]) + 66.0
+	icon.position = Vector2(x, label.offset_top + (4.0 if small else 8.0))
 	if small:
 		icon.scale = Vector2(0.75, 0.75)
 	panel["body"] = icon
@@ -1799,7 +1801,7 @@ func _end_watched_match(winner: Wrestler, how: String) -> void:
 	var title := _title_result(winner)
 	match_ended.emit(winner, how)
 	_show_results(winner, who, _win_words(how), title, "")
-	await get_tree().create_timer(4.0 + CELEBRATION_TIME, false).timeout
+	await get_tree().create_timer(4.0, false).timeout
 	if not is_inside_tree():
 		return
 	CareerShow.watched(career, winner.team == 0, rating.final_stars() if rating else 0.0)

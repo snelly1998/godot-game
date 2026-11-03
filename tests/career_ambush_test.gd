@@ -99,7 +99,7 @@ func _init() -> void:
 	var pop := c.popularity
 	var beat := int(c.arc["beat"])
 	main.wrestlers[1].percent += CareerAmbush.LAY_OUT + 1.0
-	await create_timer(5.0).timeout
+	await create_timer(7.0).timeout  # (The results wait out the celebration first.)
 	check(main._game_over and c.history[-1]["how"] == "AMBUSH" and c.history[-1]["won"], "Lay them out: you win the segment")
 	check(c.wins == wins and c.losses == losses, "...and it's not on your record (%d-%d)" % [c.wins, c.losses])
 	check(c.popularity >= pop, "...but it gets you noticed")

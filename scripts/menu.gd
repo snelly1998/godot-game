@@ -112,9 +112,10 @@ func _ready() -> void:
 	_button(_main_page, "Highlights", func(): get_tree().change_scene_to_file(highlights_scene))
 	_button(_main_page, "Settings", func(): get_tree().change_scene_to_file(settings_scene))
 	_button(_main_page, "Quit", func(): get_tree().quit())
-	_main_page.add_theme_constant_override("separation", 6)  # Ten buttons: a bit tighter.
+	_main_page.add_theme_constant_override("separation", 5)  # Ten buttons: a bit tighter, and higher up,
+	_main_page.position.y = 160                            # clear of the hint underneath.
 	for b: Button in _main_page.get_children():
-		b.custom_minimum_size.y = 41
+		b.custom_minimum_size.y = 38
 		b.focus_entered.connect(func(): _hint.text = MAIN_HINTS.get(b.text, ""))
 		b.mouse_entered.connect(func(): _hint.text = MAIN_HINTS.get(b.text, ""))
 	_hint = _label("", 20)
