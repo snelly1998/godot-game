@@ -328,6 +328,7 @@ const MOVE_FRAMES := {
 	"uppercut": Frame.UPPERCUT, "grab": Frame.GRAB, "flying_elbow": Frame.JAB,
 	"elbow_drop": Frame.ELBOW_DROP, "dropkick": Frame.KICK,
 	"rising_knee": Frame.KNEE, "spear": Frame.RUN, "running_spear": Frame.RUN,
+	"getup_kick": Frame.LEG_SWEEP,
 	"big_boot": Frame.BIG_BOOT, "headbutt": Frame.HEADBUTT, "leg_sweep": Frame.LEG_SWEEP,
 	"stomp": Frame.STOMP, "leg_drop": Frame.LEG_DROP, "chair_shot": Frame.CHAIR_SWING,
 	"signature_boot": Frame.BIG_BOOT, "signature_axe_handle": Frame.JAB, "signature_headscissors": Frame.JAB,
@@ -358,6 +359,7 @@ const MOVE_FRAMES := {
 const WINDUP_FRAMES := {
 	"jab": Frame.JAB_WIND, "flying_elbow": Frame.JAB_WIND,
 	"hook": Frame.HAYMAKER_WIND, "combo_kick": Frame.BOOT_WIND, "combo_uppercut": Frame.UPPERCUT_WIND,
+	"getup_kick": Frame.ALL_FOURS,
 	"combo_hammer": Frame.HAMMER_WIND,
 	"lariat": Frame.LARIAT_WIND, "running_lariat": Frame.LARIAT_WIND, "finisher_strike": Frame.LARIAT_WIND,
 	"uppercut": Frame.UPPERCUT_WIND, "big_boot": Frame.BOOT_WIND, "headbutt": Frame.HEADBUTT_WIND,
@@ -412,6 +414,7 @@ const FOLLOW_FRAMES := {
 	"big_boot": BOOT_AFTER, "signature_boot": BOOT_AFTER, "signature_shin": BOOT_AFTER,
 	"headbutt": HEADBUTT_AFTER, "signature_giant_headbutt": HEADBUTT_AFTER,
 	"leg_sweep": SWEEP_AFTER, "signature_legsweep": SWEEP_AFTER,
+	"getup_kick": [[Frame.LEG_SWEEP, 0.45], [Frame.ALL_FOURS, 1.0]],  # Kicked out from the mat, then up.
 	"grab": [[Frame.GRAB, 0.15], [Frame.GRAB_MISS, 1.0]],  # Only a missed grab gets this far.
 	"spin_kick": [[Frame.SPIN_KICK, 0.3], [Frame.BOOT_RECOVER, 1.0]],
 	"euro_uppercut": [[Frame.EURO_UPPERCUT, 0.35], [Frame.UPPERCUT_RECOVER, 1.0]],
@@ -470,6 +473,11 @@ var _last_pos := Vector3.ZERO
 var _ghost_left: float = 0.0
 var _hurt_time: float = 0.0           ## Since the last hit landed on us.
 var _hurt_gut: bool = false           ## Hits alternate head snapped back / doubled over.
+const LIMP_STRIDE := 70.0             ## Pixels walked per step of a limp...
+const LIMP_LEAN := 0.09               ## ...leaning this much onto the bad leg...
+const LIMP_DIP := 0.05                ## ...and dipping this much.
+var _limp_phase: float = 0.0
+var _limp_dip: float = 0.0
 var _hop: float = 0.0                 ## Sprite lifted off the mat this much (a kip-up).
 
 @onready var pivot: Node3D = $Pivot
@@ -630,7 +638,7 @@ func _process(delta: float) -> void:
 	shadow.visible = visible
 	if not visible:
 		return
-	position = Arena.to_3d(wrestler.global_position, wrestler.depth)
+	position = Arena.to_3d(wrestler.smooth_position(), wrestler.smooth_depth())
 	var turn := wrestler.carry_rotation
 	var gripped := _gripped_pose()
 	if not gripped.is_empty():
@@ -653,7 +661,7 @@ func _process(delta: float) -> void:
 	sprite.frame = _pick_frame(delta)
 	# Squash and stretch ease back to normal, scaled from the feet.
 	sprite.scale = sprite.scale.lerp(Vector3.ONE, 1.0 - exp(-16.0 * delta))
-	sprite.position.y = _sprite_y * sprite.scale.y - pivot.position.y + _hop
+	sprite.position.y = _sprite_y * sprite.scale.y - pivot.position.y + _hop - _limp_dip
 
 	var color := Color.WHITE
 	if wrestler.is_flashing():
@@ -977,6 +985,16 @@ func _body_lean(delta: float) -> float:
 				lean -= wrestler.facing * 0.12
 		Wrestler.State.DIZZY:
 			lean += sin(Time.get_ticks_msec() / 160.0) * 0.12
+	# Worn-down legs (BodyParts): a limp, dipping onto the bad leg every other step.
+	_limp_dip = 0.0
+	var limp := BodyParts.worn(wrestler.hurt["legs"])
+	var walking := wrestler.state == Wrestler.State.NORMAL and wrestler.is_on_floor() \
+			and Vector2(wrestler.velocity.x, wrestler.depth_velocity).length() > 30.0
+	if limp > 0.3 and walking and not wrestler.is_fired_up():
+		_limp_phase += Vector2(wrestler.velocity.x, wrestler.depth_velocity).length() * delta / LIMP_STRIDE * PI
+		var dip := maxf(sin(_limp_phase), 0.0)
+		lean += wrestler.facing * dip * LIMP_LEAN * limp
+		_limp_dip = dip * LIMP_DIP * limp
 	return lean
 
 

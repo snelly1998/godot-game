@@ -977,6 +977,7 @@ func _connect_panel(w: Wrestler, i: int) -> void:
 	if match_type == "rumble" or w.stocks <= 1:
 		(panel["stocks"] as Label).hide()  # (One fall and you're done: nothing to count.)
 	_connect_hud(w, panel["percent"], panel["stocks"])
+	_body_icon(w, panel)
 	_connect_finisher(w, i)
 	_belt_icon(w, panel["name"])
 	_hud_face(w, panel, i)
@@ -995,6 +996,21 @@ func _hud_face(w: Wrestler, panel: Dictionary, i: int) -> void:
 	var edge: Color = w.body_color.lightened(0.2) if i >= 2 or _teams() else PLAYER_COLORS[i]
 	face.setup(w.sprite_sheet if w.character != "" or story else null, edge, panel["center"])
 	face.show()
+
+
+## The little head/body/legs figure left of the percent (see HudBody).
+func _body_icon(w: Wrestler, panel: Dictionary) -> void:
+	var old: Node = panel.get("body")
+	if old and is_instance_valid(old):
+		old.queue_free()
+	var icon := HudBody.new(w)
+	var label: Label = panel["percent"]
+	$HUD.add_child(icon)
+	var small := _panels.size() > 4
+	icon.position = Vector2(label.offset_left + (6.0 if small else 18.0), label.offset_top + (4.0 if small else 8.0))
+	if small:
+		icon.scale = Vector2(0.75, 0.75)
+	panel["body"] = icon
 
 
 ## A champion's belt over their name on the HUD.
@@ -1890,6 +1906,13 @@ func _connect_pins(w: Wrestler) -> void:
 		else:
 			_show_message("KICK OUT!", 0.8, "pin"))
 	w.submission_started.connect(func(): _show_message(w.hold_name().to_upper() + "!", 0.8, "hold"))
+	w.locked_up.connect(func():
+		arena.camera.add_shake(0.15)
+		_show_message("LOCK-UP!", 0.6, "lockup"))
+	w.lockup_won.connect(func(): arena.cheer())
+	w.rolled_up.connect(func():
+		arena.camera.add_shake(0.2)
+		_show_message("ROLL-UP!", 0.7, "pin"))
 	w.ground_strike.connect(func(): arena.camera.add_shake(0.08))
 	w.rope_break.connect(func(): _show_message("ROPE BREAK!", 0.8, "hold"))
 	w.pin_refused.connect(func(): _show_message("PINS ONLY COUNT IN THE RING", 0.9))

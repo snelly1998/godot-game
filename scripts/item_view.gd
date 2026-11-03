@@ -48,7 +48,7 @@ func _process(_delta: float) -> void:
 	if not is_instance_valid(item):
 		queue_free()
 		return
-	position = Arena.to_3d(item.global_position, item.depth)
+	position = Arena.to_3d(item.smooth_position(), item.smooth_depth())
 	if item.kind == Item.Kind.TACKS:
 		position.y += 0.01  # Just above the canvas.
 		frame = 0 if item.tacks_left > Item.TACK_BUMPS / 2 else 1

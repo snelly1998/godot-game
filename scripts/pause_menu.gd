@@ -41,6 +41,16 @@ const MOVE_LIST := [
 		["Air Dodge", "Knocked into the air: {shield}", "", "", "Twist out of a juggle and land on your feet. Once per trip into the air."],
 		["Reverse a Grab", "Press {grab} right as they grab you", "", "", "Turn it around: you're the one holding them."],
 		["Reverse a Throw", "Press the same button as their throw, right as it starts", "", "", "You throw them instead. One guess, and mashing doesn't count. Finishers and air throws can't be reversed. Pause: Reversal Prompts shows the button."],
+		["Get-up Kick", "Getting up: {heavy}", "strike", "getup_kick", "Kick out from the mat as you rise to clear them off you. Slow to recover if they block it."],
+		["Get-up Roll", "Getting up: hold {shield} + a side", "", "", "Roll away as you rise instead of standing up groggy in front of them."],
+		["Stay Down", "Down on the mat: hold {shield}", "", "", "Lie still a little longer (up to 2 seconds) and pick your moment to get up."],
+	]],
+	["BODY DAMAGE", [
+		["Head, Body, Legs", "Every hit lands on one", "", "", "The figure by your % shows each part: white, then yellow, then red. A worn part takes more damage."],
+		["Work the Legs", "Leg sweeps, ground strikes at their legs, leg holds", "", "", "They limp: slower walking and running, lower jumps. Figure Four, Sharpshooter and Ankle Lock hurt more."],
+		["Work the Body", "Suplexes, slams, spears, stomps, elbow drops", "", "", "A bad back keeps them down longer after every knockdown."],
+		["Work the Head", "Strikes to the head, DDTs, piledrivers, crossfaces", "", "", "Hits stun them longer, and they get up groggy sooner."],
+		["Pay It Off", "A hold or finisher on the worn part", "", "", "Harder to escape and quicker to tap; a finisher there is harder to kick out of."],
 	]],
 	["OFF THE ROPES", [
 		["Running Spear", "Double-tap (or hold {run}) to run off the ropes, then {attack}", "strike", "running_spear", "A low tackle as you come off the ropes."],
@@ -65,6 +75,9 @@ const MOVE_LIST := [
 	]],
 	["GRABS AND THROWS", [
 		["Grab", "{grab}", "strike", "grab", "Goes straight through a shield. Then pick a throw."],
+		["Lock-up", "Both {grab} at the same time", "", "", "Collar and elbow. Mash to shove them back: win it and you've got hold of them."],
+		["Roll-up", "Down + {grab} on someone open (stunned, whiffed, taunting, back turned)", "", "", "Roll them into a pin out of nowhere. Easy to kick out of unless they're hurt."],
+		["Roll-up Reversal", "Hold Down as you reverse a grab or throw", "", "", "Turn it around straight into a roll-up."],
 		["Drag", "Grab, then walk", "", "", "Drag them around. The more hurt (or dizzy) they are, the longer you can hang on."],
 		["German Suplex", "Grab, then {attack}", "throw", "german_suplex", "Over your head: they land on their back behind you."],
 		["DDT", "Grab, then {heavy}", "throw", "ddt", "Spike them head first. They stay down longest."],

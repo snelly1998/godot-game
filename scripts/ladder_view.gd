@@ -52,7 +52,7 @@ func _process(delta: float) -> void:
 		if _gone_for > 15.0:
 			queue_free()
 		return
-	position = Arena.to_3d(item.global_position, item.depth)
+	position = Arena.to_3d(item.smooth_position(), item.smooth_depth())
 	var open := not item.folded and item.propped == null and item.rope_lean == Vector2.ZERO
 	var spread := atan2(FOOT, L) if open else 0.0
 	_legs[0].rotation.z = -spread  # The -x leg swings out to the left...

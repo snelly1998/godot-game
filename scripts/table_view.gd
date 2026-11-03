@@ -66,7 +66,7 @@ func _process(delta: float) -> void:
 	if not is_instance_valid(item) or item.mode == Item.Mode.BROKEN:
 		_wreck(delta)
 		return
-	position = Arena.to_3d(item.global_position, item.depth)
+	position = Arena.to_3d(item.smooth_position(), item.smooth_depth())
 	# The floor under it, for the wreckage: where it stands, or the holder's feet.
 	var holder_ok := item.mode == Item.Mode.CARRIED and is_instance_valid(item.holder)
 	_floor_2d = item.holder.global_position.y if holder_ok else item.global_position.y
