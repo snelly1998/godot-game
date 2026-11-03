@@ -793,6 +793,7 @@ var rope_break_speed: float = ROPE_BREAK_SPEED  ## Lower in the Rumble, so peopl
 var briefcase: Node2D = null            ## Cash Grab: the briefcase hanging over the ring.
 var briefcase_pull: float = 0.0         ## Seconds spent pulling it down (BRIEFCASE_PULL_TIME wins).
 var tint: Color = Color.WHITE           ## A third wrestler with the same look gets tinted.
+var blood: float = 0.0                  ## How badly we're bleeding, 0 to 1 (scripts/blood.gd: just looks).
 var depth: float = 0.0                  ## Toward the camera (+) or away (-) from the middle of the ring, in pixels.
 var depth_velocity: float = 0.0
 var ringside: StageBlock                ## The ringside floor. Set by main.gd.

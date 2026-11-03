@@ -245,7 +245,7 @@ static func _draw(p: Dictionary, sheet_look: Dictionary) -> Image:
 	_seg(img, fhip, fkn, 5, leg); _seg(img, fkn, fft, 5, leg); _seg(img, _mid(fkn, fft), fft, 5, boots)
 	_seg(img, fhip, _part(fhip, fkn, 0.3), 5, trunks)
 	if look.get("belt") and Titles.LOOKS.has(look["belt"]):  # A champion: the title round the waist.
-		_belt(img, neck, hip, torso, Titles.LOOKS[look["belt"]])
+		_belt(img, neck, hip, torso, Titles.look(look["belt"]))
 	_disc(img, head.x, head.y, 4.6, _c(mask) if mask else (_c(look["paint"]) if look.get("paint") else skin))  # paint: face paint
 	var eye = p.get("eye", [2, -1])
 	var pose_hair: String = p.get("hair", "top")

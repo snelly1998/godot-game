@@ -10,6 +10,7 @@ extends Control
 @export_file("*.tscn") var creator_scene: String = "res://scenes/creator.tscn"
 @export_file("*.tscn") var career_scene: String = "res://scenes/career.tscn"
 @export_file("*.tscn") var highlights_scene: String = "res://scenes/highlights.tscn"
+@export_file("*.tscn") var designer_scene: String = "res://scenes/designer.tscn"
 ## Story mode skips character select: you play the story's hero.
 @export_file("*.tscn") var match_scene: String = "res://scenes/main.tscn"
 @export var p1_sheet: Texture2D
@@ -65,12 +66,13 @@ func _ready() -> void:
 	_button(_main_page, "Vs", _show_vs)
 	_button(_main_page, "Tournament", _show_tournament)
 	_button(_main_page, "Create a Wrestler", func(): LoadingScreen.go(self, creator_scene))
+	_button(_main_page, "Ring & Belts", func(): get_tree().change_scene_to_file(designer_scene))
 	_button(_main_page, "Highlights", func(): get_tree().change_scene_to_file(highlights_scene))
 	_button(_main_page, "Settings", func(): get_tree().change_scene_to_file(settings_scene))
 	_button(_main_page, "Quit", func(): get_tree().quit())
-	_main_page.add_theme_constant_override("separation", 7)  # Nine buttons: a bit tighter.
+	_main_page.add_theme_constant_override("separation", 6)  # Ten buttons: a bit tighter.
 	for b: Button in _main_page.get_children():
-		b.custom_minimum_size.y = 46
+		b.custom_minimum_size.y = 41
 
 	# Story: pick a chapter (three columns of them, Story mode).
 	_story_page = GridContainer.new()

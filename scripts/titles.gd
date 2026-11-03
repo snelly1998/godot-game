@@ -42,6 +42,13 @@ const LOOKS := {
 	"hardcore": {"strap": [44, 40, 40, 255], "plate": [160, 164, 170, 255], "plate_d": [92, 94, 100, 255],
 			"gem": [170, 20, 24, 255], "shine": [210, 214, 220, 255], "trim": [150, 150, 146, 255]},
 }
+## Your own looks for the belts (title menu > Ring & Belts), saved in
+## DESIGN_FILE: belt -> {strap, plate, gem, trim: RingDesign.PALETTE names,
+## style: the belt whose plate shape it has}. look() lays them over LOOKS.
+const DESIGN_FILE := "user://belt_designs.cfg"
+const DESIGN_PARTS := ["strap", "plate", "gem", "trim"]
+const DESIGN_NAMES := {"strap": "Strap", "plate": "Plate", "gem": "Stone", "trim": "Stitching"}
+const STYLE_NAMES := {"world": "Big Gold", "tv": "Television", "house": "House", "tag": "Twin Plates", "hardcore": "Busted Up"}
 ## Which belt shows when someone holds two (the World title outranks the rest).
 const RANK := ["world", "hardcore", "tv", "house", "tag"]
 ## Old saves' belts under their old names.
@@ -51,6 +58,9 @@ static var _file := VS_FILE
 static var _vs: Dictionary = {}
 static var _vs_loaded := false
 static var _held: Dictionary = {}   ## Belt -> ImageTexture, drawn once.
+static var _designs: Dictionary = {}
+static var _designs_loaded := false
+static var _design_file := DESIGN_FILE
 
 
 ## Which match types can be for a belt in Vs: the tag belts in a tag match
@@ -126,6 +136,109 @@ static func holder_line(ids: Array) -> String:
 	return " & ".join(names) if not names.is_empty() else "Vacant"
 
 
+# ------------------------------------------------------------ your own designs
+
+static func designs() -> Dictionary:
+	if not _designs_loaded:
+		_designs_loaded = true
+		_designs = {}
+		var cfg := ConfigFile.new()
+		if cfg.load(_design_file) == OK:
+			for b in BELTS:
+				var d: Dictionary = cfg.get_value("belts", b, {})
+				if not d.is_empty():
+					_designs[b] = d
+	return _designs
+
+
+## For tests: keep the designs in another file (starting with none).
+static func use_design_file(path: String) -> void:
+	_design_file = path
+	_designs = {}
+	_designs_loaded = false
+	_held.clear()
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+static func _save_designs() -> void:
+	var cfg := ConfigFile.new()
+	for b in designs():
+		cfg.set_value("belts", b, _designs[b])
+	cfg.save(_design_file)
+	_held.clear()  # (Drawn again with the new look.)
+
+
+static func designed(belt: String) -> bool:
+	return designs().has(belt)
+
+
+## What's picked for `part` of `belt` ("" for the belt's own).
+static func design_pick(belt: String, part: String) -> String:
+	return str(designs().get(belt, {}).get(part, ""))
+
+
+## The plate's shape: `belt`'s own, or the one picked for it.
+static func style_of(belt: String) -> String:
+	var s := design_pick(belt, "style")
+	return s if s in BELTS else belt
+
+
+## Step `part` (a DESIGN_PARTS color, or "style") of `belt` on by `step`.
+static func cycle_design(belt: String, part: String, step: int = 1) -> void:
+	var d: Dictionary = designs().get(belt, {}).duplicate()
+	if part == "style":
+		d["style"] = BELTS[posmod(BELTS.find(style_of(belt)) + step, BELTS.size())]
+	else:
+		var i := RingDesign.index_of(design_pick(belt, part))
+		if i < 0:  # Start from the color nearest the belt's own.
+			i = _nearest(_c(LOOKS[belt].get(part, LOOKS[belt]["plate"])))
+		d[part] = RingDesign.PALETTE[posmod(i + step, RingDesign.PALETTE.size())][0]
+	_designs[belt] = d
+	_save_designs()
+
+
+static func reset_design(belt: String) -> void:
+	designs().erase(belt)
+	_save_designs()
+
+
+static func _nearest(c: Color) -> int:
+	var best := 0
+	var dist := INF
+	for i in RingDesign.PALETTE.size():
+		var p: Color = RingDesign.PALETTE[i][1]
+		var d := Vector3(p.r - c.r, p.g - c.g, p.b - c.b).length()
+		if d < dist:
+			dist = d
+			best = i
+	return best
+
+
+## `belt`'s colors (LOOKS' keys), with your design laid over them.
+static func look(belt: String) -> Dictionary:
+	belt = OLD_NAMES.get(belt, belt)
+	var k: Dictionary = (LOOKS.get(belt, LOOKS["world"]) as Dictionary).duplicate()
+	for part in DESIGN_PARTS:
+		var pick := design_pick(belt, part)
+		if pick == "":
+			continue
+		var c := RingDesign.color_named(pick)
+		k[part] = [c.r8, c.g8, c.b8, 255]
+		if part == "plate":
+			var d := c.darkened(0.3)
+			var l := c.lightened(0.6)
+			k["plate_d"] = [d.r8, d.g8, d.b8, 255]
+			k["shine"] = [l.r8, l.g8, l.b8, 255]
+	return k
+
+
+## Something that changes whenever `belt`'s design does ("" for none), for
+## caching a sheet drawn with it.
+static func design_key(belt: String) -> String:
+	return JSON.stringify(designs().get(belt, {}), "", true) if designed(belt) else ""
+
+
 # ------------------------------------------------------------ what they look like
 
 ## The belt held up (or hung on a wall): about 38x15 pixels.
@@ -137,7 +250,7 @@ static func held_texture(belt: String) -> Texture2D:
 
 static func held_image(belt: String) -> Image:
 	belt = OLD_NAMES.get(belt, belt)
-	var k: Dictionary = LOOKS.get(belt, LOOKS["world"])
+	var k: Dictionary = look(belt)
 	var strap := _c(k["strap"])
 	var strap_d := strap.darkened(0.3)
 	var plate := _c(k["plate"])
@@ -157,7 +270,7 @@ static func held_image(belt: String) -> Image:
 			img.set_pixel(x, y, col)
 	for x in [3, 34]:  # Snaps.
 		img.set_pixel(x, 7, plate_d)
-	match belt:
+	match style_of(belt):
 		"tag":  # One plate for each of them.
 			_plate(img, 13, 7, 5.6, 5.6, plate, plate_d, gem, shine)
 			_plate(img, 25, 7, 5.6, 5.6, plate, plate_d, gem, shine)

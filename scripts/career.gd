@@ -42,6 +42,20 @@ extends RefCounted
 ##  - Stables: join (or start) a group, and they run in for you.
 ##  - Year-end awards (Match of the Year, Wrestler of the Year), and when you
 ##    retire, a career summary and maybe the Hall of Fame (saved in HALL_FILE).
+##  - Money: every match pays a purse (more on the big shows, for title
+##    matches, wins and a higher spot on the card), and merchandise sells
+##    every month, more the more popular you are. Spend it on a trainer
+##    (training points), a physio (an injury heals sooner) or a recovery
+##    program (no slowing down for a year).
+##  - The booker: most matches come with something he wants from it (a good
+##    rating, going long, winning with your finisher...): do it for a bonus,
+##    and he remembers if you don't (scripts/booker_goals.gd).
+##  - Age: you start at the age you pick and get a year older every year.
+##    From DECLINE_AGE you slow down a little each year, and from
+##    FAREWELL_AGE the boss asks about a farewell tour: a last storyline
+##    against the people you've faced most, then you retire. Retire (on the
+##    career screen) can start one any time.
+##  - Head to head: your record against everyone you've faced (records()).
 ##  - Storylines that run over a few months (scripts/career_story.gd), with
 ##    short scenes before and after their matches. Any week you're not in
 ##    one, somebody makes you an offer (scripts/career_offers.gd), and yes or
@@ -137,6 +151,28 @@ const SIGNATURE_COST := 3
 const BRUTAL := ["cage", "backstage", "shed", "tlc", "tencount", "rumble", "nhb", "staple", "barbed", "chamber", "fca", "hardcore"]
 const HURT_PERCENT := 40.0  ## Wrestling hurt: you start the match at this %.
 const HALL_FILE := "user://hall_of_fame.cfg"
+## Money: a match's purse by your spot on the card, times PPV_PURSE at the
+## big shows (and TITLE_PURSE for a title match), plus WIN_BONUS of it for
+## a win. Merchandise: popularity squared x MERCH a month, and CHAMP_MERCH
+## more for each belt you hold.
+const PURSE := {"Opener": 500, "Midcard": 1000, "Upper midcard": 2000, "Main event": 4000}
+const PPV_PURSE := 3.0
+const TITLE_PURSE := 1.5
+const WIN_BONUS := 0.5
+const MERCH := 1.5
+const CHAMP_MERCH := 1000
+const TRAINER_COST := 2500     ## A training point (+TRAINER_MORE each time).
+const TRAINER_MORE := 1000
+const PHYSIO_COST := 4000      ## An injury heals a month sooner.
+const RECOVERY_COST := 10000   ## No slowing down at the end of this year.
+## Age.
+const START_AGES := [21, 25, 29, 33, 37]
+const START_AGE := 25
+const DECLINE_AGE := 35        ## From here a stat drops each year (and you're a bit slower and weaker).
+const FAREWELL_AGE := 38       ## From here the boss asks about a farewell tour once a year.
+const AGE_SLOWDOWN := 0.02     ## Power and speed lost per year past DECLINE_AGE - 1...
+const AGE_SLOWDOWN_MAX := 0.16 ## ...up to this much.
+const FAREWELL_ARC := "farewell"
 ## Popularity from a match: [TV, big show]. A title win adds POP_TITLE, and
 ## a played match adds half its star rating (rounded down).
 const POP_WIN := [2, 4]
@@ -218,13 +254,22 @@ var scene: Array = []          ## Scene lines still to show ([speaker id, text])
 ## The Cash Grab briefcase: {holder (a Roster id, or yours), months (left)}, or empty.
 var briefcase: Dictionary = {}
 var rankings: Dictionary = {}  ## Belt -> its contenders (Roster ids, you too), number one first.
+var money: int = 0             ## In the bank.
+var earned: int = 0            ## Over the whole career.
+var trainers: int = 0          ## Training points bought (each costs more).
+var age: int = START_AGE
+var recovery_year: int = 0     ## The year you paid for a recovery program in.
+var farewell_asked: int = 0    ## The last year the boss asked about a farewell tour.
+var retiring := false          ## The farewell tour's last match is done: retire.
+var _paid: Array[String] = []  ## What this match paid, for the news.
 
 
 ## A new career for `id`, starting in month 5 of year 1.
-static func create(id: String, cpu_level: String = "normal") -> Career:
+static func create(id: String, cpu_level: String = "normal", start_age: int = START_AGE) -> Career:
 	var c := Career.new()
 	c.wrestler = id
 	c.level = cpu_level if cpu_level in LEVELS else "normal"
+	c.age = start_age
 	c.alignment = Roster.alignment(id)
 	c.brand = BRANDS.pick_random()
 	c._split_brands()
@@ -311,6 +356,13 @@ static func load_saved() -> Career:
 	c.arcs_done.assign(cfg.get_value("story", "done", []))
 	c.scene = cfg.get_value("story", "scene", [])
 	c.rankings = cfg.get_value("rankings", "lists", {})
+	c.money = int(cfg.get_value("money", "bank", 0))
+	c.earned = int(cfg.get_value("money", "earned", 0))
+	c.trainers = int(cfg.get_value("money", "trainers", 0))
+	c.age = int(cfg.get_value("age", "age", START_AGE))
+	c.recovery_year = int(cfg.get_value("age", "recovery_year", 0))
+	c.farewell_asked = int(cfg.get_value("age", "farewell_asked", 0))
+	c.retiring = bool(cfg.get_value("age", "retiring", false))
 	if not c.arc.is_empty() and not CareerStory.exists(c.arc.get("id", "")):
 		c.arc = {}
 	c._split_brands()  # Anyone new on the roster gets a brand.
@@ -392,6 +444,13 @@ func save() -> void:
 	cfg.set_value("story", "scene", scene)
 	cfg.set_value("rankings", "lists", rankings)
 	cfg.set_value("briefcase", "briefcase", briefcase)
+	cfg.set_value("money", "bank", money)
+	cfg.set_value("money", "earned", earned)
+	cfg.set_value("money", "trainers", trainers)
+	cfg.set_value("age", "age", age)
+	cfg.set_value("age", "recovery_year", recovery_year)
+	cfg.set_value("age", "farewell_asked", farewell_asked)
+	cfg.set_value("age", "retiring", retiring)
 	cfg.save(save_path)
 
 
@@ -557,6 +616,7 @@ func pick_card() -> void:
 		_book_tv(c)
 	_add_run_in(c)
 	card = c
+	card["goal"] = BookerGoals.pick(self)
 
 
 func _book_ppv(c: Dictionary) -> void:
@@ -797,9 +857,18 @@ func report(won: bool, how: String, stars: float = 0.0) -> void:
 	var title: String = c.get("title", "")
 	var show_was: String = c.get("show", show_name())
 	news.clear()
+	var pay := purse(won)
+	var goal: Dictionary = c.get("goal", {})
+	var goal_met := false
+	if not goal.is_empty() and how != "SIM" and how != "LOST ON PURPOSE":
+		goal_met = BookerGoals.met(goal, won, how, stars, c.get("stats", {}))
 	history.append({"year": year, "month": month, "week": week, "show": show_was, "match": match_type(),
 			"foes": foes().duplicate(), "partner": c.get("partner", ""), "title": title, "won": won, "how": how,
-			"stars": stars, "cash_in": c.has("cash_in")})
+			"stars": stars, "cash_in": c.has("cash_in"), "pay": pay, "goal": goal_met})
+	_pay(pay)
+	_paid = ["purse %s" % money_text(pay)]
+	if not goal.is_empty() and how != "LOST ON PURPOSE":
+		_goal_result(goal, goal_met, how == "SIM", pay)
 	if won:
 		wins += 1
 		streak += 1
@@ -813,6 +882,8 @@ func report(won: bool, how: String, stars: float = 0.0) -> void:
 	gain += int(stars / 2.0)
 	_gain(gain)
 	if c.has("cash_in"):
+		news.append("Paid: %s." % ", ".join(_paid))
+		_paid = []
 		_cash_in_result(won, c)
 		return
 
@@ -862,6 +933,8 @@ func report(won: bool, how: String, stars: float = 0.0) -> void:
 	if ppv and holds("world") and holder != "" and holder != wrestler \
 			and ((won and randf() < CPU_CASH_IN) or int(briefcase["months"]) <= 0):
 		_cpu_cash_in(show_was)
+	news.append("Paid: %s." % ", ".join(_paid))
+	_paid = []
 	save()
 
 
@@ -892,6 +965,7 @@ func _next_month() -> void:
 		if injury == 0:
 			news.append("You're cleared to wrestle again.")
 	contract -= 1
+	_merch()
 	if not briefcase.is_empty():
 		briefcase["months"] = int(briefcase["months"]) - 1
 		_briefcase_month()
@@ -899,6 +973,7 @@ func _next_month() -> void:
 		_year_end_awards()
 		month = 1
 		year += 1
+		_birthday()
 
 
 ## Wrestling hurt can make it worse; a rough match (or a loss) can hurt you.
@@ -910,6 +985,7 @@ func _injury_result(won: bool) -> void:
 		return
 	var odds := 0.03 + (0.05 if match_type() in BRUTAL else 0.0) + (0.0 if won else 0.03)
 	odds -= 0.004 * int(stats["stamina"])
+	odds += 0.01 * maxi(age - DECLINE_AGE + 1, 0)  # Older bodies break easier.
 	if randf() < odds:
 		injury = 2 if randf() < 0.25 else 1
 		news.append("You got hurt: you should rest for %d month%s." % [injury, "" if injury == 1 else "s"])
@@ -921,6 +997,9 @@ func rest() -> void:
 	news.append("You took time off to heal.")
 	_add_popularity(-2)
 	_next_month()  # (Takes a month off the injury.)
+	if not _paid.is_empty():
+		news.append("Paid: %s." % ", ".join(_paid))
+		_paid = []
 	CareerStory.tick(self)
 	if event.is_empty():
 		_roll_event()
@@ -1400,6 +1479,11 @@ func answer(choice: int) -> void:
 				_switch_brand()
 		"offer":
 			CareerOffers.answer(self, e, yes)
+		"farewell":
+			if yes:
+				start_farewell()  # (Saves and books the first match.)
+				return
+			news.append("Not yet. You've got more in you.")
 		"arc_turn_offer":
 			if yes:
 				turn()
@@ -1593,6 +1677,9 @@ func apply_to(w: Wrestler) -> void:
 	w.power *= 1.0 + 0.06 * int(stats["strength"])
 	w.run_speed *= 1.0 + 0.03 * int(stats["speed"])
 	w.weight *= 1.0 + 0.04 * int(stats["stamina"])
+	var slower := 1.0 - age_slowdown()
+	w.power *= slower
+	w.run_speed *= slower
 	if moves.has("finisher"):
 		w.finisher = moves["finisher"]
 	if moves.has("signature"):
@@ -1606,6 +1693,203 @@ func apply_to(w: Wrestler) -> void:
 ## A cash-in: the champion (Player 2) has already been through a match.
 func apply_to_foe(w: Wrestler) -> void:
 	w.percent = maxf(w.percent, float(card.get("foe_percent", 0.0)))
+
+
+# --- Money ---
+
+## What this match pays (`won`: with the win bonus).
+func purse(won: bool) -> int:
+	var base := float(PURSE.get(spot(), 500))
+	if is_ppv() or card.has("cash_in"):
+		base *= PPV_PURSE
+	if String(card.get("title", "")) != "":
+		base *= TITLE_PURSE
+	if won:
+		base *= 1.0 + WIN_BONUS
+	return int(roundf(base / 50.0)) * 50
+
+
+func _pay(n: int) -> void:
+	money += n
+	earned += maxi(n, 0)
+
+
+## A month of merchandise: popularity squared, and more for a champion.
+func merch() -> int:
+	var belts_held := 0
+	for belt in BELTS:
+		if holds(belt):
+			belts_held += 1
+	return int(roundf(popularity * popularity * MERCH / 50.0)) * 50 + belts_held * CHAMP_MERCH
+
+
+func _merch() -> void:
+	var n := merch()
+	if n > 0:
+		_pay(n)
+		_paid.append("merchandise %s" % money_text(n))
+
+
+## "$12,450".
+static func money_text(n: int) -> String:
+	var digits := str(absi(n))
+	var out := ""
+	while digits.length() > 3:
+		out = "," + digits.right(3) + out
+		digits = digits.left(digits.length() - 3)
+	return ("-" if n < 0 else "") + "$" + digits + out
+
+
+func trainer_cost() -> int:
+	return TRAINER_COST + TRAINER_MORE * trainers
+
+
+## Spend money: "trainer" (a training point), "physio" (a month off an
+## injury) or "recovery" (no slowing down at the end of this year).
+func buy(what: String) -> bool:
+	var cost := 0
+	match what:
+		"trainer": cost = trainer_cost()
+		"physio":
+			if injury <= 0:
+				return false
+			cost = PHYSIO_COST
+		"recovery":
+			if recovery_year == year or age < DECLINE_AGE - 1:
+				return false
+			cost = RECOVERY_COST
+		_: return false
+	if money < cost:
+		return false
+	money -= cost
+	match what:
+		"trainer":
+			trainers += 1
+			points += 1
+		"physio":
+			injury -= 1
+			if injury == 0:
+				news.append("You're cleared to wrestle again.")
+		"recovery":
+			recovery_year = year
+	save()
+	return true
+
+
+## The booker's goal for the match: a bonus if you did it, and he remembers
+## if you didn't (a simmed match doesn't count either way).
+func _goal_result(goal: Dictionary, met: bool, simmed: bool, pay: int) -> void:
+	if simmed:
+		return
+	if met:
+		var bonus := maxi(int(roundf(pay * BookerGoals.BONUS / 50.0)) * 50, 250)
+		_pay(bonus)
+		_paid.append("booker's bonus %s" % money_text(bonus))
+		_add_popularity(BookerGoals.POP)
+		boss_favor = mini(boss_favor + BookerGoals.FAVOR, 100)
+		news.append("The booker wanted: %s. You did it." % BookerGoals.text(goal).to_lower())
+	else:
+		boss_favor = maxi(boss_favor - BookerGoals.FAVOR, -100)
+		news.append("The booker wanted: %s. He noticed you didn't." % BookerGoals.text(goal).to_lower())
+
+
+# --- Age ---
+
+## How much slower and weaker age has made you (0 until DECLINE_AGE).
+func age_slowdown() -> float:
+	return clampf(AGE_SLOWDOWN * (age - DECLINE_AGE + 1), 0.0, AGE_SLOWDOWN_MAX)
+
+
+## A new year: a year older. From DECLINE_AGE a stat drops (unless you
+## paid for a recovery program this year).
+func _birthday() -> void:
+	age += 1
+	news.append("You're %d now." % age)
+	if age < DECLINE_AGE:
+		return
+	if recovery_year == year - 1:
+		news.append("The recovery program paid off: you haven't slowed down.")
+		return
+	var trained: Array = STATS.filter(func(st): return int(stats[st]) > 0)
+	if trained.is_empty():
+		news.append("Age is catching up with you.")
+		return
+	var stat: String = trained.pick_random()
+	stats[stat] = int(stats[stat]) - 1
+	news.append("Age is catching up with you: %s down to %d." % [stat.capitalize(), int(stats[stat])])
+
+
+## Start the farewell tour: a last storyline against the people you've
+## faced most (and with the partner you teamed with most), then you retire.
+func start_farewell() -> void:
+	if arc.get("id", "") == FAREWELL_ARC:
+		return
+	var fixed := {}
+	var faced: Array = records().map(func(r): return r["id"])
+	var picks: Array = []
+	if rival != "" and Roster.has(rival):
+		picks.append(rival)
+	for id in faced:
+		if not id in picks and Roster.has(id) and id != BOSS and id != wrestler:
+			picks.append(id)
+	var roles := ["nemesis", "old_foe", "old_foe2"]
+	for i in mini(roles.size(), picks.size()):
+		fixed[roles[i]] = picks[i]
+	var friend := most_teamed()
+	if friend != "" and not friend in fixed.values():
+		fixed["old_friend"] = friend
+	arc = {}
+	event = {}
+	CareerStory.start(self, FAREWELL_ARC, fixed)
+	pick_card()
+	save()
+
+
+# --- Head to head ---
+
+## Your record against everyone you've faced, most matches first:
+## [{id, wins, losses, last: "W"/"L"}]. Over the Top and the like count
+## for everyone in them.
+func records() -> Array:
+	var by_id := {}
+	var order: Array = []
+	for h in history:
+		for id in h.get("foes", []):
+			if not Roster.has(id):
+				continue
+			if not by_id.has(id):
+				by_id[id] = {"id": id, "wins": 0, "losses": 0, "last": ""}
+				order.append(id)
+			var r: Dictionary = by_id[id]
+			r["wins" if h["won"] else "losses"] += 1
+			r["last"] = "W" if h["won"] else "L"
+	var out: Array = []
+	for id in order:
+		out.append(by_id[id])
+	out.sort_custom(func(a, b): return a["wins"] + a["losses"] > b["wins"] + b["losses"])
+	return out
+
+
+## Your record against `id`: [wins, losses].
+func head_to_head(id: String) -> Array:
+	for r in records():
+		if r["id"] == id:
+			return [int(r["wins"]), int(r["losses"])]
+	return [0, 0]
+
+
+## The partner you've teamed with most ("" if nobody).
+func most_teamed() -> String:
+	var count := {}
+	var best := ""
+	for h in history:
+		var p: String = h.get("partner", "")
+		if p == "" or not Roster.has(p):
+			continue
+		count[p] = int(count.get(p, 0)) + 1
+		if best == "" or count[p] > count[best]:
+			best = p
+	return best
 
 
 # --- Awards, retirement and the Hall of Fame ---
@@ -1663,8 +1947,12 @@ func summary() -> Dictionary:
 	var award_lines := []
 	for a in awards:
 		award_lines.append("Year %d: %s" % [int(a["year"]), a["award"]])
+	var rivals := []
+	for r in records().slice(0, 3):
+		rivals.append("%s  %d-%d" % [name_of(r["id"]), int(r["wins"]), int(r["losses"])])
 	return {"name": name_of(wrestler), "wrestler": wrestler, "years": year, "record": "%d-%d" % [wins, losses],
-			"peak": peak, "reigns": reign_lines, "best": best, "awards": award_lines, "hall": hall_worthy()}
+			"peak": peak, "reigns": reign_lines, "best": best, "awards": award_lines, "hall": hall_worthy(),
+			"age": age, "earned": earned, "rivals": rivals, "farewell": retiring}
 
 
 ## Hang up the boots: end any title reigns, add the career to the Hall of
