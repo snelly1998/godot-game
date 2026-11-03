@@ -13,6 +13,7 @@ extends Control
 @export_file("*.tscn") var cutscene_scene: String = "res://scenes/career_cutscene.tscn"  ## Storyline scenes play backstage ("" for the old card).
 
 const BOX := Vector2(280, 78)
+const BACKDROP := preload("res://scripts/ui_backdrop.gd")
 const GOLD := Color(1.0, 0.8, 0.25)
 const WIN := Color(0.4, 0.9, 0.45)
 const LOSS := Color(1.0, 0.4, 0.35)
@@ -22,6 +23,8 @@ var _status: Label
 var _buttons: HBoxContainer
 var _level: String = "normal"
 var _level_button: Button
+var _age: int = Career.START_AGE
+var _age_button: Button
 var _retire_button: Button
 var _confirm_retire := false
 var _overlay_open := false
@@ -32,6 +35,14 @@ func _ready() -> void:
 	_audio = get_node_or_null("/root/Audio")
 	career = Career.load_saved()
 	GameSettings.career = career
+	if career and career.retiring and career.scene.is_empty():
+		_status = _label("", 22)
+		add_child(_status)
+		_buttons = HBoxContainer.new()
+		add_child(_buttons)
+		_show_retirement(career.retire())  # The farewell tour's over.
+		GameSettings.career = null
+		return
 	_status = _label("", 22)
 	_status.position = Vector2(0, 590)
 	_status.size = Vector2(1280, 34)
@@ -104,6 +115,8 @@ func _show_new() -> void:
 	var create := _button("Create a Wrestler", _create)
 	_level_button = _button("", _cycle_level)
 	_refresh_level()
+	_age_button = _button("", _cycle_age)
+	_refresh_age()
 	if not Career.hall_of_fame().is_empty():
 		_button("Hall of Fame", _show_hall)
 	_button("Back", _quit)
@@ -125,6 +138,17 @@ func _refresh_level() -> void:
 	_level_button.text = "Opponents: %s" % _level.capitalize()
 
 
+func _cycle_age() -> void:
+	_age = Career.START_AGES[(Career.START_AGES.find(_age) + 1) % Career.START_AGES.size()]
+	_refresh_age()
+	if _audio:
+		_audio.play("ui_move")
+
+
+func _refresh_age() -> void:
+	_age_button.text = "Starting age: %d" % _age
+
+
 func _create() -> void:
 	GameSettings.creator_return = scene_file_path
 	if _audio:
@@ -133,7 +157,7 @@ func _create() -> void:
 
 
 func _start(id: String) -> void:
-	career = Career.create(id, _level)
+	career = Career.create(id, _level, _age)
 	career.save()
 	GameSettings.career = career
 	if _audio:
@@ -156,8 +180,9 @@ func _show_calendar() -> void:
 	name_label.position = Vector2(0, 8)
 	name_label.size = Vector2(1280, 44)
 	add_child(name_label)
-	var sub := _label("%s   ·   %s   ·   Year %d   ·   Record %d-%d   ·   Popularity %d" % [career.alignment.capitalize(),
-			career.spot(), career.year, career.wins, career.losses, career.popularity], 19)
+	var sub := _label("%s   ·   %s   ·   Year %d   ·   Age %d   ·   Record %d-%d   ·   Popularity %d   ·   %s" % [
+			career.alignment.capitalize(), career.spot(), career.year, career.age, career.wins, career.losses,
+			career.popularity, Career.money_text(career.money)], 19)
 	sub.modulate = Color(1, 1, 1, 0.8)
 	sub.position = Vector2(0, 52)
 	sub.size = Vector2(1280, 26)
@@ -202,10 +227,10 @@ func _show_calendar() -> void:
 	people.position = Vector2(0, 412)
 	people.size = Vector2(1280, 50)
 	add_child(people)
-	var news := _label("\n".join(career.news.slice(0, 3)), 18)
+	var news := _label("\n".join(career.news.slice(0, 4)), 17)
 	news.add_theme_color_override("font_color", Color(0.8, 0.9, 1.0))
-	news.position = Vector2(0, 466)
-	news.size = Vector2(1280, 80)
+	news.position = Vector2(0, 458)
+	news.size = Vector2(1280, 84)
 	add_child(news)
 	_status.position = Vector2(0, 556)
 	_status.size = Vector2(1280, 70)
@@ -221,6 +246,9 @@ func _show_calendar() -> void:
 	var note: String = career.card.get("note", "")
 	if note != "":
 		details.append(note)
+	var goal: Dictionary = career.card.get("goal", {})
+	if not goal.is_empty():
+		details.append("Booker: %s" % BookerGoals.text(goal))
 	_status.text = "   ·   ".join(details)
 	_status.add_theme_font_size_override("font_size", 18)
 	_status.position = Vector2(0, 600)
@@ -229,15 +257,36 @@ func _show_calendar() -> void:
 		_status.text += "\nYou're hurt: rest, or wrestle hurt (you start the match at %d%%)." % int(Career.HURT_PERCENT)
 	var fight := _button("Wrestle hurt" if career.injury > 0 else "FIGHT!", _fight)
 	_button("Sim it", _sim)
+	if career.can_pick_match():
+		_button("Pick match", _show_pick_match)
+	# Up in the corner (the row's full): the show's card and the goals.
+	var corner := VBoxContainer.new()
+	corner.position = Vector2(1090, 10)
+	corner.size = Vector2(170, 0)
+	corner.add_theme_constant_override("separation", 6)
+	add_child(corner)
+	for b in [["Show card", _show_card], ["Goals %d/%d" % [career.goals_done.size(), CareerGoals.GOALS.size()], _show_goals]]:
+		var button := Button.new()
+		button.text = b[0]
+		button.custom_minimum_size = Vector2(170, 38)
+		button.add_theme_font_size_override("font_size", 17)
+		button.pressed.connect(b[1])
+		corner.add_child(button)
 	if career.injury > 0 and not career.card.has("cash_in"):
 		_button("Rest", _rest)
 	if career.can_cash_in():
 		_button("Cash in", _show_cash_in)
 	_button("Training (%d)" % career.points, _show_training)
 	_button("Rankings", _show_rankings)
+	_button("Records", _show_records)
 	_button("Turn " + ("heel" if career.alignment == "face" else "face"), _turn)
 	_retire_button = _button("Retire", _retire)
 	_button("Main menu", _quit)
+	if _buttons.get_child_count() > 8:  # Squeeze them in.
+		_buttons.add_theme_constant_override("separation", 6)
+		for b: Button in _buttons.get_children():
+			b.custom_minimum_size.x = 96
+			b.add_theme_font_size_override("font_size", 17)
 	fight.grab_focus()
 
 
@@ -255,6 +304,13 @@ func _show_next_match() -> void:
 	who.autowrap_mode = TextServer.AUTOWRAP_OFF
 	who.clip_text = true
 	add_child(who)
+	if career.foes().size() == 1 and career.match_type() != "tag":
+		var h := career.head_to_head(career.foes()[0])
+		var h2h := _label("Head to head: %s" % ("first meeting" if h[0] + h[1] == 0 else "%d-%d" % h), 15)
+		h2h.modulate = Color(1, 1, 1, 0.7)
+		h2h.position = Vector2(200, 522)
+		h2h.size = Vector2(880, 20)
+		add_child(h2h)
 	if career.match_type() in ["rumble", "chamber", "gauntlet"]:
 		return  # (Too many faces.)
 	var side := [career.wrestler]
@@ -362,8 +418,8 @@ func _month_box(m: int) -> void:
 	box.size = BOX
 	box.position = Vector2(50 + ((m - 1) % 4) * (BOX.x + 20), 134 + ((m - 1) / 4) * (BOX.y + 10))
 	add_child(box)
-	var month := _label(Career.month_name(m).to_upper(), 14)
-	month.modulate = Color(1, 1, 1, 0.55)
+	var month := _label(Career.month_name(m).to_upper(), 16)
+	month.modulate = Color(1, 1, 1, 0.65)
 	month.position = Vector2(0, 4)
 	month.size = Vector2(BOX.x, 18)
 	box.add_child(month)
@@ -378,7 +434,7 @@ func _month_box(m: int) -> void:
 		line = "TV %s   ·   Show %s" % [_result_text(results["tv"]), _result_text(show_result)]
 	elif now:
 		line += "   ·   NEXT"
-	var info := _label(line, 15)
+	var info := _label(line, 17)
 	info.position = Vector2(0, 52)
 	info.size = Vector2(BOX.x, 20)
 	if show_result != null:
@@ -429,15 +485,41 @@ func _fight() -> void:
 		LoadingScreen.go(self, match_scene)
 
 
-## Press twice: it deletes the save.
+## Retire: a farewell tour first (a last storyline, then you retire), or
+## right now (that deletes the save: press twice).
 func _retire() -> void:
-	if not _confirm_retire:
-		_confirm_retire = true
-		_retire_button.text = "Sure? Press again"
-		return
-	var summary := career.retire()
-	GameSettings.career = null
-	_show_retirement(summary)
+	var page := _overlay("RETIRE")
+	var col := VBoxContainer.new()
+	col.position = Vector2(290, 160)
+	col.size = Vector2(700, 0)
+	col.add_theme_constant_override("separation", 12)
+	page.add_child(col)
+	var info := _label("You're %d. Go out on a farewell tour (four matches against the people you've faced most, then you retire), or hang up the boots now." % career.age, 20)
+	info.custom_minimum_size = Vector2(700, 80)
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(info)
+	var tour := _row_button(col, "Farewell tour", func():
+		career.start_farewell()
+		if _audio:
+			_audio.play("ui_lock")
+		get_tree().reload_current_scene())
+	if career.arc.get("id", "") == Career.FAREWELL_ARC:
+		tour.text = "You're on your farewell tour"
+		tour.disabled = true
+	elif not career.arc.is_empty():
+		tour.text = "Farewell tour (ends your storyline)"
+	var now := _row_button(col, "Retire now", func(): pass)
+	now.pressed.connect(func():
+		if not _confirm_retire:
+			_confirm_retire = true
+			now.text = "Sure? This ends your career. Press again"
+			return
+		var summary := career.retire()
+		GameSettings.career = null
+		page.queue_free()
+		_show_retirement(summary))
+	_row_button(col, "Not yet", func(): get_tree().reload_current_scene())
+	(now if tour.disabled else tour).grab_focus()
 
 
 func _quit() -> void:
@@ -464,7 +546,7 @@ func _play_pending_scenes() -> void:
 	var lines: Array = career.scene.duplicate()
 	career.scene.clear()
 	var promo := false
-	if not career.card.get("scene_seen", true) and career.event.is_empty():
+	if not career.card.get("scene_seen", true) and career.event.is_empty() and not career.retiring:
 		promo = bool(career.card.get("promo", false))
 		lines.append_array(career.card.get("scene", []))
 		career.card["scene_seen"] = true
@@ -546,31 +628,50 @@ func _end_scene() -> void:
 
 # --- Rankings ---
 
-## Each singles belt: the champion, then the top contenders (you in gold).
+## Each singles belt on its own card: the belt, the champion (standing),
+## then the top contenders with their faces (you in gold).
 func _show_rankings() -> void:
 	var page := _overlay("RANKINGS")
 	var row := HBoxContainer.new()
-	row.position = Vector2(40, 130)
+	row.position = Vector2(40, 112)
 	row.size = Vector2(1200, 0)
-	row.add_theme_constant_override("separation", 20)
+	row.add_theme_constant_override("separation", 16)
 	page.add_child(row)
 	for belt in Career.RANKED:
+		var card := PanelContainer.new()
+		card.custom_minimum_size = Vector2(288, 430)
+		card.add_theme_stylebox_override("panel", UiStyle.card(GOLD if career.holds(belt) else Color(1, 1, 1, 0.25)))
+		row.add_child(card)
 		var col := VBoxContainer.new()
-		col.custom_minimum_size = Vector2(285, 0)
-		col.add_theme_constant_override("separation", 8)
-		row.add_child(col)
+		col.add_theme_constant_override("separation", 4)
+		card.add_child(col)
 		var head := _label("%s TITLE" % Career.BELT_SHORT[belt].to_upper(), 24)
 		head.add_theme_color_override("font_color", GOLD)
 		col.add_child(head)
-		col.add_child(_label("Champion: %s" % career.champion_line(belt), 20))
+		var icon := UiStyle.picture(Titles.held_texture(belt), Vector2(96, 36))
+		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		col.add_child(icon)
+		var champs: Array = career.champion_of(belt)
+		var pics := HBoxContainer.new()
+		pics.alignment = BoxContainer.ALIGNMENT_CENTER
+		pics.custom_minimum_size = Vector2(0, 120)
+		col.add_child(pics)
+		for id in champs:
+			if Roster.has(id):
+				pics.add_child(UiStyle.picture(UiStyle.portrait(Roster.sheet(id)), Vector2(60, 120)))
+		var champ := _label("Champion: %s" % career.champion_line(belt), 20)
+		if career.holds(belt):
+			champ.add_theme_color_override("font_color", GOLD)
+		col.add_child(champ)
+		var gap := Control.new()
+		gap.custom_minimum_size = Vector2(0, 6)
+		col.add_child(gap)
 		var list: Array = career.rankings.get(belt, [])
 		for i in list.size():
 			var id: String = list[i]
-			var l := _label("%d.  %s" % [i + 1, "YOU" if id == career.wrestler else Career.name_of(id)], 20)
-			if id == career.wrestler:
-				l.add_theme_color_override("font_color", GOLD)
-			col.add_child(l)
+			col.add_child(_ranked_line(i + 1, id))
 	var how := _label("Beat someone ranked above you to take their place. Beat a champion and you're next in line.\nNumber one, and the champion comes to see you.", 18)
+	how.modulate = Color(1, 1, 1, 0.75)
 	how.position = Vector2(0, 560)
 	how.size = Vector2(1280, 60)
 	page.add_child(how)
@@ -581,6 +682,149 @@ func _show_rankings() -> void:
 	back.pressed.connect(func(): get_tree().reload_current_scene())
 	page.add_child(back)
 	back.grab_focus()
+
+
+# --- The show's card, picking your match, goals ---
+
+## Tonight's card (watch any of the other matches) and the last show's results.
+func _show_card() -> void:
+	var page := _overlay("THE CARD")
+	for side in 2:
+		var col := VBoxContainer.new()
+		col.position = Vector2(30 + side * 620, 110)
+		col.size = Vector2(600, 0)
+		col.add_theme_constant_override("separation", 8)
+		page.add_child(col)
+		var head := _label("", 22)
+		head.add_theme_color_override("font_color", GOLD)
+		col.add_child(head)
+		if side == 0:
+			head.text = "TONIGHT: %s  (%s)" % [career.show_name().to_upper(), _when()]
+			var you := _label("Your match: %s" % career.matchup(), 18)
+			you.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			you.custom_minimum_size = Vector2(600, 0)
+			col.add_child(you)
+			for i in career.undercard.size():
+				var m: Dictionary = career.undercard[i]
+				var done := CareerShow.result(m)
+				if done != "":
+					_card_row(col, CareerShow.line(m), done)
+				else:
+					var b := _row_button(col, "Watch:  " + CareerShow.line(m), _watch.bind(i))
+					b.custom_minimum_size = Vector2(600, 44)
+					b.add_theme_font_size_override("font_size", 17)
+			if career.undercard.is_empty():
+				col.add_child(_label("Nothing else on the card.", 18))
+		else:
+			var last: Dictionary = career.last_show
+			if last.is_empty():
+				head.text = "LAST SHOW"
+				col.add_child(_label("Nothing yet.", 18))
+				continue
+			head.text = "LAST SHOW: %s  (%s)" % [String(last["show"]).to_upper(), last["when"]]
+			for m in last["matches"]:
+				_card_row(col, ("Your match: " if m.get("you", false) else "") + CareerShow.line(m), CareerShow.result(m))
+	var how := _label("Watch a match and its result counts. The rest happen while you're in yours.", 17)
+	how.modulate = Color(1, 1, 1, 0.7)
+	how.position = Vector2(0, 590)
+	how.size = Vector2(1280, 30)
+	page.add_child(how)
+	_back_button(page)
+
+
+func _card_row(col: Control, text: String, result: String) -> void:
+	var l := _label(text + ("\n" + result if result != "" else ""), 17)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(600, 0)
+	col.add_child(l)
+
+
+func _back_button(page: Control) -> void:
+	var back := Button.new()
+	back.text = "Back"
+	back.custom_minimum_size = Vector2(200, 50)
+	back.position = Vector2(540, 640)
+	back.pressed.connect(func(): get_tree().reload_current_scene())
+	page.add_child(back)
+	back.grab_focus()
+
+
+func _watch(i: int) -> void:
+	CareerShow.watch(career, i)
+	GameSettings.mode = GameSettings.Mode.CAREER
+	GameSettings.career = career
+	GameSettings.entrance_pending = true
+	if _audio:
+		_audio.play("ui_lock")
+	if match_scene != "":  # Empty in tests.
+		LoadingScreen.go(self, match_scene)
+
+
+## Your title match at the big show: you pick what kind it is.
+func _show_pick_match() -> void:
+	var page := _overlay("PICK THE MATCH")
+	var sub := _label(career.matchup() + "   ·   for the %s title" % Career.BELT_SHORT[career.card["title"]], 20)
+	sub.position = Vector2(0, 92)
+	sub.size = Vector2(1280, 30)
+	page.add_child(sub)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.position = Vector2(240, 150)
+	grid.add_theme_constant_override("h_separation", 20)
+	grid.add_theme_constant_override("v_separation", 10)
+	page.add_child(grid)
+	var first: Button = null
+	for type in Career.STIPULATIONS:
+		var text: String = GameSettings.MATCH_NAMES[type]
+		if type == career.match_type():
+			text += "   (booked)"
+		var b := _row_button(grid, text, func():
+			career.pick_match(type)
+			if _audio:
+				_audio.play("ui_lock")
+			get_tree().reload_current_scene())
+		b.custom_minimum_size = Vector2(390, 44)
+		if first == null or type == career.match_type():
+			first = b
+	_back_button(page)
+	first.grab_focus()
+
+
+## The career goals: what's done (and when), and what's left.
+func _show_goals() -> void:
+	var page := _overlay("GOALS  (%d of %d)" % [career.goals_done.size(), CareerGoals.GOALS.size()])
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.position = Vector2(60, 120)
+	grid.add_theme_constant_override("h_separation", 40)
+	grid.add_theme_constant_override("v_separation", 12)
+	page.add_child(grid)
+	for g in CareerGoals.GOALS:
+		var done: bool = career.goals_done.has(g["id"])
+		var l := _label("%s\n%s" % [g["name"].to_upper(),
+				("Done: %s" % career.goals_done[g["id"]]) if done else g["text"]], 18)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		l.custom_minimum_size = Vector2(560, 0)
+		if done:
+			l.add_theme_color_override("font_color", GOLD)
+		grid.add_child(l)
+	_back_button(page)
+## "2.  [face]  SHIMMER" in the rankings (you in gold).
+func _ranked_line(n: int, id: String) -> Control:
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 8)
+	var number := _label("%d." % n, 19)
+	number.custom_minimum_size = Vector2(30, 0)
+	number.modulate = Color(1, 1, 1, 0.6)
+	line.add_child(number)
+	if Roster.has(id):
+		line.add_child(UiStyle.picture(UiStyle.portrait(Roster.sheet(id), UiStyle.HEAD), Vector2(30, 30)))
+	var name_label := _label("YOU" if id == career.wrestler else Career.name_of(id), 19)
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if id == career.wrestler:
+		name_label.add_theme_color_override("font_color", GOLD)
+	line.add_child(name_label)
+	return line
 
 
 # --- Training ---
@@ -596,8 +840,8 @@ func _show_training() -> void:
 		_training.queue_free()
 	_training = _overlay("TRAINING")
 	var col := VBoxContainer.new()
-	col.position = Vector2(290, 150)
-	col.size = Vector2(700, 0)
+	col.position = Vector2(30, 150)
+	col.size = Vector2(610, 0)
 	col.add_theme_constant_override("separation", 10)
 	_training.add_child(col)
 	var pts := _label("Points: %d   (wins earn them: more at the big shows and for titles)" % career.points, 20)
@@ -616,16 +860,20 @@ func _show_training() -> void:
 	var signatures := Career.signature_list()
 	var fin: Array = finishers[_finisher_pick % finishers.size()]
 	var sig: Array = signatures[_signature_pick % signatures.size()]
-	var now_fin: String = Finishers.name_of(career.moves.get("finisher", "")) if Finishers.TIMELINES.has(career.moves.get("finisher", "")) else "your own"
+	var now_fin: String = Finishers.name_of(career.current_finisher()) if career.current_finisher() != "" else "your own"
 	var now_sig: String = career.moves.get("signature_name", "your own")
 	col.add_child(_label("Finisher: %s   ·   Signature: %s" % [now_fin, now_sig], 18))
-	_row_button(col, "Finisher to learn:  %s   (change)" % fin[1], func():
+	var tier: Array = Career.FINISHER_TIERS[Career.tier_of(fin[0])]
+	var unlocked := career.finisher_unlocked(fin[0])
+	_row_button(col, "Finisher to learn:  %s   (%s power, change)" % [fin[1], tier[2]], func():
 		_finisher_pick += 1
 		_show_training())
-	var learn_fin := _row_button(col, "Learn it for %d points" % Career.FINISHER_COST, func():
+	var learn_text := "Learn it for %d points" % Career.FINISHER_COST if unlocked \
+			else "Locked: needs %d popularity (you've reached %d)" % [int(tier[0]), career.peak]
+	var learn_fin := _row_button(col, learn_text, func():
 		career.learn_finisher(fin[0])
 		_show_training())
-	learn_fin.disabled = career.points < Career.FINISHER_COST
+	learn_fin.disabled = not unlocked or career.points < Career.FINISHER_COST
 	_row_button(col, "Signature to learn:  %s   (change)" % sig[1], func():
 		_signature_pick += 1
 		_show_training())
@@ -633,7 +881,36 @@ func _show_training() -> void:
 		career.learn_signature(sig[0], sig[1])
 		_show_training())
 	learn_sig.disabled = career.points < Career.SIGNATURE_COST
+	var shop := VBoxContainer.new()  # Spending money, on the right.
+	shop.position = Vector2(660, 150)
+	shop.size = Vector2(590, 0)
+	shop.add_theme_constant_override("separation", 10)
+	_training.add_child(shop)
+	var bank := _label("Money: %s" % Career.money_text(career.money), 22)
+	bank.add_theme_color_override("font_color", GOLD)
+	bank.custom_minimum_size = Vector2(590, 30)
+	shop.add_child(bank)
+	var how := _label("Purses, merchandise (%s a month now) and the booker's bonuses." % Career.money_text(career.merch()), 16)
+	how.custom_minimum_size = Vector2(590, 24)
+	shop.add_child(how)
+	var left := col
+	col = shop
+	var hire := _row_button(col, "Hire a trainer: +1 point for %s" % Career.money_text(career.trainer_cost()), _buy.bind("trainer"))
+	hire.disabled = career.money < career.trainer_cost()
+	if career.injury > 0:
+		var physio := _row_button(col, "Physio: heal a month sooner for %s" % Career.money_text(Career.PHYSIO_COST), _buy.bind("physio"))
+		physio.disabled = career.money < Career.PHYSIO_COST
+	if career.age >= Career.DECLINE_AGE - 1:
+		var rec := _row_button(col, "Recovery program: don't slow down this year, %s" % Career.money_text(Career.RECOVERY_COST), _buy.bind("recovery"))
+		rec.disabled = career.money < Career.RECOVERY_COST or career.recovery_year == career.year
+		if career.recovery_year == career.year:
+			rec.text = "Recovery program: done for this year"
 	var back := _row_button(col, "Done", func(): get_tree().reload_current_scene())
+	for page_col in [shop, left]:
+		for b in page_col.get_children():
+			if b is Button:
+				b.custom_minimum_size.x = 590 if page_col == shop else 610
+				b.add_theme_font_size_override("font_size", 18)
 	(first if first and not first.disabled else back).grab_focus()
 
 
@@ -664,6 +941,49 @@ func _show_cash_in() -> void:
 	first.grab_focus()
 
 
+func _buy(what: String) -> void:
+	if career.buy(what) and _audio:
+		_audio.play("ui_lock")
+	_show_training()
+
+
+# --- Head to head ---
+
+## Your record against everyone you've faced, most matches first.
+func _show_records() -> void:
+	var page := _overlay("HEAD TO HEAD")
+	var list := career.records()
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.position = Vector2(140, 120)
+	grid.add_theme_constant_override("h_separation", 60)
+	grid.add_theme_constant_override("v_separation", 6)
+	page.add_child(grid)
+	for r in list.slice(0, 24):
+		var w := int(r["wins"])
+		var l := int(r["losses"])
+		var line := _label("%s   %d-%d   (last: %s)" % [Career.name_of(r["id"]), w, l, "won" if r["last"] == "W" else "lost"], 18)
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		line.custom_minimum_size = Vector2(470, 26)
+		if w > l:
+			line.add_theme_color_override("font_color", WIN)
+		elif l > w:
+			line.add_theme_color_override("font_color", LOSS)
+		grid.add_child(line)
+	if list.is_empty():
+		var none := _label("You haven't faced anyone yet.", 20)
+		none.position = Vector2(0, 300)
+		none.size = Vector2(1280, 30)
+		page.add_child(none)
+	var back := Button.new()
+	back.text = "Back"
+	back.custom_minimum_size = Vector2(200, 50)
+	back.position = Vector2(540, 640)
+	back.pressed.connect(func(): get_tree().reload_current_scene())
+	page.add_child(back)
+	back.grab_focus()
+
+
 func _train(stat: String) -> void:
 	career.train(stat)
 	if _audio:
@@ -677,15 +997,21 @@ func _show_retirement(summary: Dictionary) -> void:
 	var page := _overlay("HALL OF FAME" if summary["hall"] else "RETIRED")
 	var lines: Array[String] = [summary["name"],
 			"%d year%s   ·   Record %s   ·   Best popularity %d" % [int(summary["years"]), "" if int(summary["years"]) == 1 else "s",
-			summary["record"], int(summary["peak"])], ""]
+			summary["record"], int(summary["peak"])],
+			"Retired at %d%s   ·   Career earnings %s" % [int(summary.get("age", Career.START_AGE)),
+			" after a farewell tour" if summary.get("farewell", false) else "", Career.money_text(int(summary.get("earned", 0)))], ""]
 	lines.append_array(_section("Title reigns", summary["reigns"]))
 	lines.append_array(_section("Best matches", summary["best"]))
 	lines.append_array(_section("Awards", summary["awards"]))
+	lines.append_array(_section("Biggest rivals", summary.get("rivals", [])))
+	var goals: Array = summary.get("goals", [])
+	lines.append_array(_section("Goals (%d of %d)" % [goals.size(), CareerGoals.GOALS.size()],
+			[", ".join(goals)] if not goals.is_empty() else []))
 	if summary["hall"]:
 		lines.append("Inducted into the Hall of Fame.")
-	var text := _label("\n".join(lines), 19)
-	text.position = Vector2(0, 110)
-	text.size = Vector2(1280, 480)
+	var text := _label("\n".join(lines), 17)
+	text.position = Vector2(0, 96)
+	text.size = Vector2(1280, 530)
 	page.add_child(text)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -713,19 +1039,40 @@ func _section(heading: String, items: Array) -> Array[String]:
 	return out
 
 
-## Everyone who's retired, newest first.
+## Everyone who's retired, newest first, one line each on a card.
 func _show_hall() -> void:
 	var page := _overlay("HALL OF FAME")
-	var lines: Array[String] = []
 	var careers := Career.hall_of_fame()
 	careers.reverse()
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UiStyle.card())
+	card.position = Vector2(190, 112)
+	card.custom_minimum_size = Vector2(900, 440)
+	page.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+	if careers.is_empty():
+		var none := _label("Nobody's retired yet.", 22)
+		none.modulate = Color(1, 1, 1, 0.6)
+		none.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		none.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		col.add_child(none)
 	for h in careers.slice(0, 12):
-		lines.append("%s   ·   %s   ·   %d years   ·   %d title reigns   ·   %s" % [h["name"], h["record"],
-				int(h["years"]), h["reigns"].size(), "Inducted" if h["hall"] else "Retired"])
-	var text := _label("\n".join(lines), 19)
-	text.position = Vector2(0, 110)
-	text.size = Vector2(1280, 480)
-	page.add_child(text)
+		var line := _label("%s   ·   %s   ·   %d years   ·   %d title reigns" % [h["name"], h["record"],
+				int(h["years"]), h["reigns"].size()], 20)
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var tag := _label("INDUCTED" if h["hall"] else "Retired", 18)
+		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		tag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if h["hall"]:
+			tag.add_theme_color_override("font_color", GOLD)
+		else:
+			tag.modulate = Color(1, 1, 1, 0.6)
+		var row := HBoxContainer.new()
+		row.add_child(line)
+		row.add_child(tag)
+		col.add_child(row)
 	var back := Button.new()
 	back.text = "Back"
 	back.custom_minimum_size = Vector2(240, 50)
@@ -740,15 +1087,21 @@ func _show_hall() -> void:
 func _overlay(heading: String) -> Control:
 	_overlay_open = true
 	_buttons.hide()  # So keyboard and pad focus stay on this page.
+	# Solid, with the menus' arena behind it: the calendar doesn't show through.
 	var page := ColorRect.new()
-	page.color = Color(0.07, 0.05, 0.12, 0.97)
+	page.color = UiStyle.INK
 	page.size = Vector2(1280, 720)
 	add_child(page)
-	var title := _label(heading, 44)
-	title.add_theme_color_override("font_color", GOLD)
-	title.position = Vector2(0, 30)
-	title.size = Vector2(1280, 60)
+	var backdrop: Control = BACKDROP.new()
+	backdrop.size = page.size
+	page.add_child(backdrop)
+	var title := _label(heading, 52)
+	title.theme_type_variation = &"Title"
+	title.position = Vector2(0, 24)
+	title.size = Vector2(1280, 76)
 	page.add_child(title)
+	if get_node_or_null("/root/UiFx"):
+		get_node("/root/UiFx").fade_in(0.14)
 	return page
 
 

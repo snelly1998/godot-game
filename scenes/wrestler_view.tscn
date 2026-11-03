@@ -64,6 +64,13 @@ pixel_size = 0.025
 alpha_cut = 1
 texture_filter = 0
 
+[node name="Blood" type="Sprite3D" parent="Pivot/Sprite3D"]
+visible = false
+position = Vector3(0, 0, 0.004)
+pixel_size = 0.025
+alpha_cut = 1
+texture_filter = 0
+
 [node name="Shield" type="MeshInstance3D" parent="Pivot"]
 visible = false
 mesh = SubResource("Mesh_shield")

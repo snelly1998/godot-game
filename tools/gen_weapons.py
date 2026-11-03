@@ -236,3 +236,54 @@ sheet("item_urn", 20, urn, True)
 sheet("item_megaphone", 24, megaphone, True)
 sheet("item_cane", 36, cane, True)
 sheet("item_sledgehammer", 44, sledgehammer, True)
+
+# A bag of thumbtacks: a clear plastic bag full of silver tacks, a red
+# twist-tie at the neck (where it's held). Dented: torn, a few missing.
+BAG = (200, 215, 230, 150); BAG_L = (235, 242, 250, 200); TIE = (200, 40, 40, 255)
+TACK = (205, 210, 220, 255); TACK_L = (250, 252, 255, 255); TACK_D = (120, 124, 136, 255)
+def thumbtacks(img, dent):
+    cx = img.size[0] // 2; bottom = img.size[1] - 2
+    rect(img, cx - 1, bottom - 1, cx, bottom, BAG_L)        # The scrunched neck...
+    rect(img, cx - 2, bottom - 2, cx + 1, bottom - 2, TIE)  # ...and the tie.
+    widths = [2, 3, 4, 5, 5, 5, 5, 5, 4]
+    for k, half in enumerate(widths):
+        y = bottom - 3 - k
+        rect(img, cx - half, y, cx + half - 1, y, BAG)
+        img.putpixel((cx - half, y), BAG_L)
+    for k, (x, y) in enumerate([(-3, 4), (0, 5), (2, 4), (-1, 7), (1, 8), (3, 7), (-4, 8), (-2, 10), (2, 10), (0, 11)]):
+        if dent and k % 3 == 0:
+            continue
+        px, py = cx + x, bottom - y
+        img.putpixel((px, py), TACK_L if k % 2 else TACK)
+        img.putpixel((px, py + 1), TACK_D)
+    if dent:
+        rect(img, cx + 3, bottom - 11, cx + 4, bottom - 9, (0, 0, 0, 0))  # The tear.
+
+sheet("item_thumbtacks", 16, thumbtacks, True)
+
+# Spilled thumbtacks, seen from above (they lie flat on the mat): two
+# frames, 0 a fresh spill and 1 once most are stuck in someone's back.
+def tacks_spill(name, w, h):
+    import random
+    rnd = random.Random(7)
+    out = Image.new("RGBA", (w * 2, h), (0, 0, 0, 0))
+    spots = []
+    while len(spots) < 70:
+        x, y = rnd.uniform(-1, 1), rnd.uniform(-1, 1)
+        if x * x + y * y <= 1.0:  # An oval heap, thicker in the middle.
+            spots.append((int(w / 2 + x * (w / 2 - 2)), int(h / 2 + y * (h / 2 - 2))))
+    for f in (0, 1):
+        for k, (x, y) in enumerate(spots):
+            if f == 1 and k % 3:
+                continue
+            px = f * w + x
+            # A round head with a glint (some brass ones), and its shadow
+            # (dark, so they show up on a white canvas).
+            out.putpixel((px, y), TACK_L if k % 4 == 0 else (GOLD if k % 5 == 0 else TACK))
+            if x + 1 < w:
+                out.putpixel((px + 1, y), TACK_D)
+            if y + 1 < h:
+                out.putpixel((px, y + 1), OUTLINE)
+    out.save(f"{OUT}/{name}.png")
+
+tacks_spill("item_tacks", 44, 28)

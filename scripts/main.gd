@@ -21,6 +21,7 @@ signal cage_escaped(w: Wrestler)                     ## Steel Cage: they got out
 @export_file("*.tscn") var menu_scene: String = "res://scenes/menu.tscn"
 @export_file("*.tscn") var tournament_scene: String = "res://scenes/bracket.tscn"  ## Where a tournament bout goes back to.
 @export_file("*.tscn") var career_scene: String = "res://scenes/career.tscn"  ## Where a career match goes back to.
+@export_file("*.tscn") var select_scene: String = "res://scenes/character_select.tscn"  ## The results card's Change Wrestlers.
 @export var use_roster: bool = true           ## Off in scripted tests: default stats, no character picks.
 @export var items_enabled: bool = true         ## Chairs, tables and ladders drop in (menu can turn this off).
 @export var item_spawn_time := Vector2(7.0, 12.0)  ## Seconds between drops (random in this range).
@@ -28,8 +29,9 @@ signal cage_escaped(w: Wrestler)                     ## Steel Cage: they got out
 @export var rumble_interval: float = 12.0      ## Over the Top: seconds between entrants.
 @export var rumble_rope_break: float = 560.0   ## Over the Top: hits this hard send you over the ropes.
 
-## Every message shown in the middle of the screen ("3", "GO!", "K.O.!"...).
-## MatchAudio listens to this for the announcer.
+## Every message shown, big in the middle of the screen ("3", "GO!", "KICK
+## OUT!"...) or small on the ticker ("ROPE BREAK!"). MatchAudio listens to
+## this for the announcer.
 signal message_shown(text: String)
 
 const WRESTLER_SCENE := preload("res://scenes/wrestler.tscn")
@@ -43,8 +45,12 @@ var match_type: String = "standard"  ## See GameSettings.MATCH_TYPES.
 var wrestlers: Array[Wrestler] = []    ## Everyone in the match (Over the Top: everyone who's come out so far).
 var briefcase: Node2D = null           ## Cash Grab.
 var _game_over: bool = false
+var match_time: float = 0.0  ## Seconds since the bell (for the results card).
+var results: ResultsCard = null  ## The card that comes up when the match is over.
 var _started: bool = false
 var _message_id: int = 0  # Lets an old message timer know it's been replaced.
+var ticker: MatchTicker                ## The small callouts, bottom left (scripts/match_ticker.gd).
+var last_message: String = ""          ## The latest message, big or on the ticker.
 var _training: bool = false
 var _combo: int = 0
 var _best_combo: int = 0
@@ -85,13 +91,18 @@ var count_out: CountOut = null  ## The ref's count-out when someone stays outsid
 var tag_team_of := {}  ## Team (0, 1) -> their TagTeams.TEAMS (or STABLES) key, when the partners are a real team (or stablemates).
 var entrance: Entrance = null  ## The ring entrances, while they're on (scripts/entrance.gd).
 var rating: MatchRating = null  ## The match's star rating (none in Training).
+var blood: Blood = null  ## Who's bleeding (scripts/blood.gd, Settings > Gameplay > Blood).
+var booker: BookerGoals = null  ## Career: what the booker wants from this match (scripts/booker_goals.gd).
+var celebration: Celebration = null  ## The winner's celebration after the bell (scripts/celebration.gd).
 var broadcast: Broadcast = null  ## The show's TV look: title card, bug, lower third (a show with a name only).
 var tournament: Tournament = null  ## Tournament mode: the bracket this bout is in (scripts/tournament.gd).
 var career: Career = null  ## Career mode: this month's show (scripts/career.gd).
 const CROWD_CHAIRS := 14         ## Career: chairs the crowd throws in after you beat The Mangler.
 const CROWD_CHAIRS_TIME := 2.5   ## ...over this long (the results wait for them).
+const CELEBRATION_TIME := 1.5   ## Extra time on the results for the winner's celebration (scripts/celebration.gd).
 const SCREWJOB_DELAY := 1.2      ## Career: how long you hold Bram before the boss calls for the bell.
 var interference: Interference = null  ## Run-ins from the back (Vs and Tournament, scripts/interference.gd).
+var ambush_node: CareerAmbush = null  ## Career: you run in on someone else's match (scripts/career_ambush.gd).
 ## The title on the line (a Titles belt), or "": the career's title match, or
 ## a Vs title match (GameSettings.title_match).
 var title_belt: String = ""
@@ -183,6 +194,9 @@ func _ready() -> void:
 		commentators = Commentators.new(self, desk)  # Two guys in headsets at the front announce table.
 		add_child(commentators)
 	_add_managers(settings)
+	ticker = MatchTicker.new()
+	ticker.setup(self)
+	$HUD.add_child(ticker)
 	_build_cinematic_overlay()
 	_build_struggle_bar()
 	# The ring's four corners: climb the turnbuckle and dive off the top.
@@ -207,12 +221,17 @@ func _ready() -> void:
 		rules = MatchRules.new()
 		rules.setup(self)
 		add_child(rules)
-	if CountOut.TYPES.has(match_type) and not _training and not story and not _no_ring():
+	var ambush := career != null and career.is_ambush()
+	if CountOut.TYPES.has(match_type) and not _training and not story and not _no_ring() and not ambush:
 		count_out = CountOut.new()
 		count_out.setup(self)
 		add_child(count_out)
 	var booked: Dictionary = career.run_in() if career else {}
-	if settings and not story and not _training and (settings.interference > 0 or not booked.is_empty()) \
+	if ambush:
+		ambush_node = CareerAmbush.new()  # Career: you run in on their match.
+		ambush_node.setup(self)
+		add_child(ambush_node)
+	elif settings and not story and not _training and (settings.interference > 0 or not booked.is_empty()) \
 			and Interference.ALLOWED.has(match_type) and use_roster:
 		interference = Interference.new()
 		interference.setup(self, settings.interference, booked)  # Career: the booked run-in, if any.
@@ -225,8 +244,20 @@ func _ready() -> void:
 	if not _training:
 		# The star rating in the top-right corner (scripts/match_rating.gd).
 		rating = MatchRating.new()
+		rating.show_card = false  # The results card shows it (_show_results).
 		rating.setup(self)
 		$HUD.add_child(rating)
+		blood = Blood.new()
+		blood.setup(self, settings.blood if settings else "on")
+		add_child(blood)
+		if career:
+			booker = BookerGoals.new()
+			booker.setup(self, career)
+			$HUD.add_child(booker)
+		if not story:
+			celebration = Celebration.new()
+			celebration.setup(self)
+			add_child(celebration)
 	if (show_title != "" or side_title != "") and not _training and not story:
 		broadcast = Broadcast.new()
 		broadcast.setup(show_title if show_title != "" else side_title, "Live from the %s" % Venue.get_info(venue)["name"], _broadcast_matchup(), _broadcast_details())
@@ -408,8 +439,10 @@ func _setup_wrestler(w: Wrestler, info: Dictionary, i: int, settings: Node) -> v
 	w.table_broken.connect(func(): _through_a_table(0.75))
 	w.prop_broken.connect(func(block: StageBlock):
 		_through_a_table(1.0 if block.kind == "announce_table" else 0.8))
-	w.missed_dive.connect(func(): _show_message("MISSED! THROUGH THE TABLE!", 1.0))
+	w.missed_dive.connect(func(): _show_message("MISSED! THROUGH THE TABLE", 1.0))
 	w.sprayed.connect(func(): arena.spray_cloud(w))
+	w.tacks_spilled.connect(func(where: Vector2, z: float): spawn_item(Item.Kind.TACKS, where, z))
+	w.tacked.connect(_on_tacked.bind(w))
 	w.wall_crash.connect(func(hard: bool):
 		arena.camera.add_shake(0.8 if hard else 0.4)
 		if hard:
@@ -545,6 +578,8 @@ func _pick_venue(settings: Node) -> String:
 	show_title = "The Massive Show" if v == "stadium" else ""
 	# Vs and Tournament: whose show each venue is (the gym's just a gym).
 	side_title = {"tv": Career.BRANDS[0], "arena": Career.BRANDS[1]}.get(v, "")
+	if RingDesign.apron_text() != "":
+		show_title = RingDesign.apron_text()  # Your own ring: your writing on the front.
 	return v
 
 
@@ -775,7 +810,7 @@ func _bring_out_entrant(at := Vector2.INF, at_depth := 0.0) -> void:
 	w.can_act = true
 	w._invincible_left = 1.5
 	arena.cheer()
-	_show_message("%s!" % _display_name(w), 1.0)  # The name starts with their number.
+	_show_message("%s ENTERS!" % _display_name(w), 1.4)  # The name starts with their number.
 	entrant_entered.emit(w, i + 1)
 
 
@@ -942,8 +977,42 @@ func _connect_panel(w: Wrestler, i: int) -> void:
 	if match_type == "rumble" or w.stocks <= 1:
 		(panel["stocks"] as Label).hide()  # (One fall and you're done: nothing to count.)
 	_connect_hud(w, panel["percent"], panel["stocks"])
+	_body_icon(w, panel)
 	_connect_finisher(w, i)
 	_belt_icon(w, panel["name"])
+	_hud_face(w, panel, i)
+
+
+## Their face beside the percent (scripts/hud_face.gd), four wrestlers or fewer.
+func _hud_face(w: Wrestler, panel: Dictionary, i: int) -> void:
+	if _panels.size() > 4:
+		return
+	var face: HudFace = panel.get("face")
+	if face == null:
+		face = HudFace.new()
+		$HUD.add_child(face)
+		$HUD.move_child(face, 0)  # Under the labels.
+		panel["face"] = face
+	var edge: Color = w.body_color.lightened(0.2) if i >= 2 or _teams() else PLAYER_COLORS[i]
+	face.setup(w.sprite_sheet if w.character != "" or story else null, edge, panel["center"])
+	face.show()
+
+
+## The little head/body/legs figure left of the percent (see HudBody).
+func _body_icon(w: Wrestler, panel: Dictionary) -> void:
+	var old: Node = panel.get("body")
+	if old and is_instance_valid(old):
+		old.queue_free()
+	var icon := HudBody.new(w)
+	var label: Label = panel["percent"]
+	$HUD.add_child(icon)
+	var small := _panels.size() > 4
+	# Four wrestlers or fewer: their face is left of the percent (_hud_face), so this goes right of it.
+	var x: float = label.offset_left + 6.0 if small else float(panel["center"]) + 66.0
+	icon.position = Vector2(x, label.offset_top + (4.0 if small else 8.0))
+	if small:
+		icon.scale = Vector2(0.75, 0.75)
+	panel["body"] = icon
 
 
 ## A champion's belt over their name on the HUD.
@@ -972,6 +1041,8 @@ func _placeholder_panel(i: int, _info: Dictionary) -> void:
 	(panel["percent"] as Label).text = "-"
 	(panel["percent"] as Label).modulate = Color(1, 1, 1, 0.25)
 	(panel["stocks"] as Label).hide()
+	if panel.has("face"):
+		(panel["face"] as Control).hide()
 
 
 ## Dim whoever's on the apron or out of the match.
@@ -985,6 +1056,8 @@ func _update_panels() -> void:
 			alpha = 0.3
 		(_panels[i]["name"] as Label).modulate.a = alpha
 		(_panels[i]["percent"] as Label).modulate.a = alpha
+		if _panels[i].has("face"):
+			(_panels[i]["face"] as Control).modulate.a = alpha
 
 
 ## "HANK (CPU1)", or just "P1" without a roster pick (scene run on its own).
@@ -1021,6 +1094,8 @@ func _update_controls_label() -> void:
 	var pad := not Input.get_connected_joypads().is_empty()
 	var b := func(control: String) -> String:
 		return gs.pad_names(0, control) if pad else gs.key_names(0, control)
+	label.add_theme_stylebox_override("normal", _strip_style())
+	label.modulate = Color.WHITE
 	if _training:
 		label.offset_top = 616.0
 		label.add_theme_font_size_override("font_size", 16)
@@ -1049,10 +1124,22 @@ func _update_controls_label() -> void:
 	label.text = goal
 	label.visible = goal != ""
 	if goal != "":
-		label.offset_top = 676.0
-		label.add_theme_font_size_override("font_size", 15)
+		label.offset_top = 664.0
+		label.add_theme_font_size_override("font_size", 19)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_fade_goal(label)
+
+
+## A dark band behind the controls / goal text, so it reads over the ring.
+static func _strip_style() -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(0.04, 0.02, 0.08, 0.7)
+	s.set_corner_radius_all(6)
+	s.content_margin_left = 12
+	s.content_margin_right = 12
+	s.content_margin_top = 4
+	s.content_margin_bottom = 4
+	return s
 
 
 ## The match's goal stays up for a few seconds after the bell, then goes.
@@ -1196,7 +1283,7 @@ func _build_cinematic_overlay() -> void:
 		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		$HUD.add_child(bar)
 	_banner = Label.new()
-	_banner.position = Vector2(0, 600)
+	_banner.position = Vector2(0, 636)
 	_banner.size = Vector2(1280, 80)
 	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner.add_theme_font_size_override("font_size", 46)
@@ -1206,15 +1293,18 @@ func _build_cinematic_overlay() -> void:
 	_banner.hide()
 	$HUD.add_child(_banner)
 	_banner.pivot_offset = _banner.size / 2.0
+	# The callouts go in the top letterbox bar, off the action.
 	_call = Label.new()
-	_call.position = Vector2(0, 250)
-	_call.size = Vector2(1280, 90)
+	_call.position = Vector2(0, 8)
+	_call.size = Vector2(1280, 74)
 	_call.pivot_offset = _call.size / 2.0
 	_call.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_call.add_theme_font_size_override("font_size", 58)
+	_call.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_call.add_theme_font_override("font", UiStyle.TITLE_FONT)
+	_call.add_theme_font_size_override("font_size", 44)
 	_call.add_theme_color_override("font_color", Color(1, 1, 1))
 	_call.add_theme_color_override("font_outline_color", Color(0.6, 0.05, 0.1))
-	_call.add_theme_constant_override("outline_size", 16)
+	_call.add_theme_constant_override("outline_size", 8)
 	_call.hide()
 	$HUD.add_child(_call)
 	_flash = ColorRect.new()
@@ -1234,6 +1324,18 @@ func _through_a_table(big: float) -> void:
 	if _finishing == null:  # (A finisher has its own slow motion.)
 		_slow_motion(0.08, 0.06)
 		_slow_motion(0.35, 0.3 + big * 0.2)
+
+
+## Slammed onto the thumbtacks: a big pop, a glint of tacks flying, and
+## (with the blood setting, scripts/blood.gd) maybe a cut.
+func _on_tacked(w: Wrestler) -> void:
+	_through_a_table(0.4)
+	_show_message("ONTO THE THUMBTACKS!", 0.9)
+	if arena.fx:
+		arena.fx._sparks(Arena.to_3d(w.global_position + Vector2(0, -10), w.depth), 14, 0, Color(0.85, 0.88, 0.95), 1.6)
+	var cuts: Object = get("blood")
+	if cuts and cuts.has_method("_try_cut"):
+		cuts.call("_try_cut", w, "staple")
 
 
 ## Slow the whole game to `speed` for `seconds` of real time. Several can
@@ -1323,7 +1425,7 @@ func _slam_banner() -> void:
 func _callout(text: String) -> void:
 	_call.text = text
 	_call.show()
-	_call.scale = Vector2.ONE * 1.8
+	_call.scale = Vector2.ONE * 1.4
 	_call.modulate.a = 1.0
 	_call.rotation = randf_range(-0.06, 0.06)
 	_call_left = 0.9
@@ -1354,7 +1456,11 @@ func _play_cinematic(move_name: String, duration: float, signature := false) -> 
 	arena.camera.cinematic = true
 	_banner.text = move_name + "!"
 	_banner.add_theme_font_size_override("font_size", 34 if signature else 46)
-	_banner.position.y = 625.0 if signature else 600.0
+	_banner.position.y = 650.0 if signature else 636.0  # In the bottom bar.
+	# The callouts fit in the top bar (thinner for a signature).
+	_call.position.y = 0.0 if signature else 8.0
+	_call.size.y = 60.0 if signature else 74.0
+	_call.add_theme_font_size_override("font_size", 34 if signature else 44)
 	_banner.show()
 	_slam_banner()
 	message.hide()
@@ -1389,6 +1495,10 @@ func _connect_hud(w: Wrestler, percent_label: Label, stocks_label: Label) -> voi
 	w.stocks_changed.connect(_on_stocks_changed.bind(stocks_label))
 	_on_percent_changed(w.percent, percent_label)
 	_on_stocks_changed(w.stocks, stocks_label)
+	# Fired up (a comeback): flames round their percent.
+	var flame := HudFlame.new(w, percent_label)
+	percent_label.add_child(flame)
+	flame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 ## The lower third's names: "HANK VS DUKE".
@@ -1425,7 +1535,10 @@ func _countdown() -> void:
 		if preview:  # Create a Wrestler's "Watch entrance": just theirs, then back.
 			for w in wrestlers.slice(1):
 				w.state = Wrestler.State.OUT
-		await entrance.run(wrestlers.slice(0, 1) if preview else wrestlers.duplicate())
+		var walking := wrestlers.slice(0, 1) if preview else wrestlers.duplicate()
+		if ambush_node:
+			walking = wrestlers.slice(1)  # You're waiting in the back.
+		await entrance.run(walking)
 		entrance = null
 		if preview:
 			get_node("/root/GameSettings").entrance_preview = false
@@ -1437,7 +1550,7 @@ func _countdown() -> void:
 	for w in wrestlers:
 		w.can_act = true
 	_started = true
-	_show_message("GO!", 0.6)
+	_big_message("GO!", 0.6)
 	if broadcast:
 		broadcast.lower_third()
 	if _training:
@@ -1468,6 +1581,7 @@ func _process(delta: float) -> void:
 	_update_time_scale(delta)
 	_update_item_spawns(delta)
 	if _started and not _game_over:
+		match_time += delta
 		if match_type == "rumble":
 			_update_rumble(delta)
 		elif match_type == "cash" or match_type == "tlc":
@@ -1501,9 +1615,11 @@ func _update_item_spawns(delta: float) -> void:
 	# Chairs are the most common. Only one table and one ladder at a time.
 	var kinds := [Item.Kind.CHAIR, Item.Kind.CHAIR, Item.Kind.TABLE, Item.Kind.LADDER]
 	if match_type == "backstage":
-		kinds = [Item.Kind.CHAIR, Item.Kind.PIPE, Item.Kind.KENDO, Item.Kind.TRASH_CAN, Item.Kind.EXTINGUISHER, Item.Kind.TABLE]
+		kinds = [Item.Kind.CHAIR, Item.Kind.PIPE, Item.Kind.KENDO, Item.Kind.TRASH_CAN, Item.Kind.EXTINGUISHER, Item.Kind.TABLE,
+				Item.Kind.THUMBTACKS]
 	if match_type in ["shed", "nhb", "hardcore"]:
-		kinds = [Item.Kind.CHAIR, Item.Kind.CHAIR, Item.Kind.PIPE, Item.Kind.KENDO, Item.Kind.TRASH_CAN, Item.Kind.TABLE]
+		kinds = [Item.Kind.CHAIR, Item.Kind.CHAIR, Item.Kind.PIPE, Item.Kind.KENDO, Item.Kind.TRASH_CAN, Item.Kind.TABLE,
+				Item.Kind.THUMBTACKS]
 	if match_type == "staple":
 		kinds = [Item.Kind.STAPLE_GUN, Item.Kind.STAPLE_GUN, Item.Kind.CHAIR, Item.Kind.TABLE]
 	if match_type == "barbed":
@@ -1582,7 +1698,7 @@ func _on_stock_lost(w: Wrestler) -> void:
 	if _game_over:
 		return
 	if match_type == "rumble" or match_type == "chamber":
-		_show_message("%s IS ELIMINATED!" % _display_name(w), 1.0)
+		_big_message("%s IS ELIMINATED!" % _display_name(w), 1.0)
 		wrestler_eliminated.emit(w)
 	elif w.stocks > 0 and not w.infinite_stocks and not story:
 		_show_message("%s LOSES A STOCK!" % _display_name(w), 1.0)
@@ -1626,8 +1742,8 @@ func _end_match(winner: Wrestler, how: String) -> void:
 	if _teams():
 		who = _team_name(winner.team)
 	var title := _title_result(winner)
-	_show_message("%s %s!\n%sR: play again     Esc: pause" % [who, _win_words(how), "" if title == "" else title + "\n"])
 	match_ended.emit(winner, how)
+	_show_results(winner, who, _win_words(how), title, "", true)
 
 
 ## "WINS BY PINFALL", "ESCAPES THE CAGE"... (`team`: "WIN" for a tag team).
@@ -1642,6 +1758,8 @@ func _win_words(how: String, team := true) -> String:
 			return "GRABS THE BRIEFCASE"
 		"ESCAPE": return "ESCAPES THE CAGE"
 		"CASKET": return "SHUTS THE CASKET"
+		"AMBUSH": return "LAYS OUT %s" % Career.tag_of(String(career.card.get("ambush", ""))).to_upper() if career else "LAYS THEM OUT"
+		"FOUGHT OFF": return "FIGHTS OFF THE AMBUSH"
 		"SCREWJOB": return "WINS: %s CALLED FOR THE BELL" % Career.name_of(Career.BOSS).to_upper()
 	return ("WIN" if team and _teams() else "WINS") + ("" if how == "" else " BY " + how)
 
@@ -1650,9 +1768,10 @@ func _win_words(how: String, team := true) -> String:
 func _end_bout(winner: Wrestler, how: String) -> void:
 	var wins := _win_words(how, false)
 	var final := tournament.is_final()
-	_show_message("%s %s!\n%s" % [_display_name(winner), wins, "AND IS YOUR TOURNAMENT CHAMPION!" if final else "On to the next round!"])
 	match_ended.emit(winner, how)
-	await get_tree().create_timer(4.0, false).timeout
+	_show_results(winner, _display_name(winner), wins, "AND IS YOUR TOURNAMENT CHAMPION!" if final else "",
+			"" if final else "On to the next round...")
+	await get_tree().create_timer(4.0 + CELEBRATION_TIME, false).timeout
 	if not is_inside_tree():
 		return  # Left for the menu (or restarted the bout) from the pause menu.
 	tournament.report(int(winner.get_meta("entrant", -1)))
@@ -1675,8 +1794,26 @@ func _career_player_out() -> bool:
 	return true
 
 
+## Career: a match on the show you watched (scripts/career_show.gd). Its
+## result counts, then it's back to the calendar.
+func _end_watched_match(winner: Wrestler, how: String) -> void:
+	var who := _team_name(winner.team) if _teams() else _display_name(winner)
+	var title := _title_result(winner)
+	match_ended.emit(winner, how)
+	_show_results(winner, who, _win_words(how), title, "")
+	await get_tree().create_timer(4.0, false).timeout
+	if not is_inside_tree():
+		return
+	CareerShow.watched(career, winner.team == 0, rating.final_stars() if rating else 0.0)
+	if career_scene != "":  # Empty in tests.
+		LoadingScreen.go(self, career_scene)
+
+
 ## Career: write the result down, then it's back to the calendar.
 func _end_career_match(winner: Wrestler, how: String) -> void:
+	if career.card.has("watch"):
+		_end_watched_match(winner, how)
+		return
 	var won := winner.team == 0
 	var wins := _win_words(how)
 	var who := _team_name(winner.team) if _teams() else _display_name(winner)
@@ -1684,10 +1821,13 @@ func _end_career_match(winner: Wrestler, how: String) -> void:
 		who = _display_name(wrestlers[0])
 		wins = "IS ELIMINATED"
 	var record := "Record: %d-%d" % [career.wins + (1 if won else 0), career.losses + (0 if won else 1)]
+	if career.is_ambush():
+		record = "(Not on your record)"
+
 	var title := _title_result(winner) if how != "ELIMINATED" else ""
-	_show_message("%s %s!\n%s%s" % [who, wins, "" if title == "" else title + "\n", record])
 	match_ended.emit(winner, how)
-	var wait := 4.0
+	_show_results(wrestlers[0] if how == "ELIMINATED" else winner, who, wins, title, record)
+	var wait := 4.0 + (CELEBRATION_TIME if won else 0.0)
 	if won and career.card.get("crowd", "") == "chairs":
 		_crowd_throws_chairs()
 		wait += CROWD_CHAIRS_TIME
@@ -1695,7 +1835,9 @@ func _end_career_match(winner: Wrestler, how: String) -> void:
 	if not is_inside_tree():
 		return  # Left for the career screen (or restarted) from the pause menu.
 	career.card["winner"] = "" if won else winner.character  # (Who got the fall, in a Triple Threat.)
-	career.report(won, how, rating.final_stars() if rating else 0.0)
+	if booker:
+		career.card["stats"] = booker.stats()
+	career.report(won, how, rating.final_stars() if rating and not career.is_ambush() else 0.0)
 	if career_scene != "":  # Empty in tests.
 		LoadingScreen.go(self, career_scene)
 
@@ -1747,10 +1889,11 @@ var _struggle_hold: ColorRect
 
 
 func _connect_pins(w: Wrestler) -> void:
-	w.pin_started.connect(func(): _show_message("COVER!", 0.6))
+	w.pin_started.connect(func(): _show_message("COVER!", 0.6, "pin"))
 	w.pin_count.connect(func(count: int):
 		arena.camera.add_shake(0.15)
-		_show_message("%d!" % count, 0.7 if count < 3 else 0.0))
+		ticker.forget("pin")
+		_big_message("%d!" % count, 0.7 if count < 3 else 0.0))
 	w.being_counted.connect(func(count: int): w.set_meta("pin_count", count))
 	w.pin_started.connect(func():
 		var t := w._hold_target
@@ -1759,11 +1902,22 @@ func _connect_pins(w: Wrestler) -> void:
 		# The building comes unglued: bigger the nearer it was to 3.
 		var near: int = w.get_meta("pin_count", 0)
 		_escape_pop(0.55 + 0.2 * near)
-		_show_message("KICK OUT!", 0.8))
-	w.submission_started.connect(func(): _show_message(w.hold_name().to_upper() + "!", 0.8))
+		if near >= 2:
+			ticker.forget("pin")
+			_big_message("KICK OUT!", 0.8)  # A near fall: the big moment.
+		else:
+			_show_message("KICK OUT!", 0.8, "pin"))
+	w.submission_started.connect(func(): _show_message(w.hold_name().to_upper() + "!", 0.8, "hold"))
+	w.locked_up.connect(func():
+		arena.camera.add_shake(0.15)
+		_show_message("LOCK-UP!", 0.6, "lockup"))
+	w.lockup_won.connect(func(): arena.cheer())
+	w.rolled_up.connect(func():
+		arena.camera.add_shake(0.2)
+		_show_message("ROLL-UP!", 0.7, "pin"))
 	w.ground_strike.connect(func(): arena.camera.add_shake(0.08))
-	w.rope_break.connect(func(): _show_message("ROPE BREAK!", 0.8))
-	w.pin_refused.connect(func(): _show_message("PINS ONLY COUNT IN THE RING!", 0.9))
+	w.rope_break.connect(func(): _show_message("ROPE BREAK!", 0.8, "hold"))
+	w.pin_refused.connect(func(): _show_message("PINS ONLY COUNT IN THE RING", 0.9))
 	w.corner_crash.connect(func():
 		arena.camera.add_shake(0.25))
 	w.corner_splash.connect(func():
@@ -1795,13 +1949,13 @@ func _escape_pop(strength: float) -> void:
 func _on_hold_won(w: Wrestler, how: String) -> void:
 	arena.cheer()
 	if _training:
-		_show_message("3! PINFALL!" if how == "PINFALL" else "TAP OUT!", 1.2)
+		_big_message("3! PINFALL!" if how == "PINFALL" else "TAP OUT!", 1.2)
 		await get_tree().create_timer(1.2, false).timeout
 		_reset_bag()
 		return
 	# Pinned or tapped: that's a stock gone (the only way to lose one). Leave
 	# them lying there a moment first.
-	_show_message("3! PINFALL!" if how == "PINFALL" else "TAP OUT!", 1.0)
+	_big_message("3! PINFALL!" if how == "PINFALL" else "TAP OUT!", 1.0)
 	var loser := w.last_victim
 	_last_fall = how
 	await get_tree().create_timer(1.0, false).timeout
@@ -1889,8 +2043,48 @@ func apply_hitbox_setting() -> void:
 			w.show_hitboxes = gs.show_hitboxes
 
 
-## Show text in the middle of the screen. With a duration, it hides itself.
-func _show_message(text: String, duration: float = 0.0) -> void:
+## The match is over: the results card (scripts/results_card.gd). The old
+## centre message keeps the same words (hidden), for anything listening.
+func _show_results(winner: Wrestler, who: String, wins: String, title: String, footer: String, buttons := false) -> void:
+	_message_id += 1
+	message.text = "%s %s!%s%s" % [who, wins, "" if title == "" else "\n" + title, "" if footer == "" else "\n" + footer]
+	message.hide()
+	last_message = message.text
+	if ticker:
+		ticker.clear()
+	message_shown.emit(message.text)
+	results = ResultsCard.new()
+	results.main = self
+	results.winners = wrestlers.filter(func(w: Wrestler): return w.team == winner.team and (_teams() or w == winner))
+	results.who = who
+	results.how = wins
+	results.title_line = title
+	results.footer = footer
+	results.with_buttons = buttons
+	$HUD.add_child(results)
+
+
+
+
+## A callout. With a duration it's a small one, on the ticker (bottom left):
+## lines with the same `key` replace each other, and `shown` is what the
+## ticker says instead of `text` ("REF'S COUNT: 3" for "3!"). Without one
+## it stays big in the middle of the screen (the countdown, the result).
+func _show_message(text: String, duration: float = 0.0, key := "", shown := "", tone := "") -> void:
+	if duration <= 0.0 or ticker == null:
+		_big_message(text, duration)
+		return
+	last_message = text
+	message_shown.emit(text)
+	ticker.push(shown if shown != "" else text, duration + 0.6, key, tone)
+
+
+## Big in the middle of the screen, for the moments that matter: the count,
+## a near fall, the finish. With a duration, it hides itself.
+func _big_message(text: String, duration: float = 0.0) -> void:
+	last_message = text
+	if duration <= 0.0 and ticker:
+		ticker.clear()  # The result (or the countdown) gets the screen to itself.
 	_message_id += 1
 	var my_id := _message_id
 	message.text = text

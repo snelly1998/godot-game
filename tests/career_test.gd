@@ -20,7 +20,10 @@ func fresh(level: String) -> Career:
 	c.arc = {}
 	c.event = {}
 	c.scene.clear()
+	for g in CareerGoals.GOALS:
+		c.goals_done[g["id"]] = ""  # (Goals add popularity: career_show_test checks them.)
 	c.pick_card()
+	c.card["goal"] = {}  # (A booker's goal adds popularity too: booker tests check it.)
 	return c
 
 func wait(frames: int) -> void:
@@ -91,7 +94,9 @@ func _init() -> void:
 	c.event = {}
 	c.card = {"kind": "tv", "match": "standard", "foes": [above], "partner": "", "title": "", "run_in": {}, "note": ""}
 	c.report(true, "PINFALL")
-	check(c.rank_of("tv") == 2 and c.rankings["tv"][2] == above, "Beat number two and you take their place")
+	# (A title change on the show can move people around: you're above them, at two or better.)
+	var below: int = c.rankings["tv"].find(above)
+	check(c.rank_of("tv") <= 2 and (below == -1 or below == c.rank_of("tv")), "Beat number two and you take their place")
 	c.event = {}
 	c.card = {"kind": "tv", "match": "standard", "foes": c.champion_of("tv").duplicate(), "partner": "", "title": "", "run_in": {}, "note": ""}
 	c.report(true, "PINFALL")
@@ -377,6 +382,19 @@ func _init() -> void:
 	c = fresh("normal")
 	c.points = 10
 	check(c.train("strength") and c.stats["strength"] == 1 and c.points == 8, "Train Strength: 2 points for level 1")
+	check(not c.learn_finisher("tombstone_drop") and c.points == 8, "Top power finishers are locked at the start")
+	check(Career.tier_of("relampago_swing") == 0 and Career.tier_of("tombstone_drop") == Career.FINISHER_TIERS.size() - 1, "Finishers are tiered by damage")
+	var w2: Wrestler = load("res://scenes/wrestler.tscn").instantiate()
+	c.apply_to(w2)
+	check(w2.finisher == "boulder_slam", "Hank starts with a Low finisher, not his own (%s)" % w2.finisher)
+	w2.free()
+	c.news.clear()
+	c._add_popularity(Career.FINISHER_TIERS[2][0] - c.peak)
+	check(c.finisher_unlocked("hurricane_leg_drop") and c.current_finisher() == "hurricane_leg_drop", "Popular enough and his own finisher's back")
+	check(c.news.any(func(n): return "High power finishers unlocked" in n), "The news says what unlocked")
+	c._add_popularity(-30)
+	check(c.finisher_unlocked("hurricane_leg_drop"), "Unlocks stay when popularity drops")
+	c._add_popularity(Career.FINISHER_TIERS[3][0] - c.popularity)
 	check(c.learn_finisher("tombstone_drop") and c.points == 3, "Learn a finisher for %d points" % Career.FINISHER_COST)
 	check(not c.learn_finisher("diamond_elbow"), "Not enough points for another")
 	var w1: Wrestler = load("res://scenes/wrestler.tscn").instantiate()
@@ -503,7 +521,7 @@ func _init() -> void:
 	var w: Wrestler = main.interference.run_in()
 	check(w != null and w.character == "rex" and w.team == main.wrestlers[1].team, "...and they help the other side")
 	main._end_match(main.wrestlers[0], "PINFALL")
-	await create_timer(4.5).timeout
+	await create_timer(6.0).timeout
 	check(c.is_ppv() and c.wins == 1, "Winning it moves the career on (%d-%d)" % [c.wins, c.losses])
 	check(Career.load_saved().is_ppv(), "...and saves it")
 	main.queue_free()

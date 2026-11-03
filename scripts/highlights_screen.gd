@@ -10,7 +10,6 @@ var _ui: Control
 var _list: VBoxContainer
 var _scroll: ScrollContainer
 var _empty: Label
-var _auto_button: Button
 var _back_button: Button
 var _stage: Node3D = null    ## The highlight playing (a copy of its arena).
 var _replay: Replay = null
@@ -48,28 +47,17 @@ func _ready() -> void:
 	_list.add_theme_constant_override("separation", 8)
 	_list.custom_minimum_size = Vector2(820, 0)
 	_scroll.add_child(_list)
-	_empty = _label("No highlights yet.\n\nPause a match, pick Instant Replay and press Save Highlight.\nFinishers and table spots save themselves too.", 22)
+	_empty = _label("No highlights yet.\n\nPause a match, pick Instant Replay and press Save Highlight.", 22)
 	_empty.add_theme_color_override("font_color", UiStyle.TEXT_DIM)
 	_empty.position = Vector2(220, 220)
 	_empty.size = Vector2(840, 200)
 	_ui.add_child(_empty)
 
-	_auto_button = _button("", func():
-		HighlightStore.set_auto_save(not HighlightStore.auto_save())
-		_refresh_auto())
-	_auto_button.position = Vector2(300, 590)
-	_auto_button.size = Vector2(440, 50)
-	_ui.add_child(_auto_button)
 	_back_button = _button("Back", _back)
-	_back_button.position = Vector2(760, 590)
+	_back_button.position = Vector2(530, 590)
 	_back_button.size = Vector2(220, 50)
 	_ui.add_child(_back_button)
-	_refresh_auto()
 	_fill()
-
-
-func _refresh_auto() -> void:
-	_auto_button.text = "Save Big Moments by Themselves: " + ("On" if HighlightStore.auto_save() else "Off")
 
 
 ## One row per highlight: watch it, or delete it.
@@ -109,12 +97,11 @@ func _fill(focus_id: String = "") -> void:
 func _link_focus() -> void:
 	var rows := _list.get_children().filter(func(r): return not r.is_queued_for_deletion())
 	if rows.is_empty():
-		_auto_button.focus_neighbor_top = NodePath()
+		_back_button.focus_neighbor_top = NodePath()
 		return
 	var last: Control = rows[-1].get_child(0)
-	last.focus_neighbor_bottom = _auto_button.get_path()
+	last.focus_neighbor_bottom = _back_button.get_path()
 	rows[-1].get_child(1).focus_neighbor_bottom = _back_button.get_path()
-	_auto_button.focus_neighbor_top = last.get_path()
 	_back_button.focus_neighbor_top = last.get_path()
 
 

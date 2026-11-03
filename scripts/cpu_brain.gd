@@ -15,11 +15,12 @@ const SETTINGS := {
 	#  chance to take a grabbed opponent to a nearby table, chance to go and fetch a weapon,
 	#  chance to follow a jab with the rest of the combo (hook, then the finisher of the string),
 	#  chance to run to the ropes behind us and springboard at them, and to dive over the top onto them outside
-	#  (both less for the big men: see _flyer())
-	"easy":   {"think": 34, "shield": 0.0,  "parry": 0.03, "reversal": 0.03, "mash": 0.04, "mistakes": 0.5,  "smart": false, "knee": false, "air_throw": 0.1,  "rest": 0.4, "tables": 0.35, "weapons": 0.3, "combo": 0.2, "springboard": 0.04, "dive_out": 0.15},
-	"normal": {"think": 12, "shield": 0.25, "parry": 0.1, "reversal": 0.1, "mash": 0.08, "mistakes": 0.2,  "smart": false, "knee": true,  "air_throw": 0.25, "rest": 0.1, "tables": 0.8,  "weapons": 0.6, "combo": 0.5, "springboard": 0.12, "dive_out": 0.35},
-	"hard":   {"think": 5,  "shield": 0.55, "parry": 0.25, "reversal": 0.2, "mash": 0.15, "mistakes": 0.05, "smart": true,  "knee": true,  "air_throw": 0.4,  "rest": 0.0, "tables": 0.95, "weapons": 0.8, "combo": 0.8, "springboard": 0.2, "dive_out": 0.5},
-	"bag":    {"think": 9999, "shield": 0.0, "parry": 0.0, "reversal": 0.0, "mash": 0.0, "mistakes": 1.0,  "smart": false, "knee": false, "air_throw": 0.0, "rest": 0.0, "tables": 0.0, "weapons": 0.0, "combo": 0.0, "springboard": 0.0, "dive_out": 0.0},
+	#  (both less for the big men: see _flyer()),
+	#  and how many frames it takes to see a strike coming and react to it (a person needs about 15)
+	"easy":   {"think": 34, "shield": 0.0,  "parry": 0.03, "reversal": 0.03, "mash": 0.04, "mistakes": 0.5,  "smart": false, "knee": false, "air_throw": 0.1,  "rest": 0.4, "tables": 0.35, "weapons": 0.3, "combo": 0.2, "springboard": 0.04, "dive_out": 0.15, "react": 24},
+	"normal": {"think": 12, "shield": 0.25, "parry": 0.1, "reversal": 0.1, "mash": 0.08, "mistakes": 0.2,  "smart": false, "knee": true,  "air_throw": 0.25, "rest": 0.1, "tables": 0.8,  "weapons": 0.6, "combo": 0.5, "springboard": 0.12, "dive_out": 0.35, "react": 16},
+	"hard":   {"think": 5,  "shield": 0.55, "parry": 0.25, "reversal": 0.2, "mash": 0.15, "mistakes": 0.05, "smart": true,  "knee": true,  "air_throw": 0.4,  "rest": 0.0, "tables": 0.95, "weapons": 0.8, "combo": 0.8, "springboard": 0.2, "dive_out": 0.5, "react": 11},
+	"bag":    {"think": 9999, "shield": 0.0, "parry": 0.0, "reversal": 0.0, "mash": 0.0, "mistakes": 1.0,  "smart": false, "knee": false, "air_throw": 0.0, "rest": 0.0, "tables": 0.0, "weapons": 0.0, "combo": 0.0, "springboard": 0.0, "dive_out": 0.0, "react": 99},
 }
 ## The ref's count-out (scripts/count_out.gd): [get back in the ring by this
 ## number, stay in the ring and let him count them out from this number].
@@ -35,7 +36,18 @@ const THROW_AIM_CHANCE := 0.35 ## Aim a throw (8 ways) instead of throwing it th
 const PARRY_LEAD := 0.04    ## Tap shield this long before their strike comes out.
 const FULL_JUMP_FRAMES := 10 ## Hold jump this long for a full jump (past Wrestler.SHORT_HOP_WINDOW).
 const SHORT_HOP_CHANCE := 0.1 ## Now and then, short hop and swing in the air instead of a ground move.
+const REACT_SPREAD := 4     ## Reactions take up to this many frames longer, now and then.
+const REACH_MARGIN := 6.0   ## Only throw a move with them at least this far inside its reach.
+const ELBOW_DROP_LEAD := 0.5  ## Seconds from the jump to an elbow drop landing: they have to stay down that long.
+## Chance, getting up with the foe right there, to do something about it:
+## kick out from the mat or roll away (Wrestler._wake_up_choice()).
+const WAKE_UP := {"easy": 0.1, "normal": 0.35, "hard": 0.6}
+const WAKE_UP_RANGE := 150.0
+## Chance, when we see them left open right next to us, to roll them up.
+const ROLL_UP := {"easy": 0.04, "normal": 0.1, "hard": 0.18}
+const ROLL_UP_FRAMES := 20.0  ## (Spread over about this many frames of them being open.)
 
+var _tacks_target: Item = null   ## The thumbtacks we're dragging someone over to (see _tacks_plan()).
 var difficulty: String
 var match_type: String = "standard"  ## Set by main.gd: "tag", "rumble" and "cash" change the plan (Wood & Steel plays like "cash").
 var calm: float = 1.0      ## Over 1: waits longer between attacks and backs off more (early story chapters).
@@ -49,9 +61,11 @@ var _cooldown: int = 0     ## Frames until the next decision.
 var _still_frames: int = 0       ## How long we've stood on the same spot (to notice being stuck).
 var _last_spot := Vector2.ZERO
 var _saw_attack: bool = false  ## Already decided how to react to their current attack.
+var _react_left: int = -1      ## Frames until we've seen their strike coming and can do something about it.
 var _parry_foe: Wrestler = null   ## Going to parry this wrestler's strike: tap shield just before it lands.
 var parry_tap: bool = false       ## This shield press is a parry try (Wrestler._start_shield() reads it).
 var _was_grabbed: bool = false
+var _woke: bool = false           ## Already picked how to get up this time.
 var _rev_plan: int = -1           ## This hold, we'll reverse: the grab itself (Wrestler.State.HOLDING) or their throw (THROWING).
 var _escape_wall := Vector2.ZERO  ## Steel Cage: the wall we're making for ((1, 0) right...).
 var _use_door: bool = false       ## ...or the door.
@@ -110,6 +124,8 @@ func think(me: Wrestler, _delta: float) -> void:
 		return
 	var foe := me.opponent
 	_cooldown -= 1
+	if _react_left > 0:
+		_react_left -= 1
 	if me._escaping:
 		return  # Over the cage and dropping outside: hands off, or we'd steer back in.
 	if _parry_foe and _try_parry(me):
@@ -129,7 +145,11 @@ func think(me: Wrestler, _delta: float) -> void:
 			_rev_plan = [Wrestler.State.HOLDING, Wrestler.State.THROWING].pick_random()
 	_was_grabbed = grabbed
 
+	if me.state != Wrestler.State.GETUP:
+		_woke = false
 	match me.state:
+		Wrestler.State.GETUP when not _woke:
+			_wake_up(me, foe)
 		Wrestler.State.SUBMITTED when me.rope_breaks and me.ring:
 			_crawl_to_ropes(me)
 			if randf() < float(_cfg["mash"]):
@@ -140,13 +160,15 @@ func think(me: Wrestler, _delta: float) -> void:
 				_rev_plan = -1
 				_plan(randi_range(1, 4), me.reversal_button(), 2)
 		Wrestler.State.GRABBED, Wrestler.State.KNOCKDOWN, Wrestler.State.PINNED, Wrestler.State.SUBMITTED, \
-				Wrestler.State.GROUND_HELD:
+				Wrestler.State.GROUND_HELD, Wrestler.State.LOCKUP:
 			if randf() < float(_cfg["mash"]):  # Mash to escape / get up.
 				_tap(["attack", "jump", "grab"].pick_random(), 2)
 		Wrestler.State.HOLDING:
 			if me.finisher_ready():
 				_tap("finisher")
 			elif _table and _table_plan(me, foe):
+				pass
+			elif _tacks_plan(me, foe):
 				pass
 			elif me._corner_hold and _cooldown <= 0:
 				_tap("attack")  # Superplex!
@@ -195,6 +217,22 @@ func think(me: Wrestler, _delta: float) -> void:
 			_climb(me)
 
 
+## Getting up with them standing over us: sometimes kick out from the mat
+## (if they're in front of us) or roll away from them.
+func _wake_up(me: Wrestler, foe: Wrestler) -> void:
+	_woke = true
+	var dx := foe.global_position.x - me.global_position.x
+	if absf(dx) > WAKE_UP_RANGE or absf(foe.depth - me.depth) > 40.0 or not foe.is_in_play() \
+			or foe.is_lying() or randf() >= float(WAKE_UP.get(difficulty, 0.0)) / calm:
+		return
+	if absf(dx) < 100.0 and randf() < 0.55:
+		_hold("heavy", 3)  # Kick them off us as we come up.
+	else:
+		var frames := int(me._getup_left * 60.0) + 4  # (Held until we're up.)
+		_hold("shield", frames)
+		_hold("right" if dx < 0.0 else "left", frames)  # Roll away from them.
+
+
 func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	var dx := foe.global_position.x - me.global_position.x
 	var dz := foe.depth - me.depth
@@ -206,6 +244,14 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	if foe.state == Wrestler.State.KNOCKDOWN and foe._down_left > Wrestler.TAUNT_TIME + 0.3 \
 			and me.state == Wrestler.State.NORMAL and me.is_on_floor() and absf(dx) > 50.0 and randf() < TAUNT_CHANCE:
 		_tap("taunt")
+		return
+
+	# Left open right in front of us: now and then, roll them up.
+	if me.state == Wrestler.State.NORMAL and _cooldown <= 0 and me.roll_up_target() == foe \
+			and randf() < float(ROLL_UP.get(difficulty, 0.0)) / ROLL_UP_FRAMES / calm:
+		_hold("down", 3)
+		_tap("grab")
+		_cooldown = _cfg["think"]
 		return
 
 	# 0. Stood on one spot for two seconds (walking into a wall, after
@@ -340,9 +386,15 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 
 	# 3. Defend: shield when they wind up a strike at us. (Decided once per
 	# attack, so a higher shield chance really means "reads you more often".)
+	# Like a person, we only see it coming a moment after it starts: a quick
+	# jab is in before we can react, a big lariat isn't.
 	var foe_striking := foe.state == Wrestler.State.ATTACK and foe.current_move != "grab"
-	if foe_striking and not _saw_attack and absf(dx) < 140.0 and me.is_on_floor():
+	if foe_striking and not _saw_attack and absf(dx) < 140.0:
 		_saw_attack = true
+		_react_left = int(_cfg.get("react", 16)) + randi_range(0, REACT_SPREAD)
+	var still_coming := foe_striking and foe.move_time() < float(foe._move["startup"]) + float(foe._move["active"])
+	if still_coming and _react_left == 0 and absf(dx) < 140.0 and me.is_on_floor():
+		_react_left = -1
 		if foe.current_move == "finisher_strike":
 			# A finisher goes through a shield: the only answer is to get away.
 			if randf() < float(_cfg["shield"]):
@@ -359,6 +411,7 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 			return
 	if not foe_striking:
 		_saw_attack = false
+		_react_left = -1
 
 	# Open up a table that's lying folded, so there's one to put them through.
 	if _set_up_table(me, foe):
@@ -371,8 +424,13 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 			and absf(dz) < Wrestler.HIT_DEPTH and signf(dx) == me.facing and foe.can_be_dazed() and randf() < 0.08:
 		_tap("heavy")
 		return
+	# A bag of thumbtacks: pour them out when they're close, then put them on them.
+	if me.item and me.item.kind == Item.Kind.THUMBTACKS and absf(dx) < 260.0 and absf(dz) < 80.0 \
+			and _tacks_near(me) == null and randf() < 0.25:
+		_tap("heavy")
+		return
 	# Carrying a chair and they're far off: throw it at them sometimes.
-	if me.item and me.item.kind != Item.Kind.EXTINGUISHER and absf(dx) > 220.0 and absf(dx) < 480.0 and absf(foe.global_position.y - me.global_position.y) < 30.0 \
+	if me.item and me.item.kind != Item.Kind.EXTINGUISHER and me.item.kind != Item.Kind.THUMBTACKS and absf(dx) > 220.0 and absf(dx) < 480.0 and absf(foe.global_position.y - me.global_position.y) < 30.0 \
 			and signf(dx) == me.facing and randf() < 0.03:
 		_tap("heavy")
 		return
@@ -393,6 +451,8 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 			_tap("heavy")
 		return
 
+	if foe._invincible_left > 0.0 and foe.state in [Wrestler.State.GETUP, Wrestler.State.NORMAL, Wrestler.State.DODGE]:
+		return  # Getting up (or rolling): a swing now goes straight through them. Wait for it.
 	if _cooldown > 0:
 		return
 	_cooldown = int(float(_cfg["think"]) * calm)
@@ -413,48 +473,86 @@ func _neutral(me: Wrestler, foe: Wrestler) -> void:
 	if me.item:
 		_tap("attack")  # Chair shot!
 		return
+	var dist := absf(dx)
 	if foe.is_lying():
-		if absf(dx) < 60.0 and randf() < 0.5:
+		# Only if it lands before they're up (getting up, nothing touches them).
+		var down_for: float = foe._down_left if foe._down_on_mat else 0.0
+		if dist < _reach(me, "stomp", true) and down_for > _startup(me, "stomp") + 0.05 and randf() < 0.5:
 			_hold("down", 3)
 			_tap("heavy")  # Stomp!
-		else:
+		elif dist < _reach(me, "elbow_drop", true) and down_for > ELBOW_DROP_LEAD:
 			_tap("jump")
 			_plan(12, "down", 4)  # (Only briefly: down also walks toward the camera.)
 			_plan(14, "attack", 2)  # Elbow drop!
+		# (Otherwise they'd be up before it lands: wait for them.)
 	elif foe.global_position.y < me.global_position.y - 60.0:
-		_hold("up", 3)
-		_tap(["heavy", "attack"].pick_random())  # Uppercut or headbutt someone above us.
-	elif randf() < SHORT_HOP_CHANCE and me.is_on_floor() and foe.is_on_floor() and absf(dx) < ATTACK_RANGE:
+		if dist < _reach(me, "uppercut"):
+			_hold("up", 3)
+			_tap(["heavy", "attack"].pick_random())  # Uppercut or headbutt someone above us.
+	elif randf() < SHORT_HOP_CHANCE and me.is_on_floor() and foe.is_on_floor() and dist < _reach(me, "flying_elbow"):
 		_tap("jump", 2)  # Short hop...
 		_plan(4, ["attack", "heavy"].pick_random(), 2)  # ...flying elbow or dropkick.
 	else:
-		var r := randf()
 		# Out on the floor near a table: grab them, to put them through it.
 		var grab_chance := 0.3
 		if not _on_ring(me) and _nearest_table(me):
 			grab_chance += 0.4 * float(_cfg["tables"]) / calm
-		if r < grab_chance and foe.is_on_floor():
-			_tap("grab")
-		elif r < 0.42:
-			_tap("attack")  # Jab...
-			if randf() < float(_cfg.get("combo", 0.0)):
+		# Each attack, how often we'd pick it, and which way to hold for it.
+		# Only the ones that reach them from here.
+		var picks := [
+			["grab", grab_chance, ""], ["jab", 0.12, ""], ["big_boot", 0.12, toward], ["leg_sweep", 0.08, "down"],
+			["lariat", 0.14, ""], ["spear", 0.12, toward], ["uppercut", 0.12, "up"],
+		]
+		var full := me.meter >= Wrestler.METER_MAX  # (Heavy is the signature then, whichever way we hold.)
+		var total := 0.0
+		for pick in picks:
+			var move: String = me.signature if full and pick[0] in HEAVIES else pick[0]
+			if (pick[0] == "grab" and not foe.is_on_floor()) or dist > _reach(me, move):
+				pick[1] = 0.0
+			total += pick[1]
+		if total <= 0.0:
+			_hold(toward, 6)  # Nothing reaches from here: step in.
+			return
+		var r := randf() * total
+		for pick in picks:
+			r -= pick[1]
+			if r > 0.0 or pick[1] <= 0.0:
+				continue
+			if pick[2] != "":
+				_hold(pick[2], 3)
+			if pick[0] == "grab":
+				_tap("grab")
+			elif pick[0] in HEAVIES:
+				_tap("heavy")  # Lariat, spear or uppercut.
+			else:
+				_tap("attack")  # Jab, big boot or leg sweep.
+			if pick[0] == "jab" and randf() < float(_cfg.get("combo", 0.0)):
 				_plan(COMBO_TAP, "attack", 2)  # ...hook...
 				if randf() < float(_cfg.get("combo", 0.0)) + 0.2:
 					_plan(COMBO_TAP * 2 + 2, "attack", 2)  # ...and the kick.
-		elif r < 0.54:
-			_hold(toward, 3)
-			_tap("attack")  # Big boot
-		elif r < 0.62:
-			_hold("down", 3)
-			_tap("attack")  # Leg sweep
-		elif r < 0.76:
-			_tap("heavy")  # Lariat
-		elif r < 0.88:
-			_hold(toward, 3)
-			_tap("heavy")  # Spear
-		else:
-			_hold("up", 3)
-			_tap("heavy")  # Uppercut
+			break
+
+
+const HEAVIES := ["lariat", "spear", "uppercut"]
+
+
+## How far in front of us (middle to middle) `move` reaches someone,
+## standing or lying down: its hitbox, their body, and how far its lunge
+## carries us before it's over.
+static func _reach(me: Wrestler, move: String, lying: bool = false) -> float:
+	var m := Wrestler.move_data(Archetypes.version(me.archetype, move))
+	var hitbox: Vector2 = m["hitbox_offset"]
+	var size: Vector2 = m["hitbox_size"]
+	var body := (Wrestler.LYING_HURTBOX if lying else Wrestler.STAND_HURTBOX).size.x / 2.0
+	var t := float(m["startup"]) + float(m["active"])
+	var lunge := float(m.get("lunge", 0.0))
+	var slow := me.ground_accel * 0.5  # (How fast a lunge slides to a stop: Wrestler._state_attack().)
+	var carried := lunge * lunge / (2.0 * slow) if lunge / slow < t else lunge * t - slow * t * t / 2.0
+	return hitbox.x + size.x / 2.0 + body + carried - REACH_MARGIN
+
+
+static func _startup(me: Wrestler, move: String) -> float:
+	return float(Wrestler.move_data(Archetypes.version(me.archetype, move))["startup"])
 
 
 ## Light, quick wrestlers fly off the ropes a lot more than the big men.
@@ -830,6 +928,9 @@ func _on_ring(w: Wrestler) -> bool:
 ## Ground throws are on buttons: strike German suplex, heavy DDT, grab Irish
 ## whip, finisher gorilla press, shield hip toss.
 ## The standing throw on each button (Wrestler._state_holding()).
+const TACKS_REACH := 220.0      ## A tack spill this close: throw them onto it...
+const TACKS_THROW_CHANCE := 0.8 ## ...this often...
+const TACKS_THROW_FROM := 70.0  ## ...once we've dragged them this close to it.
 const THROW_BUTTONS := {"attack": "german_suplex", "heavy": "ddt", "finisher": "gorilla_press", "shield": "hip_toss"}
 
 
@@ -859,6 +960,43 @@ func _pick_throw(me: Wrestler, foe: Wrestler) -> String:
 		# Aim it somewhere (any of 8 ways): turn round with them first if we have to.
 		_aim(Vector2(randi_range(-1, 1), randi_range(-1, 1)))
 	return pick
+
+
+## Holding them with thumbtacks on the mat nearby: drag them over, then
+## powerbomb them (aimed that way) onto the tacks.
+func _tacks_plan(me: Wrestler, foe: Wrestler) -> bool:
+	var tacks := _tacks_near(me)
+	if tacks == null or me.hold_left_ratio() < 0.15 or not me.is_on_floor() or not me.can_lift(foe):
+		return false
+	if _tacks_target != tacks:
+		_tacks_target = tacks
+		if randf() > TACKS_THROW_CHANCE:
+			_tacks_target = null  # Not this time.
+	if _tacks_target == null:
+		return false
+	var to := Vector2(tacks.global_position.x - me.global_position.x, tacks.depth - me.depth)
+	if to.length() < TACKS_THROW_FROM:
+		if _cooldown <= 0:
+			_aim(Vector2(signf(roundf(to.x / 25.0)), signf(roundf(to.y / 25.0))))
+			_tap("heavy")  # The powerbomb lands them just in front of us.
+			_tacks_target = null
+			_cooldown = _cfg["think"]
+		return true
+	if absf(to.x) > 10.0:
+		_hold("right" if to.x > 0.0 else "left", 2)
+	if absf(to.y) > 10.0:
+		_hold("down" if to.y > 0.0 else "up", 2)
+	return true
+
+
+## A tack spill close enough to throw someone onto.
+func _tacks_near(me: Wrestler) -> Item:
+	for node in me.get_tree().get_nodes_in_group("tacks"):
+		var t := node as Item
+		if t.mode == Item.Mode.RESTING and absf(t.global_position.x - me.global_position.x) < TACKS_REACH \
+				and absf(t.depth - me.depth) < TACKS_REACH and absf(t.global_position.y - me.global_position.y) < 30.0:
+			return t
+	return null
 
 
 ## Hold the stick this way (x: left/right, y: up/down the ring) as we pick

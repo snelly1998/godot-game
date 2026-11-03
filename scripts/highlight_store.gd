@@ -7,7 +7,7 @@ class_name HighlightStore
 
 const DIR := "user://highlights"
 const INDEX := "user://highlights/index.cfg"
-const MAX_CLIPS := 30  ## Past this, the oldest one that saved itself goes (then the oldest one you saved).
+const MAX_CLIPS := 30  ## Past this, the oldest one goes (ones that saved themselves, from older versions, first).
 
 
 static func path(id: String) -> String:
@@ -31,7 +31,7 @@ static func list() -> Array[Dictionary]:
 
 ## Write a highlight (Replay._pack_highlight() makes them) and list it.
 ## Returns its id, or "" if it couldn't be written.
-static func write(scene: PackedScene, auto: bool) -> String:
+static func write(scene: PackedScene) -> String:
 	DirAccess.make_dir_recursive_absolute(DIR)
 	var info: Dictionary = scene.get_meta("info", {})
 	var now := Time.get_unix_time_from_system()
@@ -44,7 +44,6 @@ static func write(scene: PackedScene, auto: bool) -> String:
 	cfg.set_value(id, "length", info.get("length", 0.0))
 	cfg.set_value(id, "date", Time.get_datetime_string_from_system(false, true).left(16))
 	cfg.set_value(id, "saved", now)
-	cfg.set_value(id, "auto", auto)
 	_prune(cfg)
 	cfg.save(INDEX)
 	return id
@@ -72,18 +71,6 @@ static func load_stage(id: String) -> Node3D:
 	return stage
 
 
-## Do finishers and table spots save themselves? (On unless turned off.)
-static func auto_save() -> bool:
-	return _index().get_value("settings", "auto_save", true)
-
-
-static func set_auto_save(on: bool) -> void:
-	DirAccess.make_dir_recursive_absolute(DIR)
-	var cfg := _index()
-	cfg.set_value("settings", "auto_save", on)
-	cfg.save(INDEX)
-
-
 static func _index() -> ConfigFile:
 	var cfg := ConfigFile.new()
 	cfg.load(INDEX)  # (Nothing saved yet is fine.)
@@ -97,7 +84,7 @@ static func _prune(cfg: ConfigFile) -> void:
 			var auto_a: bool = cfg.get_value(a, "auto", false)
 			var auto_b: bool = cfg.get_value(b, "auto", false)
 			if auto_a != auto_b:
-				return auto_a  # The ones that saved themselves go first...
+				return auto_a  # The ones that saved themselves (older versions did that) go first...
 			return cfg.get_value(a, "saved", 0) < cfg.get_value(b, "saved", 0))  # ...oldest first.
 		var gone: String = ids.pop_front()
 		cfg.erase_section(gone)

@@ -143,6 +143,10 @@ var touch_mode: String = "auto"
 const TOUCH_MODES := ["auto", "on", "off"]
 ## Settings screen (scripts/settings_menu.gd), all saved to OPTIONS_FILE:
 var rumble_on: bool = true    ## Controller rumble.
+## Blood (scripts/blood.gd): "off", "hardcore" (only from weapons, tables,
+## barbed wire and the like) or "on" (big hits and finishers can open a cut too).
+var blood: String = "on"
+const BLOOD_MODES := ["on", "hardcore", "off"]
 var fullscreen: bool = on_steam_deck()  ## PC only: phones are always full screen. On by default on a Steam Deck.
 var vsync: bool = true
 var max_fps: int = 0          ## 0 = no cap. 30 saves a phone's battery.
@@ -287,6 +291,9 @@ func load_options() -> void:
 			touch_mode = "auto"
 		show_hitboxes = bool(cfg.get_value("options", "show_hitboxes", show_hitboxes))
 		rumble_on = bool(cfg.get_value("options", "rumble", rumble_on))
+		blood = str(cfg.get_value("options", "blood", blood))
+		if not blood in BLOOD_MODES:
+			blood = "on"
 		pad_style = str(cfg.get_value("options", "pad_style", pad_style))
 		if not pad_style in PAD_STYLES:
 			pad_style = "auto"
@@ -308,6 +315,7 @@ func save_options() -> void:
 	cfg.set_value("options", "touch_mode", touch_mode)
 	cfg.set_value("options", "show_hitboxes", show_hitboxes)
 	cfg.set_value("options", "rumble", rumble_on)
+	cfg.set_value("options", "blood", blood)
 	cfg.set_value("options", "pad_style", pad_style)
 	cfg.set_value("options", "stick_deadzone", stick_deadzone)
 	cfg.set_value("options", "right_stick_strikes", right_stick_strikes)
@@ -335,6 +343,7 @@ func reset_options() -> void:
 	touch_mode = "auto"
 	show_hitboxes = true
 	rumble_on = true
+	blood = "on"
 	pad_style = "auto"
 	stick_deadzone = 0.2
 	right_stick_strikes = true

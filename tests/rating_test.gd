@@ -94,7 +94,7 @@ func _run() -> void:
 		ratings.append(f)
 		print("   rating %s (%.2f), live %.2f, %.0f points, %d moves: %s" % [MatchRating.stars_text(f), f,
 				main.rating.stars(), main.rating.points, main.rating._uses.size(), ", ".join(main.rating.highlights)])
-		check(main.rating._card != null and main.rating._card.visible, "the final card shows")
+		check(main.results != null and main.results.visible, "the results card shows the final rating")
 	check(ratings.any(func(x): return x > 0.5), "a real match gets some stars")
 
 	# --- Training keeps its move prompts, and has no rating ---

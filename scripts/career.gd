@@ -42,6 +42,20 @@ extends RefCounted
 ##  - Stables: join (or start) a group, and they run in for you.
 ##  - Year-end awards (Match of the Year, Wrestler of the Year), and when you
 ##    retire, a career summary and maybe the Hall of Fame (saved in HALL_FILE).
+##  - Money: every match pays a purse (more on the big shows, for title
+##    matches, wins and a higher spot on the card), and merchandise sells
+##    every month, more the more popular you are. Spend it on a trainer
+##    (training points), a physio (an injury heals sooner) or a recovery
+##    program (no slowing down for a year).
+##  - The booker: most matches come with something he wants from it (a good
+##    rating, going long, winning with your finisher...): do it for a bonus,
+##    and he remembers if you don't (scripts/booker_goals.gd).
+##  - Age: you start at the age you pick and get a year older every year.
+##    From DECLINE_AGE you slow down a little each year, and from
+##    FAREWELL_AGE the boss asks about a farewell tour: a last storyline
+##    against the people you've faced most, then you retire. Retire (on the
+##    career screen) can start one any time.
+##  - Head to head: your record against everyone you've faced (records()).
 ##  - Storylines that run over a few months (scripts/career_story.gd), with
 ##    short scenes before and after their matches. Any week you're not in
 ##    one, somebody makes you an offer (scripts/career_offers.gd), and yes or
@@ -133,10 +147,39 @@ const STATS := ["strength", "speed", "stamina"]
 const MAX_STAT := 5
 const FINISHER_COST := 5
 const SIGNATURE_COST := 3
+## Finishers unlock by popularity (your best so far, so they stay unlocked):
+## [popularity needed, most finisher damage (Finishers.TIMELINES "damage"), name].
+## You start with only the low ones; your own finisher waits for its tier.
+const FINISHER_TIERS := [[0, 24.0, "Low"], [30, 25.0, "Medium"], [50, 26.0, "High"], [70, 1000.0, "Top"]]
+## Your finisher while your own is still locked, by archetype (all Low).
+const STARTER_FINISHERS := {"giant": "boulder_slam", "powerhouse": "boulder_slam", "bruiser": "twist_of_fate",
+		"technician": "royal_figure_four", "flyer": "dragon_crossbody", "cruiser": "relampago_swing"}
 ## Match types rough enough to hurt someone more often.
 const BRUTAL := ["cage", "backstage", "shed", "tlc", "tencount", "rumble", "nhb", "staple", "barbed", "chamber", "fca", "hardcore"]
 const HURT_PERCENT := 40.0  ## Wrestling hurt: you start the match at this %.
 const HALL_FILE := "user://hall_of_fame.cfg"
+## Money: a match's purse by your spot on the card, times PPV_PURSE at the
+## big shows (and TITLE_PURSE for a title match), plus WIN_BONUS of it for
+## a win. Merchandise: popularity squared x MERCH a month, and CHAMP_MERCH
+## more for each belt you hold.
+const PURSE := {"Opener": 500, "Midcard": 1000, "Upper midcard": 2000, "Main event": 4000}
+const PPV_PURSE := 3.0
+const TITLE_PURSE := 1.5
+const WIN_BONUS := 0.5
+const MERCH := 1.5
+const CHAMP_MERCH := 1000
+const TRAINER_COST := 2500     ## A training point (+TRAINER_MORE each time).
+const TRAINER_MORE := 1000
+const PHYSIO_COST := 4000      ## An injury heals a month sooner.
+const RECOVERY_COST := 10000   ## No slowing down at the end of this year.
+## Age.
+const START_AGES := [21, 25, 29, 33, 37]
+const START_AGE := 25
+const DECLINE_AGE := 35        ## From here a stat drops each year (and you're a bit slower and weaker).
+const FAREWELL_AGE := 38       ## From here the boss asks about a farewell tour once a year.
+const AGE_SLOWDOWN := 0.02     ## Power and speed lost per year past DECLINE_AGE - 1...
+const AGE_SLOWDOWN_MAX := 0.16 ## ...up to this much.
+const FAREWELL_ARC := "farewell"
 ## Popularity from a match: [TV, big show]. A title win adds POP_TITLE, and
 ## a played match adds half its star rating (rounded down).
 const POP_WIN := [2, 4]
@@ -162,6 +205,10 @@ const CASH_INS := {
 ## this beaten up when they do.
 const CPU_CASH_IN := 0.3
 const CASHED_ON_PERCENT := 70.0
+## Picking the match for your big-show title match (as champion or challenger).
+const STIPULATIONS := ["standard", "cage", "tencount", "tapout", "iron", "nhb", "fca", "backstage", "tlc", "casket", "shed"]
+const RIVAL_RETURN_MONTHS := 12  ## An old rival comes back this long after your feud ended...
+const RIVAL_RETURN := 0.25       ## ...this often, any week you'd get an offer.
 
 static var save_path := FILE  ## Tests point this somewhere else.
 static var hall_path := HALL_FILE
@@ -218,13 +265,33 @@ var scene: Array = []          ## Scene lines still to show ([speaker id, text])
 ## The Cash Grab briefcase: {holder (a Roster id, or yours), months (left)}, or empty.
 var briefcase: Dictionary = {}
 var rankings: Dictionary = {}  ## Belt -> its contenders (Roster ids, you too), number one first.
+var money: int = 0             ## In the bank.
+var earned: int = 0            ## Over the whole career.
+var trainers: int = 0          ## Training points bought (each costs more).
+var age: int = START_AGE
+var recovery_year: int = 0     ## The year you paid for a recovery program in.
+var farewell_asked: int = 0    ## The last year the boss asked about a farewell tour.
+var retiring := false          ## The farewell tour's last match is done: retire.
+var _paid: Array[String] = []  ## What this match paid, for the news.
+## The rest of this show's card (scripts/career_show.gd), and which show it's for.
+var undercard: Array = []
+var undercard_show: String = ""
+var last_show: Dictionary = {}  ## The last show's results: {show, when, matches} (CareerShow).
+var your_card: Dictionary = {}  ## Your match, while you watch someone else's (CareerShow.watch, not saved).
+## A rematch clause: {belt, who, yours (true: you lost it to them; false:
+## they lost it to you)}, used at the next big show. Empty if none.
+var rematch: Dictionary = {}
+var old_rivals: Array = []     ## Feuds that are over: {id, at (months into the career)}. They come back.
+var goals_done: Dictionary = {}  ## CareerGoals id -> when ("May, Year 1").
+var best_streak: int = 0
 
 
 ## A new career for `id`, starting in month 5 of year 1.
-static func create(id: String, cpu_level: String = "normal") -> Career:
+static func create(id: String, cpu_level: String = "normal", start_age: int = START_AGE) -> Career:
 	var c := Career.new()
 	c.wrestler = id
 	c.level = cpu_level if cpu_level in LEVELS else "normal"
+	c.age = start_age
 	c.alignment = Roster.alignment(id)
 	c.brand = BRANDS.pick_random()
 	c._split_brands()
@@ -311,6 +378,22 @@ static func load_saved() -> Career:
 	c.arcs_done.assign(cfg.get_value("story", "done", []))
 	c.scene = cfg.get_value("story", "scene", [])
 	c.rankings = cfg.get_value("rankings", "lists", {})
+	c.money = int(cfg.get_value("money", "bank", 0))
+	c.earned = int(cfg.get_value("money", "earned", 0))
+	c.trainers = int(cfg.get_value("money", "trainers", 0))
+	c.age = int(cfg.get_value("age", "age", START_AGE))
+	c.recovery_year = int(cfg.get_value("age", "recovery_year", 0))
+	c.farewell_asked = int(cfg.get_value("age", "farewell_asked", 0))
+	c.retiring = bool(cfg.get_value("age", "retiring", false))
+	c.undercard = cfg.get_value("show", "undercard", [])
+	c.undercard_show = String(cfg.get_value("show", "undercard_show", ""))
+	c.last_show = cfg.get_value("show", "last", {})
+	c.rematch = cfg.get_value("titles", "rematch", {})
+	if not c.rematch.is_empty() and not Roster.has(c.rematch.get("who", "")):
+		c.rematch = {}
+	c.old_rivals = cfg.get_value("rivalry", "old", [])
+	c.goals_done = cfg.get_value("goals", "done", {})
+	c.best_streak = maxi(c.streak, int(cfg.get_value("goals", "best_streak", 0)))
 	if not c.arc.is_empty() and not CareerStory.exists(c.arc.get("id", "")):
 		c.arc = {}
 	c._split_brands()  # Anyone new on the roster gets a brand.
@@ -332,6 +415,9 @@ static func load_saved() -> Career:
 		c.partner = ""
 	if not c._card_ok():
 		c.pick_card()
+	else:
+		c.undercard = c.undercard.filter(func(m): return (m["a"] + m["b"]).all(func(id): return Roster.has(id)))
+		CareerShow.book(c)  # (Tops it up: a save from before show cards, or someone's been deleted.)
 	return c
 
 
@@ -371,7 +457,7 @@ func save() -> void:
 	cfg.set_value("partner", "id", partner)
 	cfg.set_value("partner", "trust", partner_trust)
 	cfg.set_value("mcmann", "favor", boss_favor)
-	cfg.set_value("card", "match", card)
+	cfg.set_value("card", "match", card if your_card.is_empty() else your_card)  # (Not the match you're watching.)
 	cfg.set_value("events", "pending", event)
 	cfg.set_value("events", "news", news)
 	cfg.set_value("history", "shows", history)
@@ -392,6 +478,20 @@ func save() -> void:
 	cfg.set_value("story", "scene", scene)
 	cfg.set_value("rankings", "lists", rankings)
 	cfg.set_value("briefcase", "briefcase", briefcase)
+	cfg.set_value("money", "bank", money)
+	cfg.set_value("money", "earned", earned)
+	cfg.set_value("money", "trainers", trainers)
+	cfg.set_value("age", "age", age)
+	cfg.set_value("age", "recovery_year", recovery_year)
+	cfg.set_value("age", "farewell_asked", farewell_asked)
+	cfg.set_value("age", "retiring", retiring)
+	cfg.set_value("show", "undercard", undercard)
+	cfg.set_value("show", "undercard_show", undercard_show)
+	cfg.set_value("show", "last", last_show)
+	cfg.set_value("titles", "rematch", rematch)
+	cfg.set_value("rivalry", "old", old_rivals)
+	cfg.set_value("goals", "done", goals_done)
+	cfg.set_value("goals", "best_streak", best_streak)
 	cfg.save(save_path)
 
 
@@ -428,6 +528,11 @@ func match_type() -> String:
 
 func foes() -> Array:
 	return card.get("foes", [])
+
+
+## A storyline beat where you run in on someone else's match (scripts/career_ambush.gd).
+func is_ambush() -> bool:
+	return String(card.get("ambush", "")) != ""
 
 
 static func month_name(m: int) -> String:
@@ -551,12 +656,62 @@ func pick_card() -> void:
 			"title": "", "run_in": {}, "note": ""}
 	if CareerStory.due(self):
 		CareerStory.book(self, c)
+	elif is_ppv() and _book_rematch(c):
+		pass
 	elif is_ppv():
 		_book_ppv(c)
 	else:
 		_book_tv(c)
 	_add_run_in(c)
 	card = c
+	card["goal"] = BookerGoals.pick(self)
+	CareerShow.book(self)
+
+
+## A rematch clause at the big show: yours, for the belt you lost, or the
+## old champion's, for the one you took. False if it can't happen tonight
+## (the big show has its own match) or any more (the belt's moved on).
+func _book_rematch(c: Dictionary) -> bool:
+	if rematch.is_empty() or show()["match"] in ["rumble", "gauntlet", "chamber", "cash", "tag"]:
+		return false
+	var belt: String = rematch["belt"]
+	var who: String = rematch["who"]
+	var mine := bool(rematch.get("yours", true))
+	rematch = {}
+	if mine and (holds(belt) or champion_of(belt) != [who]):
+		return false
+	if not mine and (not holds(belt) or _holds_any(who)):
+		return false
+	c["title"] = belt
+	c["foes"] = [who]
+	c["match"] = HARDCORE_MATCH if belt == "hardcore" else "standard"
+	if mine:
+		c["note"] = "Your rematch clause: %s title match" % BELT_SHORT[belt]
+	else:
+		c["note"] = "%s's rematch clause: %s title defense" % [tag_of(who), BELT_SHORT[belt]]
+	return true
+
+
+## Your big-show title match, one on one: champion or challenger, you pick
+## the match (STIPULATIONS). Not the Hardcore title (that's always Hardcore).
+func can_pick_match() -> bool:
+	var title: String = card.get("title", "")
+	return is_ppv() and title != "" and title != "tag" and title != "hardcore" and foes().size() == 1 \
+			and not card.has("cash_in") and not is_ambush() and not card.has("watch")
+
+
+func pick_match(type: String) -> void:
+	if not can_pick_match() or not type in STIPULATIONS:
+		return
+	card["match"] = type
+	var title: String = card["title"]
+	card["note"] = "%s title %s, your pick: %s" % [BELT_SHORT[title], "defense" if holds(title) else "match",
+			GameSettings.MATCH_NAMES[type]]
+	if type in LADDER_TYPES:
+		card["note"] += ": the belt hangs over the ring, pull it down to win"
+	if not card.get("run_in", {}).is_empty() and not type in RUN_IN_TYPES:
+		card["run_in"] = {}
+	save()
 
 
 func _book_ppv(c: Dictionary) -> void:
@@ -672,7 +827,7 @@ func _book_singles(c: Dictionary, big_show: bool, on_brand: String) -> void:
 
 ## Who might run in: Bigsby at a title match, or your manager.
 func _add_run_in(c: Dictionary) -> void:
-	if not c["run_in"].is_empty() or not c["match"] in RUN_IN_TYPES:
+	if not c["run_in"].is_empty() or not c["match"] in RUN_IN_TYPES or c.has("ambush"):
 		return
 	var in_match: Array = c["foes"] + [c["partner"]]
 	if c["title"] != "" and not BOSS in in_match:
@@ -720,10 +875,17 @@ func _crown(belt: String) -> void:
 ## The match's wrestlers, the way main.gd's _lineup() wants them. You're
 ## always first (Player 1); a tag match goes you, them, your partner, them.
 func lineup() -> Array[Dictionary]:
+	if card.has("watch"):
+		return CareerShow.lineup(self)  # Someone else's match on the show.
+	var ambush := is_ambush()
 	var list: Array[Dictionary] = [{"slot": 0, "level": "", "character": wrestler, "team": 0,
-			"manager": your_manager(), "manager_against": bool(card.get("manager_against", false))}]
+			"manager": Managers.NONE if ambush else your_manager(), "manager_against": bool(card.get("manager_against", false))}]
 	var type := match_type()
 	var f := foes()
+	if ambush:  # Their match: they're on their own sides, you're in the back.
+		for i in f.size():
+			list.append({"slot": i + 1, "level": level, "character": f[i], "team": i + 1, "manager": Managers.NONE})
+		return list
 	var theirs: String = card.get("foe_manager", "")
 	for i in f.size():
 		# A storyline can put a manager in their corner; otherwise their own.
@@ -797,63 +959,91 @@ func report(won: bool, how: String, stars: float = 0.0) -> void:
 	var title: String = c.get("title", "")
 	var show_was: String = c.get("show", show_name())
 	news.clear()
+	var pay := 0 if is_ambush() else purse(won)  # A run-in isn't a booked match.
+	var goal: Dictionary = c.get("goal", {})
+	var goal_met := false
+	if not goal.is_empty() and how != "SIM" and how != "LOST ON PURPOSE":
+		goal_met = BookerGoals.met(goal, won, how, stars, c.get("stats", {}))
 	history.append({"year": year, "month": month, "week": week, "show": show_was, "match": match_type(),
 			"foes": foes().duplicate(), "partner": c.get("partner", ""), "title": title, "won": won, "how": how,
-			"stars": stars, "cash_in": c.has("cash_in")})
-	if won:
-		wins += 1
-		streak += 1
-		points += (2 if ppv else 1) + (1 if title != "" else 0)
-	else:
-		losses += 1
-		streak = 0
-	var gain: int = POP_WIN[int(ppv)] if won else POP_LOSS[int(ppv)]
-	if won and title != "":
-		gain += POP_TITLE
-	gain += int(stars / 2.0)
-	_gain(gain)
-	if c.has("cash_in"):
-		_cash_in_result(won, c)
-		return
-
-	if title != "":
-		_title_result(title, won, c)
-	if ppv and show()["match"] == "cash":
-		_briefcase_result(won)
-	if won and match_type() in ["rumble", "chamber"] and not holds("world") and not "world" in shots:
-		if popularity >= BIG_WIN_SHOT_POP:
-			shots.append("world")
-			news.append("You've earned a World title shot.")
+			"stars": stars, "cash_in": c.has("cash_in"), "pay": pay, "goal": goal_met, "ambush": is_ambush()})
+	_pay(pay)
+	_paid = ["purse %s" % money_text(pay)]
+	if not goal.is_empty() and how != "LOST ON PURPOSE":
+		_goal_result(goal, goal_met, how == "SIM", pay)
+	if is_ambush():
+		# A run-in: not on your record, but it gets you noticed.
+		if won:
+			_add_popularity(1)
+			news.append("You laid out %s in the middle of their match." % name_of(foes()[0]))
 		else:
-			_gain(3)
-			news.append("A big win, but the office doesn't think you're ready for a World title shot yet.")
-	_rivalry_result(won, c)
-	_manager_result(c)
-	_partner_result(won, c)
-	if won and c.get("prize", "") == "contract":
-		var d := division()
-		if d != "" and _rankable(d) and rank_of(d) != 1:
-			_set_rank(d, 1)
-			news.append("You pulled down the contract: you're next in line for the %s title." % BELT_SHORT[d])
-	_rankings_result(won, c)
-	if won and alignment == "heel":
-		boss_favor = mini(boss_favor + 2, 100)
-	if how != "LOST ON PURPOSE":
-		_injury_result(won)
-	if not ppv and not stable.is_empty() and randf() < 0.2:
-		var mate: String = stable["members"].pick_random()
-		news.append("You ran in to help %s, and %s has your back." % [tag_of(mate), stable["name"]])
-		_add_popularity(1)
+			news.append("%s fought you off." % name_of(foes()[0]))
+	else:
+		if won:
+			wins += 1
+			streak += 1
+			best_streak = maxi(best_streak, streak)
+			points += (2 if ppv else 1) + (1 if title != "" else 0)
+		else:
+			losses += 1
+			streak = 0
+		var gain: int = POP_WIN[int(ppv)] if won else POP_LOSS[int(ppv)]
+		if won and title != "":
+			gain += POP_TITLE
+		gain += int(stars / 2.0)
+		_gain(gain)
+		if c.has("cash_in"):
+			news.append("Paid: %s." % ", ".join(_paid))
+			_paid = []
+			_cash_in_result(won, c)
+			return
+
+		if title != "":
+			_title_result(title, won, c)
+		if ppv and show()["match"] == "cash":
+			_briefcase_result(won)
+		if won and match_type() in ["rumble", "chamber"] and not holds("world") and not "world" in shots:
+			if popularity >= BIG_WIN_SHOT_POP:
+				shots.append("world")
+				news.append("You've earned a World title shot.")
+			else:
+				_gain(3)
+				news.append("A big win, but the office doesn't think you're ready for a World title shot yet.")
+		_rivalry_result(won, c)
+		_manager_result(c)
+		_partner_result(won, c)
+		if won and c.get("prize", "") == "contract":
+			var d := division()
+			if d != "" and _rankable(d) and rank_of(d) != 1:
+				_set_rank(d, 1)
+				news.append("You pulled down the contract: you're next in line for the %s title." % BELT_SHORT[d])
+		_rankings_result(won, c)
+		if won and alignment == "heel":
+			boss_favor = mini(boss_favor + 2, 100)
+		if how != "LOST ON PURPOSE":
+			_injury_result(won)
+		if not ppv and not stable.is_empty() and randf() < 0.2:
+			var mate: String = stable["members"].pick_random()
+			news.append("You ran in to help %s, and %s has your back." % [tag_of(mate), stable["name"]])
+			_add_popularity(1)
 
 	CareerStory.result(self, won)
+	var you := CareerShow.bout([wrestler] + ([c["partner"]] if c.get("partner", "") != "" else []), foes().duplicate(),
+			match_type(), title)
+	you["winner"] = "a" if won else "b"
+	you["stars"] = stars
+	you["you"] = true
+	you["how"] = how
+	var defended := CareerShow.finish(self, show_was, ppv, you)
 
 	week += 1
 	if week > 1:
 		_next_month()
 	if ppv:
-		_other_title_changes()
+		_other_title_changes(defended)
 	_earn_shots()
 	_fill_rankings()
+	CareerGoals.check(self)
 	CareerStory.tick(self)
 	if event.is_empty():
 		_roll_event()
@@ -862,6 +1052,8 @@ func report(won: bool, how: String, stars: float = 0.0) -> void:
 	if ppv and holds("world") and holder != "" and holder != wrestler \
 			and ((won and randf() < CPU_CASH_IN) or int(briefcase["months"]) <= 0):
 		_cpu_cash_in(show_was)
+	news.append("Paid: %s." % ", ".join(_paid))
+	_paid = []
 	save()
 
 
@@ -874,8 +1066,20 @@ func _gain(n: int) -> void:
 
 
 func _add_popularity(n: int) -> void:
+	var was := peak
 	popularity = clampi(popularity + n, 0, 100)
 	peak = maxi(peak, popularity)
+	_finisher_unlocks(was)
+
+
+## Tell them about any finisher tier the new peak popularity just opened up.
+func _finisher_unlocks(was: int) -> void:
+	for tier in FINISHER_TIERS:
+		if was < int(tier[0]) and peak >= int(tier[0]):
+			news.append("The crowd's behind you: %s power finishers unlocked in Training." % tier[2])
+			var own := own_finisher()
+			if not moves.has("finisher") and own != "" and tier_of(own) == FINISHER_TIERS.find(tier):
+				news.append("You can hit your own finisher again: %s." % Finishers.name_of(own))
 
 
 ## On to next month's TV show: contracts run down, injuries heal, and after
@@ -892,6 +1096,7 @@ func _next_month() -> void:
 		if injury == 0:
 			news.append("You're cleared to wrestle again.")
 	contract -= 1
+	_merch()
 	if not briefcase.is_empty():
 		briefcase["months"] = int(briefcase["months"]) - 1
 		_briefcase_month()
@@ -899,6 +1104,7 @@ func _next_month() -> void:
 		_year_end_awards()
 		month = 1
 		year += 1
+		_birthday()
 
 
 ## Wrestling hurt can make it worse; a rough match (or a loss) can hurt you.
@@ -910,6 +1116,7 @@ func _injury_result(won: bool) -> void:
 		return
 	var odds := 0.03 + (0.05 if match_type() in BRUTAL else 0.0) + (0.0 if won else 0.03)
 	odds -= 0.004 * int(stats["stamina"])
+	odds += 0.01 * maxi(age - DECLINE_AGE + 1, 0)  # Older bodies break easier.
 	if randf() < odds:
 		injury = 2 if randf() < 0.25 else 1
 		news.append("You got hurt: you should rest for %d month%s." % [injury, "" if injury == 1 else "s"])
@@ -921,6 +1128,9 @@ func rest() -> void:
 	news.append("You took time off to heal.")
 	_add_popularity(-2)
 	_next_month()  # (Takes a month off the injury.)
+	if not _paid.is_empty():
+		news.append("Paid: %s." % ", ".join(_paid))
+		_paid = []
 	CareerStory.tick(self)
 	if event.is_empty():
 		_roll_event()
@@ -934,6 +1144,10 @@ func _title_result(title: String, won: bool, c: Dictionary) -> void:
 		belts[title] = [wrestler, c["partner"]] if title == "tag" else [wrestler]
 		shots.erase(title)
 		news.append("You won the %s!" % belt)
+		var old: String = foes()[0] if not foes().is_empty() else ""
+		if title != "tag" and Roster.has(old) and not match_type() in MULTI:
+			rematch = {"belt": title, "who": old, "yours": false}
+			news.append("%s gets a rematch at the next big show." % tag_of(old))
 		reigns.append({"belt": title, "from": when(), "to": "", "defenses": 0,
 				"partner": c["partner"] if title == "tag" else ""})
 		if title == "world":
@@ -953,6 +1167,9 @@ func _title_result(title: String, won: bool, c: Dictionary) -> void:
 		var by: String = c.get("winner", "")
 		belts[title] = [by] if by in foes() and title != "tag" else foes().slice(0, 2 if title == "tag" else 1)
 		news.append("You lost the %s to %s." % [belt, champion_line(title)])
+		if title != "tag":
+			rematch = {"belt": title, "who": champion_of(title)[0], "yours": true}
+			news.append("You've got a rematch clause: a %s title match at the next big show." % BELT_SHORT[title])
 	else:
 		shots.erase(title)
 		news.append("No %s for you this time." % belt)
@@ -991,6 +1208,7 @@ func _rivalry_result(won: bool, c: Dictionary) -> void:
 			heat += 1
 			if (heat == 3 and won) or heat >= 5:
 				news.append("Your rivalry with %s is over." % tag_of(rival))
+				end_feud(rival)
 				rival = ""
 				heat = 0
 		return
@@ -999,6 +1217,38 @@ func _rivalry_result(won: bool, c: Dictionary) -> void:
 	var winner: String = foes()[0]
 	if winner != BOSS and winner != c.get("partner", "") and randf() < 0.5:
 		_start_rivalry(winner, 1)
+
+
+## A feud's over: one day they'll be back (CareerStory's "rival_return").
+func end_feud(id: String) -> void:
+	if not Roster.has(id) or id == BOSS:
+		return
+	old_rivals = old_rivals.filter(func(r): return r["id"] != id)
+	old_rivals.append({"id": id, "at": months_in()})
+
+
+## Months since the start of the career (for how long ago things were).
+func months_in() -> int:
+	return year * 12 + month
+
+
+## An old rival who's been gone long enough to come back ("" for none).
+func returning_rival() -> String:
+	for r in old_rivals:
+		if months_in() - int(r["at"]) >= RIVAL_RETURN_MONTHS and Roster.has(r["id"]) and r["id"] != rival \
+				and r["id"] != partner and not r["id"] in stable.get("members", []):
+			return r["id"]
+	return ""
+
+
+## Your singles record against `id`: [wins, losses] (not counting run-ins).
+func record_against(id: String) -> Array:
+	var out := [0, 0]
+	for h in history:
+		if h.get("ambush", false) or h["match"] in ["rumble", "chamber", "gauntlet"] or not id in h["foes"]:
+			continue
+		out[0 if h["won"] else 1] += 1
+	return out
 
 
 func _start_rivalry(id: String, at_heat: int) -> void:
@@ -1045,11 +1295,10 @@ func _partner_result(won: bool, c: Dictionary) -> void:
 
 
 ## Belts you don't hold change hands at the big shows sometimes.
-func _other_title_changes() -> void:
+func _other_title_changes(defended: Array = []) -> void:
 	for belt in BELTS:
-		if holds(belt) or randf() >= (0.25 if belt == "hardcore" else 0.1):
+		if holds(belt) or belt in defended or randf() >= (0.25 if belt == "hardcore" else 0.1):
 			continue
-		var old := champion_line(belt)
 		var old_champs := champion_of(belt).duplicate()
 		var taken := old_champs.duplicate()
 		taken.append(rival)
@@ -1062,13 +1311,21 @@ func _other_title_changes() -> void:
 			if id != wrestler and id in pool:
 				top = id
 				break
-		belts[belt] = [top] if top != "" else pool.slice(0, 2 if belt == "tag" else 1)
-		news.append("%s beat %s for the %s." % [champion_line(belt), old, BELT_NAMES[belt]])
-		if belt in RANKED and not old_champs.is_empty():
-			var list: Array = rankings.get(belt, [])
-			list.erase(top)
-			list.insert(mini(1, list.size()), old_champs[0])  # The old champion wants it back.
-			rankings[belt] = list
+		title_change(belt, [top] if top != "" else pool.slice(0, 2 if belt == "tag" else 1))
+
+
+## Someone else's title match: `new` beat the champion for `belt`.
+func title_change(belt: String, new: Array) -> void:
+	var old := champion_line(belt)
+	var old_champs := champion_of(belt).duplicate()
+	belts[belt] = new.duplicate()
+	news.append("%s beat %s for the %s." % [champion_line(belt), old, BELT_NAMES[belt]])
+	if belt in RANKED and not old_champs.is_empty():
+		var list: Array = rankings.get(belt, [])
+		for id in new:
+			list.erase(id)
+		list.insert(mini(1, list.size()), old_champs[0])  # The old champion wants it back.
+		rankings[belt] = list
 
 
 ## The Tag Team titles: popular enough, on a streak, with a partner. (The
@@ -1400,6 +1657,11 @@ func answer(choice: int) -> void:
 				_switch_brand()
 		"offer":
 			CareerOffers.answer(self, e, yes)
+		"farewell":
+			if yes:
+				start_farewell()  # (Saves and books the first match.)
+				return
+			news.append("Not yet. You've got more in you.")
 		"arc_turn_offer":
 			if yes:
 				turn()
@@ -1500,6 +1762,10 @@ func matchup() -> String:
 	for id in foes():
 		names.append(name_of(id))
 	var you := name_of(wrestler)
+	if card.has("watch"):
+		return CareerShow.matchup(self)
+	if is_ambush():
+		return "%s vs %s" % [names[0], names[1]] if names.size() > 1 else names[0]
 	match type:
 		"rumble", "chamber":
 			return "%s in a %d-man %s" % [you, foes().size() + 1, GameSettings.MATCH_NAMES[type]]
@@ -1521,6 +1787,8 @@ func card_line() -> String:
 	for id in foes():
 		names.append(tag_of(id))
 	var line := "vs " + " & ".join(names)
+	if is_ambush():
+		return "run in on %s" % " vs ".join(names)
 	if type == "rumble" or type == "chamber":
 		line = "%d-man %s" % [foes().size() + 1, GameSettings.MATCH_NAMES[type]]
 	elif type == "gauntlet":
@@ -1568,8 +1836,44 @@ static func signature_list() -> Array:
 	return out
 
 
+## Which of FINISHER_TIERS a finisher is in (by its damage).
+static func tier_of(key: String) -> int:
+	var damage := float(Finishers.TIMELINES.get(key, {}).get("damage", 0.0))
+	for i in FINISHER_TIERS.size():
+		if damage <= float(FINISHER_TIERS[i][1]):
+			return i
+	return FINISHER_TIERS.size() - 1
+
+
+## The popularity a finisher needs.
+static func finisher_pop(key: String) -> int:
+	return int(FINISHER_TIERS[tier_of(key)][0])
+
+
+func finisher_unlocked(key: String) -> bool:
+	return peak >= finisher_pop(key)
+
+
+## Your wrestler's own finisher (Roster), or "".
+func own_finisher() -> String:
+	var own := str(Roster.info(wrestler).get("finisher", ""))
+	return own if Finishers.TIMELINES.has(own) else ""
+
+
+## The finisher you hit in the match: one you learned, else your own once
+## it's unlocked, else a Low one that suits your archetype.
+func current_finisher() -> String:
+	if Finishers.TIMELINES.has(moves.get("finisher", "")):
+		return moves["finisher"]
+	var own := own_finisher()
+	if own == "" or finisher_unlocked(own):
+		return own
+	var starter: String = STARTER_FINISHERS.get(Archetypes.of(Roster.info(wrestler)), "twist_of_fate")
+	return starter if Finishers.TIMELINES.has(starter) else own
+
+
 func learn_finisher(key: String) -> bool:
-	if points < FINISHER_COST or not Finishers.TIMELINES.has(key):
+	if points < FINISHER_COST or not Finishers.TIMELINES.has(key) or not finisher_unlocked(key):
 		return false
 	points -= FINISHER_COST
 	moves["finisher"] = key
@@ -1590,11 +1894,17 @@ func learn_signature(move: String, move_name: String) -> bool:
 ## Your training and moves on your wrestler in the match (after Roster.apply),
 ## and wrestling hurt: you start beaten up.
 func apply_to(w: Wrestler) -> void:
+	if card.has("watch"):
+		return  # (You're not in it.)
 	w.power *= 1.0 + 0.06 * int(stats["strength"])
 	w.run_speed *= 1.0 + 0.03 * int(stats["speed"])
 	w.weight *= 1.0 + 0.04 * int(stats["stamina"])
-	if moves.has("finisher"):
-		w.finisher = moves["finisher"]
+	var slower := 1.0 - age_slowdown()
+	w.power *= slower
+	w.run_speed *= slower
+	var fin := current_finisher()
+	if fin != "":
+		w.finisher = fin
 	if moves.has("signature"):
 		w.signature = moves["signature"]
 		w.signature_name = moves.get("signature_name", w.signature_name)
@@ -1605,7 +1915,206 @@ func apply_to(w: Wrestler) -> void:
 
 ## A cash-in: the champion (Player 2) has already been through a match.
 func apply_to_foe(w: Wrestler) -> void:
+	if card.has("watch"):
+		return
 	w.percent = maxf(w.percent, float(card.get("foe_percent", 0.0)))
+
+
+# --- Money ---
+
+## What this match pays (`won`: with the win bonus).
+func purse(won: bool) -> int:
+	var base := float(PURSE.get(spot(), 500))
+	if is_ppv() or card.has("cash_in"):
+		base *= PPV_PURSE
+	if String(card.get("title", "")) != "":
+		base *= TITLE_PURSE
+	if won:
+		base *= 1.0 + WIN_BONUS
+	return int(roundf(base / 50.0)) * 50
+
+
+func _pay(n: int) -> void:
+	money += n
+	earned += maxi(n, 0)
+
+
+## A month of merchandise: popularity squared, and more for a champion.
+func merch() -> int:
+	var belts_held := 0
+	for belt in BELTS:
+		if holds(belt):
+			belts_held += 1
+	return int(roundf(popularity * popularity * MERCH / 50.0)) * 50 + belts_held * CHAMP_MERCH
+
+
+func _merch() -> void:
+	var n := merch()
+	if n > 0:
+		_pay(n)
+		_paid.append("merchandise %s" % money_text(n))
+
+
+## "$12,450".
+static func money_text(n: int) -> String:
+	var digits := str(absi(n))
+	var out := ""
+	while digits.length() > 3:
+		out = "," + digits.right(3) + out
+		digits = digits.left(digits.length() - 3)
+	return ("-" if n < 0 else "") + "$" + digits + out
+
+
+func trainer_cost() -> int:
+	return TRAINER_COST + TRAINER_MORE * trainers
+
+
+## Spend money: "trainer" (a training point), "physio" (a month off an
+## injury) or "recovery" (no slowing down at the end of this year).
+func buy(what: String) -> bool:
+	var cost := 0
+	match what:
+		"trainer": cost = trainer_cost()
+		"physio":
+			if injury <= 0:
+				return false
+			cost = PHYSIO_COST
+		"recovery":
+			if recovery_year == year or age < DECLINE_AGE - 1:
+				return false
+			cost = RECOVERY_COST
+		_: return false
+	if money < cost:
+		return false
+	money -= cost
+	match what:
+		"trainer":
+			trainers += 1
+			points += 1
+		"physio":
+			injury -= 1
+			if injury == 0:
+				news.append("You're cleared to wrestle again.")
+		"recovery":
+			recovery_year = year
+	save()
+	return true
+
+
+## The booker's goal for the match: a bonus if you did it, and he remembers
+## if you didn't (a simmed match doesn't count either way).
+func _goal_result(goal: Dictionary, met: bool, simmed: bool, pay: int) -> void:
+	if simmed:
+		return
+	if met:
+		var bonus := maxi(int(roundf(pay * BookerGoals.BONUS / 50.0)) * 50, 250)
+		_pay(bonus)
+		_paid.append("booker's bonus %s" % money_text(bonus))
+		_add_popularity(BookerGoals.POP)
+		boss_favor = mini(boss_favor + BookerGoals.FAVOR, 100)
+		news.append("The booker wanted: %s. You did it." % BookerGoals.text(goal).to_lower())
+	else:
+		boss_favor = maxi(boss_favor - BookerGoals.FAVOR, -100)
+		news.append("The booker wanted: %s. He noticed you didn't." % BookerGoals.text(goal).to_lower())
+
+
+# --- Age ---
+
+## How much slower and weaker age has made you (0 until DECLINE_AGE).
+func age_slowdown() -> float:
+	return clampf(AGE_SLOWDOWN * (age - DECLINE_AGE + 1), 0.0, AGE_SLOWDOWN_MAX)
+
+
+## A new year: a year older. From DECLINE_AGE a stat drops (unless you
+## paid for a recovery program this year).
+func _birthday() -> void:
+	age += 1
+	news.append("You're %d now." % age)
+	if age < DECLINE_AGE:
+		return
+	if recovery_year == year - 1:
+		news.append("The recovery program paid off: you haven't slowed down.")
+		return
+	var trained: Array = STATS.filter(func(st): return int(stats[st]) > 0)
+	if trained.is_empty():
+		news.append("Age is catching up with you.")
+		return
+	var stat: String = trained.pick_random()
+	stats[stat] = int(stats[stat]) - 1
+	news.append("Age is catching up with you: %s down to %d." % [stat.capitalize(), int(stats[stat])])
+
+
+## Start the farewell tour: a last storyline against the people you've
+## faced most (and with the partner you teamed with most), then you retire.
+func start_farewell() -> void:
+	if arc.get("id", "") == FAREWELL_ARC:
+		return
+	var fixed := {}
+	var faced: Array = records().map(func(r): return r["id"])
+	var picks: Array = []
+	if rival != "" and Roster.has(rival):
+		picks.append(rival)
+	for id in faced:
+		if not id in picks and Roster.has(id) and id != BOSS and id != wrestler:
+			picks.append(id)
+	var roles := ["nemesis", "old_foe", "old_foe2"]
+	for i in mini(roles.size(), picks.size()):
+		fixed[roles[i]] = picks[i]
+	var friend := most_teamed()
+	if friend != "" and not friend in fixed.values():
+		fixed["old_friend"] = friend
+	arc = {}
+	event = {}
+	CareerStory.start(self, FAREWELL_ARC, fixed)
+	pick_card()
+	save()
+
+
+# --- Head to head ---
+
+## Your record against everyone you've faced, most matches first:
+## [{id, wins, losses, last: "W"/"L"}]. Over the Top and the like count
+## for everyone in them.
+func records() -> Array:
+	var by_id := {}
+	var order: Array = []
+	for h in history:
+		for id in h.get("foes", []):
+			if not Roster.has(id):
+				continue
+			if not by_id.has(id):
+				by_id[id] = {"id": id, "wins": 0, "losses": 0, "last": ""}
+				order.append(id)
+			var r: Dictionary = by_id[id]
+			r["wins" if h["won"] else "losses"] += 1
+			r["last"] = "W" if h["won"] else "L"
+	var out: Array = []
+	for id in order:
+		out.append(by_id[id])
+	out.sort_custom(func(a, b): return a["wins"] + a["losses"] > b["wins"] + b["losses"])
+	return out
+
+
+## Your record against `id`: [wins, losses].
+func head_to_head(id: String) -> Array:
+	for r in records():
+		if r["id"] == id:
+			return [int(r["wins"]), int(r["losses"])]
+	return [0, 0]
+
+
+## The partner you've teamed with most ("" if nobody).
+func most_teamed() -> String:
+	var count := {}
+	var best := ""
+	for h in history:
+		var p: String = h.get("partner", "")
+		if p == "" or not Roster.has(p):
+			continue
+		count[p] = int(count.get(p, 0)) + 1
+		if best == "" or count[p] > count[best]:
+			best = p
+	return best
 
 
 # --- Awards, retirement and the Hall of Fame ---
@@ -1624,7 +2133,7 @@ func _year_end_awards() -> void:
 			names.append(tag_of(id))
 		_award("Match of the Year", "vs %s at %s (%s)" % [" & ".join(names), best["show"],
 				MatchRating.stars_text(float(best["stars"]))])
-	var year_matches: Array = history.filter(func(h): return int(h["year"]) == year)
+	var year_matches: Array = history.filter(func(h): return int(h["year"]) == year and not h.get("ambush", false))
 	var year_wins := year_matches.filter(func(h): return h["won"]).size()
 	if (year_matches.size() >= 8 and year_wins >= year_matches.size() * 0.7) or (holds("world") and popularity >= 70):
 		_award("Wrestler of the Year", "%d-%d" % [year_wins, year_matches.size() - year_wins])
@@ -1642,7 +2151,8 @@ func _award(award: String, detail: String) -> void:
 ## Into the Hall of Fame? A main-eventer, a World champion, three title
 ## reigns or two awards gets in.
 func hall_worthy() -> bool:
-	return peak >= 75 or reigns.any(func(r): return r["belt"] == "world") or reigns.size() >= 3 or awards.size() >= 2
+	return peak >= 75 or reigns.any(func(r): return r["belt"] == "world") or reigns.size() >= 3 or awards.size() >= 2 \
+			or goals_done.has("grand_slam") or goals_done.size() >= CareerGoals.HALL_GOALS
 
 
 ## The career at a glance: {name, years, record, peak, reigns, best, awards, hall}.
@@ -1663,8 +2173,16 @@ func summary() -> Dictionary:
 	var award_lines := []
 	for a in awards:
 		award_lines.append("Year %d: %s" % [int(a["year"]), a["award"]])
+	var rivals := []
+	for r in records().slice(0, 3):
+		rivals.append("%s  %d-%d" % [name_of(r["id"]), int(r["wins"]), int(r["losses"])])
+	var goal_lines := []
+	for g in CareerGoals.GOALS:
+		if goals_done.has(g["id"]):
+			goal_lines.append(g["name"])
 	return {"name": name_of(wrestler), "wrestler": wrestler, "years": year, "record": "%d-%d" % [wins, losses],
-			"peak": peak, "reigns": reign_lines, "best": best, "awards": award_lines, "hall": hall_worthy()}
+			"peak": peak, "reigns": reign_lines, "best": best, "awards": award_lines, "hall": hall_worthy(),
+			"age": age, "earned": earned, "rivals": rivals, "farewell": retiring, "goals": goal_lines}
 
 
 ## Hang up the boots: end any title reigns, add the career to the Hall of

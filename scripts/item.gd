@@ -49,9 +49,18 @@ extends Node2D
 ##  Megaphone     - Lenny Loud's: light, and caves in after a few shots.
 ##  Cane          - Mr. Asama's: quick, and snaps eventually.
 ##  Sledgehammer  - Bunny Bigsby brings Royce's: hits like the pipe.
+##
+## And the hardcore matches have one more:
+##  Thumbtacks    - a bag of them. Strike gives them a feeble swat with it,
+##                  but heavy pours the lot out onto the mat in front of you
+##                  (a TACKS spill). Slam someone (or knock them flat) onto
+##                  the tacks and they shoot straight back up off them,
+##                  screaming, and stay down longer (Wrestler._check_tacks()).
+##                  The spill stays put for a few bumps (TACK_BUMPS).
 
 enum Kind { CHAIR, TABLE, LADDER, TURNBUCKLE, PIPE, KENDO, TRASH_CAN, EXTINGUISHER, GUN, GUITAR,
-		STAPLE_GUN, BARBED_BAT, BARBED_BOARD, URN, MEGAPHONE, CANE, SLEDGEHAMMER }  ## Turnbuckles are the ring's corners: always there, never drawn.
+		STAPLE_GUN, BARBED_BAT, BARBED_BOARD, URN, MEGAPHONE, CANE, SLEDGEHAMMER,
+		THUMBTACKS, TACKS }  ## Turnbuckles are the ring's corners: always there, never drawn. TACKS: a spilled bag.
 enum Mode { FALLING, RESTING, CARRIED, THROWN, BROKEN, TOPPLING, HAULED }  ## HAULED: a ladder being fetched for a finisher (LadderRun moves it).
 
 signal toppled                         ## A ladder hit the mat.
@@ -64,7 +73,8 @@ const SIZES := {Kind.CHAIR: Vector2(55, 55), Kind.TABLE: Vector2(150, 58), Kind.
 		Kind.TRASH_CAN: Vector2(40, 50), Kind.EXTINGUISHER: Vector2(24, 55), Kind.GUN: Vector2(24, 12),
 		Kind.GUITAR: Vector2(90, 28), Kind.STAPLE_GUN: Vector2(24, 16), Kind.BARBED_BAT: Vector2(85, 12),
 		Kind.BARBED_BOARD: Vector2(95, 20), Kind.URN: Vector2(22, 36), Kind.MEGAPHONE: Vector2(30, 40),
-		Kind.CANE: Vector2(80, 8), Kind.SLEDGEHAMMER: Vector2(95, 20)}
+		Kind.CANE: Vector2(80, 8), Kind.SLEDGEHAMMER: Vector2(95, 20), Kind.THUMBTACKS: Vector2(30, 36),
+		Kind.TACKS: Vector2(110, 4)}
 ## Everything you can pick up and swing. "swing" changes the chair shot's
 ## damage and knockback (Wrestler.MOVES["chair_shot"], same swing and timing);
 ## "hits" is how many shots it takes to wreck it.
@@ -96,11 +106,19 @@ const WEAPONS := {
 		"swing": {"damage": 10.0, "base_knockback": 260.0, "knockback_growth": 5.5}},
 	Kind.SLEDGEHAMMER: {"name": "SLEDGEHAMMER", "hits": 99,
 		"swing": {"damage": 16.0, "base_knockback": 360.0, "knockback_growth": 7.5}},
+	Kind.THUMBTACKS: {"name": "BAG OF THUMBTACKS", "hits": 3,
+		"swing": {"damage": 5.0, "base_knockback": 200.0, "knockback_growth": 3.5}},
 }
 const STAPLE_STUN := 0.9               ## Stapled: frozen in pain this long (a free shot).
 const SPRAY_RANGE := 170.0             ## The extinguisher's cloud reaches this far in front...
 const SPRAY_DAZE := 1.4                ## ...and leaves you seeing nothing for this long.
 const SPRAYS := 3                      ## Sprays in an extinguisher.
+const TACK_SPILL_OUT := 75.0           ## Thumbtacks get poured out this far in front of you...
+const TACK_REACH := Vector2(55, 35)    ## ...and cover this much mat (half: left/right, in depth).
+const TACK_BUMPS := 4                  ## Bumps onto the tacks before they're all stuck in people.
+const TACK_DAMAGE := 10.0              ## Extra damage for landing on them...
+const TACK_DOWN_TIME := 0.6            ## ...and extra time down, picking them out.
+const TACK_JOLT := 340.0               ## How high they shoot back up off them.
 const GUN_LOAD_TIME := 3.0             ## Seconds of holding grab to load the pistol.
 const LADDER_FOOT := 65.0              ## Where a climber starts, out from the middle, on either side.
 const GRAVITY := 1900.0
@@ -146,6 +164,21 @@ var _toppled_by: Wrestler = null
 var folded: bool = false               ## A table folded up flat (carried, or thrown and lying there).
 var propped: Item = null               ## A table (or ladder) stood up in a corner, leaning on this turnbuckle.
 var rope_lean := Vector2.ZERO          ## A ladder leaning on the ropes: which ones (+x right, +y the front).
+var tacks_left: int = TACK_BUMPS       ## A tack spill: bumps left before it's done.
+
+
+## Where to draw it: carried, it moves smoothly with whoever's carrying it
+## (Wrestler.smooth_position()).
+func smooth_position() -> Vector2:
+	if holder and is_instance_valid(holder):
+		return global_position + holder.smooth_position() - holder.global_position
+	return global_position
+
+
+func smooth_depth() -> float:
+	if holder and is_instance_valid(holder):
+		return depth + holder.smooth_depth() - holder.depth
+	return depth
 
 
 func _ready() -> void:
@@ -158,6 +191,8 @@ func _ready() -> void:
 	if kind == Kind.TURNBUCKLE:
 		add_to_group("turnbuckles")  # Not an "item": doesn't count toward spawns.
 		mode = Mode.RESTING
+	elif kind == Kind.TACKS:
+		add_to_group("tacks")  # Not an "item" either: nobody picks a spill back up.
 	else:
 		add_to_group("items")
 
@@ -391,6 +426,7 @@ func smash() -> void:
 	mode = Mode.BROKEN
 	_broken_time = 0.0
 	remove_from_group("items")
+	remove_from_group("tacks")
 	broke.emit()
 
 
@@ -450,6 +486,22 @@ func fall_flat(away: int) -> void:
 	global_position.y -= 2.0
 	velocity = Vector2(away * 80.0, -150.0)
 	mode = Mode.FALLING
+
+
+## A tack spill: is `w` (lying down, feet position) on top of it?
+func tacks_under(w: Wrestler) -> bool:
+	return kind == Kind.TACKS and mode == Mode.RESTING and tacks_left > 0 \
+			and absf(w.global_position.x - global_position.x) < TACK_REACH.x \
+			and absf(w.depth - depth) < TACK_REACH.y \
+			and absf(w.global_position.y - global_position.y) < 30.0
+
+
+## Someone landed on this tack spill. A few bumps and they're all stuck in
+## someone's back.
+func tacks_bumped() -> void:
+	tacks_left -= 1
+	if tacks_left <= 0:
+		smash()
 
 
 ## Is `w` (lying down at their feet position) on top of this table?

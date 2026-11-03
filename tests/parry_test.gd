@@ -134,7 +134,9 @@ func _run() -> void:
 	while p1.state == Wrestler.State.FINISHER and fin_left < 1200: await wait(1); fin_left += 1
 	await wait(200)
 
-	# CPUs parry now and then, more on Hard.
+	# CPUs parry now and then, more on Hard. They only see a strike coming
+	# a moment after it starts (like a person), so it's a slow lariat they
+	# parry, not a jab.
 	var counts := {}
 	for level in ["easy", "hard"]:
 		await place()
@@ -146,14 +148,30 @@ func _run() -> void:
 			await place()
 			p2.brain = CpuBrain.new(level)
 			p2.brain._cooldown = 999  # Just defend (don't swing back first).
-			Input.action_press("p1_attack"); await wait(1); Input.action_release("p1_attack")
-			await wait(30)
+			Input.action_press("p1_heavy"); await wait(1); Input.action_release("p1_heavy")
+			await wait(40)
 		p2.parried.disconnect(c)
 		counts[level] = n[0]
 		p2.brain = null
-	print("CPU parries out of 40 jabs: ", counts)
+	print("CPU parries out of 40 lariats: ", counts)
 	check(int(counts["hard"]) > int(counts["easy"]) and int(counts["hard"]) > 0,
 			"Hard CPUs parry more than Easy ones (%s)" % str(counts))
+
+	# A jab is in before even a Hard CPU can react: no block, no parry.
+	var guarded := [0]
+	for i in 30:
+		await place()
+		p2.brain = CpuBrain.new("hard")
+		p2.brain._cooldown = 999
+		Input.action_press("p1_attack"); await wait(1); Input.action_release("p1_attack")
+		for k in 12:
+			await wait(1)
+			if p2.state == Wrestler.State.SHIELD or p2.is_parrying():
+				guarded[0] += 1
+				break
+		await wait(20)
+	p2.brain = null
+	check(guarded[0] == 0, "a Hard CPU can't block a jab on reaction (%d of 30)" % guarded[0])
 
 	print("\n%s (%d failed)" % ["ALL PASSED" if fails == 0 else "SOME FAILED", fails])
 	quit(1 if fails else 0)

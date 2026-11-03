@@ -119,7 +119,7 @@ func _run() -> void:
 	p1.receive_hit(stomp, p3)
 	check(broken[0] and p1.state != Wrestler.State.PINNING and p2.state != Wrestler.State.PINNED,
 			"P3 hits P1 off the pin (p1 %s, p2 %s)" % [p1.state, p2.state])
-	check("BREAKS IT UP" in main.message.text, "...BREAKS IT UP! (%s)" % main.message.text)
+	check("BREAKS IT UP" in main.last_message, "...BREAKS IT UP! (%s)" % main.last_message)
 	check(not main._game_over, "the match goes on")
 	await wait(90)
 	# This time nobody stops it.

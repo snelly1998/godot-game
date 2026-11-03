@@ -34,6 +34,7 @@ var _shown: float = 0.0              ## Stars on screen (catches up with stars()
 var _pulse: float = 0.0
 var _moments := []                   ## [value, text] for the highlights.
 var _card: Control
+var show_card := true                ## main.gd's results card shows the rating itself.
 var _number: Label                   ## "3 1/4" beside the stars.
 
 
@@ -123,6 +124,7 @@ func _track(w: Wrestler) -> void:
 	w.corner_splash.connect(func(): add(2.0))
 	w.high_flying.connect(func(bonus: float): add(4.0 + bonus * 0.1, "High flyer by " + _name(w)))
 	w.table_broken.connect(func(): add(6.0, "Through the table"))
+	w.tacked.connect(func(): add(5.0, "Onto the thumbtacks"))
 	w.prop_broken.connect(func(_block: StageBlock): add(7.0, "Through the announce table"))
 	w.wall_crash.connect(func(hard: bool): add(3.0 if hard else 1.0))
 	w.fell_from_shed.connect(func(_thrown: bool, through_roof: bool):
@@ -235,7 +237,8 @@ func _on_match_ended(_winner: Wrestler, _how: String) -> void:
 		highlights.append("%d different moves" % _uses.size())
 	_shown = final
 	_number.text = stars_text(final)
-	_show_card(final)
+	if show_card:
+		_show_card(final)
 
 
 func _show_card(final: float) -> void:

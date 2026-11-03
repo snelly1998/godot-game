@@ -239,7 +239,7 @@ func _refresh_view(w: Wrestler, old_scale: float) -> void:
 func _on_over_top(w: Wrestler) -> void:
 	if phase != Phase.FIGHT or _interrupting or w.stocks <= 0 or w.global_position.x < -1000.0:
 		return
-	_main._show_message("%s IS ELIMINATED!" % w.tag, 1.0)
+	_main._big_message("%s IS ELIMINATED!" % w.tag, 1.0)
 	_main.arena.cheer()
 	w._lose_stock()
 

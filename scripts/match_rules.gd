@@ -159,7 +159,7 @@ func setup(match_main: Node) -> void:
 			_set_up_nhb()
 		"hardcore":
 			_set_up_weapons([Item.Kind.CHAIR, Item.Kind.KENDO, Item.Kind.TRASH_CAN, Item.Kind.PIPE,
-					Item.Kind.GUITAR, Item.Kind.EXTINGUISHER, Item.Kind.CHAIR])
+					Item.Kind.GUITAR, Item.Kind.EXTINGUISHER, Item.Kind.CHAIR, Item.Kind.THUMBTACKS])
 			main.max_items = 9
 		"casket":
 			for block in main.props:
@@ -244,13 +244,13 @@ func _set_up_weapons(kinds: Array) -> void:
 
 func _on_stapled(w: Wrestler) -> void:
 	main.arena.camera.add_shake(0.25)
-	main._show_message("STAPLED!", 0.6)
+	main._show_message("STAPLED!", 0.6, "", "", "warn")
 
 
 func _on_barbed_wire(w: Wrestler) -> void:
 	main.arena.camera.add_shake(0.45)
 	main.arena.cheer()
-	main._show_message("INTO THE BARBED WIRE!", 0.8)
+	main._show_message("INTO THE BARBED WIRE!", 0.8, "", "", "warn")
 
 
 func _process(delta: float) -> void:
@@ -306,7 +306,10 @@ func _update_counts(delta: float) -> void:
 					_counts.erase(w)
 					_counted_out(w)
 				else:
-					main._show_message("%d!" % number, 0.7)
+					if number >= 6:
+						main._big_message("%d!" % number, 0.7)  # Getting close: big on screen.
+					else:
+						main._show_message("%d!" % number, 0.7, "ten", "%s IS DOWN: %d" % [main._display_name(w), number])
 		elif w.state in [Wrestler.State.HITSTUN, Wrestler.State.GETUP, Wrestler.State.GRABBED, Wrestler.State.FINISHED]:
 			pass  # Hold the count.
 		else:
@@ -316,7 +319,7 @@ func _update_counts(delta: float) -> void:
 func _counted_out(w: Wrestler) -> void:
 	main.arena.cheer()
 	main._last_fall = "TEN COUNT"
-	main._show_message("10! %s STAYS DOWN!" % main._display_name(w), 1.2)
+	main._big_message("10! %s STAYS DOWN!" % main._display_name(w), 1.2)
 	w._lose_stock()
 
 
@@ -340,7 +343,7 @@ func _update_clock(delta: float) -> void:
 	if leader < 0:
 		_sudden_death = true
 		main.arena.cheer()
-		main._show_message("TIME! IT'S A TIE.\nSUDDEN DEATH: NEXT FALL WINS!", 2.0)
+		main._big_message("TIME! IT'S A TIE.\nSUDDEN DEATH: NEXT FALL WINS!", 2.0)
 		return
 	_end_iron(leader)
 
@@ -628,7 +631,7 @@ func _update_casket(delta: float) -> void:
 			victim._down_left += CASKET_DOWN + victim.toll() * CASKET_DOWN_PER_PERCENT
 			victim.long_count = true
 			main.arena.cheer()
-			main._show_message("INTO THE CASKET!", 1.0)
+			main._big_message("INTO THE CASKET!", 1.0)
 	_closer = _closer_for(victim) if victim else null
 	if _closer:
 		_lid = minf(_lid + delta / LID_TIME, 1.0)

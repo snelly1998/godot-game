@@ -112,7 +112,7 @@ func _run() -> void:
 	await wait(10)
 	await cover(main, p1, p2)
 	check(p1.state != Wrestler.State.PINNING, "no cover out on the floor (state %d)" % p1.state)
-	check("IN THE RING" in main.message.text, "the player's told why: %s" % main.message.text)
+	check("IN THE RING" in main.last_message, "the player's told why: %s" % main.last_message)
 	put_inside(main, p1, -100.0)
 	await wait(10)
 	await cover(main, p1, p2)
@@ -222,7 +222,7 @@ func _run() -> void:
 	p1 = main.wrestlers[0]
 	p2 = main.wrestlers[1]
 	await chair_shot(main, p1, p2)
-	check("WEAPON" in main.message.text or "DQ" in main.message.text or "DISQUALIFIED" in main.message.text or main._game_over,
+	check("WEAPON" in main.last_message or "DQ" in main.last_message or "DISQUALIFIED" in main.last_message or main._game_over,
 			"picking up a chair warns you, then the shot lands")
 	await wait(seconds(1.5))
 	check(main._game_over and "DISQUALIFICATION" in main.message.text and p1.state == Wrestler.State.OUT,

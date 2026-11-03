@@ -173,7 +173,7 @@ func scold(w: Wrestler, seconds := SCOLD_TIME) -> void:
 	_distract_left = seconds
 	_say(SCOLD_LINES[0])
 	if main.has_method("_show_message"):
-		main._show_message("%s IS IN THE RING!\nTHE REF IS DISTRACTED!" % _name(w), 1.0)
+		main._show_message("THE REF IS DISTRACTED: %s IS IN THE RING" % _name(w), 1.0, "distracted")
 
 
 func stop_distraction() -> void:
@@ -462,7 +462,7 @@ func _corner_count(delta: float) -> void:
 	if count > _counted and count <= 5:
 		_counted = count
 		if main.has_method("_show_message"):
-			main._show_message("%d!" % count, CORNER_COUNT_TIME * 0.8)
+			main._show_message("%d!" % count, CORNER_COUNT_TIME * 0.8, "corner", "THE REF'S COUNT: %d" % count)
 	if _count_time >= CORNER_COUNT_TIME * 5.5:
 		_call = null
 		_mode = ""

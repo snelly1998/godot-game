@@ -107,7 +107,7 @@ func _the_turn() -> void:
 	_place(colossus, Vector2(520, 20), 1)
 	_shot(_mat(640, 20) + Vector3(0, 0.8, 0), 4.6, {"cut": true, "side": 0.4, "tilt": 0.2})
 	await _wait(0.5)
-	_main._show_message("2...", 0.5)
+	_main._big_message("2...", 0.5)
 	await _wait(0.4)
 	# He breaks up his own partner's pin.
 	await _hit(colossus, hero, "stomp", 10.0)
